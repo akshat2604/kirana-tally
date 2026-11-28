@@ -536,7 +536,7 @@ export class KiranApiClient {
     );
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
-      ...(typeof data.transcript === 'string' ? { transcript: data.transcript } : {}),
+      ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
     };
   }
 
@@ -583,4 +583,11 @@ export class KiranApiClient {
     const data = await this.requestJson<unknown>('GET', `/api/shops/${shopId}/tally/outbox`);
     return unwrapArray<TallySyncEvent>(data, 'events');
   }
+}
+
+/** parse-voice returns `{ parsed: { transcript }, draft }`; older builds put `transcript` at the top. */
+function voiceTranscript(data: RawRecord): string | undefined {
+  if (typeof data.transcript === 'string') return data.transcript;
+  const parsed = data.parsed as RawRecord | undefined;
+  return parsed && typeof parsed.transcript === 'string' ? parsed.transcript : undefined;
 }

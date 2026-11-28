@@ -78,6 +78,8 @@ export async function runOfflineSync(params: {
   snapshot: AppPersistedSnapshot;
   apiClient: KiranApiClient;
   storage: KiranStorage;
+  /** Reads a queued voice recording (file URI) as base64; injected so this module stays RN-free. */
+  readFileBase64?: (uri: string) => Promise<string | undefined>;
 }): Promise<SyncRunResult> {
   const { apiClient, storage } = params;
   let next: AppPersistedSnapshot = { ...params.snapshot };
@@ -185,9 +187,14 @@ export async function runOfflineSync(params: {
     for (const queued of next.pendingAiQueue) {
       try {
         if (queued.kind === 'VOICE') {
+          const audioBase64 =
+            queued.fileUri && params.readFileBase64
+              ? await params.readFileBase64(queued.fileUri)
+              : undefined;
           await apiClient.parseVoice(shopId, {
-            text: queued.transcriptText,
-            mimeType: queued.mimeType,
+            ...(queued.transcriptText ? { text: queued.transcriptText } : {}),
+            ...(audioBase64 ? { audioBase64 } : {}),
+            ...(queued.mimeType ? { mimeType: queued.mimeType } : {}),
           });
         } else {
           await apiClient.parseImage(shopId, {

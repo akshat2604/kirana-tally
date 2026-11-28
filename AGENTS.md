@@ -160,9 +160,10 @@ There are **two different demo shops**. Do not confuse them.
 1. **Postgres tested only against PGlite**, not a real Postgres server. Fixed 2026-11-29: migrations now exist and run on startup.
 2. **API URL on a phone.** The login screen's default server URL is `http://192.168.1.10:4000`; testers must replace it with their Mac's LAN IP. (Port mismatch 3000 vs 4000 fixed 2026-11-29.)
 3. **Android not set up on the dev Mac:** no Android SDK/emulator installed. Use Expo Go (SDK 58) on a real Android phone, or install Android Studio. (Expo upgraded 52 → 58 on 2026-11-29; iOS Simulator verified.)
-4. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording after the expo-audio port, live Gemini parsing, real WhatsApp webhooks, camera/mic permissions on a device.
-5. **Test coverage gaps:** mobile has tests only for `billingLogic.ts`; `apps/api/tests/ai-wa-pdf.test.ts` (owned by `api-ai-wa-pdf`) was never written.
-6. `.env` is not auto-loaded (see §3).
+4. **Voice orders need the server + `GEMINI_API_KEY`.** The phone sends the recording (m4a, base64) to `/ai/parse-voice`; items come back into the counter cart for review. Without a Gemini key the server cannot transcribe audio and the app says so; the offline demo shop can only parse typed text. (Before 2026-11-29 the recording was never sent at all.)
+5. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording after the expo-audio port, live Gemini parsing, real WhatsApp webhooks, camera/mic permissions on a device.
+6. **Test coverage gaps:** mobile has tests only for `billingLogic.ts`; `apps/api/tests/ai-wa-pdf.test.ts` (owned by `api-ai-wa-pdf`) was never written.
+7. `.env` is not auto-loaded (see §3).
 
 When you fix one of these, update this list.
 

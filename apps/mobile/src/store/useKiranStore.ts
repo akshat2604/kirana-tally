@@ -1,3 +1,4 @@
+import { audioMimeTypeForUri, readFileBase64 } from '../services/audioFile';
 import React, {
   createContext,
   useCallback,
@@ -292,6 +293,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         snapshot,
         apiClient: apiRef.current,
         storage: storageRef.current,
+        readFileBase64,
       });
       setSnapshot(res.snapshot);
       setIsOnline(res.isOnline);
@@ -351,6 +353,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         snapshot: initial,
         apiClient: apiRef.current,
         storage: storageRef.current,
+        readFileBase64,
       });
 
       setSnapshot(synced.snapshot);
@@ -436,70 +439,97 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     ): Promise<{ addedCount: number; queuedOffline: boolean }> => {
       if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
 
-      const parsed = parseQuickOrderText(text, snapshot.items, snapshot.parties);
+      const audioUri = options?.audioUri;
+      const session = snapshot.session;
+      const serverSession = session && !session.isDemoMode ? session : null;
+      const sendAudioNow = Boolean(audioUri && serverSession && isOnline && !options?.queueOffline);
 
-      if (parsed.matchedParty) {
-        setSelectedParty(parsed.matchedParty);
-      }
-      if (parsed.lines.length > 0) {
-        setCart((prev) => parsed.lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
-      }
-      if (parsed.clarifications.length > 0) {
-        setActiveClarification(parsed.clarifications[0]);
-      }
-
-      let queuedOffline = false;
-      if (
-        snapshot.session &&
-        !snapshot.session.isDemoMode &&
-        (options?.queueOffline || !isOnline || options?.audioUri)
-      ) {
-        try {
-          if (isOnline && !options?.queueOffline) {
-            const res = await apiRef.current.parseVoice(snapshot.session.shopId, { text });
-            if (res.draft) {
-              persistSnapshot({
-                ...snapshot,
-                drafts: [res.draft, ...snapshot.drafts],
-              });
-            }
-          } else {
-            const queued: PendingAiInput = {
-              id: makeClientId('ai_voice'),
-              shopId: snapshot.session.shopId,
-              kind: 'VOICE',
-              transcriptText: text,
-              fileUri: options?.audioUri,
-              createdAt: new Date().toISOString(),
-              attempts: 0,
-            };
-            persistSnapshot({
-              ...snapshot,
-              pendingAiQueue: [...snapshot.pendingAiQueue, queued],
-            });
-            queuedOffline = true;
-            showToast(t('offlineVoiceQueuedToast'));
-          }
-        } catch {
-          const queued: PendingAiInput = {
-            id: makeClientId('ai_voice'),
-            shopId: snapshot.session.shopId,
-            kind: 'VOICE',
-            transcriptText: text,
-            fileUri: options?.audioUri,
-            createdAt: new Date().toISOString(),
-            attempts: 0,
-          };
-          persistSnapshot({
-            ...snapshot,
-            pendingAiQueue: [...snapshot.pendingAiQueue, queued],
-          });
-          queuedOffline = true;
-          showToast(t('offlineVoiceQueuedToast'));
+      // Typed text is parsed on the phone right away, unless a recording is being sent to the
+      // server with it (the server parses both together; doing both would add items twice).
+      let addedCount = 0;
+      if (!sendAudioNow) {
+        const parsed = parseQuickOrderText(text, snapshot.items, snapshot.parties);
+        if (parsed.matchedParty) setSelectedParty(parsed.matchedParty);
+        if (parsed.lines.length > 0) {
+          setCart((prev) => parsed.lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
         }
+        if (parsed.clarifications.length > 0) setActiveClarification(parsed.clarifications[0]);
+        addedCount = parsed.lines.length;
       }
 
-      return { addedCount: parsed.lines.length, queuedOffline };
+      // Offline demo shop: there is no server to turn speech into items.
+      if (audioUri && !serverSession) {
+        showToast(t('voiceNeedsServer'));
+        return { addedCount, queuedOffline: false };
+      }
+      if (!serverSession || !(options?.queueOffline || !isOnline || audioUri)) {
+        return { addedCount, queuedOffline: false };
+      }
+
+      const queueForLater = () => {
+        const queued: PendingAiInput = {
+          id: makeClientId('ai_voice'),
+          shopId: serverSession.shopId,
+          kind: 'VOICE',
+          transcriptText: text,
+          fileUri: audioUri,
+          ...(audioUri ? { mimeType: audioMimeTypeForUri(audioUri) } : {}),
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        };
+        persistSnapshot({
+          ...snapshot,
+          pendingAiQueue: [...snapshot.pendingAiQueue, queued],
+        });
+        showToast(t('offlineVoiceQueuedToast'));
+      };
+
+      if (!sendAudioNow) {
+        queueForLater();
+        return { addedCount, queuedOffline: true };
+      }
+
+      try {
+        const audioBase64 = await readFileBase64(audioUri!);
+        if (!audioBase64) {
+          showToast(t('voiceRecordingEmpty'));
+          return { addedCount, queuedOffline: false };
+        }
+        const res = await apiRef.current.parseVoice(serverSession.shopId, {
+          audioBase64,
+          mimeType: audioMimeTypeForUri(audioUri!),
+          ...(text.trim() ? { text: text.trim() } : {}),
+        });
+        const draft = res.draft;
+        const lines = draft ? draftToCartLines(draft) : [];
+        if (draft && lines.length > 0) {
+          // The counter cart is the review step: the owner checks the AI's items before billing.
+          setCart((prev) => lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
+          if (draft.partyId) {
+            setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
+          }
+          // The server-side draft was only the vehicle for the parse; drop it so it can't be
+          // confirmed a second time from the Drafts screen.
+          void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
+          showToast(t('voiceItemsAdded', { count: String(lines.length) }));
+          return { addedCount: addedCount + lines.length, queuedOffline: false };
+        }
+        if (draft) {
+          void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
+        }
+        const transcript = res.transcript?.trim() ?? '';
+        if (transcript.startsWith('[Offline dev mode')) {
+          showToast(t('voiceServerNoAi'));
+        } else if (transcript) {
+          showToast(t('voiceHeardNoItems', { transcript }));
+        } else {
+          showToast(t('voiceParsedNothing'));
+        }
+        return { addedCount, queuedOffline: false };
+      } catch {
+        queueForLater();
+        return { addedCount, queuedOffline: true };
+      }
     },
     [guardWrite, isOnline, persistSnapshot, showToast, snapshot, t],
   );
@@ -568,6 +598,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           snapshot: next,
           apiClient: apiRef.current,
           storage: storageRef.current,
+          readFileBase64,
         }).then((syncRes) => {
           setSnapshot(syncRes.snapshot);
           setIsOnline(syncRes.isOnline);

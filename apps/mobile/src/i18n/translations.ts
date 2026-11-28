@@ -109,6 +109,11 @@ export const en = {
   voiceQuickInputPlaceholder: 'e.g. 50 rs ki cheeni, 2 forchun tel, 1 box lux',
   voiceApplyBtn: 'Add to Bill',
   voiceQueueOfflineBtn: 'Save Audio Offline',
+  voiceNeedsServer: 'Voice recording needs the Kiran server. In the demo shop, type the order below.',
+  voiceItemsAdded: '{count} item(s) added from voice. Check them before billing.',
+  voiceHeardNoItems: 'Heard: "{transcript}" but no shop item matched. Type the item name.',
+  voiceServerNoAi: 'Server cannot understand audio yet (Gemini key not set). Type the order below.',
+  voiceRecordingEmpty: 'Recording was empty. Hold the phone closer and try again.',
   voiceParsedNothing: 'Could not recognize any item. Try typing item name and quantity.',
 
   rupeeModalTitle: 'Loose Item Rupee Billing',
@@ -357,6 +362,11 @@ export const hi: Record<TranslationKey, string> = {
   voiceQuickInputPlaceholder: 'जैसे: 50 रुपये की चीनी, 2 फॉर्च्यून तेल, 1 बॉक्स लक्स',
   voiceApplyBtn: 'बिल में जोड़ें',
   voiceQueueOfflineBtn: 'आवाज़ ऑफ़लाइन सेव करें',
+  voiceNeedsServer: 'आवाज़ से बिल के लिए किरण सर्वर ज़रूरी है। डेमो दुकान में ऑर्डर नीचे लिखें।',
+  voiceItemsAdded: 'आवाज़ से {count} सामान जोड़े गए। बिल बनाने से पहले जाँच लें।',
+  voiceHeardNoItems: 'सुना: "{transcript}" पर कोई सामान नहीं मिला। सामान का नाम लिखें।',
+  voiceServerNoAi: 'सर्वर अभी आवाज़ नहीं समझ सकता (Gemini key सेट नहीं)। ऑर्डर नीचे लिखें।',
+  voiceRecordingEmpty: 'रिकॉर्डिंग खाली थी। फ़ोन पास रखकर फिर से बोलें।',
   voiceParsedNothing: 'कोई सामान समझ नहीं आया। कृपया सामान का नाम और मात्रा लिखें।',
 
   rupeeModalTitle: 'खुला सामान — रुपये के हिसाब से बिल',
