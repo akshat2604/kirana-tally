@@ -1,0 +1,194 @@
+import React, { useState } from 'react';
+import { Linking, ScrollView, Text, View } from 'react-native';
+import { useKiranStore } from '../store/useKiranStore';
+import { formatRupees } from '../i18n';
+import { colors, spacing } from '../theme/colors';
+import type { MobileDraft } from '../types';
+import { Badge, Button, Card, Chip, EmptyState, Row, ui } from './ui';
+
+export function DraftsScreen() {
+  const { t, drafts, session, addDemoKachaSlip, isWritable } = useKiranStore();
+  const open = drafts.filter((d) => d.status !== 'FINALIZED' && d.status !== 'CANCELLED');
+
+  return (
+    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
+      <Text style={ui.sectionTitle}>{t('draftsTitle')}</Text>
+      <Text style={ui.muted}>{t('draftsSubtitle')}</Text>
+      {session?.isDemoMode && isWritable && (
+        <Button small variant="outline" label={t('addSampleKachaBtn')} onPress={addDemoKachaSlip} />
+      )}
+
+      {open.length === 0 ? (
+        <EmptyState title={t('draftsEmptyTitle')} hint={t('draftsEmptyDesc')} />
+      ) : (
+        open.map((d) => <DraftCard key={d.id} draft={d} />)
+      )}
+    </ScrollView>
+  );
+}
+
+function DraftCard({ draft }: { draft: MobileDraft }) {
+  const {
+    t,
+    parties,
+    isWritable,
+    confirmDraft,
+    discardDraft,
+    loadDraftIntoCart,
+    tagKachaHint,
+    resolveDraftCustomer,
+    getKachaPdfUrl,
+  } = useKiranStore();
+  const [busy, setBusy] = useState(false);
+
+  const kacha = draft.kachaBillResult;
+  const isWhatsapp = draft.channel === 'WHATSAPP_BOT';
+  const statusLabel =
+    draft.status === 'READY'
+      ? t('draftStatusReady')
+      : draft.status === 'FINALIZED'
+        ? t('draftStatusFinalized')
+        : t('draftStatusPending');
+  const candidates = (draft.partyCandidateIds ?? [])
+    .map((id) => parties.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p));
+  const linesTotal = draft.lines.reduce(
+    (sum, l) => sum + (l.overrideLineTotal ?? l.qty * l.rate),
+    0,
+  );
+  const canConfirm = isWritable && draft.lines.length > 0 && (!kacha || kacha.isGstReady);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const kachaUrl = kacha ? getKachaPdfUrl(draft.id) : null;
+
+  return (
+    <Card>
+      <View style={ui.spread}>
+        <Badge
+          label={isWhatsapp ? t('draftChannelWhatsapp') : t('draftChannelCounter')}
+          tone={isWhatsapp ? 'whatsapp' : 'info'}
+        />
+        <Badge label={statusLabel} tone={draft.status === 'READY' ? 'success' : 'warning'} />
+      </View>
+
+      <Text style={ui.strong}>
+        {draft.partyName ?? t('walkInCashCustomer')} · {draft.invoiceDate}
+      </Text>
+      {draft.rawInputText ? <Text style={ui.muted}>“{draft.rawInputText}”</Text> : null}
+
+      {candidates.length > 0 && !draft.partyId && (
+        <View style={{ gap: spacing.xs }}>
+          <Text style={ui.fieldLabel}>
+            {t('clarifyPartyPrompt', { query: draft.partyClarificationQuery ?? draft.partyName ?? '' })}
+          </Text>
+          <Row>
+            {candidates.map((p) => (
+              <Chip
+                key={p.id}
+                label={p.name}
+                onPress={() =>
+                  void run(() =>
+                    resolveDraftCustomer(draft.id, p.id, draft.partyClarificationQuery),
+                  )
+                }
+              />
+            ))}
+          </Row>
+        </View>
+      )}
+
+      {draft.lines.map((l, idx) => (
+        <View key={`${l.itemId}-${idx}`} style={ui.spread}>
+          <Text style={[ui.body, { flex: 1 }]} numberOfLines={1}>
+            {l.itemName} · {l.qty} {l.unit}
+          </Text>
+          <Text style={ui.body}>{formatRupees(l.overrideLineTotal ?? l.qty * l.rate)}</Text>
+        </View>
+      ))}
+
+      {kacha && (
+        <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+          <View style={ui.spread}>
+            <Text style={ui.fieldLabel}>{t('kachaInstantTotalLabel')}</Text>
+            <Text style={[ui.sectionTitle, { color: colors.primaryDark }]}>
+              {formatRupees(kacha.instantGrandTotal)}
+            </Text>
+          </View>
+          {kacha.lines
+            .filter((l) => l.status !== 'AUTO_RESOLVED')
+            .map((l) => (
+              <View key={l.lineIndex} style={{ gap: 4 }}>
+                <View style={ui.spread}>
+                  <Text style={ui.body}>
+                    {l.itemText ?? l.rawText ?? `#${l.lineIndex + 1}`} — {formatRupees(l.amount)}
+                  </Text>
+                  <Badge
+                    label={l.status === 'PRICE_ONLY' ? t('kachaPriceOnlyBadge') : t('kachaClarifyBadge')}
+                    tone="warning"
+                  />
+                </View>
+                <Row>
+                  {l.priceHints.slice(0, 4).map((h) => (
+                    <Chip
+                      key={`${h.itemId}-${h.unit}-${h.qty}`}
+                      label={`${h.itemName} · ${h.qty} ${h.unit}`}
+                      onPress={() => tagKachaHint(draft.id, l.lineIndex, h)}
+                    />
+                  ))}
+                </Row>
+              </View>
+            ))}
+          {!kacha.isGstReady && <Text style={ui.muted}>{t('kachaNotGstReady')}</Text>}
+        </View>
+      )}
+
+      {!kacha && draft.lines.length > 0 && (
+        <View style={ui.spread}>
+          <Text style={ui.fieldLabel}>{t('grandTotalLabel')}</Text>
+          <Text style={ui.strong}>{formatRupees(linesTotal)}</Text>
+        </View>
+      )}
+
+      <Row style={{ marginTop: spacing.sm }}>
+        <Button
+          small
+          variant="secondary"
+          label={t('confirmPakkaBillBtn')}
+          loading={busy}
+          disabled={!canConfirm}
+          onPress={() => void run(() => confirmDraft(draft.id))}
+        />
+        <Button
+          small
+          variant="outline"
+          label={t('loadIntoCartBtn')}
+          disabled={!isWritable}
+          onPress={() => loadDraftIntoCart(draft.id)}
+        />
+        {kachaUrl ? (
+          <Button
+            small
+            variant="whatsapp"
+            label={t('shareKachaSlipBtn')}
+            onPress={() => void Linking.openURL(kachaUrl)}
+          />
+        ) : null}
+        <Button
+          small
+          variant="danger"
+          label={t('cancelDraftBtn')}
+          disabled={!isWritable}
+          onPress={() => void run(() => discardDraft(draft.id))}
+        />
+      </Row>
+    </Card>
+  );
+}

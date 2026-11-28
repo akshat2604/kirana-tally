@@ -1,0 +1,128 @@
+import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
+import { loadConfig, type AppConfig } from './config.js';
+import { createRepository } from './db/index.js';
+import type { KiranRepository } from './db/repository.js';
+import { registerAiRoutes } from './routes/ai.js';
+import { registerCoreRoutes } from './routes/core.js';
+import { registerPdfRoutes } from './routes/pdf.js';
+import { registerWhatsappRoutes } from './routes/whatsapp.js';
+import { AuthService, createAuthMiddleware } from './services/auth.js';
+import { BillingServiceImpl } from './services/billing.js';
+import { CatalogService } from './services/catalog.js';
+import { TallyService } from './services/tally.js';
+import { AppError, type AppContext } from './types.js';
+
+export interface BuildServerOptions {
+  config?: Partial<AppConfig>;
+  /** Inject a repository (tests). Defaults to `createRepository(config)`. */
+  repo?: KiranRepository;
+  fetchImpl?: typeof fetch;
+  whatsappTransport?: unknown;
+  logger?: boolean;
+}
+
+export interface BuiltServer {
+  app: FastifyInstance;
+  ctx: AppContext;
+}
+
+export function createAppContext(
+  config: AppConfig,
+  repo: KiranRepository,
+  extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport'> = {},
+): AppContext {
+  const authService = new AuthService(config, repo);
+  return {
+    config,
+    repo,
+    authService,
+    authMiddleware: createAuthMiddleware(authService, repo),
+    catalogService: new CatalogService(repo),
+    billingService: new BillingServiceImpl(repo),
+    tallyService: new TallyService(repo),
+    fetchImpl: extras.fetchImpl ?? globalThis.fetch.bind(globalThis),
+    ...(extras.whatsappTransport !== undefined
+      ? { whatsappTransport: extras.whatsappTransport }
+      : {}),
+  };
+}
+
+export async function buildServer(options: BuildServerOptions = {}): Promise<BuiltServer> {
+  const config: AppConfig = { ...loadConfig(), ...options.config };
+  const repo = options.repo ?? (await createRepository(config));
+  const ctx = createAppContext(config, repo, options);
+
+  const app = Fastify({
+    logger: options.logger ?? config.nodeEnv !== 'test',
+    bodyLimit: 25 * 1024 * 1024, // audio / photos as base64 JSON
+  });
+
+  // Keep the raw bytes of JSON bodies for Meta X-Hub-Signature-256 verification.
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'buffer' },
+    (request, rawBody, done) => {
+      const buf = rawBody as Buffer;
+      request.rawBody = buf;
+      if (buf.length === 0) return done(null, {});
+      try {
+        done(null, JSON.parse(buf.toString('utf8')));
+      } catch {
+        done(new AppError(400, 'INVALID_JSON', 'Request body is not valid JSON'), undefined);
+      }
+    },
+  );
+  // Tally master exports may be posted as raw XML.
+  app.addContentTypeParser(
+    ['application/xml', 'text/xml', 'text/plain'],
+    { parseAs: 'buffer' },
+    (_request, rawBody, done) => done(null, rawBody),
+  );
+
+  await app.register(cors, { origin: true });
+  await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
+
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof AppError) {
+      return reply.code(error.statusCode).send({
+        error: error.code,
+        code: error.code,
+        message: error.message,
+        ...(error.details ? { details: error.details } : {}),
+      });
+    }
+    if (error instanceof ZodError) {
+      return reply.code(400).send({
+        error: 'VALIDATION_ERROR',
+        code: 'VALIDATION_ERROR',
+        message: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '),
+        details: { issues: error.issues },
+      });
+    }
+    const status =
+      typeof (error as { statusCode?: number }).statusCode === 'number' &&
+      (error as { statusCode: number }).statusCode < 500
+        ? (error as { statusCode: number }).statusCode
+        : 500;
+    if (status >= 500) request.log.error(error);
+    return reply.code(status).send({
+      error: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
+      code: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
+      message: status >= 500 ? 'Internal server error' : (error as Error).message,
+    });
+  });
+
+  registerCoreRoutes(app, ctx);
+  await registerAiRoutes(app, ctx);
+  await registerWhatsappRoutes(app, ctx);
+  await registerPdfRoutes(app, ctx);
+
+  app.addHook('onClose', async () => {
+    await repo.close();
+  });
+
+  return { app, ctx };
+}

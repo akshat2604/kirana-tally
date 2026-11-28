@@ -1,5 +1,5 @@
 import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import type { FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config.js';
 import { normalizeIndianPhone } from '../db/memory-repository.js';
 import type { KiranRepository } from '../db/repository.js';
@@ -288,6 +288,9 @@ function extractShopIdParam(request: FastifyRequest): string | undefined {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
 }
 
+/** Our pre-handlers are async and never use Fastify's `done` callback. */
+type AsyncPreHandler = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+
 export function createAuthMiddleware(
   authService: AuthServiceInterface,
   repo: KiranRepository,
@@ -317,7 +320,7 @@ export function createAuthMiddleware(
   };
 
   const requireShopRead: AuthMiddleware['requireShopRead'] = async (request, reply) => {
-    await authenticate.call(request.server, request, reply);
+    await (authenticate as unknown as AsyncPreHandler)(request, reply);
     const auth = request.auth!;
     const targetShopId = extractShopIdParam(request);
 
@@ -337,7 +340,7 @@ export function createAuthMiddleware(
     request,
     reply,
   ) => {
-    await requireShopRead.call(request.server, request, reply);
+    await (requireShopRead as unknown as AsyncPreHandler)(request, reply);
     const auth = request.auth!;
 
     if (auth.role !== 'PRIMARY_COUNTER') {
