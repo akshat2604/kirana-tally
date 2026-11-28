@@ -1,0 +1,195 @@
+# Kiran — Agent Knowledge Base
+
+Read this before touching the code. It is the shared context for every agent (Gemini swarm workers, Claude Code, anyone else) working on **Kiran**. For hands-on testing from a shopkeeper's point of view, follow [`docs/USER_TESTING.md`](docs/USER_TESTING.md).
+
+Last updated: 2026-11-29.
+
+---
+
+## 1. What Kiran is
+
+Kiran (named after the owner's mother, who ran the family shop) is a billing + inventory app for small Indian **kirana** shops that sits **between the shopkeeper and TallyPrime**. The shopkeeper bills on a phone in Hindi/Mewari/English; the accountant keeps using Tally. Kiran produces Tally-importable XML today (Phase 1) and will sync live with TallyPrime later (Phase 2).
+
+Target users: the owner's father and 2–10 friendly pilot shops in Rajasthan. Many are not comfortable with computers. **Design every change for a shopkeeper at a busy counter, not for an accountant.**
+
+### Core product rules (do not break these)
+
+| Rule | Why |
+|---|---|
+| **One Primary Counter device per shop can write.** Any number of Read-Only Staff phones can only view. | Prevents conflicting edits. Enforced in `apps/api/src/services/auth.ts` and `apps/mobile/src/store/billingLogic.ts` (`assertCanWrite`). |
+| **Counter and WhatsApp bills use separate invoice series**: `26-27/C-0001` (counter), `26-27/W-0001` (WhatsApp). | GST Rule 46 needs unique sequential numbers; separate series mean an offline counter phone and the WhatsApp bot can never collide. |
+| **Stock and udhaar are append-only ledgers** (deltas like `-12 Pcs`, `+₹500`), never overwritten totals. | Concurrent counter + WhatsApp writes stay safe. |
+| **WhatsApp/voice/photo input creates a Draft first.** Invoice number, stock deduction, and Tally outbox entry happen only when the draft is confirmed. | Lets the owner check AI guesses before anything is final. |
+| **Kacha (handwritten) bill price-only lines are never silently GST-billed.** They must be tagged to an item first. | Wrong GST is worse than a slow bill. |
+| **Offline first on mobile.** Bills save to local SQLite and sync later with an idempotent `clientEventId`. | Shop Wi-Fi/data is unreliable. |
+| **Money is paise-exact**; grand total = taxable + CGST + SGST + IGST + round-off, exactly. | GST compliance and Tally import balance (`0.00` difference). |
+| Every finalized invoice/receipt/master writes a `tally_sync_outbox` row with a deterministic `GUID`/`REMOTEID`. | Phase 2 connector drains this queue; re-imports are idempotent. |
+
+### Domain vocabulary
+
+- **Kirana** – neighbourhood grocery shop. **Kacha bill / parchi** – rough handwritten slip (prices, maybe item names). **Pakka bill** – proper GST invoice.
+- **Udhaar / Khata** – customer credit ledger. **Lena (Dr)** – customer owes the shop. **Dena (Cr)** – shop owes a supplier.
+- **Loose item** – sold by weight for a rupee amount ("₹50 ki cheeni" → qty computed from rate).
+- **Alternate unit / pack** – e.g. `1 Box = 12 Pcs`, each with its own price; stock always deducts base units.
+- **Dukaan Dictionary** – per-shop aliases (local/misspoken names like "forchun" → Fortune Oil) learned from clarifications.
+- **GST modes** – `REGULAR`, `COMPOSITION`, `NON_GST`. **Tally cash mode** – `INDIVIDUAL` cash bills or `DAILY_SUMMARY` (one consolidated voucher per day per slab).
+
+---
+
+## 2. Repository map
+
+Location: `~/.gemini/antigravity/scratch/kirana-tally` (npm workspaces, TypeScript everywhere, ESM).
+
+```text
+packages/shared      @kirana/shared     Zod schemas, GST engine, Indian units & rupee-weight parsing,
+                                        Hindi/Mewari phonetic matching, pack pricing & price→qty
+                                        inference, kacha bill reconciliation, invoice numbering
+packages/tally-xml   @kirana/tally-xml  Tally master XML importer (UTF-16/UTF-8), master + voucher exporter
+apps/api             @kirana/api        Fastify API, in-memory or Postgres repo, OTP/JWT auth, billing,
+                                        Gemini AI parsing, WhatsApp Cloud API bot, PDF bills
+apps/mobile          @kirana/mobile     Expo SDK 52 app (iOS + Android), offline store, all screens
+```
+
+Key files:
+
+| Area | File |
+|---|---|
+| API composition / startup | `apps/api/src/server.ts` (`buildServer`), `apps/api/src/index.ts` |
+| Core REST routes | `apps/api/src/routes/core.ts` |
+| AI / WhatsApp / PDF routes | `apps/api/src/routes/{ai,whatsapp,pdf}.ts` |
+| Service contracts & types | `apps/api/src/types.ts` |
+| Repository interface | `apps/api/src/db/repository.ts` (memory + postgres implementations) |
+| Demo seed (API) | `apps/api/src/db/seed.ts` |
+| Mobile entry & navigation | `apps/mobile/App.tsx` (tab switch, no router library) |
+| Mobile screens | `apps/mobile/src/screens/*.tsx` (+ shared primitives in `ui.tsx`) |
+| Mobile state / actions | `apps/mobile/src/store/useKiranStore.ts` (React context) |
+| Mobile pure billing logic | `apps/mobile/src/store/billingLogic.ts` (testable without React Native) |
+| Mobile offline demo data | `apps/mobile/src/data/demoShop.ts` |
+| Hindi/English strings | `apps/mobile/src/i18n/translations.ts` (add every new string to **both** `en` and `hi`) |
+
+---
+
+## 3. Environment & commands
+
+Node 22 is installed via Homebrew (`/opt/homebrew/bin/node`). A second copy at `.tools/node` is leftover from the swarm bootstrap and is not needed.
+
+```bash
+cd ~/.gemini/antigravity/scratch/kirana-tally
+npm install
+npm run typecheck          # all 4 workspaces (builds shared + tally-xml first)
+npm test                   # all 4 workspaces
+npm run dev:api            # API on http://localhost:4000 (in-memory demo shop)
+npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
+npm run generate:sample-xml
+```
+
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 49 shared + 26 tally-xml + 8 api + 7 mobile = **90 tests passing**.
+
+Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
+
+### Configuration
+
+Without any env vars the API runs in **zero-config demo mode**: in-memory repository, seeded demo shop, deterministic text parser instead of Gemini, WhatsApp disabled.
+
+The API does **not** auto-load `.env`. To use one:
+
+```bash
+cp .env.example .env    # then edit; never commit .env
+cd apps/api && npx tsx --env-file=../../.env src/index.ts
+```
+
+Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
+
+---
+
+## 4. API surface
+
+All shop routes need `Authorization: Bearer <token>` from `verify-otp`. Read routes allow both roles; write routes need the active `PRIMARY_COUNTER` device (staff get `403 READ_ONLY_STAFF_FORBIDDEN`). Errors are `{ error, code, message, details? }`; bad input returns `400 VALIDATION_ERROR`.
+
+| Method | Path | Role |
+|---|---|---|
+| GET | `/health` | none |
+| POST | `/api/auth/request-otp` `{phone}` → `{devOtp?}` | none |
+| POST | `/api/auth/verify-otp` `{phone, otp, deviceId?, role?, shopId?}` → `{token, shop, ...}` | none |
+| GET | `/api/auth/me` | any |
+| GET / PATCH | `/api/shops/:shopId` | read / write |
+| GET / POST | `/api/shops/:shopId/items` (`?search=`) | read / write |
+| GET / PATCH | `/api/shops/:shopId/items/:itemId` | read / write |
+| POST | `/api/shops/:shopId/items/:itemId/aliases` `{alias}` | write |
+| POST | `/api/shops/:shopId/items/merge` `{primaryId, duplicateId}` | write |
+| (same five) | `/api/shops/:shopId/parties…` | |
+| POST | `/api/shops/:shopId/sync/counter` `{invoices:[{clientEventId, invoiceDate, lines, …}]}` | write |
+| GET | `/api/shops/:shopId/invoices`, `/invoices/:invoiceId` | read |
+| GET | `/api/shops/:shopId/invoices/:invoiceId/pdf?format=thermal\|a4` | read |
+| GET / POST | `/api/shops/:shopId/receipts` | read / write |
+| GET / POST | `/api/shops/:shopId/drafts`; GET/PATCH/DELETE `/drafts/:draftId` | read / write |
+| POST | `/api/shops/:shopId/drafts/:draftId/confirm` | write |
+| GET | `/api/shops/:shopId/drafts/:draftId/kacha-pdf` | read |
+| POST | `/api/shops/:shopId/ai/parse-voice`, `/ai/parse-image` (JSON base64 or multipart) | write |
+| POST | `/api/shops/:shopId/tally/import-masters` `{xml}` or raw XML body | write |
+| GET | `/api/shops/:shopId/tally/export-masters`, `/tally/export-vouchers` (`?markExported=true` needs write) | read |
+| GET | `/api/shops/:shopId/tally/outbox` | read |
+| GET / POST | `/webhooks/whatsapp` (Meta verify + signed inbound messages) | Meta signature |
+
+Invoice line shape (`InvoiceLineInputSchema` in `packages/shared/src/schemas.ts`): `itemId, itemName, qty, unit, rate, isTaxInclusive, gstSlab` required; `conversionFactor, baseUnit, baseQty, overrideLineTotal, hsnCode, tallyItemName` optional.
+
+---
+
+## 5. Demo data
+
+There are **two different demo shops**. Do not confuse them.
+
+| | API seed (`apps/api/src/db/seed.ts`) | Mobile offline demo (`apps/mobile/src/data/demoShop.ts`) |
+|---|---|---|
+| Used when | Logging in to a running API | Tapping **Try Offline Demo Shop** (no server) |
+| Shop | Shree Ganesh Kirana & General Store, Udaipur (`shop-demo-rajasthan`), GSTIN `08ABCDE1234F1Z5` | Shree Balaji Kirana Store (`shop_demo_rj_01`) |
+| Login | phone `9829012345` / `+919829012345`, OTP from `devOtp` | none |
+| Items | Aashirvaad Atta 10Kg, Sugar (Loose Cheeni), Fortune Oil 1L, Lux Soap, Maggi, Tata Salt, Saras Ghee | Loose Cheeni, Aashirvaad Atta, Fortune Oil 1L, Lux Soap, Maggi, Loose Moong Dal, Tata Salt, Parle-G |
+| Parties | Ramesh Sharma, Suresh Sharma, Maheshwari Wholesale Traders | Ramesh Sharma, Suresh Sharma, Suresh Kirana, Shree Ganesh Wholesale |
+
+"Suresh Sharma" vs "Suresh Kirana" exists on purpose, to test the "which Suresh?" clarification.
+
+---
+
+## 6. Known issues & gaps (as of 2026-11-29)
+
+1. **Postgres mode has no schema setup.** There is no migration or `CREATE TABLE` step and no `drizzle-kit`; pointing `DATABASE_URL` at an empty database will fail. Only in-memory mode is tested.
+2. **Port mismatch.** The API listens on **4000**, but `apps/mobile/app.json` (`extra.apiBaseUrl`) and the login placeholder text say `:3000`. The login screen's default URL is `http://192.168.1.10:4000`; testers must replace it with their Mac's LAN IP.
+3. **Expo SDK 52.** The Expo Go app currently on the App Store may only support newer SDKs. If Expo Go refuses the project, use the iOS Simulator (Xcode) or upgrade Expo.
+4. **Not verified by hand:** the six mobile screens (typecheck + iOS bundle only), live Gemini parsing, real WhatsApp webhooks, camera/mic permissions on a device.
+5. **Test coverage gaps:** mobile has tests only for `billingLogic.ts`; `apps/api/tests/ai-wa-pdf.test.ts` (owned by `api-ai-wa-pdf`) was never written.
+6. `.env` is not auto-loaded (see §3).
+
+When you fix one of these, update this list.
+
+---
+
+## 7. Working together (multi-agent rules)
+
+1. **Claim before you edit.** Before changing a file, check the ownership table below. If another active agent owns it, message them (or the coordinator) instead of editing.
+2. **Small, verified steps.** After each change: `npm run typecheck && npm test`. Never report done with failing checks; report the failure output instead.
+3. **Commit often** on the current branch with clear messages. Git history is how agents see each other's work. Never commit `.env`, `.tools/`, or `node_modules/`.
+4. **Shared contracts change carefully.** `packages/shared/src/schemas.ts` and `apps/api/src/types.ts` are used by everything. Announce changes, keep fields backward compatible where possible, and rebuild (`npm run build --workspace=@kirana/shared`) so other workspaces see them.
+5. **Every user-facing string goes in both `en` and `hi`** in `translations.ts`.
+6. **Testers don't fix code.** Agents testing from the user's point of view file findings (see `docs/USER_TESTING.md` §5) and hand them to the owner.
+7. Update §6 when you find or fix a known issue, and the test-count baseline in §3 when you add tests.
+
+### Ownership (Gemini swarm "Kiran – Milestones 2 & 3")
+
+| Owner | Files |
+|---|---|
+| `api-core` | `apps/api/**` except the files below |
+| `api-ai-wa-pdf` | `apps/api/src/services/{gemini,whatsapp,pdf}.ts`, `apps/api/src/routes/{ai,whatsapp,pdf}.ts`, `apps/api/tests/ai-wa-pdf.test.ts` |
+| `mobile-app` | `apps/mobile/**` |
+| `scaffold` | root `package.json`, `tsconfig.base.json`, `.gitignore`, `.env.example`, `README.md` |
+| `verifier` | reviews only, never edits source |
+| (retired) `shared-core`, `tally-xml` | `packages/shared/**`, `packages/tally-xml/**`: ask the coordinator before editing |
+
+Note: while the swarm was stalled on quota, Claude Code wrote `apps/api/src/{server,index}.ts`, `apps/api/src/routes/core.ts`, `apps/api/tests/core.test.ts`, `apps/mobile/App.tsx`, `apps/mobile/src/screens/*`, and `apps/mobile/tests/billingLogic.test.ts` (commit `9ac0b85`). The owning agents should **review and extend** these, not rewrite them.
+
+### Project phases
+
+- **Phase 1 – Milestone 1** (shared + tally-xml): done and verified.
+- **Milestone 2** (API, AI, WhatsApp, PDF): code complete in memory mode; gaps listed in §6.
+- **Milestone 3** (mobile app): screens built; needs hands-on testing (`docs/USER_TESTING.md`).
+- **Phase 2**: Windows connector that drains `tally_sync_outbox` into TallyPrime on `localhost:9000` (push first, check the queue is empty, then pull Tally stock/party balances).
