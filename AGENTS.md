@@ -102,7 +102,7 @@ cd apps/api && npx tsx --env-file=../../.env src/index.ts
 
 **iOS Simulator:** Xcode 27 renamed Simulator.app to DeviceHub; Expo SDK 58's CLI handles this (SDK 52's did not). Voice recording uses `expo-audio` (`expo-av` was removed from the SDK); file access uses `expo-file-system/legacy`.
 
-Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
+Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
 
 ---
 

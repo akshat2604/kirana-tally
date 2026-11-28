@@ -75,7 +75,7 @@ cp .env.example .env
 
 - **Zero-config local dev**: Leaving `DATABASE_URL` and `GEMINI_API_KEY` unset automatically boots `@kirana/api` with a transactional in-memory repository seeded with a Rajasthan kirana demo shop and a deterministic `@kirana/shared` text parser fallback.
 - **PostgreSQL**: Set `DATABASE_URL` to connect Drizzle ORM to PostgreSQL (`SELECT ... FOR UPDATE` atomic counters).
-- **Gemini Flash AI**: Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-2.5-flash`) for live Hindi/Mewari audio & photo/kacha-bill extraction.
+- **Gemini Flash AI**: Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) for live Hindi/Mewari audio & photo/kacha-bill extraction.
 - **Meta WhatsApp Cloud API**: Set `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET`, and point your Meta webhook callback to `GET/POST /webhooks/whatsapp`.
 
 ### 3. Run the Backend API (`apps/api`)

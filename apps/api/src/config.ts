@@ -58,7 +58,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(cleanOptionalEnv(env['GEMINI_API_KEY'])
       ? { geminiApiKey: cleanOptionalEnv(env['GEMINI_API_KEY']) }
       : {}),
-    geminiModel: cleanOptionalEnv(env['GEMINI_MODEL']) ?? 'gemini-2.5-flash',
+    geminiModel: cleanOptionalEnv(env['GEMINI_MODEL']) ?? 'gemini-3.5-flash-lite',
     ...(cleanOptionalEnv(env['WHATSAPP_PHONE_NUMBER_ID'])
       ? { whatsappPhoneNumberId: cleanOptionalEnv(env['WHATSAPP_PHONE_NUMBER_ID']) }
       : {}),
