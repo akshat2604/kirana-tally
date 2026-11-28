@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DraftBillSchema,
+  FinalizedInvoiceSchema,
+  MergeRecordSchema,
+  PartyLedgerEntrySchema,
+  PartySchema,
+  ReceiptVoucherSchema,
+  ShopSchema,
+  StockItemSchema,
+  StockLedgerEntrySchema,
+  TallySyncEventSchema,
+} from '../src/schemas.js';
+
+describe('Zod domain schemas', () => {
+  it('validates Shop, StockItem, and Party schemas with defaults', () => {
+    const shop = ShopSchema.parse({
+      id: 'shop_1',
+      name: 'Shree Ganesh Kirana Store',
+      tallyCompanyName: 'Shree Ganesh Kirana Store',
+      gstin: '08aabcs1429b1z5', // auto-uppercased
+      stateCode: '08',
+      stateName: 'Rajasthan',
+      gstMode: 'REGULAR',
+      tallyCashMode: 'DAILY_SUMMARY',
+      phone: '+919829012345',
+    });
+    expect(shop.gstin).toBe('08AABCS1429B1Z5');
+
+    const item = StockItemSchema.parse({
+      id: 'item_1',
+      shopId: 'shop_1',
+      name: 'Fortune Soyabean Oil 1L',
+      tallyName: 'Fortune Soyabean Oil 1L',
+      hsnCode: '1507',
+      gstSlab: 5,
+      baseUnit: 'Ltr',
+      sellingPrice: 145,
+      isTaxInclusive: true,
+    });
+    expect(item.aliases).toEqual([]);
+    expect(item.openingStock).toBe(0);
+    expect(item.isQuickItem).toBe(false);
+
+    const party = PartySchema.parse({
+      id: 'party_1',
+      shopId: 'shop_1',
+      name: 'Ramesh Sharma',
+      tallyName: 'Ramesh Sharma',
+      role: 'CUSTOMER',
+      openingBalance: 1250.5,
+    });
+    expect(party.aliases).toEqual([]);
+    expect(party.openingBalance).toBe(1250.5);
+  });
+
+  it('rejects invalid GSTIN, invalid calendar dates, and >16 char invoice numbers', () => {
+    expect(() =>
+      ShopSchema.parse({
+        id: 'shop_bad',
+        name: 'Bad Shop',
+        tallyCompanyName: 'Bad Shop',
+        gstin: 'INVALID_GSTIN',
+        stateCode: '08',
+        stateName: 'Rajasthan',
+        gstMode: 'REGULAR',
+        tallyCashMode: 'INDIVIDUAL',
+        phone: '9999999999',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      DraftBillSchema.parse({
+        id: 'draft_1',
+        shopId: 'shop_1',
+        channel: 'COUNTER_APP',
+        voucherType: 'SALES',
+        invoiceDate: '2026-02-30', // invalid calendar date
+        lines: [],
+        createdAt: '2026-02-28T10:00:00Z',
+        updatedAt: '2026-02-28T10:00:00Z',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      FinalizedInvoiceSchema.parse({
+        id: 'inv_1',
+        shopId: 'shop_1',
+        channel: 'COUNTER_APP',
+        invoiceSeries: 'C',
+        invoiceNumber: '26-27/COUNTER-00001', // 19 chars > 16
+        financialYear: '26-27',
+        voucherType: 'SALES',
+        invoiceDate: '2026-04-05',
+        partyName: 'Cash',
+        tallyPartyName: 'Cash',
+        paymentMode: 'CASH',
+        lines: [
+          {
+            itemId: 'item_1',
+            itemName: 'Atta',
+            tallyItemName: 'Atta',
+            qty: 1,
+            unit: 'Kg',
+            rate: 40,
+            isTaxInclusive: true,
+            gstSlab: 0,
+            taxableValue: 40,
+            cgstRate: 0,
+            cgstAmount: 0,
+            sgstRate: 0,
+            sgstAmount: 0,
+            igstRate: 0,
+            igstAmount: 0,
+            lineTotal: 40,
+          },
+        ],
+        gstSummary: [],
+        hsnSummary: [],
+        totalTaxableValue: 40,
+        totalCgst: 0,
+        totalSgst: 0,
+        totalIgst: 0,
+        roundOff: 0,
+        grandTotal: 40,
+        clientEventId: 'evt_1',
+        tallyGuid: 'guid_1',
+        createdAt: '2026-04-05T10:00:00Z',
+      }),
+    ).toThrow();
+  });
+
+  it('validates ReceiptVoucher and append-only ledger/outbox/merge models', () => {
+    const receipt = ReceiptVoucherSchema.parse({
+      id: 'rcpt_1',
+      shopId: 'shop_1',
+      voucherNumber: '26-27/R-0001',
+      voucherDate: '2026-04-10',
+      voucherType: 'RECEIPT',
+      partyId: 'party_1',
+      partyName: 'Ramesh Sharma',
+      tallyPartyName: 'Ramesh Sharma',
+      amount: 500,
+      paymentMode: 'UPI',
+      bankLedgerName: 'HDFC Bank UPI',
+      clientEventId: 'evt_rcpt_1',
+      tallyGuid: 'guid_rcpt_1',
+    });
+    expect(receipt.amount).toBe(500);
+
+    const stockEntry = StockLedgerEntrySchema.parse({
+      id: 'sl_1',
+      shopId: 'shop_1',
+      itemId: 'item_1',
+      channel: 'WHATSAPP_BOT',
+      sourceType: 'SALES',
+      sourceId: 'inv_1',
+      qtyDelta: -2.5,
+      unit: 'Kg',
+      rate: 44,
+      clientEventId: 'evt_sl_1',
+      createdAt: '2026-04-10T11:00:00Z',
+    });
+    expect(stockEntry.qtyDelta).toBe(-2.5);
+
+    const partyEntry = PartyLedgerEntrySchema.parse({
+      id: 'pl_1',
+      shopId: 'shop_1',
+      partyId: 'party_1',
+      channel: 'COUNTER_APP',
+      sourceType: 'RECEIPT',
+      sourceId: 'rcpt_1',
+      amountDelta: -500,
+      clientEventId: 'evt_pl_1',
+      createdAt: '2026-04-10T11:05:00Z',
+    });
+    expect(partyEntry.amountDelta).toBe(-500);
+
+    const outbox = TallySyncEventSchema.parse({
+      eventId: 'sync_1',
+      shopId: 'shop_1',
+      entityType: 'INVOICE',
+      entityId: 'inv_1',
+      tallyGuid: 'guid_1',
+      status: 'PENDING',
+      payload: { invoiceNumber: '26-27/C-0001' },
+      createdAt: '2026-04-10T11:05:00Z',
+      updatedAt: '2026-04-10T11:05:00Z',
+    });
+    expect(outbox.attemptCount).toBe(0);
+
+    const merge = MergeRecordSchema.parse({
+      id: 'merge_1',
+      shopId: 'shop_1',
+      entityType: 'PARTY',
+      primaryId: 'party_1',
+      duplicateId: 'party_2',
+      mergedAliases: ['Sharma Ji'],
+      createdAt: '2026-04-10T11:10:00Z',
+    });
+    expect(merge.mergedAliases).toEqual(['Sharma Ji']);
+  });
+});

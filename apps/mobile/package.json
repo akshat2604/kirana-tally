@@ -1,0 +1,35 @@
+{
+  "name": "@kirana/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kiran — Cross-platform iOS & Android Kirana billing, inventory, khata, and TallyPrime bridge mobile app (Expo SDK 52)",
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kirana/shared": "*",
+    "expo": "~52.0.0",
+    "expo-av": "~15.0.0",
+    "expo-camera": "~16.0.0",
+    "expo-document-picker": "~13.0.0",
+    "expo-file-system": "~18.0.0",
+    "expo-image-picker": "~16.0.0",
+    "expo-sharing": "~13.0.0",
+    "expo-sqlite": "~15.1.0",
+    "expo-status-bar": "~2.0.0",
+    "react": "18.3.1",
+    "react-native": "~0.76.6",
+    "react-native-safe-area-context": "4.12.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@types/react": "~18.3.12",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

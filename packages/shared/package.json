@@ -1,0 +1,59 @@
+{
+  "name": "@kirana/shared",
+  "version": "0.1.0",
+  "description": "Kiran shared domain schemas, Indian GST engine, Hindi/Mewari unit parser, phonetic matching, multi-pack pricing intelligence, and kacha bill reconciliation",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas.d.ts",
+      "import": "./dist/schemas.js",
+      "default": "./dist/schemas.js"
+    },
+    "./gst": {
+      "types": "./dist/gst.d.ts",
+      "import": "./dist/gst.js",
+      "default": "./dist/gst.js"
+    },
+    "./units": {
+      "types": "./dist/units.d.ts",
+      "import": "./dist/units.js",
+      "default": "./dist/units.js"
+    },
+    "./matching": {
+      "types": "./dist/matching.d.ts",
+      "import": "./dist/matching.js",
+      "default": "./dist/matching.js"
+    },
+    "./invoice-number": {
+      "types": "./dist/invoice-number.d.ts",
+      "import": "./dist/invoice-number.js",
+      "default": "./dist/invoice-number.js"
+    },
+    "./pricing": {
+      "types": "./dist/pricing.d.ts",
+      "import": "./dist/pricing.js",
+      "default": "./dist/pricing.js"
+    },
+    "./kacha-bill": {
+      "types": "./dist/kacha-bill.d.ts",
+      "import": "./dist/kacha-bill.js",
+      "default": "./dist/kacha-bill.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  }
+}

@@ -1,0 +1,453 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Export Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <EXPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>List of Accounts</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>Shree Laxmi Kirana Store</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <COMPANY NAME="Shree Laxmi Kirana Store" RESERVEDNAME="">
+            <GUID>c7b1e3a0-41d2-4f90-8a11-080027a1b2c3</GUID>
+            <NAME>Shree Laxmi Kirana Store</NAME>
+            <STATENAME>Rajasthan</STATENAME>
+            <PARTYGSTIN>08AABCS1429B1Z5</PARTYGSTIN>
+            <COUNTRYNAME>India</COUNTRYNAME>
+            <PHONE>9829001122</PHONE>
+          </COMPANY>
+        </TALLYMESSAGE>
+
+        <!-- Units of Measure -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Kg" RESERVEDNAME="">
+            <NAME>Kg</NAME>
+            <ORIGINALNAME>Kilograms</ORIGINALNAME>
+            <GSTREPUOM>KGS-KILOGRAMS</GSTREPUOM>
+            <DECIMALPLACES>3</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Ltr" RESERVEDNAME="">
+            <NAME>Ltr</NAME>
+            <ORIGINALNAME>Litres</ORIGINALNAME>
+            <GSTREPUOM>LTR-LITRES</GSTREPUOM>
+            <DECIMALPLACES>3</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Pkt" RESERVEDNAME="">
+            <NAME>Pkt</NAME>
+            <ORIGINALNAME>Packets</ORIGINALNAME>
+            <GSTREPUOM>PAC-PACKS</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Pcs" RESERVEDNAME="">
+            <NAME>Pcs</NAME>
+            <ORIGINALNAME>Pieces</ORIGINALNAME>
+            <GSTREPUOM>PCS-PIECES</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Box" RESERVEDNAME="">
+            <NAME>Box</NAME>
+            <ORIGINALNAME>Boxes</ORIGINALNAME>
+            <GSTREPUOM>BOX-BOX</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+
+        <!-- Accounting Groups (including custom nested debtor/creditor groups) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <GROUP NAME="Local Kirana Debtors" RESERVEDNAME="">
+            <PARENT>Sundry Debtors</PARENT>
+          </GROUP>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <GROUP NAME="Jaipur Wholesale Suppliers" RESERVEDNAME="">
+            <PARENT>Sundry Creditors</PARENT>
+          </GROUP>
+        </TALLYMESSAGE>
+
+        <!-- Stock Groups (note TallyPrime's infamous &#4; Primary prefix) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKGROUP NAME="Groceries" RESERVEDNAME="">
+            <PARENT>&#4; Primary</PARENT>
+          </STOCKGROUP>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKGROUP NAME="Atta &amp; Grains" RESERVEDNAME="">
+            <PARENT>Groceries</PARENT>
+          </STOCKGROUP>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKGROUP NAME="Edible Oils" RESERVEDNAME="">
+            <PARENT>Groceries</PARENT>
+          </STOCKGROUP>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKGROUP NAME="Biscuits &amp; Snacks" RESERVEDNAME="">
+            <PARENT>Groceries</PARENT>
+          </STOCKGROUP>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKGROUP NAME="Noodles &amp; Instant Food" RESERVEDNAME="">
+            <PARENT>Groceries</PARENT>
+          </STOCKGROUP>
+        </TALLYMESSAGE>
+
+        <!-- Stock Items -->
+        <!-- 1. Loose Chakki Atta (0% Exempt GST - TallyPrime 4.0 format) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Chakki Atta" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000001</GUID>
+            <PARENT>Atta &amp; Grains</PARENT>
+            <BASEUNITS>Kg</BASEUNITS>
+            <OPENINGBALANCE>250.000 Kg</OPENINGBALANCE>
+            <OPENINGRATE>32.00/Kg</OPENINGRATE>
+            <OPENINGVALUE>-8000.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>38.00/Kg</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>1101</HSNCODE>
+              <HSN>Wheat or meslin flour</HSN>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Exempt</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- 2. Loose Cheeni (5% GST - TallyPrime 3.0+ Central Tax/State Tax/Integrated Tax format) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Loose Cheeni" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000002</GUID>
+            <PARENT>Atta &amp; Grains</PARENT>
+            <BASEUNITS>Kg</BASEUNITS>
+            <OPENINGBALANCE>180.000 Kg</OPENINGBALANCE>
+            <OPENINGRATE>39.00/Kg</OPENINGRATE>
+            <OPENINGVALUE>-7020.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>44.00/Kg</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>17019990</HSNCODE>
+              <HSN>Cane sugar</HSN>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>Central Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>State Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>Integrated Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>5</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- 3. Fortune Soyabean Oil 1L (5% GST - TallyPrime 4.0 format) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Fortune Soyabean Oil 1L" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000003</GUID>
+            <PARENT>Edible Oils</PARENT>
+            <BASEUNITS>Ltr</BASEUNITS>
+            <OPENINGBALANCE>96.000 Ltr</OPENINGBALANCE>
+            <OPENINGRATE>118.00/Ltr</OPENINGRATE>
+            <OPENINGVALUE>-11328.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>140.00/Ltr</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>15079010</HSNCODE>
+              <HSN>Refined soyabean oil</HSN>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>5</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- 4. Parle-G Gold 100g (18% GST - Tally.ERP 9 / TallyPrime 2.x HSN inside GSTDETAILS.LIST) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Parle-G Gold 100g" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000004</GUID>
+            <PARENT>Biscuits &amp; Snacks</PARENT>
+            <BASEUNITS>Pkt</BASEUNITS>
+            <OPENINGBALANCE>200 Pkt</OPENINGBALANCE>
+            <OPENINGRATE>8.20/Pkt</OPENINGRATE>
+            <OPENINGVALUE>-1640.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>10.00/Pkt</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20250401</APPLICABLEFROM>
+              <HSNCODE>19053100</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>Central Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>State Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>Integrated Tax</GSTRATEDUTYHEAD>
+                  <GSTRATE>18</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- 5. Maggi 2-Min Masala 70g (12% GST - TallyPrime 4.0 format) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Maggi 2-Min Masala 70g" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000005</GUID>
+            <PARENT>Noodles &amp; Instant Food</PARENT>
+            <BASEUNITS>Pkt</BASEUNITS>
+            <OPENINGBALANCE>150 Pkt</OPENINGBALANCE>
+            <OPENINGRATE>11.50/Pkt</OPENINGRATE>
+            <OPENINGVALUE>-1725.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>14.00/Pkt</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>19023010</HSNCODE>
+              <HSN>Instant noodles</HSN>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>6</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>6</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>12</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- 6. Lux Soap 100g (18% GST - Multi-UOM Alternate Unit: 1 Box = 12 Pcs) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Lux Soap 100g" RESERVEDNAME="">
+            <GUID>11111111-1111-4111-8111-000000000006</GUID>
+            <PARENT>Groceries</PARENT>
+            <BASEUNITS>Pcs</BASEUNITS>
+            <ADDITIONALUNITS>Box</ADDITIONALUNITS>
+            <DENOMINATOR>1</DENOMINATOR>
+            <CONVERSION>12</CONVERSION>
+            <OPENINGBALANCE>120 Pcs = 10 Box</OPENINGBALANCE>
+            <OPENINGRATE>29.00/Pcs</OPENINGRATE>
+            <OPENINGVALUE>-3480.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <MRPRATE>35.00/Pcs</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>34011190</HSNCODE>
+              <HSN>Toilet soap</HSN>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>&#4; Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>18</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+
+        <!-- Ledgers -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Cash" RESERVEDNAME="Cash">
+            <GUID>22222222-2222-4222-8222-000000000001</GUID>
+            <PARENT>Cash-in-Hand</PARENT>
+            <OPENINGBALANCE>-15000.00</OPENINGBALANCE>
+          </LEDGER>
+        </TALLYMESSAGE>
+
+        <!-- B2B Customer under Sundry Debtors (Rajasthan GSTIN 08...) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Ramesh Sharma Enterprises" RESERVEDNAME="">
+            <GUID>22222222-2222-4222-8222-000000000002</GUID>
+            <PARENT>Sundry Debtors</PARENT>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <LEDGERMOBILE>9829012345</LEDGERMOBILE>
+            <PARTYGSTIN>08AAACR5055K1Z8</PARTYGSTIN>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <OPENINGBALANCE>-12500.00</OPENINGBALANCE>
+            <LEDGSTREGDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+              <STATE>Rajasthan</STATE>
+              <GSTIN>08AAACR5055K1Z8</GSTIN>
+            </LEDGSTREGDETAILS.LIST>
+          </LEDGER>
+        </TALLYMESSAGE>
+
+        <!-- Udhaar Retail Customer under nested Local Kirana Debtors -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Mohan Lal Verma" RESERVEDNAME="">
+            <GUID>22222222-2222-4222-8222-000000000003</GUID>
+            <PARENT>Local Kirana Debtors</PARENT>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <LEDGERPHONE>9414054321</LEDGERPHONE>
+            <GSTREGISTRATIONTYPE>Unregistered/Consumer</GSTREGISTRATIONTYPE>
+            <OPENINGBALANCE>-3200.00</OPENINGBALANCE>
+          </LEDGER>
+        </TALLYMESSAGE>
+
+        <!-- Wholesale Supplier under nested Jaipur Wholesale Suppliers -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Mahadev Agro Distributors" RESERVEDNAME="">
+            <GUID>22222222-2222-4222-8222-000000000004</GUID>
+            <PARENT>Jaipur Wholesale Suppliers</PARENT>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <LEDGERMOBILE>9828099887</LEDGERMOBILE>
+            <PARTYGSTIN>08AABCM9876D1Z2</PARTYGSTIN>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <OPENINGBALANCE>24500.00</OPENINGBALANCE>
+            <LEDGSTREGDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+              <STATE>Rajasthan</STATE>
+              <GSTIN>08AABCM9876D1Z2</GSTIN>
+            </LEDGSTREGDETAILS.LIST>
+          </LEDGER>
+        </TALLYMESSAGE>
+
+        <!-- Non-party standard accounting ledgers (must not be imported as parties) -->
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 5%" RESERVEDNAME="">
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>&#4; Applicable</GSTAPPLICABLE>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 2.5%" RESERVEDNAME="">
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+          </LEDGER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </EXPORTDATA>
+  </BODY>
+</ENVELOPE>

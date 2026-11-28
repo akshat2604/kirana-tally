@@ -1,0 +1,1414 @@
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import type {
+  DraftBillStatus,
+  FinalizedInvoice,
+  GlobalPriceBenchmark,
+  GstMode,
+  GstSlab,
+  InvoiceChannel,
+  InvoiceSeries,
+  InvoiceVoucherType,
+  MergeEntityType,
+  MergeRecord,
+  Party,
+  PartyLedgerEntry,
+  PartyLedgerSourceType,
+  PartyRole,
+  PaymentMode,
+  ReceiptPaymentMode,
+  ReceiptVoucher,
+  ReceiptVoucherType,
+  StockItem,
+  StockLedgerEntry,
+  StockLedgerSourceType,
+  TallyCashMode,
+  TallySyncEntityType,
+  TallySyncEvent,
+  TallySyncStatus,
+} from '@kirana/shared';
+import type {
+  DeviceRecord,
+  DraftBillRecord,
+  InvoiceListFilter,
+  OtpCodeRecord,
+  ReceiptListFilter,
+  ShopRecord,
+  UserRecord,
+  UserRole,
+  UserShopRecord,
+} from '../types.js';
+import { normalizeIndianPhone } from './memory-repository.js';
+import type { KiranRepository, KiranStoreOperations } from './repository.js';
+import {
+  dbSchema,
+  devices,
+  draftBills,
+  globalPriceBenchmarks,
+  invoiceCounters,
+  invoices,
+  mergeRecords,
+  otpCodes,
+  parties,
+  partyLedgerEntries,
+  receipts,
+  shops,
+  stockItems,
+  stockLedgerEntries,
+  tallySyncOutbox,
+  users,
+  userShops,
+} from './schema.js';
+
+type DrizzleDb = NodePgDatabase<typeof dbSchema>;
+type DrizzleTx = Parameters<Parameters<DrizzleDb['transaction']>[0]>[0];
+type QueryRunner = DrizzleDb | DrizzleTx;
+
+function mapShopRow(row: typeof shops.$inferSelect): ShopRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    tallyCompanyName: row.tallyCompanyName,
+    ...(row.tallyCompanyGuid ? { tallyCompanyGuid: row.tallyCompanyGuid } : {}),
+    ...(row.gstin ? { gstin: row.gstin } : {}),
+    stateCode: row.stateCode,
+    stateName: row.stateName,
+    gstMode: row.gstMode as GstMode,
+    tallyCashMode: row.tallyCashMode as TallyCashMode,
+    phone: row.phone,
+    ...(row.address ? { address: row.address } : {}),
+    authorizedWhatsappPhones: row.authorizedWhatsappPhones ?? [],
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapUserRow(row: typeof users.$inferSelect): UserRecord {
+  return {
+    id: row.id,
+    phone: row.phone,
+    ...(row.name ? { name: row.name } : {}),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapDeviceRow(row: typeof devices.$inferSelect): DeviceRecord {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    userId: row.userId,
+    deviceId: row.deviceId,
+    ...(row.deviceName ? { deviceName: row.deviceName } : {}),
+    role: row.role as UserRole,
+    isActive: row.isActive,
+    lastSeenAt: row.lastSeenAt,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapOtpRow(row: typeof otpCodes.$inferSelect): OtpCodeRecord {
+  return {
+    id: row.id,
+    phone: row.phone,
+    code: row.code,
+    expiresAt: row.expiresAt,
+    ...(row.consumedAt ? { consumedAt: row.consumedAt } : {}),
+    createdAt: row.createdAt,
+  };
+}
+
+function mapStockItemRow(row: typeof stockItems.$inferSelect): StockItem {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    name: row.name,
+    tallyName: row.tallyName,
+    ...(row.tallyGuid ? { tallyGuid: row.tallyGuid } : {}),
+    ...(row.sku ? { sku: row.sku } : {}),
+    ...(row.barcode ? { barcode: row.barcode } : {}),
+    ...(row.hsnCode ? { hsnCode: row.hsnCode } : {}),
+    gstSlab: row.gstSlab as GstSlab,
+    baseUnit: row.baseUnit,
+    ...(row.mrp !== null && row.mrp !== undefined ? { mrp: row.mrp } : {}),
+    sellingPrice: row.sellingPrice,
+    isTaxInclusive: row.isTaxInclusive,
+    isQuickItem: row.isQuickItem,
+    ...(row.isLooseItem !== null && row.isLooseItem !== undefined
+      ? { isLooseItem: row.isLooseItem }
+      : {}),
+    ...(row.alternateUnits ? { alternateUnits: row.alternateUnits } : {}),
+    ...(row.priceStats ? { priceStats: row.priceStats } : {}),
+    aliases: row.aliases ?? [],
+    openingStock: row.openingStock,
+    ...(row.openingRate !== null && row.openingRate !== undefined
+      ? { openingRate: row.openingRate }
+      : {}),
+  };
+}
+
+function mapPartyRow(row: typeof parties.$inferSelect): Party {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    name: row.name,
+    tallyName: row.tallyName,
+    ...(row.tallyGuid ? { tallyGuid: row.tallyGuid } : {}),
+    role: row.role as PartyRole,
+    ...(row.phone ? { phone: row.phone } : {}),
+    ...(row.gstin ? { gstin: row.gstin } : {}),
+    ...(row.stateCode ? { stateCode: row.stateCode } : {}),
+    ...(row.stateName ? { stateName: row.stateName } : {}),
+    aliases: row.aliases ?? [],
+    openingBalance: row.openingBalance,
+  };
+}
+
+function mapBenchmarkRow(
+  row: typeof globalPriceBenchmarks.$inferSelect,
+): GlobalPriceBenchmark {
+  return {
+    id: row.id,
+    ...(row.barcode ? { barcode: row.barcode } : {}),
+    canonicalKey: row.canonicalKey,
+    ...(row.hsnCode ? { hsnCode: row.hsnCode } : {}),
+    unit: row.unit,
+    avgSellingPrice: row.avgSellingPrice,
+    minPrice: row.minPrice,
+    maxPrice: row.maxPrice,
+    shopCount: row.shopCount,
+    sampleCount: row.sampleCount,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapDraftRow(row: typeof draftBills.$inferSelect): DraftBillRecord {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    channel: row.channel as InvoiceChannel,
+    voucherType: row.voucherType as InvoiceVoucherType,
+    invoiceDate: row.invoiceDate,
+    ...(row.partyId ? { partyId: row.partyId } : {}),
+    ...(row.partyName ? { partyName: row.partyName } : {}),
+    ...(row.partyGstin ? { partyGstin: row.partyGstin } : {}),
+    ...(row.partyStateCode ? { partyStateCode: row.partyStateCode } : {}),
+    paymentMode: row.paymentMode as PaymentMode,
+    lines: row.lines ?? [],
+    ...(row.rawInputText ? { rawInputText: row.rawInputText } : {}),
+    ...(row.narration ? { narration: row.narration } : {}),
+    status: row.status as DraftBillStatus,
+    ...(row.kachaBillResult ? { kachaBillResult: row.kachaBillResult } : {}),
+    ...(row.clarificationMeta ? { clarificationMeta: row.clarificationMeta } : {}),
+    ...(row.sourcePhone ? { sourcePhone: row.sourcePhone } : {}),
+    ...(row.finalizedInvoiceId ? { finalizedInvoiceId: row.finalizedInvoiceId } : {}),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapInvoiceRow(row: typeof invoices.$inferSelect): FinalizedInvoice {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    channel: row.channel as InvoiceChannel,
+    invoiceSeries: row.invoiceSeries as InvoiceSeries,
+    invoiceNumber: row.invoiceNumber,
+    financialYear: row.financialYear,
+    voucherType: row.voucherType as InvoiceVoucherType,
+    invoiceDate: row.invoiceDate,
+    ...(row.partyId ? { partyId: row.partyId } : {}),
+    partyName: row.partyName,
+    tallyPartyName: row.tallyPartyName,
+    ...(row.partyGstin ? { partyGstin: row.partyGstin } : {}),
+    ...(row.partyStateCode ? { partyStateCode: row.partyStateCode } : {}),
+    paymentMode: row.paymentMode as PaymentMode,
+    lines: row.lines,
+    gstSummary: row.gstSummary,
+    hsnSummary: row.hsnSummary,
+    totalTaxableValue: row.totalTaxableValue,
+    totalCgst: row.totalCgst,
+    totalSgst: row.totalSgst,
+    totalIgst: row.totalIgst,
+    roundOff: row.roundOff,
+    grandTotal: row.grandTotal,
+    ...(row.narration ? { narration: row.narration } : {}),
+    clientEventId: row.clientEventId,
+    tallyGuid: row.tallyGuid,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapReceiptRow(row: typeof receipts.$inferSelect): ReceiptVoucher {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    voucherNumber: row.voucherNumber,
+    voucherDate: row.voucherDate,
+    voucherType: row.voucherType as ReceiptVoucherType,
+    partyId: row.partyId,
+    partyName: row.partyName,
+    tallyPartyName: row.tallyPartyName,
+    amount: row.amount,
+    paymentMode: row.paymentMode as ReceiptPaymentMode,
+    ...(row.bankLedgerName ? { bankLedgerName: row.bankLedgerName } : {}),
+    ...(row.narration ? { narration: row.narration } : {}),
+    clientEventId: row.clientEventId,
+    tallyGuid: row.tallyGuid,
+  };
+}
+
+function mapStockLedgerRow(
+  row: typeof stockLedgerEntries.$inferSelect,
+): StockLedgerEntry {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    itemId: row.itemId,
+    channel: row.channel as InvoiceChannel,
+    sourceType: row.sourceType as StockLedgerSourceType,
+    sourceId: row.sourceId,
+    qtyDelta: row.qtyDelta,
+    unit: row.unit,
+    ...(row.rate !== null && row.rate !== undefined ? { rate: row.rate } : {}),
+    clientEventId: row.clientEventId,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapPartyLedgerRow(
+  row: typeof partyLedgerEntries.$inferSelect,
+): PartyLedgerEntry {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    partyId: row.partyId,
+    channel: row.channel as InvoiceChannel,
+    sourceType: row.sourceType as PartyLedgerSourceType,
+    sourceId: row.sourceId,
+    amountDelta: row.amountDelta,
+    clientEventId: row.clientEventId,
+    createdAt: row.createdAt,
+  };
+}
+
+function mapOutboxRow(row: typeof tallySyncOutbox.$inferSelect): TallySyncEvent {
+  return {
+    eventId: row.eventId,
+    shopId: row.shopId,
+    entityType: row.entityType as TallySyncEntityType,
+    entityId: row.entityId,
+    tallyGuid: row.tallyGuid,
+    status: row.status as TallySyncStatus,
+    payload: row.payload,
+    attemptCount: row.attemptCount,
+    ...(row.lastError ? { lastError: row.lastError } : {}),
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapMergeRow(row: typeof mergeRecords.$inferSelect): MergeRecord {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    entityType: row.entityType as MergeEntityType,
+    primaryId: row.primaryId,
+    duplicateId: row.duplicateId,
+    mergedAliases: row.mergedAliases ?? [],
+    ...(row.duplicateTallyName ? { duplicateTallyName: row.duplicateTallyName } : {}),
+    ...(row.duplicateTallyGuid ? { duplicateTallyGuid: row.duplicateTallyGuid } : {}),
+    ...(row.reason ? { reason: row.reason } : {}),
+    createdAt: row.createdAt,
+  };
+}
+
+class PostgresStoreOperations implements KiranStoreOperations {
+  constructor(protected readonly db: QueryRunner) {}
+
+  // Shops
+  async getShop(shopId: string): Promise<ShopRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(shops)
+      .where(eq(shops.id, shopId))
+      .limit(1);
+    return row ? mapShopRow(row) : null;
+  }
+
+  async listShops(): Promise<ShopRecord[]> {
+    const rows = await this.db.select().from(shops);
+    return rows.map(mapShopRow);
+  }
+
+  async findShopByWhatsappPhone(phone: string): Promise<ShopRecord | null> {
+    const norm = normalizeIndianPhone(phone);
+    if (!norm) return null;
+    const allShops = await this.listShops();
+    for (const shop of allShops) {
+      if (normalizeIndianPhone(shop.phone) === norm) return shop;
+      if (shop.authorizedWhatsappPhones.some((p) => normalizeIndianPhone(p) === norm)) {
+        return shop;
+      }
+    }
+    return null;
+  }
+
+  async createShop(shop: ShopRecord): Promise<ShopRecord> {
+    await this.db.insert(shops).values({
+      id: shop.id,
+      name: shop.name,
+      tallyCompanyName: shop.tallyCompanyName,
+      tallyCompanyGuid: shop.tallyCompanyGuid ?? null,
+      gstin: shop.gstin ?? null,
+      stateCode: shop.stateCode,
+      stateName: shop.stateName,
+      gstMode: shop.gstMode,
+      tallyCashMode: shop.tallyCashMode,
+      phone: shop.phone,
+      address: shop.address ?? null,
+      authorizedWhatsappPhones: shop.authorizedWhatsappPhones,
+      createdAt: shop.createdAt,
+      updatedAt: shop.updatedAt,
+    });
+    return shop;
+  }
+
+  async updateShop(
+    shopId: string,
+    patch: Partial<ShopRecord>,
+  ): Promise<ShopRecord | null> {
+    const existing = await this.getShop(shopId);
+    if (!existing) return null;
+    const merged: ShopRecord = {
+      ...existing,
+      ...patch,
+      id: existing.id,
+      updatedAt: patch.updatedAt ?? new Date().toISOString(),
+    };
+    await this.db
+      .update(shops)
+      .set({
+        name: merged.name,
+        tallyCompanyName: merged.tallyCompanyName,
+        tallyCompanyGuid: merged.tallyCompanyGuid ?? null,
+        gstin: merged.gstin ?? null,
+        stateCode: merged.stateCode,
+        stateName: merged.stateName,
+        gstMode: merged.gstMode,
+        tallyCashMode: merged.tallyCashMode,
+        phone: merged.phone,
+        address: merged.address ?? null,
+        authorizedWhatsappPhones: merged.authorizedWhatsappPhones,
+        updatedAt: merged.updatedAt,
+      })
+      .where(eq(shops.id, shopId));
+    return merged;
+  }
+
+  // Users, Shop Memberships, Devices, OTPs
+  async getUserById(userId: string): Promise<UserRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    return row ? mapUserRow(row) : null;
+  }
+
+  async getUserByPhone(phone: string): Promise<UserRecord | null> {
+    const norm = normalizeIndianPhone(phone);
+    const rows = await this.db.select().from(users);
+    const found = rows.find((u) => normalizeIndianPhone(u.phone) === norm);
+    return found ? mapUserRow(found) : null;
+  }
+
+  async upsertUser(user: UserRecord): Promise<UserRecord> {
+    await this.db
+      .insert(users)
+      .values({
+        id: user.id,
+        phone: user.phone,
+        name: user.name ?? null,
+        createdAt: user.createdAt,
+        updatedAt: user.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          phone: user.phone,
+          name: user.name ?? null,
+          updatedAt: user.updatedAt,
+        },
+      });
+    return user;
+  }
+
+  async getUserShops(userId: string): Promise<UserShopRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(userShops)
+      .where(eq(userShops.userId, userId));
+    return rows.map((r) => ({
+      userId: r.userId,
+      shopId: r.shopId,
+      role: r.role as UserRole,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  async getUserShop(userId: string, shopId: string): Promise<UserShopRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(userShops)
+      .where(and(eq(userShops.userId, userId), eq(userShops.shopId, shopId)))
+      .limit(1);
+    if (!row) return null;
+    return {
+      userId: row.userId,
+      shopId: row.shopId,
+      role: row.role as UserRole,
+      createdAt: row.createdAt,
+    };
+  }
+
+  async upsertUserShop(record: UserShopRecord): Promise<UserShopRecord> {
+    await this.db
+      .insert(userShops)
+      .values({
+        userId: record.userId,
+        shopId: record.shopId,
+        role: record.role,
+        createdAt: record.createdAt,
+      })
+      .onConflictDoUpdate({
+        target: [userShops.userId, userShops.shopId],
+        set: { role: record.role },
+      });
+    return record;
+  }
+
+  async getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(devices)
+      .where(and(eq(devices.shopId, shopId), eq(devices.deviceId, deviceId)))
+      .limit(1);
+    return row ? mapDeviceRow(row) : null;
+  }
+
+  async getActivePrimaryDevice(shopId: string): Promise<DeviceRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(devices)
+      .where(
+        and(
+          eq(devices.shopId, shopId),
+          eq(devices.role, 'PRIMARY_COUNTER'),
+          eq(devices.isActive, true),
+        ),
+      )
+      .limit(1);
+    return row ? mapDeviceRow(row) : null;
+  }
+
+  async listDevices(shopId: string): Promise<DeviceRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(devices)
+      .where(eq(devices.shopId, shopId));
+    return rows.map(mapDeviceRow);
+  }
+
+  async upsertDevice(device: DeviceRecord): Promise<DeviceRecord> {
+    await this.db
+      .insert(devices)
+      .values({
+        id: device.id,
+        shopId: device.shopId,
+        userId: device.userId,
+        deviceId: device.deviceId,
+        deviceName: device.deviceName ?? null,
+        role: device.role,
+        isActive: device.isActive,
+        lastSeenAt: device.lastSeenAt,
+        createdAt: device.createdAt,
+      })
+      .onConflictDoUpdate({
+        target: [devices.shopId, devices.deviceId],
+        set: {
+          userId: device.userId,
+          deviceName: device.deviceName ?? null,
+          role: device.role,
+          isActive: device.isActive,
+          lastSeenAt: device.lastSeenAt,
+        },
+      });
+    return device;
+  }
+
+  async deactivatePrimaryDevices(
+    shopId: string,
+    exceptDeviceId?: string,
+  ): Promise<void> {
+    if (exceptDeviceId) {
+      await this.db
+        .update(devices)
+        .set({ isActive: false })
+        .where(
+          and(
+            eq(devices.shopId, shopId),
+            eq(devices.role, 'PRIMARY_COUNTER'),
+            sql`${devices.deviceId} <> ${exceptDeviceId}`,
+          ),
+        );
+    } else {
+      await this.db
+        .update(devices)
+        .set({ isActive: false })
+        .where(
+          and(eq(devices.shopId, shopId), eq(devices.role, 'PRIMARY_COUNTER')),
+        );
+    }
+  }
+
+  async createOtpCode(otp: OtpCodeRecord): Promise<OtpCodeRecord> {
+    await this.db.insert(otpCodes).values({
+      id: otp.id,
+      phone: otp.phone,
+      code: otp.code,
+      expiresAt: otp.expiresAt,
+      consumedAt: otp.consumedAt ?? null,
+      createdAt: otp.createdAt,
+    });
+    return otp;
+  }
+
+  async getLatestActiveOtp(phone: string): Promise<OtpCodeRecord | null> {
+    const norm = normalizeIndianPhone(phone);
+    const rows = await this.db
+      .select()
+      .from(otpCodes)
+      .where(isNull(otpCodes.consumedAt))
+      .orderBy(desc(otpCodes.createdAt));
+    const found = rows.find((r) => normalizeIndianPhone(r.phone) === norm);
+    return found ? mapOtpRow(found) : null;
+  }
+
+  async markOtpConsumed(otpId: string): Promise<void> {
+    await this.db
+      .update(otpCodes)
+      .set({ consumedAt: new Date().toISOString() })
+      .where(eq(otpCodes.id, otpId));
+  }
+
+  // Stock Items & Ledger
+  async listStockItems(shopId: string): Promise<StockItem[]> {
+    const rows = await this.db
+      .select()
+      .from(stockItems)
+      .where(eq(stockItems.shopId, shopId));
+    return rows.map(mapStockItemRow).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getStockItem(shopId: string, itemId: string): Promise<StockItem | null> {
+    const [row] = await this.db
+      .select()
+      .from(stockItems)
+      .where(and(eq(stockItems.shopId, shopId), eq(stockItems.id, itemId)))
+      .limit(1);
+    return row ? mapStockItemRow(row) : null;
+  }
+
+  async findStockItemByTallyIdentity(
+    shopId: string,
+    tallyName: string,
+    tallyGuid?: string,
+  ): Promise<StockItem | null> {
+    const items = await this.listStockItems(shopId);
+    if (tallyGuid) {
+      const byGuid = items.find((i) => i.tallyGuid === tallyGuid);
+      if (byGuid) return byGuid;
+    }
+    const lower = tallyName.trim().toLowerCase();
+    return items.find((i) => i.tallyName.trim().toLowerCase() === lower) ?? null;
+  }
+
+  async upsertStockItem(item: StockItem): Promise<StockItem> {
+    const now = new Date().toISOString();
+    await this.db
+      .insert(stockItems)
+      .values({
+        id: item.id,
+        shopId: item.shopId,
+        name: item.name,
+        tallyName: item.tallyName,
+        tallyGuid: item.tallyGuid ?? null,
+        sku: item.sku ?? null,
+        barcode: item.barcode ?? null,
+        hsnCode: item.hsnCode ?? null,
+        gstSlab: item.gstSlab,
+        baseUnit: item.baseUnit,
+        mrp: item.mrp ?? null,
+        sellingPrice: item.sellingPrice,
+        isTaxInclusive: item.isTaxInclusive,
+        isQuickItem: item.isQuickItem,
+        isLooseItem: item.isLooseItem ?? null,
+        alternateUnits: item.alternateUnits ?? null,
+        priceStats: item.priceStats ?? null,
+        aliases: item.aliases,
+        openingStock: item.openingStock,
+        openingRate: item.openingRate ?? null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: stockItems.id,
+        set: {
+          name: item.name,
+          tallyName: item.tallyName,
+          tallyGuid: item.tallyGuid ?? null,
+          sku: item.sku ?? null,
+          barcode: item.barcode ?? null,
+          hsnCode: item.hsnCode ?? null,
+          gstSlab: item.gstSlab,
+          baseUnit: item.baseUnit,
+          mrp: item.mrp ?? null,
+          sellingPrice: item.sellingPrice,
+          isTaxInclusive: item.isTaxInclusive,
+          isQuickItem: item.isQuickItem,
+          isLooseItem: item.isLooseItem ?? null,
+          alternateUnits: item.alternateUnits ?? null,
+          priceStats: item.priceStats ?? null,
+          aliases: item.aliases,
+          openingStock: item.openingStock,
+          openingRate: item.openingRate ?? null,
+          updatedAt: now,
+        },
+      });
+    return item;
+  }
+
+  async deleteStockItem(shopId: string, itemId: string): Promise<boolean> {
+    const deleted = await this.db
+      .delete(stockItems)
+      .where(and(eq(stockItems.shopId, shopId), eq(stockItems.id, itemId)))
+      .returning({ id: stockItems.id });
+    return deleted.length > 0;
+  }
+
+  async appendStockLedgerEntry(entry: StockLedgerEntry): Promise<StockLedgerEntry> {
+    await this.db.insert(stockLedgerEntries).values({
+      id: entry.id,
+      shopId: entry.shopId,
+      itemId: entry.itemId,
+      channel: entry.channel,
+      sourceType: entry.sourceType,
+      sourceId: entry.sourceId,
+      qtyDelta: entry.qtyDelta,
+      unit: entry.unit,
+      rate: entry.rate ?? null,
+      clientEventId: entry.clientEventId,
+      createdAt: entry.createdAt,
+    });
+    return entry;
+  }
+
+  async listStockLedgerEntries(
+    shopId: string,
+    itemId?: string,
+  ): Promise<StockLedgerEntry[]> {
+    const conds = [eq(stockLedgerEntries.shopId, shopId)];
+    if (itemId) conds.push(eq(stockLedgerEntries.itemId, itemId));
+    const rows = await this.db
+      .select()
+      .from(stockLedgerEntries)
+      .where(and(...conds));
+    return rows.map(mapStockLedgerRow);
+  }
+
+  async getStockDeltaMap(shopId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({
+        itemId: stockLedgerEntries.itemId,
+        totalDelta: sql<number>`coalesce(sum(${stockLedgerEntries.qtyDelta}), 0)`,
+      })
+      .from(stockLedgerEntries)
+      .where(eq(stockLedgerEntries.shopId, shopId))
+      .groupBy(stockLedgerEntries.itemId);
+    const map = new Map<string, number>();
+    for (const r of rows) {
+      map.set(r.itemId, Math.round(Number(r.totalDelta) * 1000) / 1000);
+    }
+    return map;
+  }
+
+  async repointStockLedgerItem(
+    shopId: string,
+    fromItemId: string,
+    toItemId: string,
+  ): Promise<number> {
+    const rows = await this.db
+      .update(stockLedgerEntries)
+      .set({ itemId: toItemId })
+      .where(
+        and(
+          eq(stockLedgerEntries.shopId, shopId),
+          eq(stockLedgerEntries.itemId, fromItemId),
+        ),
+      )
+      .returning({ id: stockLedgerEntries.id });
+    return rows.length;
+  }
+
+  // Parties & Ledger
+  async listParties(shopId: string): Promise<Party[]> {
+    const rows = await this.db
+      .select()
+      .from(parties)
+      .where(eq(parties.shopId, shopId));
+    return rows.map(mapPartyRow).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getParty(shopId: string, partyId: string): Promise<Party | null> {
+    const [row] = await this.db
+      .select()
+      .from(parties)
+      .where(and(eq(parties.shopId, shopId), eq(parties.id, partyId)))
+      .limit(1);
+    return row ? mapPartyRow(row) : null;
+  }
+
+  async findPartyByTallyIdentity(
+    shopId: string,
+    tallyName: string,
+    tallyGuid?: string,
+  ): Promise<Party | null> {
+    const list = await this.listParties(shopId);
+    if (tallyGuid) {
+      const byGuid = list.find((p) => p.tallyGuid === tallyGuid);
+      if (byGuid) return byGuid;
+    }
+    const lower = tallyName.trim().toLowerCase();
+    return list.find((p) => p.tallyName.trim().toLowerCase() === lower) ?? null;
+  }
+
+  async upsertParty(party: Party): Promise<Party> {
+    const now = new Date().toISOString();
+    await this.db
+      .insert(parties)
+      .values({
+        id: party.id,
+        shopId: party.shopId,
+        name: party.name,
+        tallyName: party.tallyName,
+        tallyGuid: party.tallyGuid ?? null,
+        role: party.role,
+        phone: party.phone ?? null,
+        gstin: party.gstin ?? null,
+        stateCode: party.stateCode ?? null,
+        stateName: party.stateName ?? null,
+        aliases: party.aliases,
+        openingBalance: party.openingBalance,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: parties.id,
+        set: {
+          name: party.name,
+          tallyName: party.tallyName,
+          tallyGuid: party.tallyGuid ?? null,
+          role: party.role,
+          phone: party.phone ?? null,
+          gstin: party.gstin ?? null,
+          stateCode: party.stateCode ?? null,
+          stateName: party.stateName ?? null,
+          aliases: party.aliases,
+          openingBalance: party.openingBalance,
+          updatedAt: now,
+        },
+      });
+    return party;
+  }
+
+  async deleteParty(shopId: string, partyId: string): Promise<boolean> {
+    const deleted = await this.db
+      .delete(parties)
+      .where(and(eq(parties.shopId, shopId), eq(parties.id, partyId)))
+      .returning({ id: parties.id });
+    return deleted.length > 0;
+  }
+
+  async appendPartyLedgerEntry(entry: PartyLedgerEntry): Promise<PartyLedgerEntry> {
+    await this.db.insert(partyLedgerEntries).values({
+      id: entry.id,
+      shopId: entry.shopId,
+      partyId: entry.partyId,
+      channel: entry.channel,
+      sourceType: entry.sourceType,
+      sourceId: entry.sourceId,
+      amountDelta: entry.amountDelta,
+      clientEventId: entry.clientEventId,
+      createdAt: entry.createdAt,
+    });
+    return entry;
+  }
+
+  async listPartyLedgerEntries(
+    shopId: string,
+    partyId?: string,
+  ): Promise<PartyLedgerEntry[]> {
+    const conds = [eq(partyLedgerEntries.shopId, shopId)];
+    if (partyId) conds.push(eq(partyLedgerEntries.partyId, partyId));
+    const rows = await this.db
+      .select()
+      .from(partyLedgerEntries)
+      .where(and(...conds));
+    return rows.map(mapPartyLedgerRow);
+  }
+
+  async getPartyDeltaMap(shopId: string): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({
+        partyId: partyLedgerEntries.partyId,
+        totalDelta: sql<number>`coalesce(sum(${partyLedgerEntries.amountDelta}), 0)`,
+      })
+      .from(partyLedgerEntries)
+      .where(eq(partyLedgerEntries.shopId, shopId))
+      .groupBy(partyLedgerEntries.partyId);
+    const map = new Map<string, number>();
+    for (const r of rows) {
+      map.set(r.partyId, Math.round(Number(r.totalDelta) * 100) / 100);
+    }
+    return map;
+  }
+
+  async repointPartyLedgerParty(
+    shopId: string,
+    fromPartyId: string,
+    toPartyId: string,
+  ): Promise<number> {
+    const rows = await this.db
+      .update(partyLedgerEntries)
+      .set({ partyId: toPartyId })
+      .where(
+        and(
+          eq(partyLedgerEntries.shopId, shopId),
+          eq(partyLedgerEntries.partyId, fromPartyId),
+        ),
+      )
+      .returning({ id: partyLedgerEntries.id });
+    return rows.length;
+  }
+
+  // Global Price Benchmarks
+  async listGlobalPriceBenchmarks(): Promise<GlobalPriceBenchmark[]> {
+    const rows = await this.db.select().from(globalPriceBenchmarks);
+    return rows.map(mapBenchmarkRow);
+  }
+
+  async findGlobalPriceBenchmark(query: {
+    barcode?: string;
+    canonicalKey?: string;
+    unit: string;
+  }): Promise<GlobalPriceBenchmark | null> {
+    const all = await this.listGlobalPriceBenchmarks();
+    const unitLower = query.unit.trim().toLowerCase();
+    if (query.barcode) {
+      const bc = query.barcode.trim().toLowerCase();
+      const hit = all.find(
+        (b) =>
+          b.barcode?.trim().toLowerCase() === bc &&
+          b.unit.trim().toLowerCase() === unitLower,
+      );
+      if (hit) return hit;
+    }
+    if (query.canonicalKey) {
+      const key = query.canonicalKey.trim().toLowerCase();
+      const hit = all.find(
+        (b) =>
+          b.canonicalKey.trim().toLowerCase() === key &&
+          b.unit.trim().toLowerCase() === unitLower,
+      );
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  async upsertGlobalPriceBenchmark(
+    benchmark: GlobalPriceBenchmark,
+  ): Promise<GlobalPriceBenchmark> {
+    const updatedAt = benchmark.updatedAt ?? new Date().toISOString();
+    await this.db
+      .insert(globalPriceBenchmarks)
+      .values({
+        id: benchmark.id,
+        barcode: benchmark.barcode ?? null,
+        canonicalKey: benchmark.canonicalKey,
+        hsnCode: benchmark.hsnCode ?? null,
+        unit: benchmark.unit,
+        avgSellingPrice: benchmark.avgSellingPrice,
+        minPrice: benchmark.minPrice,
+        maxPrice: benchmark.maxPrice,
+        shopCount: benchmark.shopCount,
+        sampleCount: benchmark.sampleCount,
+        updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: globalPriceBenchmarks.id,
+        set: {
+          barcode: benchmark.barcode ?? null,
+          canonicalKey: benchmark.canonicalKey,
+          hsnCode: benchmark.hsnCode ?? null,
+          unit: benchmark.unit,
+          avgSellingPrice: benchmark.avgSellingPrice,
+          minPrice: benchmark.minPrice,
+          maxPrice: benchmark.maxPrice,
+          shopCount: benchmark.shopCount,
+          sampleCount: benchmark.sampleCount,
+          updatedAt,
+        },
+      });
+    return { ...benchmark, updatedAt };
+  }
+
+  // Draft Bills
+  async listDrafts(
+    shopId: string,
+    filter?: { status?: DraftBillStatus; channel?: InvoiceChannel },
+  ): Promise<DraftBillRecord[]> {
+    const conds = [eq(draftBills.shopId, shopId)];
+    if (filter?.status) conds.push(eq(draftBills.status, filter.status));
+    if (filter?.channel) conds.push(eq(draftBills.channel, filter.channel));
+    const rows = await this.db
+      .select()
+      .from(draftBills)
+      .where(and(...conds))
+      .orderBy(desc(draftBills.createdAt));
+    return rows.map(mapDraftRow);
+  }
+
+  async getDraft(shopId: string, draftId: string): Promise<DraftBillRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(draftBills)
+      .where(and(eq(draftBills.shopId, shopId), eq(draftBills.id, draftId)))
+      .limit(1);
+    return row ? mapDraftRow(row) : null;
+  }
+
+  async getDraftForUpdate(
+    shopId: string,
+    draftId: string,
+  ): Promise<DraftBillRecord | null> {
+    const [row] = await this.db
+      .select()
+      .from(draftBills)
+      .where(and(eq(draftBills.shopId, shopId), eq(draftBills.id, draftId)))
+      .for('update')
+      .limit(1);
+    return row ? mapDraftRow(row) : null;
+  }
+
+  async upsertDraft(draft: DraftBillRecord): Promise<DraftBillRecord> {
+    await this.db
+      .insert(draftBills)
+      .values({
+        id: draft.id,
+        shopId: draft.shopId,
+        channel: draft.channel,
+        voucherType: draft.voucherType,
+        invoiceDate: draft.invoiceDate,
+        partyId: draft.partyId ?? null,
+        partyName: draft.partyName ?? null,
+        partyGstin: draft.partyGstin ?? null,
+        partyStateCode: draft.partyStateCode ?? null,
+        paymentMode: draft.paymentMode,
+        lines: draft.lines,
+        rawInputText: draft.rawInputText ?? null,
+        narration: draft.narration ?? null,
+        status: draft.status,
+        kachaBillResult: draft.kachaBillResult ?? null,
+        clarificationMeta: draft.clarificationMeta ?? null,
+        sourcePhone: draft.sourcePhone ?? null,
+        finalizedInvoiceId: draft.finalizedInvoiceId ?? null,
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: draftBills.id,
+        set: {
+          voucherType: draft.voucherType,
+          invoiceDate: draft.invoiceDate,
+          partyId: draft.partyId ?? null,
+          partyName: draft.partyName ?? null,
+          partyGstin: draft.partyGstin ?? null,
+          partyStateCode: draft.partyStateCode ?? null,
+          paymentMode: draft.paymentMode,
+          lines: draft.lines,
+          rawInputText: draft.rawInputText ?? null,
+          narration: draft.narration ?? null,
+          status: draft.status,
+          kachaBillResult: draft.kachaBillResult ?? null,
+          clarificationMeta: draft.clarificationMeta ?? null,
+          sourcePhone: draft.sourcePhone ?? null,
+          finalizedInvoiceId: draft.finalizedInvoiceId ?? null,
+          updatedAt: draft.updatedAt,
+        },
+      });
+    return draft;
+  }
+
+  // Atomic Invoice Counters using SELECT ... FOR UPDATE
+  async allocateSequence(
+    shopId: string,
+    financialYear: string,
+    series: string,
+  ): Promise<number> {
+    const now = new Date().toISOString();
+    await this.db
+      .insert(invoiceCounters)
+      .values({
+        shopId,
+        financialYear,
+        series,
+        lastSequence: 0,
+        updatedAt: now,
+      })
+      .onConflictDoNothing();
+
+    const [counter] = await this.db
+      .select()
+      .from(invoiceCounters)
+      .where(
+        and(
+          eq(invoiceCounters.shopId, shopId),
+          eq(invoiceCounters.financialYear, financialYear),
+          eq(invoiceCounters.series, series),
+        ),
+      )
+      .for('update')
+      .limit(1);
+
+    const nextSeq = (counter?.lastSequence ?? 0) + 1;
+    await this.db
+      .update(invoiceCounters)
+      .set({ lastSequence: nextSeq, updatedAt: now })
+      .where(
+        and(
+          eq(invoiceCounters.shopId, shopId),
+          eq(invoiceCounters.financialYear, financialYear),
+          eq(invoiceCounters.series, series),
+        ),
+      );
+
+    return nextSeq;
+  }
+
+  async ensureSequenceAtLeast(
+    shopId: string,
+    financialYear: string,
+    series: string,
+    minSequence: number,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    await this.db
+      .insert(invoiceCounters)
+      .values({
+        shopId,
+        financialYear,
+        series,
+        lastSequence: minSequence,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [
+          invoiceCounters.shopId,
+          invoiceCounters.financialYear,
+          invoiceCounters.series,
+        ],
+        set: {
+          lastSequence: sql`GREATEST(${invoiceCounters.lastSequence}, ${minSequence})`,
+          updatedAt: now,
+        },
+      });
+  }
+
+  // Finalized Invoices
+  async listInvoices(
+    shopId: string,
+    filter?: InvoiceListFilter,
+  ): Promise<FinalizedInvoice[]> {
+    const conds = [eq(invoices.shopId, shopId)];
+    if (filter?.fromDate) conds.push(gte(invoices.invoiceDate, filter.fromDate));
+    if (filter?.toDate) conds.push(lte(invoices.invoiceDate, filter.toDate));
+    if (filter?.channel) conds.push(eq(invoices.channel, filter.channel));
+    if (filter?.voucherType) conds.push(eq(invoices.voucherType, filter.voucherType));
+    if (filter?.partyId) conds.push(eq(invoices.partyId, filter.partyId));
+
+    const rows = await this.db
+      .select()
+      .from(invoices)
+      .where(and(...conds))
+      .orderBy(desc(invoices.invoiceDate), desc(invoices.createdAt));
+    return rows.map(mapInvoiceRow);
+  }
+
+  async getInvoice(shopId: string, invoiceId: string): Promise<FinalizedInvoice | null> {
+    const [row] = await this.db
+      .select()
+      .from(invoices)
+      .where(and(eq(invoices.shopId, shopId), eq(invoices.id, invoiceId)))
+      .limit(1);
+    return row ? mapInvoiceRow(row) : null;
+  }
+
+  async getInvoiceByClientEventId(
+    shopId: string,
+    clientEventId: string,
+  ): Promise<FinalizedInvoice | null> {
+    const [row] = await this.db
+      .select()
+      .from(invoices)
+      .where(
+        and(eq(invoices.shopId, shopId), eq(invoices.clientEventId, clientEventId)),
+      )
+      .limit(1);
+    return row ? mapInvoiceRow(row) : null;
+  }
+
+  async getInvoiceByNumber(
+    shopId: string,
+    invoiceNumber: string,
+  ): Promise<FinalizedInvoice | null> {
+    const [row] = await this.db
+      .select()
+      .from(invoices)
+      .where(
+        and(eq(invoices.shopId, shopId), eq(invoices.invoiceNumber, invoiceNumber)),
+      )
+      .limit(1);
+    return row ? mapInvoiceRow(row) : null;
+  }
+
+  async insertInvoice(invoice: FinalizedInvoice): Promise<FinalizedInvoice> {
+    await this.db.insert(invoices).values({
+      id: invoice.id,
+      shopId: invoice.shopId,
+      channel: invoice.channel,
+      invoiceSeries: invoice.invoiceSeries,
+      invoiceNumber: invoice.invoiceNumber,
+      financialYear: invoice.financialYear,
+      voucherType: invoice.voucherType,
+      invoiceDate: invoice.invoiceDate,
+      partyId: invoice.partyId ?? null,
+      partyName: invoice.partyName,
+      tallyPartyName: invoice.tallyPartyName,
+      partyGstin: invoice.partyGstin ?? null,
+      partyStateCode: invoice.partyStateCode ?? null,
+      paymentMode: invoice.paymentMode,
+      lines: invoice.lines,
+      gstSummary: invoice.gstSummary,
+      hsnSummary: invoice.hsnSummary,
+      totalTaxableValue: invoice.totalTaxableValue,
+      totalCgst: invoice.totalCgst,
+      totalSgst: invoice.totalSgst,
+      totalIgst: invoice.totalIgst,
+      roundOff: invoice.roundOff,
+      grandTotal: invoice.grandTotal,
+      narration: invoice.narration ?? null,
+      clientEventId: invoice.clientEventId,
+      tallyGuid: invoice.tallyGuid,
+      createdAt: invoice.createdAt,
+    });
+    return invoice;
+  }
+
+  // Receipts
+  async listReceipts(
+    shopId: string,
+    filter?: ReceiptListFilter,
+  ): Promise<ReceiptVoucher[]> {
+    const conds = [eq(receipts.shopId, shopId)];
+    if (filter?.fromDate) conds.push(gte(receipts.voucherDate, filter.fromDate));
+    if (filter?.toDate) conds.push(lte(receipts.voucherDate, filter.toDate));
+    if (filter?.voucherType) conds.push(eq(receipts.voucherType, filter.voucherType));
+    if (filter?.partyId) conds.push(eq(receipts.partyId, filter.partyId));
+
+    const rows = await this.db
+      .select()
+      .from(receipts)
+      .where(and(...conds))
+      .orderBy(desc(receipts.voucherDate));
+    return rows.map(mapReceiptRow);
+  }
+
+  async getReceipt(shopId: string, receiptId: string): Promise<ReceiptVoucher | null> {
+    const [row] = await this.db
+      .select()
+      .from(receipts)
+      .where(and(eq(receipts.shopId, shopId), eq(receipts.id, receiptId)))
+      .limit(1);
+    return row ? mapReceiptRow(row) : null;
+  }
+
+  async getReceiptByClientEventId(
+    shopId: string,
+    clientEventId: string,
+  ): Promise<ReceiptVoucher | null> {
+    const [row] = await this.db
+      .select()
+      .from(receipts)
+      .where(
+        and(eq(receipts.shopId, shopId), eq(receipts.clientEventId, clientEventId)),
+      )
+      .limit(1);
+    return row ? mapReceiptRow(row) : null;
+  }
+
+  async insertReceipt(receipt: ReceiptVoucher): Promise<ReceiptVoucher> {
+    await this.db.insert(receipts).values({
+      id: receipt.id,
+      shopId: receipt.shopId,
+      voucherNumber: receipt.voucherNumber,
+      voucherDate: receipt.voucherDate,
+      voucherType: receipt.voucherType,
+      partyId: receipt.partyId,
+      partyName: receipt.partyName,
+      tallyPartyName: receipt.tallyPartyName,
+      amount: receipt.amount,
+      paymentMode: receipt.paymentMode,
+      bankLedgerName: receipt.bankLedgerName ?? null,
+      narration: receipt.narration ?? null,
+      clientEventId: receipt.clientEventId,
+      tallyGuid: receipt.tallyGuid,
+      createdAt: new Date().toISOString(),
+    });
+    return receipt;
+  }
+
+  // Tally Sync Outbox
+  async enqueueTallySyncEvent(event: TallySyncEvent): Promise<TallySyncEvent> {
+    await this.db.insert(tallySyncOutbox).values({
+      eventId: event.eventId,
+      shopId: event.shopId,
+      entityType: event.entityType,
+      entityId: event.entityId,
+      tallyGuid: event.tallyGuid,
+      status: event.status,
+      payload: event.payload,
+      attemptCount: event.attemptCount,
+      lastError: event.lastError ?? null,
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt,
+    });
+    return event;
+  }
+
+  async listTallySyncEvents(
+    shopId: string,
+    filter?: { status?: TallySyncStatus; entityType?: TallySyncEntityType },
+  ): Promise<TallySyncEvent[]> {
+    const conds = [eq(tallySyncOutbox.shopId, shopId)];
+    if (filter?.status) conds.push(eq(tallySyncOutbox.status, filter.status));
+    if (filter?.entityType) conds.push(eq(tallySyncOutbox.entityType, filter.entityType));
+
+    const rows = await this.db
+      .select()
+      .from(tallySyncOutbox)
+      .where(and(...conds));
+    return rows.map(mapOutboxRow).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async updateTallySyncEventsStatus(
+    shopId: string,
+    eventIds: string[],
+    status: TallySyncStatus,
+    lastError?: string,
+  ): Promise<number> {
+    if (eventIds.length === 0) return 0;
+    const now = new Date().toISOString();
+    const updated = await this.db
+      .update(tallySyncOutbox)
+      .set({
+        status,
+        attemptCount: sql`${tallySyncOutbox.attemptCount} + 1`,
+        updatedAt: now,
+        ...(lastError !== undefined ? { lastError } : {}),
+      })
+      .where(
+        and(
+          eq(tallySyncOutbox.shopId, shopId),
+          inArray(tallySyncOutbox.eventId, eventIds),
+        ),
+      )
+      .returning({ eventId: tallySyncOutbox.eventId });
+    return updated.length;
+  }
+
+  // Merge Records
+  async insertMergeRecord(record: MergeRecord): Promise<MergeRecord> {
+    await this.db.insert(mergeRecords).values({
+      id: record.id,
+      shopId: record.shopId,
+      entityType: record.entityType,
+      primaryId: record.primaryId,
+      duplicateId: record.duplicateId,
+      mergedAliases: record.mergedAliases,
+      duplicateTallyName: record.duplicateTallyName ?? null,
+      duplicateTallyGuid: record.duplicateTallyGuid ?? null,
+      reason: record.reason ?? null,
+      createdAt: record.createdAt,
+    });
+    return record;
+  }
+
+  async listMergeRecords(shopId: string): Promise<MergeRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(mergeRecords)
+      .where(eq(mergeRecords.shopId, shopId));
+    return rows.map(mapMergeRow);
+  }
+}
+
+/**
+ * Production PostgreSQL + Drizzle ORM implementation of `KiranRepository`.
+ * Uses SQL transactions + `SELECT ... FOR UPDATE` on `invoice_counters` and `draft_bills`
+ * for atomic sequential GST numbering and race-free App <-> WhatsApp draft finalization.
+ */
+export class PostgresRepository
+  extends PostgresStoreOperations
+  implements KiranRepository
+{
+  private readonly pool: Pool;
+  private readonly rootDb: DrizzleDb;
+
+  constructor(connectionStringOrPool: string | Pool) {
+    const pool =
+      typeof connectionStringOrPool === 'string'
+        ? new Pool({ connectionString: connectionStringOrPool })
+        : connectionStringOrPool;
+    const db = drizzle(pool, { schema: dbSchema });
+    super(db);
+    this.pool = pool;
+    this.rootDb = db;
+  }
+
+  async withShopTransaction<T>(
+    shopId: string,
+    fn: (tx: KiranStoreOperations) => Promise<T>,
+  ): Promise<T> {
+    return this.rootDb.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${shopId}))`);
+      const txStore = new PostgresStoreOperations(tx);
+      return fn(txStore);
+    });
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+}

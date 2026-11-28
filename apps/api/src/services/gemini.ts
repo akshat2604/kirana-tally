@@ -1,0 +1,1400 @@
+import { z } from 'zod';
+import {
+  fromPaise,
+  inferPricingFromSpokenAmount,
+  matchCatalogItem,
+  matchParty,
+  parseIndianQuantity,
+  phoneticSkeleton,
+  reconcileKachaBillLines,
+  resolveUnitPrice,
+  round2,
+  toBaseUnits,
+  toPaise,
+  type DraftBillStatus,
+  type GlobalPriceBenchmark,
+  type InvoiceLineInput,
+  type InvoiceVoucherType,
+  type KachaBillLineInput,
+  type KachaBillResult,
+  type MatchDecision,
+  type Party,
+  type PaymentMode,
+  type PricingInferenceResult,
+  type Shop,
+  type StockItem,
+} from '@kirana/shared';
+
+// ---------------------------------------------------------------------------
+// Public Service Types
+// ---------------------------------------------------------------------------
+
+export type BillImageMode = 'ORDER' | 'PURCHASE' | 'KACHA_BILL';
+
+export interface GeminiServiceOptions {
+  apiKey?: string;
+  model?: string;
+  apiBaseUrl?: string;
+  fetchFn?: typeof fetch;
+}
+
+export interface ShopCatalogContext {
+  shop?: Pick<Shop, 'id' | 'name' | 'gstMode' | 'stateCode'>;
+  items: readonly StockItem[];
+  parties: readonly Party[];
+  benchmarks?: readonly GlobalPriceBenchmark[];
+}
+
+export interface VoiceOrderInput {
+  audioBase64?: string;
+  mimeType?: string;
+  transcript?: string;
+  text?: string;
+  voucherTypeHint?: InvoiceVoucherType;
+  invoiceDate?: string;
+}
+
+export interface BillImageInput {
+  imageBase64?: string;
+  mimeType?: string;
+  mode: BillImageMode;
+  caption?: string;
+  /** Optional text/OCR lines used in offline dev/mock mode when GEMINI_API_KEY is unset. */
+  fallbackText?: string;
+  /** Optional pre-structured kacha lines for deterministic testing/dev fallback. */
+  rawKachaLines?: KachaBillLineInput[];
+  invoiceDate?: string;
+}
+
+export interface PartyCandidateSummary {
+  partyId: string;
+  partyName: string;
+  score: number;
+  matchedOn: string;
+  phone?: string;
+}
+
+export interface ParsedPartyResolution {
+  rawText: string;
+  decision: MatchDecision;
+  party?: Party;
+  candidates: PartyCandidateSummary[];
+}
+
+export interface ItemCandidateSummary {
+  itemId: string;
+  itemName: string;
+  score: number;
+  matchedOn: string;
+  sellingPrice: number;
+  baseUnit: string;
+}
+
+export interface ParsedLineResolution {
+  lineIndex: number;
+  rawText: string;
+  itemText?: string;
+  status: MatchDecision;
+  clarificationType?: 'ITEM_AMBIGUOUS' | 'PRICING_AMBIGUOUS' | 'UNKNOWN_ITEM';
+  reason: string;
+  matchedItem?: StockItem;
+  draftLine?: InvoiceLineInput;
+  itemCandidates: ItemCandidateSummary[];
+  pricingInference?: PricingInferenceResult;
+  spokenAmount?: number;
+  parsedQty?: number;
+  parsedUnit?: string;
+}
+
+export interface AiParseResult {
+  mode: 'VOICE' | BillImageMode;
+  source: 'GEMINI' | 'FALLBACK';
+  transcript: string;
+  voucherType: InvoiceVoucherType;
+  paymentMode: PaymentMode;
+  invoiceDate: string;
+  party: ParsedPartyResolution | null;
+  lines: ParsedLineResolution[];
+  /** Deterministically validated & base-unit-converted lines ready for `DraftBill`. */
+  draftLines: InvoiceLineInput[];
+  draftStatus: DraftBillStatus;
+  needsClarification: boolean;
+  estimatedTotal: number;
+  kachaBillResult?: KachaBillResult;
+}
+
+// ---------------------------------------------------------------------------
+// Raw Gemini JSON Extraction Schema
+// ---------------------------------------------------------------------------
+
+const RawExtractedLineSchema = z.object({
+  rawText: z.string().optional().default(''),
+  itemText: z.string().nullable().optional(),
+  qty: z.number().positive().nullable().optional(),
+  unit: z.string().nullable().optional(),
+  spokenAmount: z.number().positive().nullable().optional(),
+  unitRate: z.number().nonnegative().nullable().optional(),
+});
+
+const RawGeminiExtractionSchema = z.object({
+  transcript: z.string().optional().default(''),
+  voucherType: z.enum(['SALES', 'PURCHASE']).optional(),
+  paymentMode: z.enum(['CASH', 'UPI', 'CREDIT', 'MIXED']).optional(),
+  partyText: z.string().nullable().optional(),
+  partyGstin: z.string().nullable().optional(),
+  invoiceDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional(),
+  lines: z.array(RawExtractedLineSchema).default([]),
+});
+
+type RawExtractedLine = z.infer<typeof RawExtractedLineSchema>;
+type RawGeminiExtraction = z.infer<typeof RawGeminiExtractionSchema>;
+
+// ---------------------------------------------------------------------------
+// Internal Helpers: Benchmarks, Mewari Normalization, Fallback Parsing
+// ---------------------------------------------------------------------------
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+const GENERIC_CASH_PARTY_RE =
+  /^(?:cash|nakad|nakhad|walk[- ]?in|counter|customer|grahak|none|null|n\/a)$/i;
+
+const CREDIT_HINT_RE =
+  /\b(?:khata|khate|udhaar|udhar|baaki|baki|credit|account\s+mein|likh\s+(?:do|lo|dena))\b|खात[ेा]|उधार|बाकी/i;
+
+const UPI_HINT_RE =
+  /\b(?:upi|phonepe|phone\s*pay|gpay|google\s*pay|paytm|online|qr|scan)\b|यूपीआई/i;
+
+const PURCHASE_HINT_RE =
+  /\b(?:purchase|kharid|kharida|stock\s*in|maal\s+aaya|wholesaler|distributor|supplier\s+bill|inward)\b|खरीद/i;
+
+const EXPLICIT_UNIT_TOKEN_RE =
+  /\b(?:kg|kgs|kilo|kilos|kilogram|g|gm|gms|grm|gram|grams|chhatak|chhatank|chatak|pao|pav|paav|l|lt|ltr|ltrs|litre|liter|ml|darjan|dozen|doz|nag|pc|pcs|piece|pieces|nos|packet|packets|pkt|pkts|pack|packs|thaili|theli|pudiya|pouch|dabba|dibba|box|boxes|peti|tin|bori|bora|katta|bag|bags)\b|किलो|ग्राम|पाव|छटांक|लीटर|मिली|दर्जन|पीस|नग|पैकेट|थैली|डब्बा|पेटी|बोरी|कट्टा/i;
+
+const EXPLICIT_RUPEE_RE =
+  /₹|\/-|\b(?:rs\.?|inr|rupee|rupees|rupaye|rupay|rupya|rupiya|rupiye)\b|रुपये|रुपए|रुपया|रु\b/i;
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function findBenchmarkForItem(
+  item: StockItem,
+  benchmarks: readonly GlobalPriceBenchmark[] = [],
+): GlobalPriceBenchmark | undefined {
+  if (benchmarks.length === 0) return undefined;
+  if (item.barcode) {
+    const bc = item.barcode.trim().toLowerCase();
+    const byBarcode = benchmarks.find(
+      (b) => b.barcode && b.barcode.trim().toLowerCase() === bc,
+    );
+    if (byBarcode) return byBarcode;
+  }
+  const itemSkel = phoneticSkeleton(item.name);
+  return benchmarks.find(
+    (b) =>
+      phoneticSkeleton(b.canonicalKey) === itemSkel &&
+      b.unit.trim().toLowerCase() === item.baseUnit.trim().toLowerCase(),
+  );
+}
+
+/**
+ * Normalizes Mewari / Marwari postpositions (`ra`, `ri`, `re`, `रा`, `री`, `रे`) into
+ * standard Hindi (`ki`) right after rupee/quantity terms so `@kirana/shared`'s
+ * `parseIndianQuantity` strips them cleanly (e.g. `"pachas rupiya ri cheeni"` -> `"cheeni"`).
+ */
+function normalizeMewariQuantityText(text: string): string {
+  return text
+    .replace(
+      /(\b(?:rs\.?|rupiya|rupiye|rupaye|rupay|rupya|rupees?|pao|kilo|kg|ltr|litre|gram|gm|darjan|box|peti|pkt|packet)\b|₹|\/-|रुपया|रुपये|पाव|किलो)\s+(?:ri|ra|re|री|रा|रे)\b/gi,
+      '$1 ki',
+    )
+    .replace(/\b(?:de\s+do|dedo|dena|chahiye|bhej\s+do|add\s+karo|kar\s+do|दे\s*दो|देना)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripMewariLinkers(text: string): string {
+  return text
+    .replace(/^(?:ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)\s+/i, '')
+    .replace(/\s+(?:ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return match ? match[1].trim() : trimmed;
+}
+
+function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
+  items: Array<Record<string, unknown>>;
+  parties: Array<Record<string, unknown>>;
+} {
+  const items = ctx.items.map((item) => ({
+    name: item.name,
+    aliases: item.aliases.slice(0, 8),
+    baseUnit: item.baseUnit,
+    sellingPrice: item.sellingPrice,
+    ...(item.isLooseItem ? { isLooseItem: true } : {}),
+    ...(item.alternateUnits && item.alternateUnits.length > 0
+      ? {
+          alternateUnits: item.alternateUnits.map((alt) => ({
+            unit: alt.unit,
+            conversionFactor: alt.conversionFactor,
+            sellingPrice: alt.sellingPrice,
+            aliases: alt.aliases,
+          })),
+        }
+      : {}),
+  }));
+
+  const parties = ctx.parties.map((p) => ({
+    name: p.name,
+    aliases: p.aliases.slice(0, 6),
+    role: p.role,
+    ...(p.gstin ? { gstin: p.gstin } : {}),
+  }));
+
+  return { items, parties };
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic Offline Hindi / Mewari Fallback Parser
+// ---------------------------------------------------------------------------
+
+function extractPartyAndCleanUtterance(
+  text: string,
+  parties: readonly Party[],
+): { partyText: string | null; cleanedText: string } {
+  let working = text.trim();
+  let partyText: string | null = null;
+
+  // Pattern 1: "... shrma ji ra khata mein" / "Ramesh ke khate mein likh do"
+  const khataPattern =
+    /(?:^|[,\n;]|\baur\b|\band\b)\s*([^,\n;]+?)\s+(?:ra|ri|re|ke|ka|ki|रा|री|रे|के|का|की)\s+(?:khata|khate|account|naam|bill|खाता|खाते)\s*(?:mein|me|m|par|pe|में)?(?:\s+(?:likh\s*(?:do|lo|dena)?|daal\s*(?:do|de)?|jod\s*(?:do|de)?|add\s*karo?))?/i;
+  const khataMatch = working.match(khataPattern);
+  if (khataMatch) {
+    const candidate = khataMatch[1]
+      .replace(/\b(?:udhaar|udhar|baaki|cash|upi|bill|banao|de\s+do)\b/gi, '')
+      .trim();
+    if (candidate && !/\d/.test(candidate)) {
+      partyText = candidate;
+      working = working.replace(khataMatch[0], ' ').trim();
+    }
+  }
+
+  // Pattern 2: Explicit "Party: <name>" / "Customer: <name>" / "Supplier: <name>"
+  if (!partyText) {
+    const labelMatch = working.match(
+      /(?:^|[,\n;])\s*(?:party|customer|grahak|supplier|buyer|name)\s*[:\-]\s*([^,\n;]+)/i,
+    );
+    if (labelMatch) {
+      partyText = labelMatch[1].trim();
+      working = working.replace(labelMatch[0], ' ').trim();
+    }
+  }
+
+  // Pattern 3: Leading "<Name> ko <qty/item>" (e.g. "Ramesh bhaiya ko 2 kg atta")
+  if (!partyText) {
+    const koMatch = working.match(
+      /^([a-zA-Z\u0900-\u097F.\s]{2,40}?)\s+(?:ko|ne|को)\s+(?=\d|₹|ek|do|teen|char|paanch|adha|pao|sawa|dedh|dhai|pachas|sau|एक|दो|तीन|चार|पांच|आधा|पाव)/i,
+    );
+    if (koMatch) {
+      const candidate = koMatch[1].trim();
+      const matched = matchParty(candidate, parties);
+      if (matched.decision !== 'UNKNOWN' || /\b(?:ji|bhaiya|bhai|seth|traders|store|mart)\b/i.test(candidate)) {
+        partyText = candidate;
+        working = working.slice(koMatch[0].length).trim();
+      }
+    }
+  }
+
+  // Clean up standalone payment mode trailing words
+  working = working
+    .replace(/\b(?:udhaar|udhar|baaki|baki|credit|nakad|cash|upi|phonepe|gpay|paytm)\b/gi, ' ')
+    .replace(/\b(?:likh\s*(?:do|lo|dena)|de\s+do|dedo|bill\s+banao|banao|chahiye)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { partyText, cleanedText: working };
+}
+
+function parseSingleFallbackLine(
+  rawSegment: string,
+  items: readonly StockItem[],
+): RawExtractedLine | null {
+  const original = rawSegment.trim();
+  if (!original) return null;
+
+  const normalized = normalizeMewariQuantityText(original);
+  if (!normalized) return null;
+
+  // Case 1: Explicit rupee phrase ("pachas rupiya ri cheeni", "₹50 ki cheeni", "290/- tel")
+  if (EXPLICIT_RUPEE_RE.test(normalized)) {
+    const pq = parseIndianQuantity(normalized);
+    if (pq && pq.rupeeAmount !== undefined) {
+      const itemText = stripMewariLinkers(pq.remainingText) || null;
+      return {
+        rawText: original,
+        itemText,
+        qty: null,
+        unit: null,
+        spokenAmount: pq.rupeeAmount,
+        unitRate: null,
+      };
+    }
+  }
+
+  // Case 2: Explicit unit token ("2 packet forchun tel", "ek pao cheeni", "500gm atta", "1 box parle g")
+  if (EXPLICIT_UNIT_TOKEN_RE.test(normalized)) {
+    const pq = parseIndianQuantity(normalized);
+    if (pq && pq.qty > 0 && pq.unit !== 'INR') {
+      const itemText = stripMewariLinkers(pq.remainingText) || null;
+      return {
+        rawText: original,
+        itemText,
+        qty: pq.qty,
+        unit: pq.rawUnit ? pq.unit : null,
+        spokenAmount: null,
+        unitRate: null,
+      };
+    }
+  }
+
+  // Case 3: Trailing bare number with NO unit (e.g. "item A 1950", "forchun tel 290", "parle g 2")
+  const devNormalized = normalized.replace(/[०-९]/g, (c) =>
+    String(c.charCodeAt(0) - 0x0966),
+  );
+  const trailingMatch = devNormalized.match(/^(.+?)\s+(\d[\d,]*(?:\.\d+)?)$/);
+  if (trailingMatch) {
+    const itemPart = stripMewariLinkers(trailingMatch[1]);
+    const numVal = Number(trailingMatch[2].replace(/,/g, ''));
+    if (itemPart && Number.isFinite(numVal) && numVal > 0) {
+      const itemMatch = matchCatalogItem(itemPart, items);
+      const refPrice = itemMatch.bestMatch?.sellingPrice ?? 0;
+      const isLikelyAmount =
+        (refPrice > 0 && numVal >= refPrice * 0.5) ||
+        (refPrice === 0 && numVal >= 10) ||
+        numVal >= 20;
+
+      if (isLikelyAmount) {
+        return {
+          rawText: original,
+          itemText: itemPart,
+          qty: null,
+          unit: null,
+          spokenAmount: round2(numVal),
+          unitRate: null,
+        };
+      }
+      return {
+        rawText: original,
+        itemText: itemPart,
+        qty: numVal,
+        unit: null,
+        spokenAmount: null,
+        unitRate: null,
+      };
+    }
+  }
+
+  // Case 4: Leading quantity without explicit unit ("2 forchun tel", "ek parle g")
+  const pq = parseIndianQuantity(normalized);
+  if (pq && pq.qty > 0 && pq.unit !== 'INR') {
+    const itemText = stripMewariLinkers(pq.remainingText);
+    if (itemText) {
+      return {
+        rawText: original,
+        itemText,
+        qty: pq.qty,
+        unit: pq.rawUnit ? pq.unit : null,
+        spokenAmount: null,
+        unitRate: null,
+      };
+    }
+  }
+
+  // Case 5: Plain item mention without qty ("fortune tel" -> qty 1)
+  if (/[a-zA-Z\u0900-\u097F]/.test(normalized)) {
+    return {
+      rawText: original,
+      itemText: stripMewariLinkers(normalized),
+      qty: 1,
+      unit: null,
+      spokenAmount: null,
+      unitRate: null,
+    };
+  }
+
+  return null;
+}
+
+function deterministicParseTextOrder(
+  text: string,
+  ctx: ShopCatalogContext,
+  voucherTypeHint?: InvoiceVoucherType,
+  invoiceDate?: string,
+): RawGeminiExtraction {
+  const voucherType: InvoiceVoucherType =
+    voucherTypeHint ?? (PURCHASE_HINT_RE.test(text) ? 'PURCHASE' : 'SALES');
+  const paymentMode: PaymentMode = CREDIT_HINT_RE.test(text)
+    ? 'CREDIT'
+    : UPI_HINT_RE.test(text)
+      ? 'UPI'
+      : 'CASH';
+
+  const { partyText, cleanedText } = extractPartyAndCleanUtterance(text, ctx.parties);
+
+  const rawSegments = cleanedText
+    .split(/(?:\r?\n|[,;+]|\s+(?:aur|and|और|अने|तथा)\s+)/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const lines: RawExtractedLine[] = [];
+  let detectedParty = partyText;
+
+  for (const seg of rawSegments) {
+    // If no party detected yet and segment has no digits/qty/units, check if it's purely a party reference
+    if (
+      !detectedParty &&
+      !/\d/.test(seg) &&
+      !EXPLICIT_UNIT_TOKEN_RE.test(seg) &&
+      !EXPLICIT_RUPEE_RE.test(seg)
+    ) {
+      const itemProbe = matchCatalogItem(seg, ctx.items);
+      const partyProbe = matchParty(seg, ctx.parties);
+      if (partyProbe.decision !== 'UNKNOWN' && itemProbe.decision === 'UNKNOWN') {
+        detectedParty = seg;
+        continue;
+      }
+    }
+
+    const parsed = parseSingleFallbackLine(seg, ctx.items);
+    if (parsed) {
+      lines.push(parsed);
+    }
+  }
+
+  return {
+    transcript: text.trim(),
+    voucherType,
+    paymentMode,
+    partyText: detectedParty,
+    invoiceDate: invoiceDate ?? todayIsoDate(),
+    lines,
+  };
+}
+
+function parseFallbackKachaTextToLines(text: string): KachaBillLineInput[] {
+  const rawLines = text
+    .split(/\r?\n|,|;/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const result: KachaBillLineInput[] = [];
+  for (let i = 0; i < rawLines.length; i++) {
+    const raw = rawLines[i];
+    const devNorm = raw.replace(/[०-९]/g, (c) => String(c.charCodeAt(0) - 0x0966));
+
+    // Skip summary lines like "Total 560"
+    if (/^(?:total|grand\s*total|kul|कुल)\b/i.test(devNorm)) continue;
+
+    // Extract rightmost numeric amount (supporting ₹50, 220/-, Rs. 1,950)
+    const amtMatch = devNorm.match(
+      /(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:\/-|rs\.?|rupaye|rupiya)?\s*$/i,
+    );
+    if (!amtMatch) continue;
+
+    const amount = Number(amtMatch[1].replace(/,/g, ''));
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+
+    const beforeAmt = devNorm.slice(0, amtMatch.index).trim();
+    const cleanedItem = beforeAmt
+      .replace(/₹/g, ' ')
+      .replace(/\b(?:rs\.?|inr|rupaye|rupiya|rupees?)\b/gi, ' ')
+      .replace(/[-:=–—]+$/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    let itemText: string | undefined;
+    let qty: number | undefined;
+    let unit: string | undefined;
+
+    if (cleanedItem && /[a-zA-Z\u0900-\u097F]/.test(cleanedItem)) {
+      if (EXPLICIT_UNIT_TOKEN_RE.test(cleanedItem)) {
+        const pq = parseIndianQuantity(normalizeMewariQuantityText(cleanedItem));
+        if (pq && pq.qty > 0 && pq.unit !== 'INR') {
+          qty = pq.qty;
+          unit = pq.rawUnit ? pq.unit : undefined;
+          itemText = stripMewariLinkers(pq.remainingText) || cleanedItem;
+        } else {
+          itemText = cleanedItem;
+        }
+      } else {
+        itemText = cleanedItem;
+      }
+    }
+
+    result.push({
+      lineId: `kacha_${i + 1}`,
+      rawText: raw,
+      ...(itemText ? { itemText } : {}),
+      ...(qty !== undefined ? { qty } : {}),
+      ...(unit !== undefined ? { unit } : {}),
+      amount: round2(amount),
+    });
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic Post-Processing Engine (shared by Gemini + Fallback!)
+// ---------------------------------------------------------------------------
+
+function resolvePartyDeterministically(
+  partyText: string | null | undefined,
+  parties: readonly Party[],
+): ParsedPartyResolution | null {
+  const clean = partyText?.trim();
+  if (!clean || GENERIC_CASH_PARTY_RE.test(clean)) return null;
+
+  const match = matchParty(clean, parties);
+  return {
+    rawText: clean,
+    decision: match.decision,
+    ...(match.bestMatch ? { party: match.bestMatch } : {}),
+    candidates: match.candidates.map((c) => ({
+      partyId: c.item.id,
+      partyName: c.item.name,
+      score: c.score,
+      matchedOn: c.matchedOn,
+      ...(c.item.phone ? { phone: c.item.phone } : {}),
+    })),
+  };
+}
+
+function buildInvoiceLineInputFromItem(params: {
+  item: StockItem;
+  qty: number;
+  unit: string;
+  conversionFactor: number;
+  baseQty: number;
+  rate: number;
+  overrideLineTotal?: number;
+}): InvoiceLineInput {
+  const { item, qty, unit, conversionFactor, baseQty, rate, overrideLineTotal } = params;
+  return {
+    itemId: item.id,
+    itemName: item.name,
+    tallyItemName: item.tallyName,
+    ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+    qty,
+    unit,
+    conversionFactor,
+    baseUnit: item.baseUnit,
+    baseQty,
+    rate: round2(rate),
+    isTaxInclusive: item.isTaxInclusive,
+    gstSlab: item.gstSlab,
+    ...(overrideLineTotal !== undefined ? { overrideLineTotal: round2(overrideLineTotal) } : {}),
+  };
+}
+
+function postProcessRawLines(
+  rawLines: readonly RawExtractedLine[],
+  ctx: ShopCatalogContext,
+): {
+  lines: ParsedLineResolution[];
+  draftLines: InvoiceLineInput[];
+  estimatedTotal: number;
+} {
+  const resolutions: ParsedLineResolution[] = [];
+  const draftLines: InvoiceLineInput[] = [];
+  let totalPaise = 0;
+
+  for (let idx = 0; idx < rawLines.length; idx++) {
+    const raw = rawLines[idx];
+    const rawText = (raw.rawText || raw.itemText || '').trim();
+    let itemText = raw.itemText?.trim() || undefined;
+    let qty = raw.qty ?? undefined;
+    let unit = raw.unit?.trim() || undefined;
+    let spokenAmount = raw.spokenAmount ?? undefined;
+    const unitRate = raw.unitRate ?? undefined;
+    let unitWasExplicit = Boolean(unit);
+
+    // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
+    const probeText = normalizeMewariQuantityText(rawText || itemText || '');
+    if (
+      probeText &&
+      ((qty === undefined && spokenAmount === undefined) ||
+        (unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(unit)))
+    ) {
+      const pq = parseIndianQuantity(probeText);
+      if (pq) {
+        if (pq.rupeeAmount !== undefined && spokenAmount === undefined) {
+          spokenAmount = pq.rupeeAmount;
+          const rem = stripMewariLinkers(pq.remainingText);
+          if (rem) itemText = rem;
+        } else if (pq.qty > 0 && pq.unit !== 'INR') {
+          if (qty === undefined || (unit && pq.rawUnit)) {
+            qty = pq.qty;
+            if (pq.rawUnit) {
+              unit = pq.unit;
+              unitWasExplicit = true;
+            }
+          }
+          const rem = stripMewariLinkers(pq.remainingText);
+          if (rem && (!itemText || itemText === rawText)) {
+            itemText = rem;
+          }
+        }
+      }
+    }
+
+    // Also normalize if Gemini supplied `qty: 250, unit: "gm"` or `qty: 1, unit: "pao"`
+    if (qty !== undefined && unit) {
+      const unitCheck = parseIndianQuantity(`${qty} ${unit}`);
+      if (unitCheck && unitCheck.qty > 0 && unitCheck.unit !== 'INR' && unitCheck.rawUnit) {
+        // Keep alternate pack units (Box/Pkt/Bag) intact, convert metric/pao/darjan cleanly
+        const lowerU = unit.toLowerCase();
+        if (
+          /^(?:g|gm|gms|grm|gram|grams|ml|pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|doz|dz)$/.test(
+            lowerU,
+          )
+        ) {
+          qty = unitCheck.qty;
+          unit = unitCheck.unit;
+          unitWasExplicit = true;
+        }
+      }
+    }
+
+    if (!itemText) {
+      resolutions.push({
+        lineIndex: idx,
+        rawText,
+        status: 'UNKNOWN',
+        clarificationType: 'UNKNOWN_ITEM',
+        reason: spokenAmount
+          ? `Price-only entry (₹${spokenAmount}) with no item name`
+          : 'No item name detected',
+        itemCandidates: [],
+        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+      });
+      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      continue;
+    }
+
+    const itemMatch = matchCatalogItem(itemText, ctx.items);
+    const itemCandidates: ItemCandidateSummary[] = itemMatch.candidates.map((c) => ({
+      itemId: c.item.id,
+      itemName: c.item.name,
+      score: c.score,
+      matchedOn: c.matchedOn,
+      sellingPrice: c.item.sellingPrice,
+      baseUnit: c.item.baseUnit,
+    }));
+
+    if (itemMatch.decision === 'UNKNOWN') {
+      resolutions.push({
+        lineIndex: idx,
+        rawText,
+        itemText,
+        status: 'UNKNOWN',
+        clarificationType: 'UNKNOWN_ITEM',
+        reason: `Item "${itemText}" not found in shop catalog`,
+        itemCandidates: [],
+        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+        ...(qty !== undefined ? { parsedQty: qty } : {}),
+        ...(unit !== undefined ? { parsedUnit: unit } : {}),
+      });
+      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      continue;
+    }
+
+    if (itemMatch.decision === 'CLARIFY') {
+      resolutions.push({
+        lineIndex: idx,
+        rawText,
+        itemText,
+        status: 'CLARIFY',
+        clarificationType: 'ITEM_AMBIGUOUS',
+        reason: `Multiple catalog matches for "${itemText}": ${itemCandidates
+          .slice(0, 3)
+          .map((c) => c.itemName)
+          .join(', ')}`,
+        itemCandidates,
+        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+        ...(qty !== undefined ? { parsedQty: qty } : {}),
+        ...(unit !== undefined ? { parsedUnit: unit } : {}),
+      });
+      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      continue;
+    }
+
+    // itemMatch.decision === 'AUTO_MATCH'
+    const matchedItem = itemMatch.bestMatch!;
+    const benchmark = findBenchmarkForItem(matchedItem, ctx.benchmarks);
+
+    // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
+    if (spokenAmount !== undefined && qty === undefined) {
+      const pricing = inferPricingFromSpokenAmount({
+        item: matchedItem,
+        spokenAmount,
+        globalBenchmark: benchmark,
+        hintedUnit: unitWasExplicit ? unit : undefined,
+      });
+
+      if (pricing.decision === 'AUTO_INFER' && pricing.selected) {
+        const sel = pricing.selected;
+        const isLoose = sel.kind === 'LOOSE_WEIGHT_RUPEE_BILLING';
+        const rate = isLoose ? sel.referenceRate : sel.effectiveRate;
+        const needsOverride = isLoose || round2(sel.qty * rate) !== sel.total;
+        const draftLine = buildInvoiceLineInputFromItem({
+          item: matchedItem,
+          qty: sel.qty,
+          unit: sel.unit,
+          conversionFactor: sel.conversionFactor,
+          baseQty: sel.baseQty,
+          rate,
+          ...(needsOverride ? { overrideLineTotal: sel.total } : {}),
+        });
+        draftLines.push(draftLine);
+        totalPaise += toPaise(sel.total);
+
+        resolutions.push({
+          lineIndex: idx,
+          rawText,
+          itemText,
+          status: 'AUTO_MATCH',
+          reason: `Matched ${matchedItem.name}: ${sel.reason}`,
+          matchedItem,
+          draftLine,
+          itemCandidates,
+          pricingInference: pricing,
+          spokenAmount,
+          parsedQty: sel.qty,
+          parsedUnit: sel.unit,
+        });
+      } else {
+        // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
+        totalPaise += toPaise(spokenAmount);
+        resolutions.push({
+          lineIndex: idx,
+          rawText,
+          itemText,
+          status: 'CLARIFY',
+          clarificationType: 'PRICING_AMBIGUOUS',
+          reason: `Matched ${matchedItem.name}, confirm qty/pack for ₹${spokenAmount}`,
+          matchedItem,
+          itemCandidates,
+          pricingInference: pricing,
+          spokenAmount,
+        });
+      }
+      continue;
+    }
+
+    // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
+    const finalQty = qty !== undefined && qty > 0 ? qty : 1;
+    const requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
+
+    let convQty = finalQty;
+    let convUnit = matchedItem.baseUnit;
+    let convFactor = 1;
+    let baseQty = finalQty;
+
+    try {
+      const conv = toBaseUnits(finalQty, requestedUnit, matchedItem);
+      convQty = conv.qty;
+      convUnit = conv.unit;
+      convFactor = conv.conversionFactor;
+      baseQty = conv.baseQty;
+    } catch {
+      // Unrecognized spoken unit (e.g. "packet" on an item whose baseUnit is "Pcs") -> use baseUnit safely
+      const conv = toBaseUnits(finalQty, matchedItem.baseUnit, matchedItem);
+      convQty = conv.qty;
+      convUnit = conv.unit;
+      convFactor = conv.conversionFactor;
+      baseQty = conv.baseQty;
+    }
+
+    let rate = matchedItem.sellingPrice;
+    let overrideLineTotal: number | undefined;
+
+    if (unitRate !== undefined && unitRate >= 0) {
+      rate = round2(unitRate);
+    } else if (spokenAmount !== undefined && spokenAmount > 0) {
+      rate = round2(spokenAmount / convQty);
+      if (round2(convQty * rate) !== round2(spokenAmount)) {
+        overrideLineTotal = round2(spokenAmount);
+      }
+    } else {
+      try {
+        const resolved = resolveUnitPrice(matchedItem, convUnit, benchmark);
+        rate =
+          resolved.catalogPrice > 0 ? resolved.catalogPrice : resolved.referencePrice;
+      } catch {
+        rate = round2(matchedItem.sellingPrice * convFactor);
+      }
+    }
+
+    const draftLine = buildInvoiceLineInputFromItem({
+      item: matchedItem,
+      qty: convQty,
+      unit: convUnit,
+      conversionFactor: convFactor,
+      baseQty,
+      rate,
+      ...(overrideLineTotal !== undefined ? { overrideLineTotal } : {}),
+    });
+    draftLines.push(draftLine);
+    const lineAmount = overrideLineTotal ?? round2(convQty * rate);
+    totalPaise += toPaise(lineAmount);
+
+    resolutions.push({
+      lineIndex: idx,
+      rawText,
+      itemText,
+      status: 'AUTO_MATCH',
+      reason: `Matched ${matchedItem.name}: ${convQty} ${convUnit} (${baseQty} ${matchedItem.baseUnit}) @ ₹${rate}/${convUnit}`,
+      matchedItem,
+      draftLine,
+      itemCandidates,
+      ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+      parsedQty: convQty,
+      parsedUnit: convUnit,
+    });
+  }
+
+  return {
+    lines: resolutions,
+    draftLines,
+    estimatedTotal: fromPaise(totalPaise),
+  };
+}
+
+function deriveDraftStatus(
+  party: ParsedPartyResolution | null,
+  lines: readonly ParsedLineResolution[],
+  kachaBillResult?: KachaBillResult,
+): { draftStatus: DraftBillStatus; needsClarification: boolean } {
+  const partyNeedsClarify = party !== null && party.decision !== 'AUTO_MATCH';
+  const linesNeedClarify = lines.some((l) => l.status !== 'AUTO_MATCH');
+  const kachaNeedsClarify = kachaBillResult ? !kachaBillResult.isGstReady : false;
+  const needsClarification = partyNeedsClarify || linesNeedClarify || kachaNeedsClarify;
+
+  if (needsClarification) {
+    return { draftStatus: 'PENDING_CLARIFICATION', needsClarification: true };
+  }
+  if (lines.length === 0 && (!kachaBillResult || kachaBillResult.lineCount === 0)) {
+    return { draftStatus: 'DRAFT', needsClarification: false };
+  }
+  return { draftStatus: 'READY', needsClarification: false };
+}
+
+// ---------------------------------------------------------------------------
+// GeminiService Class
+// ---------------------------------------------------------------------------
+
+export class GeminiService {
+  private readonly apiKey: string;
+  private readonly model: string;
+  private readonly apiBaseUrl: string;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(options: GeminiServiceOptions = {}) {
+    this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY ?? '';
+    this.model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+    this.apiBaseUrl = options.apiBaseUrl ?? DEFAULT_GEMINI_BASE_URL;
+    this.fetchFn = options.fetchFn ?? fetch;
+  }
+
+  public get isConfigured(): boolean {
+    return this.apiKey.trim().length > 0;
+  }
+
+  /**
+   * Builds a compact Dukaan Dictionary grounded prompt for Hindi, Mewari, and Hinglish
+   * kirana voice notes or text orders.
+   */
+  public buildVoicePrompt(
+    ctx: ShopCatalogContext,
+    voucherTypeHint?: InvoiceVoucherType,
+  ): string {
+    const dict = buildCompactCatalogSummary(ctx);
+    return [
+      'You are Kiran, an expert Indian kirana shop billing assistant fluent in Hindi, Mewari (Udaipur/Rajasthan dialect: ra/ri/re, mhane, khata mein, pao, chhatak, peti, dabba, bori, katta, rupiya), and Hinglish.',
+      'Extract the spoken/written order into strict JSON ONLY. DO NOT calculate GST or multiply prices yourself — extract exact spoken/written phrases, quantities, units, and spoken rupee totals.',
+      voucherTypeHint ? `Hinted voucherType: ${voucherTypeHint}.` : '',
+      '',
+      'Shop Dukaan Dictionary (Items):',
+      JSON.stringify(dict.items),
+      '',
+      'Shop Parties (Customers & Suppliers):',
+      JSON.stringify(dict.parties),
+      '',
+      'Output JSON schema:',
+      '{',
+      '  "transcript": "verbatim Hindi/Hinglish transcript",',
+      '  "voucherType": "SALES" | "PURCHASE",',
+      '  "paymentMode": "CASH" | "UPI" | "CREDIT" | "MIXED",',
+      '  "partyText": "exact spoken party name or null (use CREDIT when user says khata mein / udhaar / baaki)",',
+      '  "partyGstin": "15-char GSTIN or null",',
+      '  "invoiceDate": "YYYY-MM-DD or null",',
+      '  "lines": [',
+      '    {',
+      '      "rawText": "original phrase for this line",',
+      '      "itemText": "spoken item name/alias (keep phonetic spelling if uncertain)",',
+      '      "qty": number_or_null,',
+      '      "unit": "spoken unit e.g. Kg, gm, Ltr, Pcs, Pkt, Box, peti, pao, chhatak, darjan or null",',
+      '      "spokenAmount": rupee_total_if_spoken_else_null,',
+      '      "unitRate": explicit_per_unit_rate_if_spoken_else_null',
+      '    }',
+      '  ]',
+      '}',
+      '',
+      'Examples:',
+      '- "forchun tel 2 packet" -> itemText: "forchun tel", qty: 2, unit: "packet", spokenAmount: null',
+      '- "ek pao cheeni" -> itemText: "cheeni", qty: 0.25, unit: "Kg", spokenAmount: null',
+      '- "pachas rupiya ri cheeni" -> itemText: "cheeni", qty: null, unit: null, spokenAmount: 50',
+      '- "item A 1950" -> itemText: "item A", qty: null, unit: null, spokenAmount: 1950',
+      '- "shrma ji ra khata mein" -> paymentMode: "CREDIT", partyText: "shrma ji"',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  /**
+   * Builds a grounded multimodal prompt for ORDER lists, PURCHASE wholesaler bills,
+   * or KACHA_BILL rough handwritten slips.
+   */
+  public buildImagePrompt(
+    mode: BillImageMode,
+    ctx: ShopCatalogContext,
+    caption?: string,
+  ): string {
+    const dict = buildCompactCatalogSummary(ctx);
+    const modeInstructions: Record<BillImageMode, string> = {
+      ORDER:
+        'This image is a customer handwritten grocery order list (Hindi/Mewari/English). Extract each requested item, quantity, unit, and any spoken/written rupee amount. Set voucherType="SALES".',
+      PURCHASE:
+        'This image is a wholesaler/distributor purchase invoice (printed or handwritten). Extract supplier partyText, partyGstin (if visible), invoiceDate (YYYY-MM-DD if visible), and each line with itemText, qty, unit, unitRate, and line total as spokenAmount. Set voucherType="PURCHASE".',
+      KACHA_BILL:
+        'This image is a rough handwritten kirana KACHA BILL / PARCHI. Some lines may ONLY have a rupee price (e.g. "50", "220/-") with NO item name, while other lines have an item name + total price (e.g. "forchun tel 290", "cheeni 50"). NEVER hallucinate an item name for a price-only line — set itemText: null and spokenAmount: <number> so Kiran computes an instant grand total safely! Exclude bottom "Total" summary rows from lines[].',
+    };
+
+    return [
+      'You are Kiran, an expert Indian kirana OCR & billing assistant.',
+      modeInstructions[mode],
+      caption ? `Shopkeeper caption/note: "${caption}"` : '',
+      'Return strict JSON ONLY matching the schema below. Do NOT compute GST or sum totals yourself.',
+      '',
+      'Shop Dukaan Dictionary (Items):',
+      JSON.stringify(dict.items),
+      '',
+      'Shop Parties:',
+      JSON.stringify(dict.parties),
+      '',
+      'Output JSON schema:',
+      '{',
+      '  "transcript": "plain text summary of all lines read from image",',
+      '  "voucherType": "SALES" | "PURCHASE",',
+      '  "paymentMode": "CASH" | "UPI" | "CREDIT" | "MIXED",',
+      '  "partyText": "party name if written or null",',
+      '  "partyGstin": "15-char GSTIN if written or null",',
+      '  "invoiceDate": "YYYY-MM-DD if written or null",',
+      '  "lines": [',
+      '    {',
+      '      "rawText": "exact handwritten/printed line",',
+      '      "itemText": "item text or null for price-only lines",',
+      '      "qty": number_or_null,',
+      '      "unit": "unit string or null",',
+      '      "spokenAmount": number_or_null,',
+      '      "unitRate": number_or_null',
+      '    }',
+      '  ]',
+      '}',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  }
+
+  private async callGeminiJson(parts: Array<Record<string, unknown>>): Promise<RawGeminiExtraction> {
+    const url = `${this.apiBaseUrl}/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const response = await this.fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => '');
+      throw new Error(
+        `Gemini API error (${response.status}): ${errBody.slice(0, 300)}`,
+      );
+    }
+
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ text?: string }>;
+        };
+      }>;
+    };
+
+    const rawText = payload.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text ?? '')
+      .join('')
+      .trim();
+
+    if (!rawText) {
+      throw new Error('Gemini API returned empty content');
+    }
+
+    const cleaned = stripCodeFences(rawText);
+    const parsedJson: unknown = JSON.parse(cleaned);
+    return RawGeminiExtractionSchema.parse(parsedJson);
+  }
+
+  /**
+   * Parses a Hindi/Mewari/Hinglish voice note (base64 audio) or text transcript,
+   * then runs deterministic `@kirana/shared` matching, Indian unit conversion, and
+   * spoken price-to-qty/pack inference.
+   */
+  public async parseVoiceOrder(
+    input: VoiceOrderInput,
+    ctx: ShopCatalogContext,
+  ): Promise<AiParseResult> {
+    const plainText = (input.transcript ?? input.text ?? '').trim();
+    const hasAudio = Boolean(input.audioBase64 && input.audioBase64.trim().length > 0);
+    const invoiceDate = input.invoiceDate ?? todayIsoDate();
+
+    let rawExtraction: RawGeminiExtraction;
+    let source: 'GEMINI' | 'FALLBACK';
+
+    if (this.isConfigured && (hasAudio || plainText.length > 0)) {
+      const prompt = this.buildVoicePrompt(ctx, input.voucherTypeHint);
+      const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+
+      if (hasAudio) {
+        parts.push({
+          inlineData: {
+            mimeType: input.mimeType ?? 'audio/ogg',
+            data: input.audioBase64!.trim(),
+          },
+        });
+      }
+      if (plainText) {
+        parts.push({ text: `Utterance: ${plainText}` });
+      }
+
+      rawExtraction = await this.callGeminiJson(parts);
+      source = 'GEMINI';
+    } else if (plainText.length > 0) {
+      rawExtraction = deterministicParseTextOrder(
+        plainText,
+        ctx,
+        input.voucherTypeHint,
+        invoiceDate,
+      );
+      source = 'FALLBACK';
+    } else if (hasAudio) {
+      // Offline dev mock when GEMINI_API_KEY is unset and only audio bytes were sent
+      rawExtraction = {
+        transcript: '[Offline dev mode: set GEMINI_API_KEY to transcribe audio]',
+        voucherType: input.voucherTypeHint ?? 'SALES',
+        paymentMode: 'CASH',
+        partyText: null,
+        invoiceDate,
+        lines: [],
+      };
+      source = 'FALLBACK';
+    } else {
+      throw new Error('Either audioBase64 or transcript/text must be provided');
+    }
+
+    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties);
+    const { lines, draftLines, estimatedTotal } = postProcessRawLines(
+      rawExtraction.lines,
+      ctx,
+    );
+    const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
+
+    return {
+      mode: 'VOICE',
+      source,
+      transcript: rawExtraction.transcript || plainText,
+      voucherType:
+        rawExtraction.voucherType ?? input.voucherTypeHint ?? 'SALES',
+      paymentMode: rawExtraction.paymentMode ?? 'CASH',
+      invoiceDate: rawExtraction.invoiceDate ?? invoiceDate,
+      party,
+      lines,
+      draftLines,
+      draftStatus,
+      needsClarification,
+      estimatedTotal,
+    };
+  }
+
+  /**
+   * Parses a handwritten grocery list (`ORDER`), wholesaler bill (`PURCHASE`), or
+   * rough handwritten slip (`KACHA_BILL`). For `KACHA_BILL`, reconciles all lines via
+   * `@kirana/shared`'s `reconcileKachaBillLines(...)` to return an instant grand total
+   * immediately plus 1-tap hints for price-only lines.
+   */
+  public async parseBillImage(
+    input: BillImageInput,
+    ctx: ShopCatalogContext,
+  ): Promise<AiParseResult> {
+    const invoiceDate = input.invoiceDate ?? todayIsoDate();
+    const hasImage = Boolean(input.imageBase64 && input.imageBase64.trim().length > 0);
+    const fallbackText = (input.fallbackText ?? input.caption ?? '').trim();
+
+    let rawExtraction: RawGeminiExtraction;
+    let source: 'GEMINI' | 'FALLBACK';
+
+    if (this.isConfigured && hasImage) {
+      const prompt = this.buildImagePrompt(input.mode, ctx, input.caption);
+      const parts: Array<Record<string, unknown>> = [
+        { text: prompt },
+        {
+          inlineData: {
+            mimeType: input.mimeType ?? 'image/jpeg',
+            data: input.imageBase64!.trim(),
+          },
+        },
+      ];
+      rawExtraction = await this.callGeminiJson(parts);
+      source = 'GEMINI';
+    } else {
+      source = 'FALLBACK';
+      if (input.mode === 'KACHA_BILL') {
+        const kachaRawLines =
+          input.rawKachaLines ??
+          (fallbackText ? parseFallbackKachaTextToLines(fallbackText) : []);
+        rawExtraction = {
+          transcript: fallbackText || kachaRawLines.map((l) => l.rawText ?? String(l.amount)).join('\n'),
+          voucherType: 'SALES',
+          paymentMode: CREDIT_HINT_RE.test(fallbackText)
+            ? 'CREDIT'
+            : UPI_HINT_RE.test(fallbackText)
+              ? 'UPI'
+              : 'CASH',
+          partyText: extractPartyAndCleanUtterance(fallbackText, ctx.parties).partyText,
+          invoiceDate,
+          lines: kachaRawLines.map((kl) => ({
+            rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
+            itemText: kl.itemText ?? null,
+            qty: kl.qty ?? null,
+            unit: kl.unit ?? null,
+            spokenAmount: kl.amount,
+            unitRate: null,
+          })),
+        };
+      } else {
+        rawExtraction = deterministicParseTextOrder(
+          fallbackText,
+          ctx,
+          input.mode === 'PURCHASE' ? 'PURCHASE' : 'SALES',
+          invoiceDate,
+        );
+      }
+    }
+
+    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties);
+    const voucherType: InvoiceVoucherType =
+      input.mode === 'PURCHASE'
+        ? 'PURCHASE'
+        : rawExtraction.voucherType ?? 'SALES';
+    const paymentMode: PaymentMode = rawExtraction.paymentMode ?? 'CASH';
+    const resolvedDate = rawExtraction.invoiceDate ?? invoiceDate;
+
+    // Special path for KACHA_BILL: deterministic reconciliation via @kirana/shared!
+    if (input.mode === 'KACHA_BILL') {
+      const kachaInputs: KachaBillLineInput[] = [];
+
+      if (source === 'FALLBACK' && input.rawKachaLines && input.rawKachaLines.length > 0) {
+        kachaInputs.push(...input.rawKachaLines);
+      } else {
+        for (let i = 0; i < rawExtraction.lines.length; i++) {
+          const rl = rawExtraction.lines[i];
+          const amount =
+            rl.spokenAmount ??
+            (rl.qty && rl.unitRate ? round2(rl.qty * rl.unitRate) : undefined);
+          if (amount === undefined || amount <= 0) continue;
+          kachaInputs.push({
+            lineId: `kacha_${i + 1}`,
+            rawText: rl.rawText || `${rl.itemText ?? ''} ${amount}`.trim(),
+            ...(rl.itemText?.trim() ? { itemText: rl.itemText.trim() } : {}),
+            ...(rl.qty !== undefined && rl.qty !== null ? { qty: rl.qty } : {}),
+            ...(rl.unit?.trim() ? { unit: rl.unit.trim() } : {}),
+            amount: round2(amount),
+          });
+        }
+      }
+
+      const kachaBillResult = reconcileKachaBillLines(
+        kachaInputs,
+        ctx.items,
+        ctx.benchmarks ?? [],
+      );
+
+      const itemById = new Map(ctx.items.map((it) => [it.id, it]));
+      const lines: ParsedLineResolution[] = [];
+      const draftLines: InvoiceLineInput[] = [];
+
+      for (const kl of kachaBillResult.lines) {
+        const matchedItem = kl.matchedItemId
+          ? itemById.get(kl.matchedItemId)
+          : undefined;
+
+        if (kl.status === 'AUTO_RESOLVED' && matchedItem && kl.qty && kl.unit) {
+          const rate = kl.effectiveRate ?? matchedItem.sellingPrice;
+          const isLoose = Boolean(matchedItem.isLooseItem);
+          const needsOverride = isLoose || round2(kl.qty * rate) !== kl.amount;
+          const draftLine = buildInvoiceLineInputFromItem({
+            item: matchedItem,
+            qty: kl.qty,
+            unit: kl.unit,
+            conversionFactor: kl.conversionFactor ?? 1,
+            baseQty: kl.baseQty ?? kl.qty,
+            rate: isLoose ? matchedItem.sellingPrice : rate,
+            ...(needsOverride ? { overrideLineTotal: kl.amount } : {}),
+          });
+          draftLines.push(draftLine);
+
+          lines.push({
+            lineIndex: kl.lineIndex,
+            rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
+            ...(kl.itemText ? { itemText: kl.itemText } : {}),
+            status: 'AUTO_MATCH',
+            reason: kl.reason,
+            matchedItem,
+            draftLine,
+            itemCandidates: [
+              {
+                itemId: matchedItem.id,
+                itemName: matchedItem.name,
+                score: 1,
+                matchedOn: 'exact',
+                sellingPrice: matchedItem.sellingPrice,
+                baseUnit: matchedItem.baseUnit,
+              },
+            ],
+            spokenAmount: kl.amount,
+            parsedQty: kl.qty,
+            parsedUnit: kl.unit,
+          });
+        } else {
+          const candidateSummaries: ItemCandidateSummary[] = kl.priceHints.map((h) => {
+            const it = itemById.get(h.itemId);
+            return {
+              itemId: h.itemId,
+              itemName: h.itemName,
+              score: h.confidence,
+              matchedOn: h.matchQuality,
+              sellingPrice: it?.sellingPrice ?? h.effectiveRate,
+              baseUnit: it?.baseUnit ?? h.unit,
+            };
+          });
+
+          const status: MatchDecision =
+            kl.status === 'UNKNOWN_ITEM' && candidateSummaries.length === 0
+              ? 'UNKNOWN'
+              : 'CLARIFY';
+
+          lines.push({
+            lineIndex: kl.lineIndex,
+            rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
+            ...(kl.itemText ? { itemText: kl.itemText } : {}),
+            status,
+            clarificationType:
+              kl.status === 'NEEDS_CLARIFICATION'
+                ? kl.matchedItemId
+                  ? 'PRICING_AMBIGUOUS'
+                  : 'ITEM_AMBIGUOUS'
+                : 'UNKNOWN_ITEM',
+            reason: kl.reason,
+            ...(matchedItem ? { matchedItem } : {}),
+            itemCandidates: candidateSummaries,
+            spokenAmount: kl.amount,
+          });
+        }
+      }
+
+      const { draftStatus, needsClarification } = deriveDraftStatus(
+        party,
+        lines,
+        kachaBillResult,
+      );
+
+      return {
+        mode: 'KACHA_BILL',
+        source,
+        transcript: rawExtraction.transcript || fallbackText,
+        voucherType,
+        paymentMode,
+        invoiceDate: resolvedDate,
+        party,
+        lines,
+        draftLines,
+        draftStatus,
+        needsClarification,
+        estimatedTotal: kachaBillResult.instantGrandTotal,
+        kachaBillResult,
+      };
+    }
+
+    // Standard ORDER or PURCHASE image flow
+    const { lines, draftLines, estimatedTotal } = postProcessRawLines(
+      rawExtraction.lines,
+      ctx,
+    );
+    const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
+
+    return {
+      mode: input.mode,
+      source,
+      transcript: rawExtraction.transcript || fallbackText,
+      voucherType,
+      paymentMode,
+      invoiceDate: resolvedDate,
+      party,
+      lines,
+      draftLines,
+      draftStatus,
+      needsClarification,
+      estimatedTotal,
+    };
+  }
+}
+
+export async function parseVoiceOrder(
+  input: VoiceOrderInput,
+  ctx: ShopCatalogContext,
+  options?: GeminiServiceOptions,
+): Promise<AiParseResult> {
+  return new GeminiService(options).parseVoiceOrder(input, ctx);
+}
+
+export async function parseBillImage(
+  input: BillImageInput,
+  ctx: ShopCatalogContext,
+  options?: GeminiServiceOptions,
+): Promise<AiParseResult> {
+  return new GeminiService(options).parseBillImage(input, ctx);
+}

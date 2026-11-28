@@ -1,0 +1,27 @@
+{
+  "name": "kirana-tally",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Kiran — Indian kirana shop billing, inventory, GST engine, kacha bill reconciliation, and TallyPrime XML bridge",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run build --workspace=@kirana/api",
+    "typecheck": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run typecheck --workspaces --if-present",
+    "test": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run test --workspaces --if-present",
+    "dev:api": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run dev --workspace=@kirana/api",
+    "dev:mobile": "npm run build --workspace=@kirana/shared && npm run start --workspace=@kirana/mobile",
+    "generate:sample-xml": "npm run build --workspace=@kirana/shared && npm run generate:sample --workspace=@kirana/tally-xml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

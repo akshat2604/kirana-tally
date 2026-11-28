@@ -1,0 +1,1174 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type {
+  FinalizedInvoice,
+  GstInvoiceCalculationResult,
+  KachaBillPriceHint,
+  PaymentMode,
+  ReceiptVoucher,
+  Shop,
+  TallySyncEvent,
+} from '@kirana/shared';
+import {
+  createDemoSnapshot,
+  createSampleKachaDraft,
+} from '../data/demoShop';
+import {
+  createDefaultStorage,
+  createEmptySnapshot,
+  type KiranStorage,
+} from '../db/storage';
+import {
+  getNextLanguage,
+  translate,
+  type Language,
+  type TranslationKey,
+} from '../i18n';
+import { KiranApiClient } from '../services/api';
+import { runOfflineSync } from '../services/sync';
+import type {
+  AppPersistedSnapshot,
+  AppTab,
+  AuthSession,
+  CartLine,
+  ClarificationRequest,
+  CreateItemPayload,
+  CreatePartyPayload,
+  DeviceRole,
+  MobileDraft,
+  PartyWithLive,
+  PendingAiInput,
+  RecordReceiptPayload,
+  StockItemWithLive,
+  SyncStatus,
+  UpdateShopSettingsPayload,
+} from '../types';
+import {
+  addItemAliasLocally,
+  addPartyAliasLocally,
+  applyKachaHintToDraft,
+  applyMergeItemsLocally,
+  applyMergePartiesLocally,
+  applyReceiptLocally,
+  applyStockInLocally,
+  assertCanWrite,
+  buildCartLineFromItem,
+  buildLocalKachaDraftFromText,
+  canWrite,
+  computeCartTotals,
+  confirmDraftLocally,
+  createItemLocally,
+  createPartyLocally,
+  draftToCartLines,
+  finalizeOfflineInvoice,
+  findItemByBarcode,
+  generateOfflineMastersXmlPreview,
+  generateOfflineVouchersXmlPreview,
+  makeClientId,
+  parseQuickOrderText,
+  removeCartLine,
+  resolveDraftParty,
+  updateCartLineQty,
+  upsertCartLine,
+} from './billingLogic';
+
+export interface KiranStoreValue {
+  // Hydration & Navigation
+  isReady: boolean;
+  activeTab: AppTab;
+  setActiveTab: (tab: AppTab) => void;
+
+  // Auth & Role
+  session: AuthSession | null;
+  shop: Shop | null;
+  role: DeviceRole;
+  isWritable: boolean;
+  requestOtp: (phone: string, apiBaseUrl: string) => Promise<{ devOtp?: string }>;
+  verifyOtp: (params: {
+    phone: string;
+    otp: string;
+    role: DeviceRole;
+    apiBaseUrl: string;
+  }) => Promise<void>;
+  startOfflineDemo: (role?: DeviceRole) => Promise<void>;
+  logout: () => Promise<void>;
+
+  // Language / i18n
+  language: Language;
+  toggleLanguage: () => void;
+  setLanguage: (lang: Language) => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+  // Domain Data
+  items: StockItemWithLive[];
+  parties: PartyWithLive[];
+  drafts: MobileDraft[];
+  invoices: FinalizedInvoice[];
+  receipts: ReceiptVoucher[];
+  tallyOutbox: TallySyncEvent[];
+  pendingDraftsCount: number;
+
+  // Cart & Billing
+  cart: CartLine[];
+  selectedParty: PartyWithLive | null;
+  setSelectedParty: (party: PartyWithLive | null) => void;
+  paymentMode: PaymentMode;
+  setPaymentMode: (mode: PaymentMode) => void;
+  cartTotals: GstInvoiceCalculationResult | null;
+  lastFinalizedInvoice: FinalizedInvoice | null;
+  clearLastFinalizedInvoice: () => void;
+  addItemToCart: (
+    item: StockItemWithLive,
+    options?: { qty?: number; unit?: string; rupeeAmount?: number; rateOverride?: number },
+  ) => boolean;
+  scanBarcodeToCart: (code: string) => { matched: boolean; message: string };
+  applyVoiceOrQuickText: (
+    text: string,
+    options?: { audioUri?: string; queueOffline?: boolean },
+  ) => Promise<{ addedCount: number; queuedOffline: boolean }>;
+  updateCartQty: (lineId: string, delta: number) => void;
+  removeCartItem: (lineId: string) => void;
+  clearCart: () => void;
+  finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
+
+  // Smart Clarification
+  activeClarification: ClarificationRequest | null;
+  openClarification: (req: ClarificationRequest) => void;
+  resolveClarification: (choiceId: string) => Promise<void>;
+  dismissClarification: () => void;
+
+  // Drafts & Kacha Bills
+  confirmDraft: (draftId: string) => Promise<FinalizedInvoice | null>;
+  tagKachaHint: (draftId: string, lineIndex: number, hint: KachaBillPriceHint) => void;
+  resolveDraftCustomer: (draftId: string, partyId: string, saveAlias?: string) => Promise<void>;
+  loadDraftIntoCart: (draftId: string) => void;
+  discardDraft: (draftId: string) => Promise<void>;
+  captureKachaPhotoDraft: (params: {
+    fileUri?: string;
+    rawText?: string;
+  }) => Promise<MobileDraft | null>;
+  addDemoKachaSlip: () => void;
+
+  // Inventory & Dukaan Dictionary
+  createItem: (payload: CreateItemPayload) => Promise<StockItemWithLive | null>;
+  recordStockIn: (itemId: string, qty: number, unit?: string) => Promise<boolean>;
+  addItemAlias: (itemId: string, alias: string) => Promise<boolean>;
+  mergeDuplicateItems: (primaryId: string, duplicateId: string) => Promise<boolean>;
+
+  // Parties & Udhaar Khata
+  createParty: (payload: CreatePartyPayload) => Promise<PartyWithLive | null>;
+  addPartyAlias: (partyId: string, alias: string) => Promise<boolean>;
+  recordReceipt: (payload: RecordReceiptPayload) => Promise<ReceiptVoucher | null>;
+  mergeDuplicateParties: (primaryId: string, duplicateId: string) => Promise<boolean>;
+
+  // TallyPrime & Settings
+  updateShopSettings: (patch: UpdateShopSettingsPayload) => Promise<boolean>;
+  importTallyMastersXml: (xml: string) => Promise<{ items: number; parties: number } | null>;
+  exportTallyMastersXml: () => Promise<string | null>;
+  exportTallyVouchersXml: () => Promise<string | null>;
+  getInvoicePdfUrl: (invoiceId: string, format: 'thermal' | 'a4') => string | null;
+  getKachaPdfUrl: (draftId: string) => string | null;
+  getAuthHeaders: () => Record<string, string>;
+
+  // Sync & Toasts
+  syncStatus: SyncStatus;
+  syncNow: () => Promise<void>;
+  toastMessage: string | null;
+  showToast: (message: string) => void;
+}
+
+const KiranStoreContext = createContext<KiranStoreValue | null>(null);
+
+export interface KiranProviderProps {
+  children: React.ReactNode;
+  storage?: KiranStorage;
+}
+
+export function KiranProvider({ children, storage }: KiranProviderProps) {
+  const storageRef = useRef<KiranStorage>(storage ?? createDefaultStorage());
+  const apiRef = useRef<KiranApiClient>(
+    new KiranApiClient({ baseUrl: 'http://localhost:3000' }),
+  );
+
+  const [isReady, setIsReady] = useState(false);
+  const [snapshot, setSnapshot] = useState<AppPersistedSnapshot>(createEmptySnapshot);
+  const [activeTab, setActiveTab] = useState<AppTab>('billing');
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [selectedParty, setSelectedParty] = useState<PartyWithLive | null>(null);
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
+  const [lastFinalizedInvoice, setLastFinalizedInvoice] =
+    useState<FinalizedInvoice | null>(null);
+  const [activeClarification, setActiveClarification] =
+    useState<ClarificationRequest | null>(null);
+  const [isOnline, setIsOnline] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastSyncError, setLastSyncError] = useState<string | undefined>(undefined);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  }, []);
+
+  const persistSnapshot = useCallback((next: AppPersistedSnapshot) => {
+    setSnapshot(next);
+    void storageRef.current.saveSnapshot(next);
+  }, []);
+
+  // Hydrate persisted SQLite/Memory state on app boot
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      await storageRef.current.init();
+      const loaded = await storageRef.current.loadSnapshot();
+      if (!active) return;
+      if (loaded.session) {
+        apiRef.current.setBaseUrl(loaded.session.apiBaseUrl);
+        apiRef.current.setAuthToken(loaded.session.token);
+      }
+      setSnapshot(loaded);
+      setIsReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const role: DeviceRole = snapshot.session?.role ?? 'READ_ONLY_STAFF';
+  const isWritable = canWrite(role);
+
+  const t = useCallback(
+    (key: TranslationKey, params?: Record<string, string | number>) =>
+      translate(snapshot.language, key, params),
+    [snapshot.language],
+  );
+
+  const guardWrite = useCallback((): boolean => {
+    try {
+      assertCanWrite(role);
+      return true;
+    } catch {
+      showToast(translate(snapshot.language, 'readOnlyBlockedAction'));
+      return false;
+    }
+  }, [role, showToast, snapshot.language]);
+
+  // --- Language ---
+  const setLanguage = useCallback(
+    (lang: Language) => {
+      const next: AppPersistedSnapshot = { ...snapshot, language: lang };
+      persistSnapshot(next);
+    },
+    [persistSnapshot, snapshot],
+  );
+
+  const toggleLanguage = useCallback(() => {
+    setLanguage(getNextLanguage(snapshot.language));
+  }, [setLanguage, snapshot.language]);
+
+  // --- Sync Engine ---
+  const syncNow = useCallback(async () => {
+    if (!snapshot.session || snapshot.session.isDemoMode) {
+      setIsOnline(false);
+      return;
+    }
+    setIsSyncing(true);
+    setLastSyncError(undefined);
+    try {
+      apiRef.current.setBaseUrl(snapshot.session.apiBaseUrl);
+      apiRef.current.setAuthToken(snapshot.session.token);
+      const res = await runOfflineSync({
+        snapshot,
+        apiClient: apiRef.current,
+        storage: storageRef.current,
+      });
+      setSnapshot(res.snapshot);
+      setIsOnline(res.isOnline);
+      if (res.report.errors.length > 0) {
+        setLastSyncError(res.report.errors[0]);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, [snapshot]);
+
+  // --- Auth ---
+  const requestOtp = useCallback(async (phone: string, apiBaseUrl: string) => {
+    apiRef.current.setBaseUrl(apiBaseUrl);
+    const res = await apiRef.current.requestOtp(phone);
+    return { devOtp: res.devOtp };
+  }, []);
+
+  const verifyOtp = useCallback(
+    async (params: {
+      phone: string;
+      otp: string;
+      role: DeviceRole;
+      apiBaseUrl: string;
+    }) => {
+      apiRef.current.setBaseUrl(params.apiBaseUrl);
+      const deviceId = makeClientId('dev');
+      const res = await apiRef.current.verifyOtp({
+        phone: params.phone,
+        otp: params.otp,
+        role: params.role,
+        deviceId,
+        deviceName: 'Kiran Mobile App',
+      });
+
+      apiRef.current.setAuthToken(res.token);
+
+      const session: AuthSession = {
+        token: res.token,
+        userId: res.user.id,
+        phone: res.user.phone,
+        deviceId: res.deviceId || deviceId,
+        role: res.role,
+        shopId: res.shopId,
+        isDemoMode: false,
+        apiBaseUrl: params.apiBaseUrl,
+      };
+
+      const initial: AppPersistedSnapshot = {
+        ...createEmptySnapshot(),
+        language: snapshot.language,
+        session,
+        shop: res.shop,
+      };
+
+      const synced = await runOfflineSync({
+        snapshot: initial,
+        apiClient: apiRef.current,
+        storage: storageRef.current,
+      });
+
+      setSnapshot(synced.snapshot);
+      setIsOnline(synced.isOnline);
+      setCart([]);
+      setSelectedParty(null);
+      setActiveTab('billing');
+    },
+    [snapshot.language],
+  );
+
+  const startOfflineDemo = useCallback(
+    async (demoRole: DeviceRole = 'PRIMARY_COUNTER') => {
+      const demo = createDemoSnapshot(demoRole);
+      demo.language = snapshot.language;
+      persistSnapshot(demo);
+      setIsOnline(false);
+      setCart([]);
+      setSelectedParty(null);
+      setActiveTab('billing');
+    },
+    [persistSnapshot, snapshot.language],
+  );
+
+  const logout = useCallback(async () => {
+    await storageRef.current.clear();
+    const empty = createEmptySnapshot();
+    empty.language = snapshot.language;
+    setSnapshot(empty);
+    setCart([]);
+    setSelectedParty(null);
+    setLastFinalizedInvoice(null);
+    setActiveClarification(null);
+    setIsOnline(false);
+    apiRef.current.setAuthToken(undefined);
+  }, [snapshot.language]);
+
+  // --- Cart & Billing ---
+  const cartTotals = useMemo(() => {
+    if (!snapshot.shop || cart.length === 0) return null;
+    return computeCartTotals(cart, snapshot.shop, selectedParty);
+  }, [cart, selectedParty, snapshot.shop]);
+
+  const addItemToCart = useCallback(
+    (
+      item: StockItemWithLive,
+      options?: { qty?: number; unit?: string; rupeeAmount?: number; rateOverride?: number },
+    ) => {
+      if (!guardWrite()) return false;
+      const line = buildCartLineFromItem(item, options);
+      setCart((prev) => upsertCartLine(prev, line));
+      return true;
+    },
+    [guardWrite],
+  );
+
+  const scanBarcodeToCart = useCallback(
+    (code: string): { matched: boolean; message: string } => {
+      if (!guardWrite()) {
+        return { matched: false, message: t('readOnlyBlockedAction') };
+      }
+      const match = findItemByBarcode(code, snapshot.items);
+      if (!match) {
+        return { matched: false, message: t('barcodeNotFound', { code }) };
+      }
+      const line = buildCartLineFromItem(match.item, {
+        qty: 1,
+        unit: match.unit,
+        rateOverride: match.rate,
+      });
+      setCart((prev) => upsertCartLine(prev, line));
+      const msg = t('barcodeMatchedPack', { item: match.item.name, unit: match.unit });
+      showToast(msg);
+      return { matched: true, message: msg };
+    },
+    [guardWrite, showToast, snapshot.items, t],
+  );
+
+  const applyVoiceOrQuickText = useCallback(
+    async (
+      text: string,
+      options?: { audioUri?: string; queueOffline?: boolean },
+    ): Promise<{ addedCount: number; queuedOffline: boolean }> => {
+      if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
+
+      const parsed = parseQuickOrderText(text, snapshot.items, snapshot.parties);
+
+      if (parsed.matchedParty) {
+        setSelectedParty(parsed.matchedParty);
+      }
+      if (parsed.lines.length > 0) {
+        setCart((prev) => parsed.lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
+      }
+      if (parsed.clarifications.length > 0) {
+        setActiveClarification(parsed.clarifications[0]);
+      }
+
+      let queuedOffline = false;
+      if (
+        snapshot.session &&
+        !snapshot.session.isDemoMode &&
+        (options?.queueOffline || !isOnline || options?.audioUri)
+      ) {
+        try {
+          if (isOnline && !options?.queueOffline) {
+            const res = await apiRef.current.parseVoice(snapshot.session.shopId, { text });
+            if (res.draft) {
+              persistSnapshot({
+                ...snapshot,
+                drafts: [res.draft, ...snapshot.drafts],
+              });
+            }
+          } else {
+            const queued: PendingAiInput = {
+              id: makeClientId('ai_voice'),
+              shopId: snapshot.session.shopId,
+              kind: 'VOICE',
+              transcriptText: text,
+              fileUri: options?.audioUri,
+              createdAt: new Date().toISOString(),
+              attempts: 0,
+            };
+            persistSnapshot({
+              ...snapshot,
+              pendingAiQueue: [...snapshot.pendingAiQueue, queued],
+            });
+            queuedOffline = true;
+            showToast(t('offlineVoiceQueuedToast'));
+          }
+        } catch {
+          const queued: PendingAiInput = {
+            id: makeClientId('ai_voice'),
+            shopId: snapshot.session.shopId,
+            kind: 'VOICE',
+            transcriptText: text,
+            fileUri: options?.audioUri,
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          };
+          persistSnapshot({
+            ...snapshot,
+            pendingAiQueue: [...snapshot.pendingAiQueue, queued],
+          });
+          queuedOffline = true;
+          showToast(t('offlineVoiceQueuedToast'));
+        }
+      }
+
+      return { addedCount: parsed.lines.length, queuedOffline };
+    },
+    [guardWrite, isOnline, persistSnapshot, showToast, snapshot, t],
+  );
+
+  const updateCartQty = useCallback(
+    (lineId: string, delta: number) => {
+      if (!guardWrite()) return;
+      setCart((prev) => updateCartLineQty(prev, lineId, delta));
+    },
+    [guardWrite],
+  );
+
+  const removeCartItem = useCallback(
+    (lineId: string) => {
+      if (!guardWrite()) return;
+      setCart((prev) => removeCartLine(prev, lineId));
+    },
+    [guardWrite],
+  );
+
+  const clearCart = useCallback(() => {
+    setCart([]);
+    setSelectedParty(null);
+    setPaymentMode('CASH');
+  }, []);
+
+  const finalizeBill = useCallback(
+    async (narration?: string): Promise<FinalizedInvoice | null> => {
+      if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
+
+      const result = finalizeOfflineInvoice({
+        role,
+        shop: snapshot.shop,
+        cart,
+        items: snapshot.items,
+        parties: snapshot.parties,
+        counterSequence: snapshot.counterSequence,
+        options: {
+          party: selectedParty ?? undefined,
+          paymentMode,
+          narration,
+          channel: 'COUNTER_APP',
+        },
+      });
+
+      const next: AppPersistedSnapshot = {
+        ...snapshot,
+        items: result.updatedItems,
+        parties: result.updatedParties,
+        invoices: [result.invoice, ...snapshot.invoices],
+        pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
+        counterSequence: result.nextCounterSequence,
+        tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
+      };
+
+      persistSnapshot(next);
+      setCart([]);
+      setSelectedParty(null);
+      setPaymentMode('CASH');
+      setLastFinalizedInvoice(result.invoice);
+      showToast(t('billCreatedToast', { invoiceNo: result.invoice.invoiceNumber }));
+
+      // Trigger opportunistic background sync when connected to real backend
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void runOfflineSync({
+          snapshot: next,
+          apiClient: apiRef.current,
+          storage: storageRef.current,
+        }).then((syncRes) => {
+          setSnapshot(syncRes.snapshot);
+          setIsOnline(syncRes.isOnline);
+        });
+      }
+
+      return result.invoice;
+    },
+    [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t],
+  );
+
+  // --- Smart Clarification (saves permanent alias on confirm!) ---
+  const resolveClarification = useCallback(
+    async (choiceId: string) => {
+      if (!activeClarification) return;
+      const req = activeClarification;
+      setActiveClarification(null);
+
+      if (req.kind === 'PARTY') {
+        const party = snapshot.parties.find((p) => p.id === choiceId);
+        if (!party) return;
+
+        let nextParties = snapshot.parties;
+        if (isWritable && req.spokenQuery.trim()) {
+          nextParties = addPartyAliasLocally(role, snapshot.parties, party.id, req.spokenQuery);
+          if (snapshot.session && !snapshot.session.isDemoMode) {
+            void apiRef.current
+              .addPartyAlias(snapshot.session.shopId, party.id, req.spokenQuery)
+              .catch(() => {});
+          }
+        }
+
+        let nextDrafts = snapshot.drafts;
+        if (req.draftId) {
+          nextDrafts = snapshot.drafts.map((d) =>
+            d.id === req.draftId ? resolveDraftParty(d, party) : d,
+          );
+        } else {
+          setSelectedParty(party);
+        }
+
+        persistSnapshot({ ...snapshot, parties: nextParties, drafts: nextDrafts });
+        showToast(`${party.name} ✓`);
+      } else {
+        const item = snapshot.items.find((i) => i.id === choiceId);
+        if (!item) return;
+
+        let nextItems = snapshot.items;
+        if (isWritable && req.spokenQuery.trim()) {
+          nextItems = addItemAliasLocally(role, snapshot.items, item.id, req.spokenQuery);
+          if (snapshot.session && !snapshot.session.isDemoMode) {
+            void apiRef.current
+              .addItemAlias(snapshot.session.shopId, item.id, req.spokenQuery)
+              .catch(() => {});
+          }
+        }
+
+        persistSnapshot({ ...snapshot, items: nextItems });
+        if (isWritable) {
+          setCart((prev) => upsertCartLine(prev, buildCartLineFromItem(item)));
+        }
+        showToast(`${item.name} ✓`);
+      }
+    },
+    [activeClarification, isWritable, persistSnapshot, role, showToast, snapshot],
+  );
+
+  // --- Drafts & Kacha Bills ---
+  const tagKachaHint = useCallback(
+    (draftId: string, lineIndex: number, hint: KachaBillPriceHint) => {
+      if (!guardWrite()) return;
+      const updatedDrafts = snapshot.drafts.map((d) =>
+        d.id === draftId ? applyKachaHintToDraft(d, lineIndex, hint, snapshot.items) : d,
+      );
+      persistSnapshot({ ...snapshot, drafts: updatedDrafts });
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
+  const resolveDraftCustomer = useCallback(
+    async (draftId: string, partyId: string, saveAlias?: string) => {
+      if (!guardWrite()) return;
+      const party = snapshot.parties.find((p) => p.id === partyId);
+      if (!party) return;
+
+      const updatedParties = saveAlias
+        ? addPartyAliasLocally(role, snapshot.parties, party.id, saveAlias)
+        : snapshot.parties;
+
+      const updatedDrafts = snapshot.drafts.map((d) =>
+        d.id === draftId ? resolveDraftParty(d, party) : d,
+      );
+
+      persistSnapshot({ ...snapshot, parties: updatedParties, drafts: updatedDrafts });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        if (saveAlias) {
+          void apiRef.current
+            .addPartyAlias(snapshot.session.shopId, party.id, saveAlias)
+            .catch(() => {});
+        }
+        void apiRef.current
+          .updateDraft(snapshot.session.shopId, draftId, {
+            partyId: party.id,
+            partyName: party.name,
+          })
+          .catch(() => {});
+      }
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const confirmDraft = useCallback(
+    async (draftId: string): Promise<FinalizedInvoice | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+      const draft = snapshot.drafts.find((d) => d.id === draftId);
+      if (!draft) return null;
+
+      try {
+        if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+          const remote = await apiRef.current.confirmDraft(snapshot.session.shopId, draftId);
+          const updatedDrafts = snapshot.drafts.map((d) =>
+            d.id === draftId ? remote.draft : d,
+          );
+          const next: AppPersistedSnapshot = {
+            ...snapshot,
+            drafts: updatedDrafts,
+            invoices: [remote.invoice, ...snapshot.invoices],
+          };
+          persistSnapshot(next);
+          setLastFinalizedInvoice(remote.invoice);
+          showToast(t('draftConfirmedToast', { invoiceNo: remote.invoice.invoiceNumber }));
+          return remote.invoice;
+        }
+
+        const result = confirmDraftLocally({
+          role,
+          shop: snapshot.shop,
+          draft,
+          drafts: snapshot.drafts,
+          items: snapshot.items,
+          parties: snapshot.parties,
+          counterSequence: snapshot.counterSequence,
+        });
+
+        const next: AppPersistedSnapshot = {
+          ...snapshot,
+          drafts: result.updatedDrafts,
+          items: result.updatedItems,
+          parties: result.updatedParties,
+          invoices: [result.invoice, ...snapshot.invoices],
+          pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
+          counterSequence: result.nextCounterSequence,
+          tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
+        };
+
+        persistSnapshot(next);
+        setLastFinalizedInvoice(result.invoice);
+        showToast(t('draftConfirmedToast', { invoiceNo: result.invoice.invoiceNumber }));
+        return result.invoice;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : t('errorGeneric'));
+        return null;
+      }
+    },
+    [guardWrite, isOnline, persistSnapshot, role, showToast, snapshot, t],
+  );
+
+  const loadDraftIntoCart = useCallback(
+    (draftId: string) => {
+      if (!guardWrite()) return;
+      const draft = snapshot.drafts.find((d) => d.id === draftId);
+      if (!draft) return;
+      setCart(draftToCartLines(draft));
+      const party = draft.partyId
+        ? snapshot.parties.find((p) => p.id === draft.partyId) ?? null
+        : null;
+      setSelectedParty(party);
+      setPaymentMode(draft.paymentMode ?? 'CASH');
+      setActiveTab('billing');
+    },
+    [guardWrite, snapshot.drafts, snapshot.parties],
+  );
+
+  const discardDraft = useCallback(
+    async (draftId: string) => {
+      if (!guardWrite()) return;
+      const updatedDrafts = snapshot.drafts.filter((d) => d.id !== draftId);
+      persistSnapshot({ ...snapshot, drafts: updatedDrafts });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current.deleteDraft(snapshot.session.shopId, draftId).catch(() => {});
+      }
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
+  const captureKachaPhotoDraft = useCallback(
+    async (params: { fileUri?: string; rawText?: string }): Promise<MobileDraft | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+
+      const textToParse =
+        params.rawText?.trim() || 'forchun tel 290\n220\ncheeni 50';
+      const localDraft = buildLocalKachaDraftFromText(
+        snapshot.shop.id,
+        textToParse,
+        snapshot.items,
+      );
+
+      let pendingAiQueue = snapshot.pendingAiQueue;
+      if (snapshot.session && !snapshot.session.isDemoMode && params.fileUri) {
+        pendingAiQueue = [
+          ...pendingAiQueue,
+          {
+            id: makeClientId('ai_img'),
+            shopId: snapshot.shop.id,
+            kind: 'IMAGE',
+            fileUri: params.fileUri,
+            transcriptText: params.rawText,
+            mode: 'KACHA_BILL',
+            createdAt: new Date().toISOString(),
+            attempts: 0,
+          },
+        ];
+      }
+
+      persistSnapshot({
+        ...snapshot,
+        drafts: [localDraft, ...snapshot.drafts],
+        pendingAiQueue,
+      });
+      setActiveTab('drafts');
+      return localDraft;
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
+  const addDemoKachaSlip = useCallback(() => {
+    if (!guardWrite()) return;
+    const sample = createSampleKachaDraft(snapshot.items);
+    persistSnapshot({ ...snapshot, drafts: [sample, ...snapshot.drafts] });
+  }, [guardWrite, persistSnapshot, snapshot]);
+
+  // --- Inventory ---
+  const createItem = useCallback(
+    async (payload: CreateItemPayload): Promise<StockItemWithLive | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+      const created = createItemLocally(role, snapshot.shop.id, payload);
+      persistSnapshot({ ...snapshot, items: [created, ...snapshot.items] });
+
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current.createItem(snapshot.session.shopId, payload).catch(() => {});
+      }
+      return created;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const recordStockIn = useCallback(
+    async (itemId: string, qty: number, unit?: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const { updatedItems } = applyStockInLocally(role, snapshot.items, itemId, qty, unit);
+      persistSnapshot({ ...snapshot, items: updatedItems });
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const addItemAlias = useCallback(
+    async (itemId: string, alias: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const updatedItems = addItemAliasLocally(role, snapshot.items, itemId, alias);
+      persistSnapshot({ ...snapshot, items: updatedItems });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .addItemAlias(snapshot.session.shopId, itemId, alias)
+          .catch(() => {});
+      }
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const mergeDuplicateItems = useCallback(
+    async (primaryId: string, duplicateId: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const { updatedItems } = applyMergeItemsLocally(
+        role,
+        snapshot.items,
+        primaryId,
+        duplicateId,
+      );
+      persistSnapshot({ ...snapshot, items: updatedItems });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .mergeItems(snapshot.session.shopId, primaryId, duplicateId)
+          .catch(() => {});
+      }
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  // --- Parties & Khata ---
+  const createParty = useCallback(
+    async (payload: CreatePartyPayload): Promise<PartyWithLive | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+      const created = createPartyLocally(role, snapshot.shop.id, payload);
+      persistSnapshot({ ...snapshot, parties: [created, ...snapshot.parties] });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current.createParty(snapshot.session.shopId, payload).catch(() => {});
+      }
+      return created;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const addPartyAlias = useCallback(
+    async (partyId: string, alias: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const updatedParties = addPartyAliasLocally(role, snapshot.parties, partyId, alias);
+      persistSnapshot({ ...snapshot, parties: updatedParties });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .addPartyAlias(snapshot.session.shopId, partyId, alias)
+          .catch(() => {});
+      }
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const recordReceipt = useCallback(
+    async (payload: RecordReceiptPayload): Promise<ReceiptVoucher | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+      const res = applyReceiptLocally({
+        role,
+        shop: snapshot.shop,
+        parties: snapshot.parties,
+        existingReceiptsCount: snapshot.receipts.length,
+        payload,
+      });
+
+      const next: AppPersistedSnapshot = {
+        ...snapshot,
+        parties: res.updatedParties,
+        receipts: [res.receipt, ...snapshot.receipts],
+        pendingReceipts: [...snapshot.pendingReceipts, res.pendingReceipt],
+        tallyOutbox: [res.outboxEvent, ...snapshot.tallyOutbox],
+      };
+      persistSnapshot(next);
+      return res.receipt;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const mergeDuplicateParties = useCallback(
+    async (primaryId: string, duplicateId: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const { updatedParties } = applyMergePartiesLocally(
+        role,
+        snapshot.parties,
+        primaryId,
+        duplicateId,
+      );
+      persistSnapshot({ ...snapshot, parties: updatedParties });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .mergeParties(snapshot.session.shopId, primaryId, duplicateId)
+          .catch(() => {});
+      }
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  // --- Tally & Shop Settings ---
+  const updateShopSettings = useCallback(
+    async (patch: UpdateShopSettingsPayload): Promise<boolean> => {
+      if (!guardWrite() || !snapshot.shop) return false;
+      const updatedShop: Shop = { ...snapshot.shop, ...patch };
+      persistSnapshot({ ...snapshot, shop: updatedShop });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current.updateShop(snapshot.session.shopId, patch).catch(() => {});
+      }
+      return true;
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
+  const importTallyMastersXml = useCallback(
+    async (xml: string): Promise<{ items: number; parties: number } | null> => {
+      if (!guardWrite() || !snapshot.shop) return null;
+
+      if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+        const res = await apiRef.current.importTallyMasters(snapshot.session.shopId, xml);
+        await syncNow();
+        const totalItems = res.itemsCreated + res.itemsUpdated;
+        const totalParties = res.partiesCreated + res.partiesUpdated;
+        showToast(t('importSuccessToast', { items: totalItems, parties: totalParties }));
+        return { items: totalItems, parties: totalParties };
+      }
+
+      // Offline XML preview parser for Demo mode (extracts STOCKITEM and LEDGER NAME attributes)
+      const itemMatches = Array.from(xml.matchAll(/<STOCKITEM[^>]*NAME="([^"]+)"/gi));
+      const partyMatches = Array.from(xml.matchAll(/<LEDGER[^>]*NAME="([^"]+)"/gi));
+      let addedItems = 0;
+      let addedParties = 0;
+      const nextItems = [...snapshot.items];
+      const nextParties = [...snapshot.parties];
+
+      for (const m of itemMatches) {
+        const name = m[1].trim();
+        if (!name) continue;
+        const exists = nextItems.some(
+          (i) => i.tallyName.toLowerCase() === name.toLowerCase(),
+        );
+        if (!exists) {
+          nextItems.push(
+            createItemLocally(role, snapshot.shop.id, {
+              name,
+              tallyName: name,
+              baseUnit: 'Pcs',
+              sellingPrice: 0,
+              gstSlab: 0,
+              isTaxInclusive: true,
+            }),
+          );
+          addedItems += 1;
+        }
+      }
+
+      for (const m of partyMatches) {
+        const name = m[1].trim();
+        if (!name || ['cash', 'sales', 'purchase'].includes(name.toLowerCase())) continue;
+        const exists = nextParties.some(
+          (p) => p.tallyName.toLowerCase() === name.toLowerCase(),
+        );
+        if (!exists) {
+          nextParties.push(
+            createPartyLocally(role, snapshot.shop.id, {
+              name,
+              tallyName: name,
+              role: 'CUSTOMER',
+            }),
+          );
+          addedParties += 1;
+        }
+      }
+
+      persistSnapshot({ ...snapshot, items: nextItems, parties: nextParties });
+      showToast(t('importSuccessToast', { items: addedItems, parties: addedParties }));
+      return { items: addedItems, parties: addedParties };
+    },
+    [guardWrite, isOnline, persistSnapshot, role, showToast, snapshot, syncNow, t],
+  );
+
+  const exportTallyMastersXml = useCallback(async (): Promise<string | null> => {
+    if (!snapshot.shop) return null;
+    if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+      return apiRef.current.exportTallyMasters(snapshot.session.shopId);
+    }
+    return generateOfflineMastersXmlPreview(snapshot.shop, snapshot.items, snapshot.parties);
+  }, [isOnline, snapshot]);
+
+  const exportTallyVouchersXml = useCallback(async (): Promise<string | null> => {
+    if (!snapshot.shop) return null;
+    if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+      return apiRef.current.exportTallyVouchers(snapshot.session.shopId);
+    }
+    const xml = generateOfflineVouchersXmlPreview(snapshot.shop, snapshot.invoices);
+    // Mark local outbox events as EXPORTED_XML in demo mode
+    const updatedOutbox = snapshot.tallyOutbox.map((ev) =>
+      ev.status === 'PENDING' ? { ...ev, status: 'EXPORTED_XML' as const } : ev,
+    );
+    persistSnapshot({ ...snapshot, tallyOutbox: updatedOutbox });
+    return xml;
+  }, [isOnline, persistSnapshot, snapshot]);
+
+  const getInvoicePdfUrl = useCallback(
+    (invoiceId: string, format: 'thermal' | 'a4'): string | null => {
+      if (!snapshot.session || snapshot.session.isDemoMode) return null;
+      return apiRef.current.getPdfUrl(snapshot.session.shopId, invoiceId, format);
+    },
+    [snapshot.session],
+  );
+
+  const getKachaPdfUrl = useCallback(
+    (draftId: string): string | null => {
+      if (!snapshot.session || snapshot.session.isDemoMode) return null;
+      return apiRef.current.getKachaPdfUrl(snapshot.session.shopId, draftId);
+    },
+    [snapshot.session],
+  );
+
+  const getAuthHeaders = useCallback(() => apiRef.current.getAuthHeaders(), []);
+
+  const pendingDraftsCount = useMemo(
+    () =>
+      snapshot.drafts.filter(
+        (d) => d.status !== 'FINALIZED' && d.status !== 'CANCELLED',
+      ).length,
+    [snapshot.drafts],
+  );
+
+  const syncStatus: SyncStatus = useMemo(
+    () => ({
+      isOnline,
+      isSyncing,
+      pendingInvoicesCount: snapshot.pendingInvoices.length,
+      pendingReceiptsCount: snapshot.pendingReceipts.length,
+      pendingAiCount: snapshot.pendingAiQueue.length,
+      lastSyncedAt: snapshot.lastSyncedAt,
+      lastSyncError,
+    }),
+    [
+      isOnline,
+      isSyncing,
+      lastSyncError,
+      snapshot.lastSyncedAt,
+      snapshot.pendingAiQueue.length,
+      snapshot.pendingInvoices.length,
+      snapshot.pendingReceipts.length,
+    ],
+  );
+
+  const value: KiranStoreValue = {
+    isReady,
+    activeTab,
+    setActiveTab,
+    session: snapshot.session,
+    shop: snapshot.shop,
+    role,
+    isWritable,
+    requestOtp,
+    verifyOtp,
+    startOfflineDemo,
+    logout,
+    language: snapshot.language,
+    toggleLanguage,
+    setLanguage,
+    t,
+    items: snapshot.items,
+    parties: snapshot.parties,
+    drafts: snapshot.drafts,
+    invoices: snapshot.invoices,
+    receipts: snapshot.receipts,
+    tallyOutbox: snapshot.tallyOutbox,
+    pendingDraftsCount,
+    cart,
+    selectedParty,
+    setSelectedParty,
+    paymentMode,
+    setPaymentMode,
+    cartTotals,
+    lastFinalizedInvoice,
+    clearLastFinalizedInvoice: () => setLastFinalizedInvoice(null),
+    addItemToCart,
+    scanBarcodeToCart,
+    applyVoiceOrQuickText,
+    updateCartQty,
+    removeCartItem,
+    clearCart,
+    finalizeBill,
+    activeClarification,
+    openClarification: setActiveClarification,
+    resolveClarification,
+    dismissClarification: () => setActiveClarification(null),
+    confirmDraft,
+    tagKachaHint,
+    resolveDraftCustomer,
+    loadDraftIntoCart,
+    discardDraft,
+    captureKachaPhotoDraft,
+    addDemoKachaSlip,
+    createItem,
+    recordStockIn,
+    addItemAlias,
+    mergeDuplicateItems,
+    createParty,
+    addPartyAlias,
+    recordReceipt,
+    mergeDuplicateParties,
+    updateShopSettings,
+    importTallyMastersXml,
+    exportTallyMastersXml,
+    exportTallyVouchersXml,
+    getInvoicePdfUrl,
+    getKachaPdfUrl,
+    getAuthHeaders,
+    syncStatus,
+    syncNow,
+    toastMessage,
+    showToast,
+  };
+
+  return React.createElement(KiranStoreContext.Provider, { value }, children);
+}
+
+export function useKiranStore(): KiranStoreValue {
+  const ctx = useContext(KiranStoreContext);
+  if (!ctx) {
+    throw new Error('useKiranStore must be used inside <KiranProvider>');
+  }
+  return ctx;
+}

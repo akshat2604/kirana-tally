@@ -1,0 +1,250 @@
+import type { FinalizedInvoice } from '@kirana/shared';
+import type { KiranStorage } from '../db/storage';
+import { canWrite } from '../store/billingLogic';
+import type {
+  AppPersistedSnapshot,
+  PendingAiInput,
+  PendingSyncInvoice,
+  PendingSyncReceipt,
+  SyncFlushReport,
+} from '../types';
+import type { CounterSyncInvoicePayload, KiranApiClient } from './api';
+
+export interface SyncRunResult {
+  snapshot: AppPersistedSnapshot;
+  report: SyncFlushReport;
+  isOnline: boolean;
+}
+
+function toCounterSyncPayload(pending: PendingSyncInvoice): CounterSyncInvoicePayload {
+  const inv = pending.invoice;
+  return {
+    clientEventId: pending.clientEventId,
+    voucherType: inv.voucherType,
+    invoiceDate: inv.invoiceDate,
+    invoiceNumber: inv.invoiceNumber,
+    ...(inv.partyId ? { partyId: inv.partyId } : {}),
+    partyName: inv.partyName,
+    ...(inv.partyGstin ? { partyGstin: inv.partyGstin } : {}),
+    ...(inv.partyStateCode ? { partyStateCode: inv.partyStateCode } : {}),
+    paymentMode: inv.paymentMode,
+    lines: inv.lines.map((line) => ({
+      itemId: line.itemId,
+      itemName: line.itemName,
+      tallyItemName: line.tallyItemName,
+      ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+      qty: line.qty,
+      unit: line.unit,
+      ...(line.conversionFactor !== undefined
+        ? { conversionFactor: line.conversionFactor }
+        : {}),
+      ...(line.baseUnit ? { baseUnit: line.baseUnit } : {}),
+      ...(line.baseQty !== undefined ? { baseQty: line.baseQty } : {}),
+      rate: line.rate,
+      isTaxInclusive: line.isTaxInclusive,
+      gstSlab: line.gstSlab,
+    })),
+    ...(inv.narration ? { narration: inv.narration } : {}),
+  };
+}
+
+function mergeInvoicesById(
+  local: readonly FinalizedInvoice[],
+  synced: readonly FinalizedInvoice[],
+): FinalizedInvoice[] {
+  const byEvent = new Map<string, FinalizedInvoice>();
+  for (const inv of local) {
+    byEvent.set(inv.clientEventId, inv);
+  }
+  for (const inv of synced) {
+    byEvent.set(inv.clientEventId, inv);
+  }
+  return Array.from(byEvent.values()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt),
+  );
+}
+
+/**
+ * Offline-First Background Sync Engine:
+ * 1. Pushes offline `pendingInvoices` idempotently via `POST /api/shops/:shopId/sync/counter`
+ *    (treats both `CREATED` and `DUPLICATE` as safely synced!).
+ * 2. Pushes `pendingReceipts` idempotently via `POST /api/shops/:shopId/receipts`.
+ * 3. Replays queued offline voice/photo AI inputs (`pendingAiQueue`).
+ * 4. Pulls fresh catalog items (with live stock), parties (with live udhaar),
+ *    concurrent WhatsApp Bot drafts, and Tally outbox status.
+ * 5. Persists everything atomically into `KiranStorage`.
+ */
+export async function runOfflineSync(params: {
+  snapshot: AppPersistedSnapshot;
+  apiClient: KiranApiClient;
+  storage: KiranStorage;
+}): Promise<SyncRunResult> {
+  const { apiClient, storage } = params;
+  let next: AppPersistedSnapshot = { ...params.snapshot };
+
+  const report: SyncFlushReport = {
+    syncedInvoiceIds: [],
+    failedInvoiceIds: [],
+    syncedReceiptIds: [],
+    processedAiIds: [],
+    pulledDraftsCount: 0,
+    pulledItemsCount: 0,
+    pulledPartiesCount: 0,
+    errors: [],
+  };
+
+  const session = next.session;
+  if (!session || session.isDemoMode) {
+    return {
+      snapshot: next,
+      report,
+      isOnline: false,
+    };
+  }
+
+  const shopId = session.shopId;
+  const writable = canWrite(session.role);
+  let reachedServer = false;
+
+  // 1. Push pending offline counter invoices (idempotent by clientEventId!)
+  if (writable && next.pendingInvoices.length > 0) {
+    const payloads = next.pendingInvoices.map(toCounterSyncPayload);
+    try {
+      const batchRes = await apiClient.syncCounterInvoices(shopId, payloads);
+      reachedServer = true;
+
+      const acknowledgedIds = new Set<string>();
+      const returnedInvoices: FinalizedInvoice[] = [];
+
+      for (const itemRes of batchRes.results) {
+        if (itemRes.status === 'CREATED' || itemRes.status === 'DUPLICATE') {
+          acknowledgedIds.add(itemRes.clientEventId);
+          report.syncedInvoiceIds.push(itemRes.clientEventId);
+          if (itemRes.invoice) {
+            returnedInvoices.push(itemRes.invoice);
+          }
+        }
+      }
+
+      next = {
+        ...next,
+        invoices: mergeInvoicesById(next.invoices, returnedInvoices),
+        pendingInvoices: next.pendingInvoices.filter(
+          (p) => !acknowledgedIds.has(p.clientEventId),
+        ),
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invoice sync failed';
+      report.errors.push(msg);
+      next = {
+        ...next,
+        pendingInvoices: next.pendingInvoices.map((p) => {
+          report.failedInvoiceIds.push(p.clientEventId);
+          return {
+            ...p,
+            attempts: p.attempts + 1,
+            lastError: msg,
+          };
+        }),
+      };
+    }
+  }
+
+  // 2. Push pending offline receipts/payments idempotently
+  if (writable && next.pendingReceipts.length > 0) {
+    const remainingReceipts: PendingSyncReceipt[] = [];
+    for (const pending of next.pendingReceipts) {
+      try {
+        await apiClient.createReceipt(shopId, {
+          clientEventId: pending.clientEventId,
+          voucherDate: pending.receipt.voucherDate,
+          voucherType: pending.receipt.voucherType,
+          partyId: pending.receipt.partyId,
+          amount: pending.receipt.amount,
+          paymentMode: pending.receipt.paymentMode,
+          narration: pending.receipt.narration,
+        });
+        reachedServer = true;
+        report.syncedReceiptIds.push(pending.clientEventId);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Receipt sync failed';
+        report.errors.push(msg);
+        remainingReceipts.push({
+          ...pending,
+          attempts: pending.attempts + 1,
+          lastError: msg,
+        });
+      }
+    }
+    next = { ...next, pendingReceipts: remainingReceipts };
+  }
+
+  // 3. Replay queued offline voice/photo inputs
+  if (writable && next.pendingAiQueue.length > 0) {
+    const remainingAi: PendingAiInput[] = [];
+    for (const queued of next.pendingAiQueue) {
+      try {
+        if (queued.kind === 'VOICE') {
+          await apiClient.parseVoice(shopId, {
+            text: queued.transcriptText,
+            mimeType: queued.mimeType,
+          });
+        } else {
+          await apiClient.parseImage(shopId, {
+            mode: queued.mode ?? 'KACHA_BILL',
+            rawText: queued.transcriptText,
+            mimeType: queued.mimeType,
+          });
+        }
+        reachedServer = true;
+        report.processedAiIds.push(queued.id);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'AI queue sync failed';
+        report.errors.push(msg);
+        remainingAi.push({
+          ...queued,
+          attempts: queued.attempts + 1,
+          lastError: msg,
+        });
+      }
+    }
+    next = { ...next, pendingAiQueue: remainingAi };
+  }
+
+  // 4. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox)
+  try {
+    const [shop, items, parties, drafts, outbox] = await Promise.all([
+      apiClient.getShop(shopId),
+      apiClient.listItems(shopId),
+      apiClient.listParties(shopId),
+      apiClient.listDrafts(shopId),
+      apiClient.listTallyOutbox(shopId).catch(() => next.tallyOutbox),
+    ]);
+    reachedServer = true;
+
+    report.pulledItemsCount = items.length;
+    report.pulledPartiesCount = parties.length;
+    report.pulledDraftsCount = drafts.length;
+
+    next = {
+      ...next,
+      shop,
+      items,
+      parties,
+      drafts,
+      tallyOutbox: outbox,
+      lastSyncedAt: new Date().toISOString(),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to pull server state';
+    report.errors.push(msg);
+  }
+
+  await storage.saveSnapshot(next);
+
+  return {
+    snapshot: next,
+    report,
+    isOnline: reachedServer,
+  };
+}

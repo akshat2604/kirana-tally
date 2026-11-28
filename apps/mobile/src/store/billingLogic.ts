@@ -1,0 +1,1256 @@
+import {
+  calculateGstInvoice,
+  convertRupeeAmountToQty,
+  getIndianFinancialYear,
+  inferPricingFromSpokenAmount,
+  matchCatalogItem,
+  matchParty,
+  mergeParties,
+  mergeStockItems,
+  nextInvoiceNumber,
+  parseIndianQuantity,
+  reconcileKachaBillLines,
+  resolveUnitPrice,
+  round2,
+  toBaseUnits,
+  type FinalizedInvoice,
+  type GstInvoiceCalculationResult,
+  type InvoiceChannel,
+  type InvoiceLineInput,
+  type KachaBillPriceHint,
+  type MergeRecord,
+  type Party,
+  type PaymentMode,
+  type ReceiptVoucher,
+  type Shop,
+  type StockItem,
+  type TallySyncEvent,
+} from '@kirana/shared';
+import type {
+  BillingFinalizeOptions,
+  CartLine,
+  ClarificationRequest,
+  CreateItemPayload,
+  CreatePartyPayload,
+  DeviceRole,
+  Language,
+  LocalCounterSequence,
+  MobileDraft,
+  PartyWithLive,
+  PendingSyncInvoice,
+  PendingSyncReceipt,
+  RecordReceiptPayload,
+  StockItemWithLive,
+} from '../types';
+
+// ---------------------------------------------------------------------------
+// Read-Only Staff Role Guard
+// ---------------------------------------------------------------------------
+
+export class ReadOnlyStaffError extends Error {
+  readonly code = 'READ_ONLY_FORBIDDEN';
+
+  constructor(
+    message = 'Read-Only Staff devices cannot create or modify bills, stock, drafts, or khata.',
+  ) {
+    super(message);
+    this.name = 'ReadOnlyStaffError';
+  }
+}
+
+/**
+ * Returns true only for the shop's single Primary Counter device.
+ * Unlimited Read-Only Staff devices may search stock, prices, and udhaar balances
+ * but are strictly prevented from writing or confirming bills.
+ */
+export function canWrite(role: DeviceRole | null | undefined): boolean {
+  return role === 'PRIMARY_COUNTER';
+}
+
+export function assertCanWrite(role: DeviceRole | null | undefined): void {
+  if (!canWrite(role)) {
+    throw new ReadOnlyStaffError();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ID & Rounding Utilities
+// ---------------------------------------------------------------------------
+
+function round3(value: number): number {
+  const rounded =
+    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+export function makeClientId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now().toString(36)}_${rand}`;
+}
+
+function getTodayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// Cart, Multi-Pack UOM & Loose Rupee-to-Weight Billing Logic
+// ---------------------------------------------------------------------------
+
+export interface BuildCartLineOptions {
+  qty?: number;
+  unit?: string;
+  /** Loose-item rupee billing (e.g. ₹50 ki cheeni). */
+  rupeeAmount?: number;
+  rateOverride?: number;
+  lineId?: string;
+}
+
+/**
+ * Builds a `CartLine` from a `StockItem` with exact multi-pack `baseQty` conversion
+ * (e.g. 1 Box = 12 Pcs @ ₹220) or loose rupee-to-weight calculation (`₹50 ki cheeni`).
+ */
+export function buildCartLineFromItem(
+  item: StockItem,
+  options: BuildCartLineOptions = {},
+): CartLine {
+  const lineId = options.lineId ?? makeClientId('line');
+
+  // Case 1: Loose rupee-amount billing ("₹50 ki cheeni")
+  if (options.rupeeAmount !== undefined && options.rupeeAmount > 0) {
+    const baseResolved = resolveUnitPrice(item, item.baseUnit);
+    const rate = options.rateOverride ?? baseResolved.catalogPrice ?? item.sellingPrice;
+    const effectiveRate = rate > 0 ? rate : item.sellingPrice;
+    const rupeeCalc = convertRupeeAmountToQty(
+      options.rupeeAmount,
+      effectiveRate,
+      item.baseUnit,
+    );
+
+    return {
+      lineId,
+      itemId: item.id,
+      itemName: item.name,
+      tallyItemName: item.tallyName,
+      ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+      qty: rupeeCalc.qty,
+      unit: item.baseUnit,
+      baseUnit: item.baseUnit,
+      conversionFactor: 1,
+      baseQty: rupeeCalc.qty,
+      rate: effectiveRate,
+      isTaxInclusive: item.isTaxInclusive,
+      gstSlab: item.gstSlab,
+      overrideLineTotal: rupeeCalc.lineTotal,
+      note: `₹${rupeeCalc.lineTotal} (${rupeeCalc.displayQty})`,
+    };
+  }
+
+  // Case 2: Standard base unit OR alternate pack/box unit
+  const qty = options.qty ?? 1;
+  const requestedUnit = options.unit ?? item.baseUnit;
+  const conv = toBaseUnits(qty, requestedUnit, item);
+  const resolvedPrice = resolveUnitPrice(item, conv.unit);
+  const rate =
+    options.rateOverride !== undefined
+      ? round2(options.rateOverride)
+      : resolvedPrice.catalogPrice > 0
+        ? resolvedPrice.catalogPrice
+        : resolvedPrice.referencePrice;
+
+  const packNote =
+    conv.conversionFactor !== 1
+      ? `${conv.qty} ${conv.unit} = ${conv.baseQty} ${conv.baseUnit}`
+      : undefined;
+
+  return {
+    lineId,
+    itemId: item.id,
+    itemName: item.name,
+    tallyItemName: item.tallyName,
+    ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+    qty: conv.qty,
+    unit: conv.unit,
+    baseUnit: conv.baseUnit,
+    conversionFactor: conv.conversionFactor,
+    baseQty: conv.baseQty,
+    rate,
+    isTaxInclusive: item.isTaxInclusive,
+    gstSlab: item.gstSlab,
+    ...(packNote ? { note: packNote } : {}),
+  };
+}
+
+/**
+ * Adds a line to the cart, merging quantities when the same `(itemId, unit, rate)`
+ * already exists (unless it is a fixed-rupee loose override line).
+ */
+export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): CartLine[] {
+  if (incoming.overrideLineTotal !== undefined) {
+    return [...cart, incoming];
+  }
+
+  const idx = cart.findIndex(
+    (line) =>
+      line.itemId === incoming.itemId &&
+      line.unit.toLowerCase() === incoming.unit.toLowerCase() &&
+      line.overrideLineTotal === undefined &&
+      line.rate === incoming.rate,
+  );
+
+  if (idx === -1) {
+    return [...cart, incoming];
+  }
+
+  const existing = cart[idx];
+  const nextQty = round3(existing.qty + incoming.qty);
+  const nextBaseQty = round3(nextQty * existing.conversionFactor);
+  const updated: CartLine = {
+    ...existing,
+    qty: nextQty,
+    baseQty: nextBaseQty,
+    ...(existing.conversionFactor !== 1
+      ? { note: `${nextQty} ${existing.unit} = ${nextBaseQty} ${existing.baseUnit}` }
+      : {}),
+  };
+
+  return [...cart.slice(0, idx), updated, ...cart.slice(idx + 1)];
+}
+
+export function updateCartLineQty(
+  cart: readonly CartLine[],
+  lineId: string,
+  delta: number,
+): CartLine[] {
+  const result: CartLine[] = [];
+  for (const line of cart) {
+    if (line.lineId !== lineId) {
+      result.push(line);
+      continue;
+    }
+    const nextQty = round3(line.qty + delta);
+    if (nextQty <= 0) continue;
+    const nextBaseQty = round3(nextQty * line.conversionFactor);
+    result.push({
+      ...line,
+      qty: nextQty,
+      baseQty: nextBaseQty,
+      overrideLineTotal: undefined,
+      ...(line.conversionFactor !== 1
+        ? { note: `${nextQty} ${line.unit} = ${nextBaseQty} ${line.baseUnit}` }
+        : { note: undefined }),
+    });
+  }
+  return result;
+}
+
+export function removeCartLine(cart: readonly CartLine[], lineId: string): CartLine[] {
+  return cart.filter((line) => line.lineId !== lineId);
+}
+
+export function cartLinesToInvoiceInputs(cart: readonly CartLine[]): InvoiceLineInput[] {
+  return cart.map((line) => ({
+    itemId: line.itemId,
+    itemName: line.itemName,
+    tallyItemName: line.tallyItemName,
+    ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+    qty: line.qty,
+    unit: line.unit,
+    conversionFactor: line.conversionFactor,
+    baseUnit: line.baseUnit,
+    baseQty: line.baseQty,
+    rate: line.rate,
+    isTaxInclusive: line.isTaxInclusive,
+    gstSlab: line.gstSlab,
+    ...(line.overrideLineTotal !== undefined
+      ? { overrideLineTotal: line.overrideLineTotal }
+      : {}),
+  }));
+}
+
+/**
+ * Computes full on-device GST breakup (CGST/SGST vs IGST, Composition/Non-GST,
+ * HSN summary, and +/-₹0.50 round-off) 100% offline via `@kirana/shared`.
+ */
+export function computeCartTotals(
+  cart: readonly CartLine[],
+  shop: Shop,
+  party?: Pick<Party, 'stateCode' | 'gstin'> | null,
+): GstInvoiceCalculationResult {
+  return calculateGstInvoice(cartLinesToInvoiceInputs(cart), {
+    gstMode: shop.gstMode,
+    shopStateCode: shop.stateCode,
+    partyStateCode: party?.stateCode,
+    partyGstin: party?.gstin,
+    enableRoundOff: true,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Barcode Matching (Primary + Alternate Pack Barcodes)
+// ---------------------------------------------------------------------------
+
+export interface BarcodeMatchResult {
+  item: StockItemWithLive;
+  unit: string;
+  conversionFactor: number;
+  rate: number;
+}
+
+export function findItemByBarcode(
+  rawCode: string,
+  items: readonly StockItemWithLive[],
+): BarcodeMatchResult | null {
+  const code = rawCode.trim().toLowerCase();
+  if (!code) return null;
+
+  for (const item of items) {
+    if (item.barcode && item.barcode.trim().toLowerCase() === code) {
+      return {
+        item,
+        unit: item.baseUnit,
+        conversionFactor: 1,
+        rate: item.sellingPrice,
+      };
+    }
+
+    const matchedAlt = item.alternateUnits?.find(
+      (alt) => alt.barcode && alt.barcode.trim().toLowerCase() === code,
+    );
+    if (matchedAlt) {
+      return {
+        item,
+        unit: matchedAlt.unit,
+        conversionFactor: matchedAlt.conversionFactor,
+        rate: matchedAlt.sellingPrice,
+      };
+    }
+  }
+
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// On-Device Hindi / Mewari Voice & Quick Text Parser (Offline Capable!)
+// ---------------------------------------------------------------------------
+
+export interface QuickOrderParseResult {
+  lines: CartLine[];
+  matchedParty?: PartyWithLive;
+  clarifications: ClarificationRequest[];
+  unmatchedClauses: string[];
+}
+
+export function parseQuickOrderText(
+  text: string,
+  items: readonly StockItemWithLive[],
+  parties: readonly PartyWithLive[] = [],
+): QuickOrderParseResult {
+  const lines: CartLine[] = [];
+  const clarifications: ClarificationRequest[] = [];
+  const unmatchedClauses: string[] = [];
+  let matchedParty: PartyWithLive | undefined;
+
+  const clauses = text
+    .split(/(?:,|\n|\band\b|\baur\b|और)+/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  for (const clause of clauses) {
+    // Check if clause mentions customer ("for Ramesh", "Sharma ji ke naam")
+    const partyPrefix = clause.match(/^(?:for|party|customer)\s+(.+)$/i);
+    if (partyPrefix && parties.length > 0) {
+      const pMatch = matchParty(partyPrefix[1], parties);
+      if (pMatch.decision === 'AUTO_MATCH' && pMatch.bestMatch) {
+        matchedParty = pMatch.bestMatch as PartyWithLive;
+        continue;
+      }
+      if (pMatch.decision === 'CLARIFY' && pMatch.candidates.length > 0) {
+        clarifications.push({
+          kind: 'PARTY',
+          spokenQuery: partyPrefix[1].trim(),
+          choices: pMatch.candidates.map((c) => ({
+            id: c.item.id,
+            title: c.item.name,
+            subtitle: c.item.phone ?? c.item.tallyName,
+          })),
+        });
+        continue;
+      }
+    }
+
+    const parsedQty = parseIndianQuantity(clause);
+    const itemQuery = parsedQty?.remainingText?.trim() || clause;
+    const itemMatch = matchCatalogItem(itemQuery, items);
+
+    if (itemMatch.decision === 'UNKNOWN') {
+      unmatchedClauses.push(clause);
+      continue;
+    }
+
+    if (itemMatch.decision === 'CLARIFY' && itemMatch.candidates.length > 0) {
+      clarifications.push({
+        kind: 'ITEM',
+        spokenQuery: itemQuery,
+        choices: itemMatch.candidates.map((c) => ({
+          id: c.item.id,
+          title: c.item.name,
+          subtitle: `₹${c.item.sellingPrice}/${c.item.baseUnit}`,
+        })),
+      });
+      continue;
+    }
+
+    const matchedItem = itemMatch.bestMatch as StockItemWithLive;
+
+    // Rupee-based order ("₹50 ki cheeni", "220 rs lux")
+    if (parsedQty?.rupeeAmount && parsedQty.rupeeAmount > 0) {
+      if (matchedItem.isLooseItem) {
+        lines.push(
+          buildCartLineFromItem(matchedItem, { rupeeAmount: parsedQty.rupeeAmount }),
+        );
+      } else {
+        const inferred = inferPricingFromSpokenAmount({
+          item: matchedItem,
+          spokenAmount: parsedQty.rupeeAmount,
+        });
+        if (inferred.selected) {
+          lines.push(
+            buildCartLineFromItem(matchedItem, {
+              qty: inferred.selected.qty,
+              unit: inferred.selected.unit,
+              rateOverride: inferred.selected.effectiveRate,
+            }),
+          );
+        } else {
+          lines.push(
+            buildCartLineFromItem(matchedItem, {
+              qty: 1,
+              unit: matchedItem.baseUnit,
+              rateOverride: parsedQty.rupeeAmount,
+            }),
+          );
+        }
+      }
+      continue;
+    }
+
+    // Quantity + optional unit ("2 forchun tel", "1 box lux", "500 gm cheeni")
+    const qty = parsedQty && parsedQty.qty > 0 ? parsedQty.qty : 1;
+    const candidateUnit = parsedQty?.rawUnit ?? parsedQty?.unit;
+
+    if (candidateUnit) {
+      try {
+        lines.push(
+          buildCartLineFromItem(matchedItem, {
+            qty: parsedQty?.rawQty ?? qty,
+            unit: candidateUnit,
+          }),
+        );
+        continue;
+      } catch {
+        // Fallback to item's base unit with canonical converted qty
+      }
+    }
+
+    lines.push(
+      buildCartLineFromItem(matchedItem, {
+        qty,
+        unit: matchedItem.baseUnit,
+      }),
+    );
+  }
+
+  return { lines, matchedParty, clarifications, unmatchedClauses };
+}
+
+// ---------------------------------------------------------------------------
+// Offline Bill Finalization & Local Stock/Party Ledger Updates
+// ---------------------------------------------------------------------------
+
+export interface FinalizeInvoiceResult {
+  invoice: FinalizedInvoice;
+  nextCounterSequence: LocalCounterSequence;
+  updatedItems: StockItemWithLive[];
+  updatedParties: PartyWithLive[];
+  pendingSync: PendingSyncInvoice;
+  outboxEvent: TallySyncEvent;
+}
+
+export function applyInvoiceStockAndPartyDeltas(
+  invoice: FinalizedInvoice,
+  items: readonly StockItemWithLive[],
+  parties: readonly PartyWithLive[],
+): { updatedItems: StockItemWithLive[]; updatedParties: PartyWithLive[] } {
+  const stockDeltaByItem = new Map<string, number>();
+  const sign = invoice.voucherType === 'SALES' ? -1 : 1;
+
+  for (const line of invoice.lines) {
+    const baseDelta = line.baseQty ?? round3(line.qty * (line.conversionFactor ?? 1));
+    stockDeltaByItem.set(
+      line.itemId,
+      round3((stockDeltaByItem.get(line.itemId) ?? 0) + sign * baseDelta),
+    );
+  }
+
+  const updatedItems = items.map((item) => {
+    const delta = stockDeltaByItem.get(item.id);
+    if (!delta) return item;
+    return {
+      ...item,
+      liveStock: round3(item.liveStock + delta),
+    };
+  });
+
+  let updatedParties = [...parties];
+  if (invoice.partyId && invoice.paymentMode === 'CREDIT') {
+    const balanceDelta =
+      invoice.voucherType === 'SALES' ? invoice.grandTotal : -invoice.grandTotal;
+    updatedParties = parties.map((p) =>
+      p.id === invoice.partyId
+        ? { ...p, liveBalance: round2(p.liveBalance + balanceDelta) }
+        : p,
+    );
+  }
+
+  return { updatedItems, updatedParties };
+}
+
+/**
+ * Finalizes a bill completely on-device (offline-first!):
+ * - Guards against Read-Only Staff writes (`assertCanWrite`).
+ * - Allocates GST Rule 46 channel-isolated counter invoice number (`FY/C-XXXX`).
+ * - Deducts exact `baseQty` from `liveStock` (e.g. 1 Box Lux = -12 Pcs!).
+ * - Updates party Udhaar balance if `paymentMode === 'CREDIT'`.
+ * - Enqueues an idempotent `PendingSyncInvoice` & `TallySyncEvent`.
+ */
+export function finalizeOfflineInvoice(params: {
+  role: DeviceRole;
+  shop: Shop;
+  cart: readonly CartLine[];
+  items: readonly StockItemWithLive[];
+  parties: readonly PartyWithLive[];
+  counterSequence: LocalCounterSequence;
+  options: BillingFinalizeOptions;
+  now?: string;
+}): FinalizeInvoiceResult {
+  assertCanWrite(params.role);
+
+  if (params.cart.length === 0) {
+    throw new Error('Cannot finalize an empty bill');
+  }
+
+  const now = params.now ?? new Date().toISOString();
+  const invoiceDate = params.options.invoiceDate ?? getTodayIso();
+  const voucherType = params.options.voucherType ?? 'SALES';
+  const channel: InvoiceChannel = params.options.channel ?? 'COUNTER_APP';
+  const fy = getIndianFinancialYear(invoiceDate);
+
+  const currentLastSeq =
+    params.counterSequence.financialYear === fy ? params.counterSequence.lastSequence : 0;
+
+  const seqInfo = nextInvoiceNumber({
+    date: invoiceDate,
+    channel,
+    lastSequence: currentLastSeq,
+  });
+
+  const gstCalc = computeCartTotals(params.cart, params.shop, params.options.party);
+  const invoiceId = makeClientId('inv');
+  const clientEventId = makeClientId('evt_counter');
+  const tallyGuid = `kiran-inv-${invoiceId}`;
+  const party = params.options.party;
+
+  const invoice: FinalizedInvoice = {
+    id: invoiceId,
+    shopId: params.shop.id,
+    channel,
+    invoiceSeries: seqInfo.invoiceSeries,
+    invoiceNumber: seqInfo.invoiceNumber,
+    financialYear: seqInfo.financialYear,
+    voucherType,
+    invoiceDate,
+    ...(party ? { partyId: party.id } : {}),
+    partyName: party?.name ?? 'Cash Walk-in Customer',
+    tallyPartyName: party?.tallyName ?? 'Cash',
+    ...(party?.gstin ? { partyGstin: party.gstin } : {}),
+    ...(party?.stateCode ? { partyStateCode: party.stateCode } : {}),
+    paymentMode: params.options.paymentMode,
+    lines: gstCalc.lines,
+    gstSummary: gstCalc.gstSummary,
+    hsnSummary: gstCalc.hsnSummary,
+    totalTaxableValue: gstCalc.totalTaxableValue,
+    totalCgst: gstCalc.totalCgst,
+    totalSgst: gstCalc.totalSgst,
+    totalIgst: gstCalc.totalIgst,
+    roundOff: gstCalc.roundOff,
+    grandTotal: gstCalc.grandTotal,
+    ...(params.options.narration ? { narration: params.options.narration } : {}),
+    clientEventId,
+    tallyGuid,
+    createdAt: now,
+  };
+
+  const { updatedItems, updatedParties } = applyInvoiceStockAndPartyDeltas(
+    invoice,
+    params.items,
+    params.parties,
+  );
+
+  const nextCounterSequence: LocalCounterSequence = {
+    financialYear: fy,
+    lastSequence: seqInfo.sequence,
+  };
+
+  const pendingSync: PendingSyncInvoice = {
+    clientEventId,
+    invoice,
+    queuedAt: now,
+    attempts: 0,
+  };
+
+  const outboxEvent: TallySyncEvent = {
+    eventId: makeClientId('outbox'),
+    shopId: params.shop.id,
+    entityType: 'INVOICE',
+    entityId: invoice.id,
+    tallyGuid,
+    status: 'PENDING',
+    payload: {
+      invoiceNumber: invoice.invoiceNumber,
+      grandTotal: invoice.grandTotal,
+      partyName: invoice.partyName,
+    },
+    attemptCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return {
+    invoice,
+    nextCounterSequence,
+    updatedItems,
+    updatedParties,
+    pendingSync,
+    outboxEvent,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Draft Reconciliation, Kacha 1-Tap Tagging & Draft Confirmation
+// ---------------------------------------------------------------------------
+
+export function draftToCartLines(draft: MobileDraft): CartLine[] {
+  return draft.lines.map((line, idx) => {
+    const factor = line.conversionFactor ?? 1;
+    const baseQty = line.baseQty ?? round3(line.qty * factor);
+    const baseUnit = line.baseUnit ?? line.unit;
+    return {
+      lineId: `draft_${draft.id}_${idx}`,
+      itemId: line.itemId,
+      itemName: line.itemName,
+      tallyItemName: line.tallyItemName ?? line.itemName,
+      ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+      qty: line.qty,
+      unit: line.unit,
+      baseUnit,
+      conversionFactor: factor,
+      baseQty,
+      rate: line.rate,
+      isTaxInclusive: line.isTaxInclusive,
+      gstSlab: line.gstSlab,
+      ...(line.overrideLineTotal !== undefined
+        ? { overrideLineTotal: line.overrideLineTotal }
+        : {}),
+      ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
+    };
+  });
+}
+
+/**
+ * Applies a 1-tap `KachaBillPriceHint` to a price-only or needs-clarification line
+ * on a kacha draft, adding the resolved `InvoiceLineInput` and updating `isGstReady`.
+ */
+export function applyKachaHintToDraft(
+  draft: MobileDraft,
+  lineIndex: number,
+  hint: KachaBillPriceHint,
+  items: readonly StockItemWithLive[],
+): MobileDraft {
+  if (!draft.kachaBillResult) return draft;
+  const item = items.find((i) => i.id === hint.itemId);
+  if (!item) return draft;
+
+  const updatedKachaLines = draft.kachaBillResult.lines.map((line) => {
+    if (line.lineIndex !== lineIndex) return line;
+    return {
+      ...line,
+      status: 'AUTO_RESOLVED' as const,
+      matchedItemId: item.id,
+      matchedItemName: item.name,
+      qty: hint.qty,
+      unit: hint.unit,
+      baseQty: hint.baseQty,
+      conversionFactor: hint.conversionFactor,
+      effectiveRate: hint.effectiveRate,
+      candidateItemIds: [item.id],
+      priceHints: [],
+      reason: `Tagged: ${hint.reason}`,
+    };
+  });
+
+  const resolvedCount = updatedKachaLines.filter((l) => l.status === 'AUTO_RESOLVED').length;
+  const needsClarificationCount = updatedKachaLines.filter(
+    (l) => l.status === 'NEEDS_CLARIFICATION',
+  ).length;
+  const priceOnlyCount = updatedKachaLines.filter((l) => l.status === 'PRICE_ONLY').length;
+  const unknownItemCount = updatedKachaLines.filter((l) => l.status === 'UNKNOWN_ITEM').length;
+  const isGstReady =
+    updatedKachaLines.length > 0 && resolvedCount === updatedKachaLines.length;
+
+  const rebuiltInvoiceLines: InvoiceLineInput[] = [];
+  for (const kl of updatedKachaLines) {
+    if (kl.status !== 'AUTO_RESOLVED' || !kl.matchedItemId) continue;
+    const matched = items.find((i) => i.id === kl.matchedItemId);
+    if (!matched) continue;
+    rebuiltInvoiceLines.push({
+      itemId: matched.id,
+      itemName: matched.name,
+      tallyItemName: matched.tallyName,
+      ...(matched.hsnCode ? { hsnCode: matched.hsnCode } : {}),
+      qty: kl.qty ?? 1,
+      unit: kl.unit ?? matched.baseUnit,
+      conversionFactor: kl.conversionFactor ?? 1,
+      baseUnit: matched.baseUnit,
+      baseQty: kl.baseQty ?? kl.qty ?? 1,
+      rate: kl.effectiveRate ?? matched.sellingPrice,
+      isTaxInclusive: matched.isTaxInclusive,
+      gstSlab: matched.gstSlab,
+      ...(matched.isLooseItem ? { overrideLineTotal: kl.amount } : {}),
+    });
+  }
+
+  return {
+    ...draft,
+    lines: rebuiltInvoiceLines,
+    kachaBillResult: {
+      ...draft.kachaBillResult,
+      resolvedCount,
+      needsClarificationCount,
+      priceOnlyCount,
+      unknownItemCount,
+      isGstReady,
+      lines: updatedKachaLines,
+    },
+    status:
+      isGstReady && !draft.partyCandidateIds?.length ? 'READY' : 'PENDING_CLARIFICATION',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function resolveDraftParty(
+  draft: MobileDraft,
+  party: PartyWithLive,
+): MobileDraft {
+  const kachaReady = draft.kachaBillResult ? draft.kachaBillResult.isGstReady : true;
+  return {
+    ...draft,
+    partyId: party.id,
+    partyName: party.name,
+    ...(party.gstin ? { partyGstin: party.gstin } : {}),
+    ...(party.stateCode ? { partyStateCode: party.stateCode } : {}),
+    partyClarificationQuery: undefined,
+    partyCandidateIds: undefined,
+    status: kachaReady && draft.lines.length > 0 ? 'READY' : 'PENDING_CLARIFICATION',
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export interface ConfirmDraftResult extends FinalizeInvoiceResult {
+  updatedDrafts: MobileDraft[];
+}
+
+export function confirmDraftLocally(params: {
+  role: DeviceRole;
+  shop: Shop;
+  draft: MobileDraft;
+  drafts: readonly MobileDraft[];
+  items: readonly StockItemWithLive[];
+  parties: readonly PartyWithLive[];
+  counterSequence: LocalCounterSequence;
+  paymentModeOverride?: PaymentMode;
+  now?: string;
+}): ConfirmDraftResult {
+  assertCanWrite(params.role);
+
+  if (params.draft.status === 'FINALIZED') {
+    throw new Error(`Draft ${params.draft.id} is already finalized`);
+  }
+  if (params.draft.status === 'CANCELLED') {
+    throw new Error(`Draft ${params.draft.id} has been cancelled`);
+  }
+  if (params.draft.kachaBillResult && !params.draft.kachaBillResult.isGstReady) {
+    throw new Error(
+      'All price-only kacha lines must be tagged with an item before confirming as a GST pakka bill',
+    );
+  }
+  if (params.draft.lines.length === 0) {
+    throw new Error('Draft has no billable lines');
+  }
+
+  const cart = draftToCartLines(params.draft);
+  const party = params.draft.partyId
+    ? params.parties.find((p) => p.id === params.draft.partyId)
+    : undefined;
+
+  const finalized = finalizeOfflineInvoice({
+    role: params.role,
+    shop: params.shop,
+    cart,
+    items: params.items,
+    parties: params.parties,
+    counterSequence: params.counterSequence,
+    options: {
+      party,
+      paymentMode: params.paymentModeOverride ?? params.draft.paymentMode ?? 'CASH',
+      voucherType: params.draft.voucherType,
+      invoiceDate: params.draft.invoiceDate,
+      narration: params.draft.narration,
+      channel: params.draft.channel,
+      draftId: params.draft.id,
+    },
+    now: params.now,
+  });
+
+  const now = params.now ?? new Date().toISOString();
+  const updatedDrafts = params.drafts.map((d) =>
+    d.id === params.draft.id
+      ? { ...d, status: 'FINALIZED' as const, updatedAt: now }
+      : d,
+  );
+
+  return {
+    ...finalized,
+    updatedDrafts,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Inventory, Party Khata, Receipts & Smart Merge Local Mutations
+// ---------------------------------------------------------------------------
+
+export function createItemLocally(
+  role: DeviceRole,
+  shopId: string,
+  payload: CreateItemPayload,
+): StockItemWithLive {
+  assertCanWrite(role);
+  const openingStock = payload.openingStock ?? 0;
+  return {
+    id: makeClientId('item'),
+    shopId,
+    name: payload.name.trim(),
+    tallyName: (payload.tallyName ?? payload.name).trim(),
+    ...(payload.barcode?.trim() ? { barcode: payload.barcode.trim() } : {}),
+    ...(payload.hsnCode?.trim() ? { hsnCode: payload.hsnCode.trim() } : {}),
+    gstSlab: payload.gstSlab,
+    baseUnit: payload.baseUnit.trim() || 'Pcs',
+    ...(payload.mrp !== undefined ? { mrp: payload.mrp } : {}),
+    sellingPrice: round2(payload.sellingPrice),
+    isTaxInclusive: payload.isTaxInclusive,
+    isQuickItem: payload.isQuickItem ?? false,
+    isLooseItem: payload.isLooseItem ?? false,
+    ...(payload.alternateUnits?.length ? { alternateUnits: payload.alternateUnits } : {}),
+    aliases: (payload.aliases ?? []).map((a) => a.trim()).filter(Boolean),
+    openingStock,
+    liveStock: openingStock,
+  };
+}
+
+export function applyStockInLocally(
+  role: DeviceRole,
+  items: readonly StockItemWithLive[],
+  itemId: string,
+  qty: number,
+  unit?: string,
+): { updatedItems: StockItemWithLive[]; addedBaseQty: number } {
+  assertCanWrite(role);
+  const target = items.find((i) => i.id === itemId);
+  if (!target) {
+    throw new Error(`Stock item ${itemId} not found`);
+  }
+  const conv = toBaseUnits(qty, unit ?? target.baseUnit, target);
+  const updatedItems = items.map((item) =>
+    item.id === itemId
+      ? { ...item, liveStock: round3(item.liveStock + conv.baseQty) }
+      : item,
+  );
+  return { updatedItems, addedBaseQty: conv.baseQty };
+}
+
+export function addItemAliasLocally(
+  role: DeviceRole,
+  items: readonly StockItemWithLive[],
+  itemId: string,
+  alias: string,
+): StockItemWithLive[] {
+  assertCanWrite(role);
+  const clean = alias.trim();
+  if (!clean) return [...items];
+  return items.map((item) => {
+    if (item.id !== itemId) return item;
+    const exists = item.aliases.some((a) => a.toLowerCase() === clean.toLowerCase());
+    if (exists) return item;
+    return { ...item, aliases: [...item.aliases, clean] };
+  });
+}
+
+export function createPartyLocally(
+  role: DeviceRole,
+  shopId: string,
+  payload: CreatePartyPayload,
+): PartyWithLive {
+  assertCanWrite(role);
+  const openingBalance = round2(payload.openingBalance ?? 0);
+  return {
+    id: makeClientId('party'),
+    shopId,
+    name: payload.name.trim(),
+    tallyName: (payload.tallyName ?? payload.name).trim(),
+    role: payload.role,
+    ...(payload.phone?.trim() ? { phone: payload.phone.trim() } : {}),
+    ...(payload.gstin?.trim() ? { gstin: payload.gstin.trim().toUpperCase() } : {}),
+    ...(payload.stateCode?.trim() ? { stateCode: payload.stateCode.trim() } : {}),
+    aliases: (payload.aliases ?? []).map((a) => a.trim()).filter(Boolean),
+    openingBalance,
+    liveBalance: openingBalance,
+  };
+}
+
+export function addPartyAliasLocally(
+  role: DeviceRole,
+  parties: readonly PartyWithLive[],
+  partyId: string,
+  alias: string,
+): PartyWithLive[] {
+  assertCanWrite(role);
+  const clean = alias.trim();
+  if (!clean) return [...parties];
+  return parties.map((party) => {
+    if (party.id !== partyId) return party;
+    const exists = party.aliases.some((a) => a.toLowerCase() === clean.toLowerCase());
+    if (exists) return party;
+    return { ...party, aliases: [...party.aliases, clean] };
+  });
+}
+
+export function applyReceiptLocally(params: {
+  role: DeviceRole;
+  shop: Shop;
+  parties: readonly PartyWithLive[];
+  existingReceiptsCount: number;
+  payload: RecordReceiptPayload;
+  now?: string;
+}): {
+  receipt: ReceiptVoucher;
+  updatedParties: PartyWithLive[];
+  pendingReceipt: PendingSyncReceipt;
+  outboxEvent: TallySyncEvent;
+} {
+  assertCanWrite(params.role);
+  const party = params.parties.find((p) => p.id === params.payload.partyId);
+  if (!party) {
+    throw new Error(`Party ${params.payload.partyId} not found`);
+  }
+  if (!Number.isFinite(params.payload.amount) || params.payload.amount <= 0) {
+    throw new Error('Receipt/Payment amount must be positive');
+  }
+
+  const now = params.now ?? new Date().toISOString();
+  const voucherDate = params.payload.voucherDate ?? getTodayIso();
+  const fy = getIndianFinancialYear(voucherDate);
+  const prefix = params.payload.voucherType === 'RECEIPT' ? 'R' : 'P';
+  const voucherNumber = `${fy}/${prefix}-${String(params.existingReceiptsCount + 1).padStart(4, '0')}`;
+  const id = makeClientId('rcpt');
+  const clientEventId = makeClientId('evt_rcpt');
+  const tallyGuid = `kiran-rcpt-${id}`;
+  const amount = round2(params.payload.amount);
+
+  const receipt: ReceiptVoucher = {
+    id,
+    shopId: params.shop.id,
+    voucherNumber,
+    voucherDate,
+    voucherType: params.payload.voucherType,
+    partyId: party.id,
+    partyName: party.name,
+    tallyPartyName: party.tallyName,
+    amount,
+    paymentMode: params.payload.paymentMode,
+    ...(params.payload.narration?.trim() ? { narration: params.payload.narration.trim() } : {}),
+    clientEventId,
+    tallyGuid,
+  };
+
+  // RECEIPT reduces customer receivable (Dr -> lower); PAYMENT settles supplier payable (Cr -> closer to 0)
+  const delta = params.payload.voucherType === 'RECEIPT' ? -amount : amount;
+  const updatedParties = params.parties.map((p) =>
+    p.id === party.id ? { ...p, liveBalance: round2(p.liveBalance + delta) } : p,
+  );
+
+  const pendingReceipt: PendingSyncReceipt = {
+    clientEventId,
+    receipt,
+    queuedAt: now,
+    attempts: 0,
+  };
+
+  const outboxEvent: TallySyncEvent = {
+    eventId: makeClientId('outbox'),
+    shopId: params.shop.id,
+    entityType: params.payload.voucherType,
+    entityId: receipt.id,
+    tallyGuid,
+    status: 'PENDING',
+    payload: {
+      voucherNumber: receipt.voucherNumber,
+      amount: receipt.amount,
+      partyName: receipt.partyName,
+    },
+    attemptCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return { receipt, updatedParties, pendingReceipt, outboxEvent };
+}
+
+export function applyMergeItemsLocally(
+  role: DeviceRole,
+  items: readonly StockItemWithLive[],
+  primaryId: string,
+  duplicateId: string,
+): { updatedItems: StockItemWithLive[]; mergeRecord: MergeRecord } {
+  assertCanWrite(role);
+  const primary = items.find((i) => i.id === primaryId);
+  const duplicate = items.find((i) => i.id === duplicateId);
+  if (!primary || !duplicate) {
+    throw new Error('Both primary and duplicate items must exist');
+  }
+
+  const { merged, mergeRecord } = mergeStockItems(primary, duplicate);
+  const mergedWithLive: StockItemWithLive = {
+    ...merged,
+    liveStock: round3(primary.liveStock + duplicate.liveStock),
+  };
+
+  const updatedItems = items
+    .filter((i) => i.id !== duplicateId)
+    .map((i) => (i.id === primaryId ? mergedWithLive : i));
+
+  return { updatedItems, mergeRecord };
+}
+
+export function applyMergePartiesLocally(
+  role: DeviceRole,
+  parties: readonly PartyWithLive[],
+  primaryId: string,
+  duplicateId: string,
+): { updatedParties: PartyWithLive[]; mergeRecord: MergeRecord } {
+  assertCanWrite(role);
+  const primary = parties.find((p) => p.id === primaryId);
+  const duplicate = parties.find((p) => p.id === duplicateId);
+  if (!primary || !duplicate) {
+    throw new Error('Both primary and duplicate parties must exist');
+  }
+
+  const { merged, mergeRecord } = mergeParties(primary, duplicate);
+  const mergedWithLive: PartyWithLive = {
+    ...merged,
+    liveBalance: round2(primary.liveBalance + duplicate.liveBalance),
+  };
+
+  const updatedParties = parties
+    .filter((p) => p.id !== duplicateId)
+    .map((p) => (p.id === primaryId ? mergedWithLive : p));
+
+  return { updatedParties, mergeRecord };
+}
+
+// ---------------------------------------------------------------------------
+// Offline Demo Tally XML Generator & WhatsApp Text Share Builder
+// ---------------------------------------------------------------------------
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function generateOfflineMastersXmlPreview(
+  shop: Shop,
+  items: readonly StockItemWithLive[],
+  parties: readonly PartyWithLive[],
+): string {
+  const partyNodes = parties
+    .map(
+      (p) =>
+        `        <TALLYMESSAGE><LEDGER NAME="${escapeXml(p.tallyName)}" ACTION="Create"><NAME>${escapeXml(p.tallyName)}</NAME><PARENT>${p.role === 'SUPPLIER' ? 'Sundry Creditors' : 'Sundry Debtors'}</PARENT></LEDGER></TALLYMESSAGE>`,
+    )
+    .join('\n');
+
+  const itemNodes = items
+    .map(
+      (item) =>
+        `        <TALLYMESSAGE><STOCKITEM NAME="${escapeXml(item.tallyName)}" ACTION="Create"><NAME>${escapeXml(item.tallyName)}</NAME><BASEUNITS>${escapeXml(item.baseUnit)}</BASEUNITS></STOCKITEM></TALLYMESSAGE>`,
+    )
+    .join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<ENVELOPE>',
+    '  <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>',
+    '  <BODY>',
+    '    <IMPORTDATA>',
+    `      <REQUESTDESC><REPORTNAME>All Masters</REPORTNAME><STATICVARIABLES><SVCURRENTCOMPANY>${escapeXml(shop.tallyCompanyName)}</SVCURRENTCOMPANY></STATICVARIABLES></REQUESTDESC>`,
+    '      <REQUESTDATA>',
+    partyNodes,
+    itemNodes,
+    '      </REQUESTDATA>',
+    '    </IMPORTDATA>',
+    '  </BODY>',
+    '</ENVELOPE>',
+  ].join('\n');
+}
+
+export function generateOfflineVouchersXmlPreview(
+  shop: Shop,
+  invoices: readonly FinalizedInvoice[],
+): string {
+  const voucherNodes = invoices
+    .map((inv) => {
+      const tallyDate = inv.invoiceDate.replace(/-/g, '');
+      return `        <TALLYMESSAGE><VOUCHER VCHTYPE="${inv.voucherType === 'SALES' ? 'Sales' : 'Purchase'}" ACTION="Create"><GUID>${escapeXml(inv.tallyGuid)}</GUID><DATE>${tallyDate}</DATE><VOUCHERNUMBER>${escapeXml(inv.invoiceNumber)}</VOUCHERNUMBER><PARTYLEDGERNAME>${escapeXml(inv.tallyPartyName)}</PARTYLEDGERNAME></VOUCHER></TALLYMESSAGE>`;
+    })
+    .join('\n');
+
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<ENVELOPE>',
+    '  <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>',
+    '  <BODY>',
+    '    <IMPORTDATA>',
+    `      <REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME><STATICVARIABLES><SVCURRENTCOMPANY>${escapeXml(shop.tallyCompanyName)}</SVCURRENTCOMPANY></STATICVARIABLES></REQUESTDESC>`,
+    '      <REQUESTDATA>',
+    voucherNodes,
+    '      </REQUESTDATA>',
+    '    </IMPORTDATA>',
+    '  </BODY>',
+    '</ENVELOPE>',
+  ].join('\n');
+}
+
+export function formatWhatsAppBillText(
+  shop: Shop,
+  invoice: FinalizedInvoice,
+  language: Language,
+): string {
+  const header =
+    language === 'hi'
+      ? `*${shop.name}*\nबिल नं.: ${invoice.invoiceNumber} | दिनांक: ${invoice.invoiceDate}`
+      : `*${shop.name}*\nBill No: ${invoice.invoiceNumber} | Date: ${invoice.invoiceDate}`;
+
+  const gstLine = shop.gstin ? `GSTIN: ${shop.gstin}` : '';
+  const partyLine =
+    language === 'hi'
+      ? `ग्राहक: ${invoice.partyName} (${invoice.paymentMode})`
+      : `Customer: ${invoice.partyName} (${invoice.paymentMode})`;
+
+  const itemLines = invoice.lines
+    .map(
+      (l, idx) =>
+        `${idx + 1}. ${l.itemName} — ${l.qty} ${l.unit} × ₹${l.rate} = ₹${l.lineTotal.toFixed(2)}`,
+    )
+    .join('\n');
+
+  const taxSummary =
+    invoice.totalIgst > 0
+      ? `IGST: ₹${invoice.totalIgst.toFixed(2)}`
+      : invoice.totalCgst + invoice.totalSgst > 0
+        ? `CGST: ₹${invoice.totalCgst.toFixed(2)} | SGST: ₹${invoice.totalSgst.toFixed(2)}`
+        : '';
+
+  const totalLine =
+    language === 'hi'
+      ? `*कुल राशि: ₹${invoice.grandTotal.toFixed(2)}*`
+      : `*Grand Total: ₹${invoice.grandTotal.toFixed(2)}*`;
+
+  return [header, gstLine, partyLine, '---', itemLines, '---', taxSummary, totalLine, '_Powered by Kiran_']
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function buildLocalKachaDraftFromText(
+  shopId: string,
+  rawText: string,
+  items: readonly StockItemWithLive[],
+): MobileDraft {
+  const rawLines = rawText
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const amountMatch = line.match(/(\d+(?:\.\d+)?)\s*(?:\/-|rs\.?|₹)?\s*$/i);
+      const amount = amountMatch ? Number(amountMatch[1]) : 0;
+      return amount > 0 ? { rawText: line, amount } : null;
+    })
+    .filter((entry): entry is { rawText: string; amount: number } => entry !== null);
+
+  const kachaBillResult =
+    rawLines.length > 0 ? reconcileKachaBillLines(rawLines, items) : undefined;
+  const now = new Date().toISOString();
+
+  const resolvedLines: InvoiceLineInput[] = [];
+  if (kachaBillResult) {
+    for (const line of kachaBillResult.lines) {
+      if (line.status !== 'AUTO_RESOLVED' || !line.matchedItemId) continue;
+      const item = items.find((i) => i.id === line.matchedItemId);
+      if (!item) continue;
+      resolvedLines.push({
+        itemId: item.id,
+        itemName: item.name,
+        tallyItemName: item.tallyName,
+        ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+        qty: line.qty ?? 1,
+        unit: line.unit ?? item.baseUnit,
+        conversionFactor: line.conversionFactor ?? 1,
+        baseUnit: item.baseUnit,
+        baseQty: line.baseQty ?? line.qty ?? 1,
+        rate: line.effectiveRate ?? item.sellingPrice,
+        isTaxInclusive: item.isTaxInclusive,
+        gstSlab: item.gstSlab,
+        ...(item.isLooseItem ? { overrideLineTotal: line.amount } : {}),
+      });
+    }
+  }
+
+  return {
+    id: makeClientId('draft_kacha'),
+    shopId,
+    channel: 'COUNTER_APP',
+    voucherType: 'SALES',
+    invoiceDate: getTodayIso(),
+    partyName: 'Walk-in Cash Customer',
+    paymentMode: 'CASH',
+    lines: resolvedLines,
+    rawInputText: rawText,
+    narration: 'Kacha Bill Capture',
+    status: kachaBillResult?.isGstReady ? 'READY' : 'PENDING_CLARIFICATION',
+    createdAt: now,
+    updatedAt: now,
+    kachaBillResult,
+    sourceLabel: 'KACHA_PHOTO',
+  };
+}

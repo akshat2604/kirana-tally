@@ -1,0 +1,40 @@
+{
+  "name": "@kirana/tally-xml",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./xml-utils": {
+      "types": "./dist/xml-utils.d.ts",
+      "import": "./dist/xml-utils.js",
+      "default": "./dist/xml-utils.js"
+    },
+    "./importer": {
+      "types": "./dist/importer.d.ts",
+      "import": "./dist/importer.js",
+      "default": "./dist/importer.js"
+    },
+    "./exporter": {
+      "types": "./dist/exporter.d.ts",
+      "import": "./dist/exporter.js",
+      "default": "./dist/exporter.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "generate:sample": "tsx src/generate-sample.ts"
+  },
+  "dependencies": {
+    "@kirana/shared": "*",
+    "fast-xml-parser": "^4.5.0"
+  }
+}

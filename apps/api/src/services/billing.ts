@@ -1,0 +1,817 @@
+import { randomUUID } from 'node:crypto';
+import {
+  calculateGstInvoice,
+  formatInvoiceNumber,
+  getIndianFinancialYear,
+  getInvoiceSeriesForChannel,
+  isValidGstInvoiceNumber,
+  parseInvoiceNumber,
+  phoneticSkeleton,
+  round2,
+  toBaseUnits,
+  type DraftBillStatus,
+  type FinalizedInvoice,
+  type GlobalPriceBenchmark,
+  type InvoiceChannel,
+  type InvoiceLineInput,
+  type InvoiceLineItem,
+  type InvoiceVoucherType,
+  type Party,
+  type PaymentMode,
+  type ReceiptVoucher,
+  type StockItem,
+} from '@kirana/shared';
+import { deterministicTallyGuid } from '@kirana/tally-xml';
+import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
+import {
+  AppError,
+  type BillingService,
+  type ConfirmDraftOptions,
+  type ConfirmDraftResult,
+  type CounterSyncBatchResult,
+  type CounterSyncInvoiceInput,
+  type CounterSyncItemResult,
+  type CreateDraftInput,
+  type CreateReceiptInput,
+  type DraftBillRecord,
+  type InvoiceListFilter,
+  type ReceiptListFilter,
+  type ShopRecord,
+  type UpdateDraftInput,
+} from '../types.js';
+
+function round3(value: number): number {
+  const rounded =
+    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export class BillingServiceImpl implements BillingService {
+  constructor(private readonly repo: KiranRepository) {}
+
+  private async ensureShop(
+    tx: KiranStoreOperations,
+    shopId: string,
+  ): Promise<ShopRecord> {
+    const shop = await tx.getShop(shopId);
+    if (!shop) {
+      throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${shopId}" not found`);
+    }
+    return shop;
+  }
+
+  private async enrichLines(
+    tx: KiranStoreOperations,
+    shopId: string,
+    rawLines: readonly InvoiceLineInput[],
+  ): Promise<{ enriched: InvoiceLineInput[]; itemMap: Map<string, StockItem> }> {
+    const itemMap = new Map<string, StockItem>();
+    const enriched: InvoiceLineInput[] = [];
+
+    for (const line of rawLines) {
+      let item = itemMap.get(line.itemId);
+      if (!item) {
+        const fetched = await tx.getStockItem(shopId, line.itemId);
+        if (fetched) {
+          item = fetched;
+          itemMap.set(line.itemId, fetched);
+        }
+      }
+
+      let conversionFactor = line.conversionFactor;
+      let baseUnit = line.baseUnit;
+      let baseQty = line.baseQty;
+
+      if (item && (conversionFactor === undefined || baseQty === undefined)) {
+        try {
+          const conv = toBaseUnits(line.qty, line.unit, item);
+          conversionFactor = conversionFactor ?? conv.conversionFactor;
+          baseUnit = baseUnit ?? conv.baseUnit;
+          baseQty = baseQty ?? conv.baseQty;
+        } catch {
+          conversionFactor = conversionFactor ?? 1;
+          baseUnit = baseUnit ?? item.baseUnit;
+          baseQty = baseQty ?? round3(line.qty * conversionFactor);
+        }
+      } else {
+        conversionFactor = conversionFactor ?? 1;
+        baseUnit = baseUnit ?? item?.baseUnit ?? line.unit;
+        baseQty = baseQty ?? round3(line.qty * conversionFactor);
+      }
+
+      enriched.push({
+        ...line,
+        tallyItemName: line.tallyItemName ?? item?.tallyName ?? line.itemName,
+        ...(line.hsnCode ?? item?.hsnCode
+          ? { hsnCode: line.hsnCode ?? item?.hsnCode }
+          : {}),
+        conversionFactor,
+        baseUnit,
+        baseQty,
+      });
+    }
+
+    return { enriched, itemMap };
+  }
+
+  private async updatePriceIntelligence(
+    tx: KiranStoreOperations,
+    item: StockItem,
+    line: InvoiceLineItem,
+    now: string,
+  ): Promise<void> {
+    if (line.lineTotal <= 0 || line.qty <= 0) return;
+    const observedUnitPrice = round2(line.lineTotal / line.qty);
+    if (observedUnitPrice <= 0) return;
+
+    const canonicalKey = phoneticSkeleton(item.name) || item.name.trim().toLowerCase();
+    const existingBench = await tx.findGlobalPriceBenchmark({
+      ...(item.barcode && (line.conversionFactor ?? 1) === 1
+        ? { barcode: item.barcode }
+        : {}),
+      canonicalKey,
+      unit: line.unit,
+    });
+
+    let updatedBenchmark: GlobalPriceBenchmark;
+    if (existingBench) {
+      const nextSamples = existingBench.sampleCount + 1;
+      const nextAvg = round2(
+        (existingBench.avgSellingPrice * existingBench.sampleCount + observedUnitPrice) /
+          nextSamples,
+      );
+      updatedBenchmark = {
+        ...existingBench,
+        avgSellingPrice: nextAvg,
+        minPrice: round2(Math.min(existingBench.minPrice, observedUnitPrice)),
+        maxPrice: round2(Math.max(existingBench.maxPrice, observedUnitPrice)),
+        sampleCount: nextSamples,
+        updatedAt: now,
+      };
+    } else {
+      updatedBenchmark = {
+        id: `bench_${randomUUID()}`,
+        ...(item.barcode && (line.conversionFactor ?? 1) === 1
+          ? { barcode: item.barcode }
+          : {}),
+        canonicalKey,
+        ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+        unit: line.unit,
+        avgSellingPrice: observedUnitPrice,
+        minPrice: observedUnitPrice,
+        maxPrice: observedUnitPrice,
+        shopCount: 1,
+        sampleCount: 1,
+        updatedAt: now,
+      };
+    }
+    await tx.upsertGlobalPriceBenchmark(updatedBenchmark);
+
+    // Update per-shop rolling priceStats for base-unit sales
+    const isBaseUnitSale =
+      (line.conversionFactor ?? 1) === 1 &&
+      line.unit.trim().toLowerCase() === item.baseUnit.trim().toLowerCase();
+
+    if (isBaseUnitSale) {
+      const prevSamples = item.priceStats?.sampleCount ?? 0;
+      const prevAvg = item.priceStats?.shopAvgSellingPrice ?? item.sellingPrice;
+      const nextSamples = prevSamples + 1;
+      const nextShopAvg =
+        prevSamples > 0
+          ? round2((prevAvg * prevSamples + observedUnitPrice) / nextSamples)
+          : observedUnitPrice;
+
+      await tx.upsertStockItem({
+        ...item,
+        priceStats: {
+          shopAvgSellingPrice: nextShopAvg,
+          shopLastSellingPrice: observedUnitPrice,
+          globalAvgSellingPrice: updatedBenchmark.avgSellingPrice,
+          sampleCount: nextSamples,
+        },
+      });
+    }
+  }
+
+  private async finalizeInvoiceInTx(
+    tx: KiranStoreOperations,
+    params: {
+      shop: ShopRecord;
+      channel: InvoiceChannel;
+      voucherType: InvoiceVoucherType;
+      invoiceDate: string;
+      requestedInvoiceNumber?: string;
+      partyId?: string;
+      partyName?: string;
+      partyGstin?: string;
+      partyStateCode?: string;
+      paymentMode: PaymentMode;
+      creditAmount?: number;
+      lines: readonly InvoiceLineInput[];
+      narration?: string;
+      enableRoundOff?: boolean;
+      clientEventId: string;
+    },
+  ): Promise<FinalizedInvoice> {
+    if (params.lines.length === 0) {
+      throw new AppError(400, 'EMPTY_LINES', 'Invoice must contain at least one line item');
+    }
+
+    const now = new Date().toISOString();
+    let party: Party | null = null;
+    if (params.partyId) {
+      party = await tx.getParty(params.shop.id, params.partyId);
+      if (!party) {
+        throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${params.partyId}" not found`);
+      }
+    }
+
+    const resolvedPartyName =
+      party?.name ??
+      params.partyName?.trim() ??
+      (params.paymentMode === 'CASH' ? 'Cash' : 'Walk-in Customer');
+    const resolvedTallyPartyName =
+      party?.tallyName ??
+      (params.paymentMode === 'CASH' && !party
+        ? 'Cash'
+        : params.paymentMode === 'UPI' && !party
+          ? 'Bank Account'
+          : resolvedPartyName);
+    const resolvedPartyGstin = params.partyGstin ?? party?.gstin;
+    const resolvedPartyStateCode = params.partyStateCode ?? party?.stateCode;
+
+    const { enriched, itemMap } = await this.enrichLines(tx, params.shop.id, params.lines);
+
+    const calc = calculateGstInvoice(enriched, {
+      gstMode: params.shop.gstMode,
+      shopStateCode: params.shop.stateCode,
+      ...(resolvedPartyStateCode ? { partyStateCode: resolvedPartyStateCode } : {}),
+      ...(resolvedPartyGstin ? { partyGstin: resolvedPartyGstin } : {}),
+      enableRoundOff: params.enableRoundOff ?? true,
+    });
+
+    const financialYear = getIndianFinancialYear(params.invoiceDate);
+    const invoiceSeries = getInvoiceSeriesForChannel(params.channel);
+
+    let invoiceNumber: string;
+    const reqNo = params.requestedInvoiceNumber?.trim();
+    const parsedReq = reqNo ? parseInvoiceNumber(reqNo) : null;
+
+    if (
+      reqNo &&
+      isValidGstInvoiceNumber(reqNo) &&
+      parsedReq &&
+      parsedReq.series === invoiceSeries &&
+      parsedReq.financialYear === financialYear &&
+      !(await tx.getInvoiceByNumber(params.shop.id, reqNo))
+    ) {
+      invoiceNumber = reqNo;
+      await tx.ensureSequenceAtLeast(
+        params.shop.id,
+        financialYear,
+        invoiceSeries,
+        parsedReq.sequence,
+      );
+    } else {
+      const seq = await tx.allocateSequence(params.shop.id, financialYear, invoiceSeries);
+      invoiceNumber = formatInvoiceNumber({
+        financialYear,
+        series: invoiceSeries,
+        sequence: seq,
+      });
+    }
+
+    const tallyGuid = deterministicTallyGuid(
+      `invoice:${params.shop.id}:${params.clientEventId}`,
+    );
+
+    const invoice: FinalizedInvoice = {
+      id: `inv_${randomUUID()}`,
+      shopId: params.shop.id,
+      channel: params.channel,
+      invoiceSeries,
+      invoiceNumber,
+      financialYear,
+      voucherType: params.voucherType,
+      invoiceDate: params.invoiceDate,
+      ...(party ? { partyId: party.id } : {}),
+      partyName: resolvedPartyName,
+      tallyPartyName: resolvedTallyPartyName,
+      ...(resolvedPartyGstin ? { partyGstin: resolvedPartyGstin } : {}),
+      ...(resolvedPartyStateCode ? { partyStateCode: resolvedPartyStateCode } : {}),
+      paymentMode: params.paymentMode,
+      lines: calc.lines,
+      gstSummary: calc.gstSummary,
+      hsnSummary: calc.hsnSummary,
+      totalTaxableValue: calc.totalTaxableValue,
+      totalCgst: calc.totalCgst,
+      totalSgst: calc.totalSgst,
+      totalIgst: calc.totalIgst,
+      roundOff: calc.roundOff,
+      grandTotal: calc.grandTotal,
+      ...(params.narration ? { narration: params.narration } : {}),
+      clientEventId: params.clientEventId,
+      tallyGuid,
+      createdAt: now,
+    };
+
+    await tx.insertInvoice(invoice);
+
+    // Append stock ledger entries strictly in canonical BASE UNITS
+    for (const line of invoice.lines) {
+      const catalogItem = itemMap.get(line.itemId);
+      const cf = line.conversionFactor ?? 1;
+      const baseQty = line.baseQty ?? round3(line.qty * cf);
+      const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
+      const qtyDelta = params.voucherType === 'SALES' ? -baseQty : baseQty;
+
+      await tx.appendStockLedgerEntry({
+        id: `sle_${randomUUID()}`,
+        shopId: params.shop.id,
+        itemId: line.itemId,
+        channel: params.channel,
+        sourceType: params.voucherType,
+        sourceId: invoice.id,
+        qtyDelta: round3(qtyDelta),
+        unit: baseUnit,
+        rate: line.rate,
+        clientEventId: params.clientEventId,
+        createdAt: now,
+      });
+
+      if (params.voucherType === 'SALES' && catalogItem) {
+        await this.updatePriceIntelligence(tx, catalogItem, line, now);
+      }
+    }
+
+    // Append party ledger entry for Credit/Udhaar (or credit portion of Mixed)
+    if (party) {
+      let udhaarAmount = 0;
+      if (params.paymentMode === 'CREDIT') {
+        udhaarAmount = invoice.grandTotal;
+      } else if (
+        params.paymentMode === 'MIXED' &&
+        params.creditAmount !== undefined &&
+        params.creditAmount > 0
+      ) {
+        udhaarAmount = round2(params.creditAmount);
+      }
+
+      if (udhaarAmount > 0) {
+        const amountDelta =
+          params.voucherType === 'SALES' ? round2(udhaarAmount) : round2(-udhaarAmount);
+        await tx.appendPartyLedgerEntry({
+          id: `ple_${randomUUID()}`,
+          shopId: params.shop.id,
+          partyId: party.id,
+          channel: params.channel,
+          sourceType: params.voucherType,
+          sourceId: invoice.id,
+          amountDelta,
+          clientEventId: params.clientEventId,
+          createdAt: now,
+        });
+      }
+    }
+
+    // Enqueue durable Tally sync outbox event
+    await tx.enqueueTallySyncEvent({
+      eventId: `tse_${randomUUID()}`,
+      shopId: params.shop.id,
+      entityType: 'INVOICE',
+      entityId: invoice.id,
+      tallyGuid: invoice.tallyGuid,
+      status: 'PENDING',
+      payload: {
+        invoiceNumber: invoice.invoiceNumber,
+        voucherType: invoice.voucherType,
+        invoiceDate: invoice.invoiceDate,
+        channel: invoice.channel,
+        paymentMode: invoice.paymentMode,
+        grandTotal: invoice.grandTotal,
+      },
+      attemptCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    return invoice;
+  }
+
+  // -------------------------------------------------------------------------
+  // Counter Offline Batch Sync (Idempotent on clientEventId)
+  // -------------------------------------------------------------------------
+
+  async syncCounterInvoices(
+    shopId: string,
+    invoicesInput: CounterSyncInvoiceInput[],
+  ): Promise<CounterSyncBatchResult> {
+    const results: CounterSyncItemResult[] = [];
+    let syncedCount = 0;
+    let duplicateCount = 0;
+
+    for (const input of invoicesInput) {
+      const outcome = await this.repo.withShopTransaction(shopId, async (tx) => {
+        const shop = await this.ensureShop(tx, shopId);
+        const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
+        if (existing) {
+          return {
+            clientEventId: input.clientEventId,
+            status: 'DUPLICATE' as const,
+            invoice: existing,
+          };
+        }
+
+        const created = await this.finalizeInvoiceInTx(tx, {
+          shop,
+          channel: 'COUNTER_APP',
+          voucherType: input.voucherType ?? 'SALES',
+          invoiceDate: input.invoiceDate,
+          ...(input.invoiceNumber ? { requestedInvoiceNumber: input.invoiceNumber } : {}),
+          ...(input.partyId ? { partyId: input.partyId } : {}),
+          ...(input.partyName ? { partyName: input.partyName } : {}),
+          ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
+          ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
+          paymentMode: input.paymentMode ?? 'CASH',
+          ...(input.creditAmount !== undefined ? { creditAmount: input.creditAmount } : {}),
+          lines: input.lines,
+          ...(input.narration ? { narration: input.narration } : {}),
+          ...(input.enableRoundOff !== undefined
+            ? { enableRoundOff: input.enableRoundOff }
+            : {}),
+          clientEventId: input.clientEventId,
+        });
+
+        return {
+          clientEventId: input.clientEventId,
+          status: 'CREATED' as const,
+          invoice: created,
+        };
+      });
+
+      if (outcome.status === 'CREATED') {
+        syncedCount += 1;
+      } else {
+        duplicateCount += 1;
+      }
+      results.push(outcome);
+    }
+
+    return { syncedCount, duplicateCount, results };
+  }
+
+  // -------------------------------------------------------------------------
+  // Draft Bills CRUD & Atomic Finalization
+  // -------------------------------------------------------------------------
+
+  async listDrafts(
+    shopId: string,
+    filter?: { status?: DraftBillStatus; channel?: InvoiceChannel },
+  ): Promise<DraftBillRecord[]> {
+    await this.ensureShop(this.repo, shopId);
+    return this.repo.listDrafts(shopId, filter);
+  }
+
+  async getDraft(shopId: string, draftId: string): Promise<DraftBillRecord | null> {
+    await this.ensureShop(this.repo, shopId);
+    return this.repo.getDraft(shopId, draftId);
+  }
+
+  async createDraft(shopId: string, input: CreateDraftInput): Promise<DraftBillRecord> {
+    await this.ensureShop(this.repo, shopId);
+    const now = new Date().toISOString();
+
+    const draft: DraftBillRecord = {
+      id: `draft_${randomUUID()}`,
+      shopId,
+      channel: input.channel,
+      voucherType: input.voucherType ?? 'SALES',
+      invoiceDate: input.invoiceDate ?? todayIsoDate(),
+      ...(input.partyId ? { partyId: input.partyId } : {}),
+      ...(input.partyName ? { partyName: input.partyName } : {}),
+      ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
+      ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
+      paymentMode: input.paymentMode ?? 'CASH',
+      lines: input.lines,
+      ...(input.rawInputText ? { rawInputText: input.rawInputText } : {}),
+      ...(input.narration ? { narration: input.narration } : {}),
+      status: input.status ?? 'DRAFT',
+      ...(input.kachaBillResult ? { kachaBillResult: input.kachaBillResult } : {}),
+      ...(input.clarificationMeta ? { clarificationMeta: input.clarificationMeta } : {}),
+      ...(input.sourcePhone ? { sourcePhone: input.sourcePhone } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    return this.repo.upsertDraft(draft);
+  }
+
+  async updateDraft(
+    shopId: string,
+    draftId: string,
+    patch: UpdateDraftInput,
+  ): Promise<DraftBillRecord> {
+    return this.repo.withShopTransaction(shopId, async (tx) => {
+      await this.ensureShop(tx, shopId);
+      const existing = await tx.getDraftForUpdate(shopId, draftId);
+      if (!existing) {
+        throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
+      }
+      if (existing.status === 'FINALIZED') {
+        throw new AppError(
+          409,
+          'DRAFT_ALREADY_FINALIZED',
+          'Cannot modify a draft that has already been finalized',
+          { invoiceId: existing.finalizedInvoiceId },
+        );
+      }
+
+      const updated: DraftBillRecord = {
+        ...existing,
+        ...(patch.voucherType !== undefined ? { voucherType: patch.voucherType } : {}),
+        ...(patch.invoiceDate !== undefined ? { invoiceDate: patch.invoiceDate } : {}),
+        ...(patch.paymentMode !== undefined ? { paymentMode: patch.paymentMode } : {}),
+        ...(patch.lines !== undefined ? { lines: patch.lines } : {}),
+        ...(patch.rawInputText !== undefined ? { rawInputText: patch.rawInputText } : {}),
+        ...(patch.narration !== undefined ? { narration: patch.narration } : {}),
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.kachaBillResult !== undefined
+          ? { kachaBillResult: patch.kachaBillResult }
+          : {}),
+        ...(patch.clarificationMeta !== undefined
+          ? { clarificationMeta: patch.clarificationMeta }
+          : {}),
+        updatedAt: new Date().toISOString(),
+      };
+
+      if (patch.partyId === null) {
+        delete updated.partyId;
+      } else if (patch.partyId !== undefined) {
+        updated.partyId = patch.partyId;
+      }
+      if (patch.partyName === null) {
+        delete updated.partyName;
+      } else if (patch.partyName !== undefined) {
+        updated.partyName = patch.partyName;
+      }
+      if (patch.partyGstin === null) {
+        delete updated.partyGstin;
+      } else if (patch.partyGstin !== undefined) {
+        updated.partyGstin = patch.partyGstin;
+      }
+      if (patch.partyStateCode === null) {
+        delete updated.partyStateCode;
+      } else if (patch.partyStateCode !== undefined) {
+        updated.partyStateCode = patch.partyStateCode;
+      }
+
+      return tx.upsertDraft(updated);
+    });
+  }
+
+  async deleteDraft(shopId: string, draftId: string): Promise<DraftBillRecord> {
+    return this.repo.withShopTransaction(shopId, async (tx) => {
+      await this.ensureShop(tx, shopId);
+      const existing = await tx.getDraftForUpdate(shopId, draftId);
+      if (!existing) {
+        throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
+      }
+      if (existing.status === 'FINALIZED') {
+        throw new AppError(
+          409,
+          'DRAFT_ALREADY_FINALIZED',
+          'Cannot cancel a draft that has already been finalized',
+          { invoiceId: existing.finalizedInvoiceId },
+        );
+      }
+
+      const cancelled: DraftBillRecord = {
+        ...existing,
+        status: 'CANCELLED',
+        updatedAt: new Date().toISOString(),
+      };
+      return tx.upsertDraft(cancelled);
+    });
+  }
+
+  async confirmDraft(
+    shopId: string,
+    draftId: string,
+    options: ConfirmDraftOptions = {},
+  ): Promise<ConfirmDraftResult> {
+    return this.repo.withShopTransaction(shopId, async (tx) => {
+      const shop = await this.ensureShop(tx, shopId);
+      const draft = await tx.getDraftForUpdate(shopId, draftId);
+      if (!draft) {
+        throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
+      }
+
+      if (draft.status === 'CANCELLED') {
+        throw new AppError(
+          409,
+          'DRAFT_CANCELLED',
+          `Draft "${draftId}" has been cancelled`,
+        );
+      }
+
+      if (draft.status === 'FINALIZED') {
+        const existingInvoice = draft.finalizedInvoiceId
+          ? await tx.getInvoice(shopId, draft.finalizedInvoiceId)
+          : null;
+
+        // Idempotent retry when the exact same clientEventId is replayed
+        if (
+          options.clientEventId &&
+          existingInvoice &&
+          existingInvoice.clientEventId === options.clientEventId
+        ) {
+          return {
+            invoice: existingInvoice,
+            draft,
+            alreadyFinalized: true,
+          };
+        }
+
+        throw new AppError(
+          409,
+          'DRAFT_ALREADY_FINALIZED',
+          `Draft "${draftId}" was already finalized as invoice ${existingInvoice?.invoiceNumber ?? draft.finalizedInvoiceId ?? ''}`.trim(),
+          {
+            ...(draft.finalizedInvoiceId
+              ? { invoiceId: draft.finalizedInvoiceId }
+              : {}),
+            ...(existingInvoice ? { invoice: existingInvoice } : {}),
+          },
+        );
+      }
+
+      if (draft.lines.length === 0) {
+        throw new AppError(
+          400,
+          'DRAFT_NOT_GST_READY',
+          'Draft has no resolved line items ready for GST invoice finalization',
+        );
+      }
+
+      const channel = options.channel ?? draft.channel;
+      const clientEventId = options.clientEventId ?? `draft-confirm:${draft.id}`;
+
+      const invoice = await this.finalizeInvoiceInTx(tx, {
+        shop,
+        channel,
+        voucherType: draft.voucherType,
+        invoiceDate: options.invoiceDate ?? draft.invoiceDate,
+        ...(options.partyId ?? draft.partyId
+          ? { partyId: options.partyId ?? draft.partyId }
+          : {}),
+        ...(options.partyName ?? draft.partyName
+          ? { partyName: options.partyName ?? draft.partyName }
+          : {}),
+        ...(draft.partyGstin ? { partyGstin: draft.partyGstin } : {}),
+        ...(draft.partyStateCode ? { partyStateCode: draft.partyStateCode } : {}),
+        paymentMode: options.paymentMode ?? draft.paymentMode,
+        lines: draft.lines,
+        ...(options.narration ?? draft.narration
+          ? { narration: options.narration ?? draft.narration }
+          : {}),
+        ...(options.enableRoundOff !== undefined
+          ? { enableRoundOff: options.enableRoundOff }
+          : {}),
+        clientEventId,
+      });
+
+      const finalizedDraft: DraftBillRecord = {
+        ...draft,
+        status: 'FINALIZED',
+        finalizedInvoiceId: invoice.id,
+        updatedAt: new Date().toISOString(),
+      };
+      await tx.upsertDraft(finalizedDraft);
+
+      return {
+        invoice,
+        draft: finalizedDraft,
+        alreadyFinalized: false,
+      };
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Invoices & Receipts
+  // -------------------------------------------------------------------------
+
+  async listInvoices(
+    shopId: string,
+    filter?: InvoiceListFilter,
+  ): Promise<FinalizedInvoice[]> {
+    await this.ensureShop(this.repo, shopId);
+    return this.repo.listInvoices(shopId, filter);
+  }
+
+  async getInvoice(shopId: string, invoiceId: string): Promise<FinalizedInvoice | null> {
+    await this.ensureShop(this.repo, shopId);
+    return this.repo.getInvoice(shopId, invoiceId);
+  }
+
+  async listReceipts(
+    shopId: string,
+    filter?: ReceiptListFilter,
+  ): Promise<ReceiptVoucher[]> {
+    await this.ensureShop(this.repo, shopId);
+    return this.repo.listReceipts(shopId, filter);
+  }
+
+  async createReceipt(
+    shopId: string,
+    input: CreateReceiptInput,
+  ): Promise<{ receipt: ReceiptVoucher; duplicate: boolean }> {
+    const clientEventId = input.clientEventId?.trim() || `rcpt_${randomUUID()}`;
+    const amount = round2(input.amount);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new AppError(400, 'INVALID_AMOUNT', 'Receipt/payment amount must be positive');
+    }
+
+    return this.repo.withShopTransaction(shopId, async (tx) => {
+      await this.ensureShop(tx, shopId);
+
+      const existing = await tx.getReceiptByClientEventId(shopId, clientEventId);
+      if (existing) {
+        return { receipt: existing, duplicate: true };
+      }
+
+      const party = await tx.getParty(shopId, input.partyId);
+      if (!party) {
+        throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${input.partyId}" not found`);
+      }
+
+      const fy = getIndianFinancialYear(input.voucherDate);
+      const series = input.voucherType === 'RECEIPT' ? 'R' : 'P';
+      const seq = await tx.allocateSequence(shopId, fy, series);
+      const voucherNumber = `${fy}/${series}-${String(seq).padStart(4, '0')}`;
+      const tallyGuid = deterministicTallyGuid(
+        `${input.voucherType.toLowerCase()}:${shopId}:${clientEventId}`,
+      );
+      const now = new Date().toISOString();
+
+      const receipt: ReceiptVoucher = {
+        id: `rcpt_${randomUUID()}`,
+        shopId,
+        voucherNumber,
+        voucherDate: input.voucherDate,
+        voucherType: input.voucherType,
+        partyId: party.id,
+        partyName: party.name,
+        tallyPartyName: party.tallyName,
+        amount,
+        paymentMode: input.paymentMode,
+        ...(input.bankLedgerName ? { bankLedgerName: input.bankLedgerName } : {}),
+        ...(input.narration ? { narration: input.narration } : {}),
+        clientEventId,
+        tallyGuid,
+      };
+
+      await tx.insertReceipt(receipt);
+
+      // RECEIPT reduces customer receivable (-amount); PAYMENT reduces supplier payable (+amount)
+      const amountDelta =
+        input.voucherType === 'RECEIPT' ? round2(-amount) : round2(amount);
+      await tx.appendPartyLedgerEntry({
+        id: `ple_${randomUUID()}`,
+        shopId,
+        partyId: party.id,
+        channel: input.channel ?? 'COUNTER_APP',
+        sourceType: input.voucherType,
+        sourceId: receipt.id,
+        amountDelta,
+        clientEventId,
+        createdAt: now,
+      });
+
+      await tx.enqueueTallySyncEvent({
+        eventId: `tse_${randomUUID()}`,
+        shopId,
+        entityType: input.voucherType,
+        entityId: receipt.id,
+        tallyGuid: receipt.tallyGuid,
+        status: 'PENDING',
+        payload: {
+          voucherNumber: receipt.voucherNumber,
+          voucherDate: receipt.voucherDate,
+          voucherType: receipt.voucherType,
+          partyName: receipt.partyName,
+          amount: receipt.amount,
+          paymentMode: receipt.paymentMode,
+        },
+        attemptCount: 0,
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      return { receipt, duplicate: false };
+    });
+  }
+}

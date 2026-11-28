@@ -1,0 +1,651 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>Vouchers</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>Shree Laxmi Kirana Store</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="b865d3d0-1fc2-59fb-8a63-27ca0031e444" VCHTYPE="Sales" ACTION="Create" OBJVIEW="Invoice Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>b865d3d0-1fc2-59fb-8a63-27ca0031e444</GUID>
+            <REMOTEID>b865d3d0-1fc2-59fb-8a63-27ca0031e444</REMOTEID>
+            <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>26-27/C-0001</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>Ramesh Sharma Enterprises</PARTYLEDGERNAME>
+            <PARTYNAME>Ramesh Sharma Enterprises</PARTYNAME>
+            <BASICBUYERNAME>Ramesh Sharma Enterprises</BASICBUYERNAME>
+            <STATENAME>Rajasthan</STATENAME>
+            <PLACEOFSUPPLY>Rajasthan</PLACEOFSUPPLY>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <PARTYGSTIN>08AAACR5055K1Z8</PARTYGSTIN>
+            <ISINVOICE>Yes</ISINVOICE>
+            <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
+            <NARRATION>B2B wholesale kirana supply to Ramesh Sharma Enterprises</NARRATION>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Ramesh Sharma Enterprises</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-6045.00</AMOUNT>
+              <BILLALLOCATIONS.LIST>
+                <NAME>26-27/C-0001</NAME>
+                <BILLTYPE>New Ref</BILLTYPE>
+                <AMOUNT>-6045.00</AMOUNT>
+              </BILLALLOCATIONS.LIST>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>38.55</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 6%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>17.50</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>179.15</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>38.55</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 6%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>17.50</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>179.15</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Round Off</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>0.46</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Chakki Atta</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>35.00/Kg</RATE>
+              <AMOUNT>1750.00</AMOUNT>
+              <ACTUALQTY>50 Kg</ACTUALQTY>
+              <BILLEDQTY>50 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>1750.00</AMOUNT>
+                <ACTUALQTY>50 Kg</ACTUALQTY>
+                <BILLEDQTY>50 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 0%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>1750.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Fortune Soyabean Oil 1L</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>128.50/Ltr</RATE>
+              <AMOUNT>1542.00</AMOUNT>
+              <ACTUALQTY>12 Ltr</ACTUALQTY>
+              <BILLEDQTY>12 Ltr</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>1542.00</AMOUNT>
+                <ACTUALQTY>12 Ltr</ACTUALQTY>
+                <BILLEDQTY>12 Ltr</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>1542.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Maggi 2-Min Masala 70g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>12.15/Pkt</RATE>
+              <AMOUNT>291.60</AMOUNT>
+              <ACTUALQTY>24 Pkt</ACTUALQTY>
+              <BILLEDQTY>24 Pkt</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>291.60</AMOUNT>
+                <ACTUALQTY>24 Pkt</ACTUALQTY>
+                <BILLEDQTY>24 Pkt</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 12%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>291.60</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Parle-G Gold 100g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>8.45/Pkt</RATE>
+              <AMOUNT>338.00</AMOUNT>
+              <ACTUALQTY>40 Pkt</ACTUALQTY>
+              <BILLEDQTY>40 Pkt</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>338.00</AMOUNT>
+                <ACTUALQTY>40 Pkt</ACTUALQTY>
+                <BILLEDQTY>40 Pkt</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>338.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Lux Soap 100g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>330.51/Box</RATE>
+              <AMOUNT>1652.54</AMOUNT>
+              <ACTUALQTY>60 Pcs = 5 Box</ACTUALQTY>
+              <BILLEDQTY>60 Pcs = 5 Box</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>1652.54</AMOUNT>
+                <ACTUALQTY>60 Pcs = 5 Box</ACTUALQTY>
+                <BILLEDQTY>60 Pcs = 5 Box</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>1652.54</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="96b6950f-602d-5afe-b61b-027dff10ee1b" VCHTYPE="Sales" ACTION="Create" OBJVIEW="Invoice Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>96b6950f-602d-5afe-b61b-027dff10ee1b</GUID>
+            <REMOTEID>96b6950f-602d-5afe-b61b-027dff10ee1b</REMOTEID>
+            <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>26-27/C-0004</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>Mohan Lal Verma</PARTYLEDGERNAME>
+            <PARTYNAME>Mohan Lal Verma</PARTYNAME>
+            <BASICBUYERNAME>Mohan Lal Verma</BASICBUYERNAME>
+            <STATENAME>Rajasthan</STATENAME>
+            <PLACEOFSUPPLY>Rajasthan</PLACEOFSUPPLY>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <GSTREGISTRATIONTYPE>Unregistered/Consumer</GSTREGISTRATIONTYPE>
+            <ISINVOICE>Yes</ISINVOICE>
+            <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
+            <NARRATION>Monthly household udhaar bill for Mohan Lal Verma</NARRATION>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Mohan Lal Verma</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-608.00</AMOUNT>
+              <BILLALLOCATIONS.LIST>
+                <NAME>26-27/C-0004</NAME>
+                <BILLTYPE>New Ref</BILLTYPE>
+                <AMOUNT>-608.00</AMOUNT>
+              </BILLALLOCATIONS.LIST>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>5.43</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>5.43</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Chakki Atta</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>38.00/Kg</RATE>
+              <AMOUNT>380.00</AMOUNT>
+              <ACTUALQTY>10 Kg</ACTUALQTY>
+              <BILLEDQTY>10 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>380.00</AMOUNT>
+                <ACTUALQTY>10 Kg</ACTUALQTY>
+                <BILLEDQTY>10 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 0%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>380.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Loose Cheeni</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>41.90/Kg</RATE>
+              <AMOUNT>83.80</AMOUNT>
+              <ACTUALQTY>2 Kg</ACTUALQTY>
+              <BILLEDQTY>2 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>83.80</AMOUNT>
+                <ACTUALQTY>2 Kg</ACTUALQTY>
+                <BILLEDQTY>2 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>83.80</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Fortune Soyabean Oil 1L</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>133.34/Ltr</RATE>
+              <AMOUNT>133.34</AMOUNT>
+              <ACTUALQTY>1 Ltr</ACTUALQTY>
+              <BILLEDQTY>1 Ltr</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>133.34</AMOUNT>
+                <ACTUALQTY>1 Ltr</ACTUALQTY>
+                <BILLEDQTY>1 Ltr</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>133.34</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="e0400436-fd38-5f60-a6bb-2558558fcbd3" VCHTYPE="Purchase" ACTION="Create" OBJVIEW="Invoice Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>e0400436-fd38-5f60-a6bb-2558558fcbd3</GUID>
+            <REMOTEID>e0400436-fd38-5f60-a6bb-2558558fcbd3</REMOTEID>
+            <VOUCHERTYPENAME>Purchase</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>26-27/C-0005</VOUCHERNUMBER>
+            <REFERENCE>26-27/C-0005</REFERENCE>
+            <PARTYLEDGERNAME>Mahadev Agro Distributors</PARTYLEDGERNAME>
+            <PARTYNAME>Mahadev Agro Distributors</PARTYNAME>
+            <STATENAME>Rajasthan</STATENAME>
+            <PLACEOFSUPPLY>Rajasthan</PLACEOFSUPPLY>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <PARTYGSTIN>08AABCM9876D1Z2</PARTYGSTIN>
+            <ISINVOICE>Yes</ISINVOICE>
+            <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
+            <NARRATION>Wholesale stock purchase from Mahadev Agro Distributors (Bill #MAD-402)</NARRATION>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Mahadev Agro Distributors</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>11972.00</AMOUNT>
+              <BILLALLOCATIONS.LIST>
+                <NAME>26-27/C-0005</NAME>
+                <BILLTYPE>New Ref</BILLTYPE>
+                <AMOUNT>11972.00</AMOUNT>
+              </BILLALLOCATIONS.LIST>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-187.85</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-71.10</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-187.85</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-71.10</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Round Off</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>-0.10</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Chakki Atta</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <RATE>31.50/Kg</RATE>
+              <AMOUNT>-3150.00</AMOUNT>
+              <ACTUALQTY>100 Kg</ACTUALQTY>
+              <BILLEDQTY>100 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>-3150.00</AMOUNT>
+                <ACTUALQTY>100 Kg</ACTUALQTY>
+                <BILLEDQTY>100 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Purchase @ 0%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                <AMOUNT>-3150.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Loose Cheeni</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <RATE>38.20/Kg</RATE>
+              <AMOUNT>-1910.00</AMOUNT>
+              <ACTUALQTY>50 Kg</ACTUALQTY>
+              <BILLEDQTY>50 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>-1910.00</AMOUNT>
+                <ACTUALQTY>50 Kg</ACTUALQTY>
+                <BILLEDQTY>50 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Purchase @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                <AMOUNT>-1910.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Fortune Soyabean Oil 1L</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <RATE>116.75/Ltr</RATE>
+              <AMOUNT>-5604.00</AMOUNT>
+              <ACTUALQTY>48 Ltr</ACTUALQTY>
+              <BILLEDQTY>48 Ltr</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>-5604.00</AMOUNT>
+                <ACTUALQTY>48 Ltr</ACTUALQTY>
+                <BILLEDQTY>48 Ltr</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Purchase @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                <AMOUNT>-5604.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Parle-G Gold 100g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <RATE>7.90/Pkt</RATE>
+              <AMOUNT>-790.00</AMOUNT>
+              <ACTUALQTY>100 Pkt</ACTUALQTY>
+              <BILLEDQTY>100 Pkt</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>-790.00</AMOUNT>
+                <ACTUALQTY>100 Pkt</ACTUALQTY>
+                <BILLEDQTY>100 Pkt</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Purchase @ 18%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+                <AMOUNT>-790.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="e412729e-3506-57c8-ba33-a255e3a06c85" VCHTYPE="Sales" ACTION="Create" OBJVIEW="Invoice Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>e412729e-3506-57c8-ba33-a255e3a06c85</GUID>
+            <REMOTEID>e412729e-3506-57c8-ba33-a255e3a06c85</REMOTEID>
+            <VOUCHERTYPENAME>Sales</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>CS-20260415</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>Cash</PARTYLEDGERNAME>
+            <PARTYNAME>Cash</PARTYNAME>
+            <BASICBUYERNAME>Cash</BASICBUYERNAME>
+            <STATENAME>Rajasthan</STATENAME>
+            <PLACEOFSUPPLY>Rajasthan</PLACEOFSUPPLY>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <GSTREGISTRATIONTYPE>Unregistered/Consumer</GSTREGISTRATIONTYPE>
+            <ISINVOICE>Yes</ISINVOICE>
+            <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
+            <NARRATION>Daily Cash Summary: 26-27/C-0002 to 26-27/W-0001 (3 bills)</NARRATION>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>Cash</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-610.00</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>10.34</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 6%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>3.00</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>9.16</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>10.34</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 6%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>3.00</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <LEDGERENTRIES.LIST>
+              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>No</ISPARTYLEDGER>
+              <AMOUNT>9.16</AMOUNT>
+            </LEDGERENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Loose Cheeni</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>41.90/Kg</RATE>
+              <AMOUNT>146.66</AMOUNT>
+              <ACTUALQTY>3.5 Kg</ACTUALQTY>
+              <BILLEDQTY>3.5 Kg</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>146.66</AMOUNT>
+                <ACTUALQTY>3.5 Kg</ACTUALQTY>
+                <BILLEDQTY>3.5 Kg</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>146.66</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Parle-G Gold 100g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>8.47/Pkt</RATE>
+              <AMOUNT>42.36</AMOUNT>
+              <ACTUALQTY>5 Pkt</ACTUALQTY>
+              <BILLEDQTY>5 Pkt</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>42.36</AMOUNT>
+                <ACTUALQTY>5 Pkt</ACTUALQTY>
+                <BILLEDQTY>5 Pkt</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>42.36</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Fortune Soyabean Oil 1L</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>133.33/Ltr</RATE>
+              <AMOUNT>266.66</AMOUNT>
+              <ACTUALQTY>2 Ltr</ACTUALQTY>
+              <BILLEDQTY>2 Ltr</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>266.66</AMOUNT>
+                <ACTUALQTY>2 Ltr</ACTUALQTY>
+                <BILLEDQTY>2 Ltr</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>266.66</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Maggi 2-Min Masala 70g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>12.50/Pkt</RATE>
+              <AMOUNT>50.00</AMOUNT>
+              <ACTUALQTY>4 Pkt</ACTUALQTY>
+              <BILLEDQTY>4 Pkt</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>50.00</AMOUNT>
+                <ACTUALQTY>4 Pkt</ACTUALQTY>
+                <BILLEDQTY>4 Pkt</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 12%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>50.00</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+            <ALLINVENTORYENTRIES.LIST>
+              <STOCKITEMNAME>Lux Soap 100g</STOCKITEMNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <RATE>29.66/Pcs</RATE>
+              <AMOUNT>59.32</AMOUNT>
+              <ACTUALQTY>2 Pcs</ACTUALQTY>
+              <BILLEDQTY>2 Pcs</BILLEDQTY>
+              <BATCHALLOCATIONS.LIST>
+                <GODOWNNAME>Main Location</GODOWNNAME>
+                <BATCHNAME>Primary Batch</BATCHNAME>
+                <AMOUNT>59.32</AMOUNT>
+                <ACTUALQTY>2 Pcs</ACTUALQTY>
+                <BILLEDQTY>2 Pcs</BILLEDQTY>
+              </BATCHALLOCATIONS.LIST>
+              <ACCOUNTINGALLOCATIONS.LIST>
+                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+                <AMOUNT>59.32</AMOUNT>
+              </ACCOUNTINGALLOCATIONS.LIST>
+            </ALLINVENTORYENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="7751c947-2036-58f1-a021-e053cb7f7411" VCHTYPE="Payment" ACTION="Create" OBJVIEW="Accounting Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>7751c947-2036-58f1-a021-e053cb7f7411</GUID>
+            <REMOTEID>7751c947-2036-58f1-a021-e053cb7f7411</REMOTEID>
+            <VOUCHERTYPENAME>Payment</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>PYMT-0001</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>Mahadev Agro Distributors</PARTYLEDGERNAME>
+            <ISINVOICE>No</ISINVOICE>
+            <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
+            <NARRATION>NEFT part payment to Mahadev Agro Distributors</NARRATION>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Mahadev Agro Distributors</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-15000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Bank Account</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>15000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <VOUCHER REMOTEID="64ac8a6d-9517-5901-b20c-9a9ca1894066" VCHTYPE="Receipt" ACTION="Create" OBJVIEW="Accounting Voucher View">
+            <DATE>20260415</DATE>
+            <EFFECTIVEDATE>20260415</EFFECTIVEDATE>
+            <GUID>64ac8a6d-9517-5901-b20c-9a9ca1894066</GUID>
+            <REMOTEID>64ac8a6d-9517-5901-b20c-9a9ca1894066</REMOTEID>
+            <VOUCHERTYPENAME>Receipt</VOUCHERTYPENAME>
+            <VOUCHERNUMBER>RCPT-0001</VOUCHERNUMBER>
+            <PARTYLEDGERNAME>Mohan Lal Verma</PARTYLEDGERNAME>
+            <ISINVOICE>No</ISINVOICE>
+            <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
+            <NARRATION>Udhaar payment received via UPI from Mohan Lal Verma</NARRATION>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Mohan Lal Verma</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>2000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+            <ALLLEDGERENTRIES.LIST>
+              <LEDGERNAME>Bank Account</LEDGERNAME>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+              <AMOUNT>-2000.00</AMOUNT>
+            </ALLLEDGERENTRIES.LIST>
+          </VOUCHER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>

@@ -1,0 +1,229 @@
+import type {
+  DraftBill,
+  FinalizedInvoice,
+  GstMode,
+  InvoiceChannel,
+  InvoiceLineInput,
+  KachaBillResult,
+  Party,
+  PaymentMode,
+  ReceiptPaymentMode,
+  ReceiptVoucher,
+  Shop,
+  StockItem,
+  TallyCashMode,
+  TallySyncEvent,
+} from '@kirana/shared';
+
+export type DeviceRole = 'PRIMARY_COUNTER' | 'READ_ONLY_STAFF';
+
+export type AppTab = 'billing' | 'drafts' | 'inventory' | 'parties' | 'tally';
+
+export type Language = 'hi' | 'en';
+
+export interface AuthSession {
+  token: string;
+  userId: string;
+  phone: string;
+  deviceId: string;
+  role: DeviceRole;
+  shopId: string;
+  isDemoMode: boolean;
+  apiBaseUrl: string;
+}
+
+export interface StockItemWithLive extends StockItem {
+  /** Current stock computed in baseUnit (openingStock + local/server ledger deltas). */
+  liveStock: number;
+}
+
+export interface PartyWithLive extends Party {
+  /** Signed live balance: > 0 receivable (Dr / Lena), < 0 payable (Cr / Dena). */
+  liveBalance: number;
+}
+
+export interface CartLine {
+  lineId: string;
+  itemId: string;
+  itemName: string;
+  tallyItemName: string;
+  hsnCode?: string;
+  qty: number;
+  unit: string;
+  baseUnit: string;
+  conversionFactor: number;
+  baseQty: number;
+  rate: number;
+  isTaxInclusive: boolean;
+  gstSlab: StockItem['gstSlab'];
+  /** Set when billed by fixed rupee amount for loose items (e.g. Rs 50 ki cheeni). */
+  overrideLineTotal?: number;
+  /** Optional display hint (e.g. "1 Box = 12 Pcs" or "₹50 loose"). */
+  note?: string;
+}
+
+export interface MobileDraft extends DraftBill {
+  /** Present when draft originated from a Kacha Bill photo or rough slip. */
+  kachaBillResult?: KachaBillResult;
+  /** Clarification candidates when spoken customer name was ambiguous. */
+  partyClarificationQuery?: string;
+  partyCandidateIds?: string[];
+  /** Item line clarification prompts keyed by line index. */
+  lineClarifications?: Array<{
+    lineIndex: number;
+    spokenText: string;
+    candidateItemIds: string[];
+  }>;
+  /** Source label for UI badge (e.g. 'WHATSAPP_AUDIO', 'KACHA_PHOTO', 'COUNTER_VOICE'). */
+  sourceLabel?: string;
+}
+
+export interface PendingSyncInvoice {
+  clientEventId: string;
+  invoice: FinalizedInvoice;
+  queuedAt: string;
+  attempts: number;
+  lastError?: string;
+}
+
+export interface PendingSyncReceipt {
+  clientEventId: string;
+  receipt: ReceiptVoucher;
+  queuedAt: string;
+  attempts: number;
+  lastError?: string;
+}
+
+export interface PendingAiInput {
+  id: string;
+  shopId: string;
+  kind: 'VOICE' | 'IMAGE';
+  /** Raw text transcript or local file URI for audio/image. */
+  transcriptText?: string;
+  fileUri?: string;
+  mimeType?: string;
+  mode?: 'KACHA_BILL' | 'PURCHASE_BILL' | 'ORDER';
+  createdAt: string;
+  attempts: number;
+  lastError?: string;
+}
+
+export interface LocalCounterSequence {
+  financialYear: string;
+  lastSequence: number;
+}
+
+export interface SyncStatus {
+  isOnline: boolean;
+  isSyncing: boolean;
+  pendingInvoicesCount: number;
+  pendingReceiptsCount: number;
+  pendingAiCount: number;
+  lastSyncedAt?: string;
+  lastSyncError?: string;
+}
+
+export interface SyncFlushReport {
+  syncedInvoiceIds: string[];
+  failedInvoiceIds: string[];
+  syncedReceiptIds: string[];
+  processedAiIds: string[];
+  pulledDraftsCount: number;
+  pulledItemsCount: number;
+  pulledPartiesCount: number;
+  errors: string[];
+}
+
+export interface ClarificationChoice {
+  id: string;
+  title: string;
+  subtitle?: string;
+}
+
+export interface ClarificationRequest {
+  kind: 'PARTY' | 'ITEM';
+  spokenQuery: string;
+  choices: ClarificationChoice[];
+  /** Optional target draft & line index if clarifying an existing draft. */
+  draftId?: string;
+  lineIndex?: number;
+}
+
+export interface AppPersistedSnapshot {
+  session: AuthSession | null;
+  language: Language;
+  shop: Shop | null;
+  items: StockItemWithLive[];
+  parties: PartyWithLive[];
+  drafts: MobileDraft[];
+  invoices: FinalizedInvoice[];
+  receipts: ReceiptVoucher[];
+  pendingInvoices: PendingSyncInvoice[];
+  pendingReceipts: PendingSyncReceipt[];
+  pendingAiQueue: PendingAiInput[];
+  counterSequence: LocalCounterSequence;
+  tallyOutbox: TallySyncEvent[];
+  lastSyncedAt?: string;
+}
+
+export interface CreateItemPayload {
+  name: string;
+  tallyName?: string;
+  baseUnit: string;
+  sellingPrice: number;
+  mrp?: number;
+  gstSlab: StockItem['gstSlab'];
+  hsnCode?: string;
+  barcode?: string;
+  isTaxInclusive: boolean;
+  isQuickItem?: boolean;
+  isLooseItem?: boolean;
+  openingStock?: number;
+  aliases?: string[];
+  alternateUnits?: StockItem['alternateUnits'];
+}
+
+export interface CreatePartyPayload {
+  name: string;
+  tallyName?: string;
+  role: Party['role'];
+  phone?: string;
+  gstin?: string;
+  stateCode?: string;
+  openingBalance?: number;
+  aliases?: string[];
+}
+
+export interface RecordReceiptPayload {
+  partyId: string;
+  voucherType: 'RECEIPT' | 'PAYMENT';
+  amount: number;
+  paymentMode: ReceiptPaymentMode;
+  voucherDate?: string;
+  narration?: string;
+}
+
+export interface UpdateShopSettingsPayload {
+  gstMode?: GstMode;
+  tallyCashMode?: TallyCashMode;
+  gstin?: string;
+  stateCode?: string;
+  stateName?: string;
+}
+
+export interface BillingFinalizeOptions {
+  party?: PartyWithLive;
+  paymentMode: PaymentMode;
+  voucherType?: 'SALES' | 'PURCHASE';
+  invoiceDate?: string;
+  narration?: string;
+  channel?: InvoiceChannel;
+  draftId?: string;
+}
+
+export interface DraftConfirmPayload {
+  draftId: string;
+  paymentMode?: PaymentMode;
+  partyId?: string;
+  lines?: InvoiceLineInput[];
+}

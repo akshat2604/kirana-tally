@@ -1,0 +1,611 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>All Masters</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>Shree Laxmi Kirana Store</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Kg" ACTION="Create">
+            <NAME>Kg</NAME>
+            <ORIGINALNAME>Kilograms</ORIGINALNAME>
+            <GSTREPUOM>KGS-KILOGRAMS</GSTREPUOM>
+            <DECIMALPLACES>3</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Ltr" ACTION="Create">
+            <NAME>Ltr</NAME>
+            <ORIGINALNAME>Litres</ORIGINALNAME>
+            <GSTREPUOM>LTR-LITRES</GSTREPUOM>
+            <DECIMALPLACES>3</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Pkt" ACTION="Create">
+            <NAME>Pkt</NAME>
+            <ORIGINALNAME>Packets</ORIGINALNAME>
+            <GSTREPUOM>PAC-PACKS</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Pcs" ACTION="Create">
+            <NAME>Pcs</NAME>
+            <ORIGINALNAME>Pieces</ORIGINALNAME>
+            <GSTREPUOM>PCS-PIECES</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <UNIT NAME="Box" ACTION="Create">
+            <NAME>Box</NAME>
+            <ORIGINALNAME>Boxes</ORIGINALNAME>
+            <GSTREPUOM>BOX-BOX</GSTREPUOM>
+            <DECIMALPLACES>0</DECIMALPLACES>
+            <ISSIMPLEUNIT>Yes</ISSIMPLEUNIT>
+          </UNIT>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Cash" ACTION="Create">
+            <NAME>Cash</NAME>
+            <PARENT>Cash-in-Hand</PARENT>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Bank Account" ACTION="Create">
+            <NAME>Bank Account</NAME>
+            <PARENT>Bank Accounts</PARENT>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 0%" ACTION="Create">
+            <NAME>Sales @ 0%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 0%" ACTION="Create">
+            <NAME>Purchase @ 0%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 5%" ACTION="Create">
+            <NAME>Sales @ 5%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 5%" ACTION="Create">
+            <NAME>Purchase @ 5%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 12%" ACTION="Create">
+            <NAME>Sales @ 12%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 12%" ACTION="Create">
+            <NAME>Purchase @ 12%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 18%" ACTION="Create">
+            <NAME>Sales @ 18%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 18%" ACTION="Create">
+            <NAME>Purchase @ 18%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 28%" ACTION="Create">
+            <NAME>Sales @ 28%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 28%" ACTION="Create">
+            <NAME>Purchase @ 28%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 2.5%" ACTION="Create">
+            <NAME>CGST @ 2.5%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>2.5</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="SGST @ 2.5%" ACTION="Create">
+            <NAME>SGST @ 2.5%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>SGST/UTGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>2.5</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="IGST @ 5%" ACTION="Create">
+            <NAME>IGST @ 5%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>5</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 6%" ACTION="Create">
+            <NAME>CGST @ 6%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>6</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="SGST @ 6%" ACTION="Create">
+            <NAME>SGST @ 6%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>SGST/UTGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>6</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="IGST @ 12%" ACTION="Create">
+            <NAME>IGST @ 12%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>12</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 9%" ACTION="Create">
+            <NAME>CGST @ 9%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>9</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="SGST @ 9%" ACTION="Create">
+            <NAME>SGST @ 9%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>SGST/UTGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>9</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="IGST @ 18%" ACTION="Create">
+            <NAME>IGST @ 18%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>18</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 14%" ACTION="Create">
+            <NAME>CGST @ 14%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>14</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="SGST @ 14%" ACTION="Create">
+            <NAME>SGST @ 14%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>SGST/UTGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>14</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="IGST @ 28%" ACTION="Create">
+            <NAME>IGST @ 28%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>28</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Round Off" ACTION="Create">
+            <NAME>Round Off</NAME>
+            <PARENT>Indirect Expenses</PARENT>
+            <ROUNDINGMETHOD>Normal Rounding</ROUNDINGMETHOD>
+            <ROUNDINGLIMIT>1</ROUNDINGLIMIT>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Chakki Atta" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000001</GUID>
+            <NAME>Chakki Atta</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Kg</BASEUNITS>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>250 Kg</OPENINGBALANCE>
+            <OPENINGRATE>32.00/Kg</OPENINGRATE>
+            <OPENINGVALUE>-8000.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>38.00/Kg</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>1101</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>1101</HSNCODE>
+              <TAXABILITY>Exempt</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>0</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Loose Cheeni" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000002</GUID>
+            <NAME>Loose Cheeni</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Kg</BASEUNITS>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>180 Kg</OPENINGBALANCE>
+            <OPENINGRATE>39.00/Kg</OPENINGRATE>
+            <OPENINGVALUE>-7020.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>44.00/Kg</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>17019990</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>17019990</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>5</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Fortune Soyabean Oil 1L" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000003</GUID>
+            <NAME>Fortune Soyabean Oil 1L</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Ltr</BASEUNITS>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>96 Ltr</OPENINGBALANCE>
+            <OPENINGRATE>118.00/Ltr</OPENINGRATE>
+            <OPENINGVALUE>-11328.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>140.00/Ltr</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>15079010</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>15079010</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>2.5</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>5</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Parle-G Gold 100g" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000004</GUID>
+            <NAME>Parle-G Gold 100g</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Pkt</BASEUNITS>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>200 Pkt</OPENINGBALANCE>
+            <OPENINGRATE>8.20/Pkt</OPENINGRATE>
+            <OPENINGVALUE>-1640.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>10.00/Pkt</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>19053100</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>19053100</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>18</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Maggi 2-Min Masala 70g" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000005</GUID>
+            <NAME>Maggi 2-Min Masala 70g</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Pkt</BASEUNITS>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>150 Pkt</OPENINGBALANCE>
+            <OPENINGRATE>11.50/Pkt</OPENINGRATE>
+            <OPENINGVALUE>-1725.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>14.00/Pkt</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>19023010</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>19023010</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>6</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>6</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>12</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Lux Soap 100g" ACTION="Create">
+            <GUID>11111111-1111-4111-8111-000000000006</GUID>
+            <NAME>Lux Soap 100g</NAME>
+            <PARENT>Primary</PARENT>
+            <BASEUNITS>Pcs</BASEUNITS>
+            <ADDITIONALUNITS>Box</ADDITIONALUNITS>
+            <DENOMINATOR>1</DENOMINATOR>
+            <CONVERSION>12</CONVERSION>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+            <OPENINGBALANCE>120 Pcs = 10 Box</OPENINGBALANCE>
+            <OPENINGRATE>29.00/Pcs</OPENINGRATE>
+            <OPENINGVALUE>-3480.00</OPENINGVALUE>
+            <MRPDETAILS.LIST>
+              <FROMDATE>20260401</FROMDATE>
+              <MRPRATEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <MRPRATE>35.00/Pcs</MRPRATE>
+              </MRPRATEDETAILS.LIST>
+            </MRPDETAILS.LIST>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>34011190</HSNCODE>
+              <SRCOFHSNDETAILS>Specify Details Here</SRCOFHSNDETAILS>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>34011190</HSNCODE>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>9</GSTRATE>
+                </RATEDETAILS.LIST>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>18</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Ramesh Sharma Enterprises" ACTION="Create">
+            <GUID>22222222-2222-4222-8222-000000000002</GUID>
+            <NAME>Ramesh Sharma Enterprises</NAME>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+            <COUNTRYNAME>India</COUNTRYNAME>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <LEDGERMOBILE>9829012345</LEDGERMOBILE>
+            <PARTYGSTIN>08AAACR5055K1Z8</PARTYGSTIN>
+            <OPENINGBALANCE>-12500.00</OPENINGBALANCE>
+            <LEDGSTREGDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+              <STATE>Rajasthan</STATE>
+              <GSTIN>08AAACR5055K1Z8</GSTIN>
+            </LEDGSTREGDETAILS.LIST>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Mohan Lal Verma" ACTION="Create">
+            <GUID>22222222-2222-4222-8222-000000000003</GUID>
+            <NAME>Mohan Lal Verma</NAME>
+            <PARENT>Sundry Debtors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+            <COUNTRYNAME>India</COUNTRYNAME>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <GSTREGISTRATIONTYPE>Unregistered/Consumer</GSTREGISTRATIONTYPE>
+            <LEDGERMOBILE>9414054321</LEDGERMOBILE>
+            <OPENINGBALANCE>-3200.00</OPENINGBALANCE>
+            <LEDGSTREGDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <GSTREGISTRATIONTYPE>Unregistered/Consumer</GSTREGISTRATIONTYPE>
+              <STATE>Rajasthan</STATE>
+            </LEDGSTREGDETAILS.LIST>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Mahadev Agro Distributors" ACTION="Create">
+            <GUID>22222222-2222-4222-8222-000000000004</GUID>
+            <NAME>Mahadev Agro Distributors</NAME>
+            <PARENT>Sundry Creditors</PARENT>
+            <ISBILLWISEON>Yes</ISBILLWISEON>
+            <COUNTRYNAME>India</COUNTRYNAME>
+            <COUNTRYOFRESIDENCE>India</COUNTRYOFRESIDENCE>
+            <LEDSTATENAME>Rajasthan</LEDSTATENAME>
+            <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+            <LEDGERMOBILE>9828099887</LEDGERMOBILE>
+            <PARTYGSTIN>08AABCM9876D1Z2</PARTYGSTIN>
+            <OPENINGBALANCE>24500.00</OPENINGBALANCE>
+            <LEDGSTREGDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <GSTREGISTRATIONTYPE>Regular</GSTREGISTRATIONTYPE>
+              <STATE>Rajasthan</STATE>
+              <GSTIN>08AABCM9876D1Z2</GSTIN>
+            </LEDGSTREGDETAILS.LIST>
+          </LEDGER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>

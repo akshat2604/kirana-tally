@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "Kiran",
+    "slug": "kiran-kirana",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "kiran",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kiran.kirana",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Kiran uses your camera to scan product barcodes and photograph handwritten kacha bills or purchase invoices.",
+        "NSMicrophoneUsageDescription": "Kiran uses your microphone to record Hindi and Mewari voice orders for fast counter billing.",
+        "NSPhotoLibraryUsageDescription": "Kiran accesses your photo library so you can upload kacha bill slips and supplier invoice photos."
+      }
+    },
+    "android": {
+      "package": "com.kiran.kirana",
+      "adaptiveIcon": {
+        "backgroundColor": "#D97706"
+      },
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Kiran to scan barcodes and photograph handwritten kacha bills."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow Kiran to record Hindi and Mewari voice orders."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Kiran to pick kacha bill photos from your gallery.",
+          "cameraPermission": "Allow Kiran to capture photos of handwritten kacha bills."
+        }
+      ],
+      "expo-sqlite"
+    ],
+    "extra": {
+      "apiBaseUrl": "http://localhost:3000"
+    }
+  }
+}
