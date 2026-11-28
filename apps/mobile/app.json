@@ -36,7 +36,7 @@
         }
       ],
       [
-        "expo-av",
+        "expo-audio",
         {
           "microphonePermission": "Allow Kiran to record Hindi and Mewari voice orders."
         }
@@ -51,7 +51,7 @@
       "expo-sqlite"
     ],
     "extra": {
-      "apiBaseUrl": "http://localhost:3000"
+      "apiBaseUrl": "http://localhost:4000"
     }
   }
 }

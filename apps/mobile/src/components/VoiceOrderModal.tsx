@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -7,7 +7,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Audio } from 'expo-av';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+} from 'expo-audio';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, spacing } from '../theme/colors';
 
@@ -28,19 +33,14 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const recordingRef = useRef<Audio.Recording | null>(null);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const toggleRecording = async () => {
     setFeedback(null);
     if (isRecording) {
       try {
-        const rec = recordingRef.current;
-        if (rec) {
-          await rec.stopAndUnloadAsync();
-          const uri = rec.getURI() ?? undefined;
-          setRecordedUri(uri);
-          recordingRef.current = null;
-        }
+        await recorder.stop();
+        setRecordedUri(recorder.uri ?? undefined);
       } catch {
         // Ignore cleanup errors
       }
@@ -49,19 +49,17 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
     }
 
     try {
-      const perm = await Audio.requestPermissionsAsync();
+      const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) {
         setFeedback(t('voiceQuickInputPlaceholder'));
         return;
       }
-      await Audio.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
       });
-      const { recording } = await Audio.Recording.createAsync(
-        Audio.RecordingOptionsPresets.HIGH_QUALITY,
-      );
-      recordingRef.current = recording;
+      await recorder.prepareToRecordAsync();
+      recorder.record();
       setIsRecording(true);
     } catch {
       setIsRecording(false);

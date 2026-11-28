@@ -419,7 +419,7 @@ export function createDemoSnapshot(
       role,
       shopId: shop.id,
       isDemoMode: true,
-      apiBaseUrl: 'http://localhost:3000',
+      apiBaseUrl: 'http://localhost:4000',
     },
     language: 'hi',
     shop,

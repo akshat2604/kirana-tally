@@ -47,7 +47,7 @@ packages/shared      @kirana/shared     Zod schemas, GST engine, Indian units & 
 packages/tally-xml   @kirana/tally-xml  Tally master XML importer (UTF-16/UTF-8), master + voucher exporter
 apps/api             @kirana/api        Fastify API, in-memory or Postgres repo, OTP/JWT auth, billing,
                                         Gemini AI parsing, WhatsApp Cloud API bot, PDF bills
-apps/mobile          @kirana/mobile     Expo SDK 52 app (iOS + Android), offline store, all screens
+apps/mobile          @kirana/mobile     Expo SDK 58 app (iOS + Android), offline store, all screens
 ```
 
 Key files:
@@ -83,7 +83,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 49 shared + 26 tally-xml + 8 api + 7 mobile = **90 tests passing**.
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 49 shared + 26 tally-xml + 11 api + 7 mobile = **93 tests passing**.
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -97,6 +97,10 @@ The API does **not** auto-load `.env`. To use one:
 cp .env.example .env    # then edit; never commit .env
 cd apps/api && npx tsx --env-file=../../.env src/index.ts
 ```
+
+**Postgres mode:** set `DATABASE_URL`. On startup the API applies the SQL migrations in `apps/api/drizzle/` (creating tables on an empty database) and, if `SEED_DEMO_SHOP=true`, seeds the demo shop once. After changing `apps/api/src/db/schema.ts`, run `npm run db:generate --workspace=@kirana/api` and commit the new migration. `apps/api/tests/postgres.test.ts` runs the Postgres repository against an in-process PGlite database.
+
+**iOS Simulator:** Xcode 27 renamed Simulator.app to DeviceHub; Expo SDK 58's CLI handles this (SDK 52's did not). Voice recording uses `expo-audio` (`expo-av` was removed from the SDK); file access uses `expo-file-system/legacy`.
 
 Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-2.5-flash`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
 
@@ -153,10 +157,10 @@ There are **two different demo shops**. Do not confuse them.
 
 ## 6. Known issues & gaps (as of 2026-11-29)
 
-1. **Postgres mode has no schema setup.** There is no migration or `CREATE TABLE` step and no `drizzle-kit`; pointing `DATABASE_URL` at an empty database will fail. Only in-memory mode is tested.
-2. **Port mismatch.** The API listens on **4000**, but `apps/mobile/app.json` (`extra.apiBaseUrl`) and the login placeholder text say `:3000`. The login screen's default URL is `http://192.168.1.10:4000`; testers must replace it with their Mac's LAN IP.
-3. **Expo SDK 52.** The Expo Go app currently on the App Store may only support newer SDKs. If Expo Go refuses the project, use the iOS Simulator (Xcode) or upgrade Expo.
-4. **Not verified by hand:** the six mobile screens (typecheck + iOS bundle only), live Gemini parsing, real WhatsApp webhooks, camera/mic permissions on a device.
+1. **Postgres tested only against PGlite**, not a real Postgres server. Fixed 2026-11-29: migrations now exist and run on startup.
+2. **API URL on a phone.** The login screen's default server URL is `http://192.168.1.10:4000`; testers must replace it with their Mac's LAN IP. (Port mismatch 3000 vs 4000 fixed 2026-11-29.)
+3. **Android not set up on the dev Mac:** no Android SDK/emulator installed. Use Expo Go (SDK 58) on a real Android phone, or install Android Studio. (Expo upgraded 52 → 58 on 2026-11-29; iOS Simulator verified.)
+4. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording after the expo-audio port, live Gemini parsing, real WhatsApp webhooks, camera/mic permissions on a device.
 5. **Test coverage gaps:** mobile has tests only for `billingLogic.ts`; `apps/api/tests/ai-wa-pdf.test.ts` (owned by `api-ai-wa-pdf`) was never written.
 6. `.env` is not auto-loaded (see §3).
 

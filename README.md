@@ -16,7 +16,7 @@ kirana-tally/
 │   ├── api/         # @kirana/api — Fastify REST API, Drizzle/PostgreSQL & zero-config in-memory repo,
 │   │                #               OTP/JWT Primary Counter + Read-Only Staff auth, concurrent C/W billing,
 │   │                #               Gemini Flash Hindi/Mewari audio/photo parser, Meta WhatsApp Bot, PDF bills
-│   └── mobile/      # @kirana/mobile — Cross-platform iOS & Android Expo SDK 52 counter app (Hindi/English),
+│   └── mobile/      # @kirana/mobile — Cross-platform iOS & Android Expo SDK 58 counter app (Hindi/English),
 │                    #                  offline SQLite queue & sync, barcode/voice/kacha-bill capture, Tally XML share
 ├── package.json     # npm workspaces root
 └── tsconfig.base.json
@@ -34,7 +34,7 @@ kirana-tally/
   - Gemini Flash multimodal Hindi/Mewari voice & bill-photo parsing grounded in the shop's Dukaan Dictionary + deterministic `@kirana/shared` post-processing.
   - Meta WhatsApp Cloud API webhook with `X-Hub-Signature-256` verification, interactive clarification buttons (auto-learning spoken aliases), and compact 80mm Thermal PDF, formal A4 GST Tax Invoice PDF, and Kacha Parchi PDF generation.
 - **iOS & Android Counter App (`@kirana/mobile`)**:
-  - Expo SDK 52 app with instant Hindi (`हिं`) / English (`EN`) toggle, offline SQLite storage & sync queue, barcode scanner, voice & kacha bill capture, Udhaar khata, Smart Merge for duplicate items/parties, and 1-click TallyPrime XML import/export.
+  - Expo SDK 58 app with instant Hindi (`हिं`) / English (`EN`) toggle, offline SQLite storage & sync queue, barcode scanner, voice & kacha bill capture, Udhaar khata, Smart Merge for duplicate items/parties, and 1-click TallyPrime XML import/export.
   - Includes a built-in **Offline Demo Shop** mode so every feature works on iPhone/Android immediately without a server.
 - **TallyPrime XML Bridge (`@kirana/tally-xml`)**: Imports UTF-16LE/UTF-8 TallyPrime 2.x/3.x/4.x & ERP 9 Master exports (cleaning `&#4;` markers, resolving nested Debtor/Creditor groups, and reading Alternate Units `ADDITIONALUNITS`/`CONVERSION`/`DENOMINATOR`), and exports balanced Masters + Sales (individual or Daily Consolidated Cash Summary), Purchase, Receipt, and Payment vouchers with deterministic `GUID`/`REMOTEID`.
 

@@ -194,7 +194,7 @@ export interface KiranProviderProps {
 export function KiranProvider({ children, storage }: KiranProviderProps) {
   const storageRef = useRef<KiranStorage>(storage ?? createDefaultStorage());
   const apiRef = useRef<KiranApiClient>(
-    new KiranApiClient({ baseUrl: 'http://localhost:3000' }),
+    new KiranApiClient({ baseUrl: 'http://localhost:4000' }),
   );
 
   const [isReady, setIsReady] = useState(false);

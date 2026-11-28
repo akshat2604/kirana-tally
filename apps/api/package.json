@@ -1,7 +1,7 @@
 {
   "name": "@kirana/api",
   "version": "0.1.0",
-  "description": "Kiran backend API — PostgreSQL/Drizzle & in-memory repositories, OTP/JWT auth, concurrent billing, Tally XML bridge, Gemini AI, WhatsApp Bot, and PDF generator",
+  "description": "Kiran backend API \u2014 PostgreSQL/Drizzle & in-memory repositories, OTP/JWT auth, concurrent billing, Tally XML bridge, Gemini AI, WhatsApp Bot, and PDF generator",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -11,7 +11,8 @@
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
@@ -25,9 +26,12 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "@types/node": "^22.10.5",
     "@types/pdfkit": "^0.13.5",
     "@types/pg": "^8.11.10",
+    "drizzle-kit": "^0.30.6",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
