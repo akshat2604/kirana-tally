@@ -6,6 +6,7 @@ import {
   type LineRecommendation,
 } from '@kirana/knowledge';
 import { loadGeminiPricing, type GeminiPricingConfig } from '../config.js';
+import { findUnreadSpans } from './voiceCoverage.js';
 import {
   analyzeSpokenPack,
   buildProvisionalInvoiceLine,
@@ -2511,6 +2512,17 @@ export class GeminiService {
       source = 'FALLBACK';
     } else {
       throw new Error('Either audioBase64 or transcript/text must be provided');
+    }
+
+    if (source === 'GEMINI') {
+      // Words the transcript has but no line, party or AI "unreadText" accounts for (spec 4.4).
+      const usedTexts = [
+        ...rawExtraction.lines.map((l) => l.rawText),
+        rawExtraction.partyText ?? '',
+        ...(rawExtraction.unreadText ?? []),
+      ].filter((t) => t.trim().length > 0);
+      const uncovered = findUnreadSpans(rawExtraction.transcript || plainText, usedTexts);
+      rawExtraction.unreadText = [...new Set([...(rawExtraction.unreadText ?? []), ...uncovered])];
     }
 
     const { lines, draftLines, estimatedTotal, detectedPartyText } = postProcessRawLines(
