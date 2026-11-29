@@ -42,6 +42,14 @@ import {
   type UpdateDraftInput,
 } from '../types.js';
 
+/** Counter key for draft short references ("D-<n>"); not a real financial year, so it cannot clash with invoice counters. */
+export const DRAFT_REF_COUNTER_YEAR = 'DRAFT';
+export const DRAFT_REF_COUNTER_SERIES = 'D';
+
+export function formatDraftShortRef(shortRef: number | undefined): string | undefined {
+  return shortRef === undefined ? undefined : `D-${shortRef}`;
+}
+
 function round3(value: number): number {
   const rounded =
     Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
@@ -511,6 +519,9 @@ export class BillingServiceImpl implements BillingService {
       await this.ensureShop(tx, shopId);
       const now = new Date().toISOString();
       const draftId = `draft_${randomUUID()}`;
+      // Short "D-<n>" reference: a shop-wide running number shared by every channel. Uses the same
+      // per-shop counter table as invoice numbers, under a financial-year key no invoice uses.
+      const shortRef = await tx.allocateSequence(shopId, DRAFT_REF_COUNTER_YEAR, DRAFT_REF_COUNTER_SERIES);
       const voucherType = input.voucherType ?? 'SALES';
       const shouldDeductKachaStock =
         input.documentKind === 'KACHA_SLIP' &&
@@ -567,6 +578,7 @@ export class BillingServiceImpl implements BillingService {
         ...(input.kachaBillResult ? { kachaBillResult: input.kachaBillResult } : {}),
         ...(input.clarificationMeta ? { clarificationMeta: input.clarificationMeta } : {}),
         ...(input.sourcePhone ? { sourcePhone: input.sourcePhone } : {}),
+        shortRef,
         createdAt: now,
         updatedAt: now,
       };
@@ -614,6 +626,7 @@ export class BillingServiceImpl implements BillingService {
         ...(patch.clarificationMeta !== undefined
           ? { clarificationMeta: patch.clarificationMeta }
           : {}),
+        ...(patch.botMessageIds !== undefined ? { botMessageIds: patch.botMessageIds } : {}),
         updatedAt: new Date().toISOString(),
       };
 

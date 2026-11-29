@@ -211,6 +211,8 @@ export const draftBills = pgTable(
     clarificationMeta: jsonb('clarification_meta').$type<DraftClarificationMeta>(),
     sourcePhone: text('source_phone'),
     finalizedInvoiceId: text('finalized_invoice_id'),
+    shortRef: integer('short_ref'),
+    botMessageIds: jsonb('bot_message_ids').$type<string[]>(),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },

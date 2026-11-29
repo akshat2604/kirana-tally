@@ -15,6 +15,13 @@
       "when": 1795937348847,
       "tag": "0001_wise_power_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795954361927,
+      "tag": "0002_high_masque",
+      "breakpoints": true
     }
   ]
 }

@@ -211,6 +211,10 @@ function mapDraftRow(row: typeof draftBills.$inferSelect): DraftBillRecord {
     ...(row.clarificationMeta ? { clarificationMeta: row.clarificationMeta } : {}),
     ...(row.sourcePhone ? { sourcePhone: row.sourcePhone } : {}),
     ...(row.finalizedInvoiceId ? { finalizedInvoiceId: row.finalizedInvoiceId } : {}),
+    ...(row.shortRef !== null && row.shortRef !== undefined ? { shortRef: row.shortRef } : {}),
+    ...(row.botMessageIds && row.botMessageIds.length > 0
+      ? { botMessageIds: row.botMessageIds }
+      : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -1047,6 +1051,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
         clarificationMeta: draft.clarificationMeta ?? null,
         sourcePhone: draft.sourcePhone ?? null,
         finalizedInvoiceId: draft.finalizedInvoiceId ?? null,
+        shortRef: draft.shortRef ?? null,
+        botMessageIds: draft.botMessageIds ?? null,
         createdAt: draft.createdAt,
         updatedAt: draft.updatedAt,
       })
@@ -1071,6 +1077,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
           clarificationMeta: draft.clarificationMeta ?? null,
           sourcePhone: draft.sourcePhone ?? null,
           finalizedInvoiceId: draft.finalizedInvoiceId ?? null,
+          shortRef: draft.shortRef ?? null,
+          botMessageIds: draft.botMessageIds ?? null,
           updatedAt: draft.updatedAt,
         },
       });

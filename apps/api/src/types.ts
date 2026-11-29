@@ -136,6 +136,10 @@ export interface DraftBillRecord extends DraftBill {
   stockDeductedOnKacha?: boolean;
   /** Set atomically when draft transitions to FINALIZED. */
   finalizedInvoiceId?: string;
+  /** Per-shop sequential number shown to the shopkeeper as "D-<n>". Absent on drafts created before it existed. */
+  shortRef?: number;
+  /** WhatsApp message ids of bot messages that show this draft; a swipe-reply to one of them edits the draft. */
+  botMessageIds?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -343,6 +347,7 @@ export interface UpdateDraftInput {
   deductStockOnKacha?: boolean;
   kachaBillResult?: KachaBillResult;
   clarificationMeta?: DraftClarificationMeta;
+  botMessageIds?: string[];
 }
 
 export interface ConfirmDraftOptions {

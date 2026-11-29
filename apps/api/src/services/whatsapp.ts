@@ -16,13 +16,15 @@ import type {
   ShopRecord,
 } from '../types.js';
 import { AppError } from '../types.js';
+import { formatDraftShortRef } from './billing.js';
 import {
   GeminiService,
   type AiParseResult,
   type BillImageMode,
+  type ParsedLineResolution,
   type ShopCatalogContext,
 } from './gemini.js';
-import { formatIndianCurrency, generateThermalReceiptPdf } from './pdf.js';
+import { formatIndianCurrency, formatIndianNumber, generateThermalReceiptPdf } from './pdf.js';
 
 // ---------------------------------------------------------------------------
 // Meta WhatsApp Cloud API Transport Interface & Implementation
@@ -381,6 +383,8 @@ export interface IncomingWhatsappMessage {
   from: string;
   timestamp?: string;
   type: 'text' | 'audio' | 'image' | 'interactive' | string;
+  /** Set when the shopkeeper swipe-replies to a message; `id` is the message they replied to. */
+  context?: { id?: string; from?: string };
   text?: { body?: string };
   audio?: { id: string; mime_type?: string };
   image?: { id: string; mime_type?: string; caption?: string };
@@ -420,11 +424,97 @@ export interface WhatsappHandledEvent {
     | 'CONFIRM_DRAFT'
     | 'ALREADY_FINALIZED'
     | 'CANCEL_DRAFT'
+    | 'CHANGE_HINT'
+    | 'DRAFT_UPDATED_FROM_REPLY'
     | 'UNSUPPORTED';
   draftId?: string;
   invoiceId?: string;
   invoiceNumber?: string;
   learnedAlias?: { entityType: 'PARTY' | 'ITEM'; entityId: string; alias: string };
+}
+
+// ---------------------------------------------------------------------------
+// Helper: Apply swipe-reply voice/text lines to an existing draft's lines
+// ---------------------------------------------------------------------------
+
+const MAX_BOT_MESSAGE_IDS_PER_DRAFT = 20;
+
+/** Rupee amount in the compact draft message (the rest of the bot uses formatIndianCurrency). */
+function compactRupees(amount: number): string {
+  return `₹${formatIndianNumber(amount, 2)}`;
+}
+
+function roundQty(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+function mergeDraftLines(a: InvoiceLineInput, b: InvoiceLineInput): InvoiceLineInput {
+  const merged: InvoiceLineInput = { ...a, qty: roundQty(a.qty + b.qty) };
+  if (a.baseQty !== undefined || b.baseQty !== undefined) {
+    merged.baseQty = roundQty(
+      (a.baseQty ?? a.qty * (a.conversionFactor ?? 1)) +
+        (b.baseQty ?? b.qty * (b.conversionFactor ?? 1)),
+    );
+  }
+  if (a.overrideLineTotal !== undefined || b.overrideLineTotal !== undefined) {
+    merged.overrideLineTotal = round2(
+      (a.overrideLineTotal ?? a.qty * a.rate) + (b.overrideLineTotal ?? b.qty * b.rate),
+    );
+  }
+  return merged;
+}
+
+/**
+ * Applies the lines a swipe-reply produced to an existing draft, in order:
+ * - ADD appends the line; it merges into an existing line only when itemId, unit and rate match.
+ * - SET replaces the lines for that item (the new line takes the first old position; appended if none).
+ * - REMOVE deletes the lines for that item.
+ * Pure function: the caller saves the result.
+ */
+export function applyVoiceLinesToDraftLines(
+  lines: readonly InvoiceLineInput[],
+  voiceLines: readonly ParsedLineResolution[],
+): InvoiceLineInput[] {
+  let result: InvoiceLineInput[] = lines.map((l) => ({ ...l }));
+
+  for (const voiceLine of voiceLines) {
+    const incoming = voiceLine.draftLine;
+    const targetItemId = voiceLine.targetItemId ?? incoming?.itemId;
+
+    if (voiceLine.action === 'REMOVE') {
+      if (!targetItemId) continue;
+      result = result.filter((l) => l.itemId !== targetItemId);
+      continue;
+    }
+
+    if (!incoming) continue;
+
+    if (voiceLine.action === 'SET') {
+      const key = targetItemId ?? incoming.itemId;
+      const firstIdx = result.findIndex((l) => l.itemId === key);
+      if (firstIdx < 0) {
+        result.push({ ...incoming });
+      } else {
+        result = result
+          .map((l, idx) => (idx === firstIdx ? { ...incoming } : l))
+          .filter((l, idx) => idx === firstIdx || l.itemId !== key);
+      }
+      continue;
+    }
+
+    // ADD
+    const mergeIdx = result.findIndex(
+      (l) =>
+        l.itemId === incoming.itemId && l.unit === incoming.unit && l.rate === incoming.rate,
+    );
+    if (mergeIdx >= 0) {
+      result[mergeIdx] = mergeDraftLines(result[mergeIdx], incoming);
+    } else {
+      result.push({ ...incoming });
+    }
+  }
+
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -576,6 +666,39 @@ export class WhatsappBotService {
       const replyId =
         msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id ?? '';
       return this.handleInteractiveReply(shop, from, replyId, msg.id);
+    }
+
+    const isVoiceOrText =
+      (msg.type === 'audio' && Boolean(msg.audio?.id)) ||
+      (msg.type === 'text' && Boolean(msg.text?.body));
+    const repliedDraft =
+      isVoiceOrText && msg.context?.id
+        ? await this.findDraftByBotMessageId(shop.id, msg.context.id)
+        : null;
+    if (repliedDraft) {
+      if (repliedDraft.status === 'FINALIZED') {
+        const invoice = repliedDraft.finalizedInvoiceId
+          ? await this.ctx.billingService.getInvoice(shop.id, repliedDraft.finalizedInvoiceId)
+          : null;
+        const text = invoice
+          ? `This bill is already made (${invoice.invoiceNumber}). Send a new voice note for a new bill.`
+          : 'This bill is already made. Send a new voice note for a new bill.';
+        await this.transport.sendText(from, text);
+        return {
+          messageId: msg.id,
+          from,
+          shopId: shop.id,
+          action: 'ALREADY_FINALIZED',
+          draftId: repliedDraft.id,
+          ...(repliedDraft.finalizedInvoiceId
+            ? { invoiceId: repliedDraft.finalizedInvoiceId }
+            : {}),
+          ...(invoice ? { invoiceNumber: invoice.invoiceNumber } : {}),
+        };
+      }
+      if (repliedDraft.status !== 'CANCELLED') {
+        return this.handleDraftReply(shop, from, repliedDraft, msg);
+      }
     }
 
     if (msg.type === 'audio' && msg.audio?.id) {
@@ -768,6 +891,20 @@ export class WhatsappBotService {
     if (action === 'cancel' && parts.length >= 2) {
       const draftId = parts.slice(1).join(':');
       return this.handleCancelDraft(shop, from, draftId, messageId);
+    }
+
+    if (action === 'change' && parts.length >= 2) {
+      await this.transport.sendText(
+        from,
+        'To change this bill, swipe-reply to the draft message with a voice note or text. Examples: "cheeni 3 kilo kar do", "maggi hata do", "Fortune oil 2 aur dal do".',
+      );
+      return {
+        messageId,
+        from,
+        shopId: shop.id,
+        action: 'CHANGE_HINT',
+        draftId: parts.slice(1).join(':'),
+      };
     }
 
     await this.transport.sendText(
@@ -1123,11 +1260,173 @@ export class WhatsappBotService {
     };
   }
 
+  private async findDraftByBotMessageId(
+    shopId: string,
+    messageId: string,
+  ): Promise<DraftBillRecord | null> {
+    const drafts = await this.ctx.billingService.listDrafts(shopId);
+    return drafts.find((d) => d.botMessageIds?.includes(messageId)) ?? null;
+  }
+
+  /** Remembers the WhatsApp message ids that show a draft, so swipe-replies to them can edit it. */
+  private async rememberBotMessageIds(
+    shopId: string,
+    draftId: string,
+    messageIds: string[],
+  ): Promise<void> {
+    if (messageIds.length === 0) return;
+    const latest = await this.ctx.billingService.getDraft(shopId, draftId);
+    if (!latest || latest.status === 'FINALIZED') return;
+    const merged = [...(latest.botMessageIds ?? []), ...messageIds].slice(
+      -MAX_BOT_MESSAGE_IDS_PER_DRAFT,
+    );
+    await this.ctx.billingService.updateDraft(shopId, draftId, { botMessageIds: merged });
+  }
+
+  /**
+   * A voice note or text that swipe-replies to a draft message. The reply is parsed against the
+   * draft's current lines (corrections like "cheeni 3 kilo kar do" or "maggi hata do") and every
+   * heard item is kept, so unknown names become new items instead of being dropped.
+   */
+  private async handleDraftReply(
+    shop: ShopRecord,
+    from: string,
+    draft: DraftBillRecord,
+    msg: IncomingWhatsappMessage,
+  ): Promise<WhatsappHandledEvent> {
+    const shopCtx = await this.loadShopContext(shop);
+    const currentCart = draft.lines.map((l) => ({
+      itemId: l.itemId,
+      itemName: l.itemName,
+      qty: l.qty,
+      unit: l.unit,
+    }));
+
+    let parsed: AiParseResult;
+    if (msg.type === 'audio' && msg.audio?.id) {
+      const media = await this.transport.downloadMedia(msg.audio.id);
+      parsed = await this.gemini.parseVoiceOrder(
+        {
+          audioBase64: media.buffer.toString('base64'),
+          mimeType: msg.audio.mime_type ?? media.mimeType ?? 'audio/ogg',
+          currentCart,
+          fillUnresolvedLines: true,
+        },
+        shopCtx,
+      );
+    } else {
+      parsed = await this.gemini.parseVoiceOrder(
+        { text: msg.text?.body ?? '', currentCart, fillUnresolvedLines: true },
+        shopCtx,
+      );
+    }
+
+    const nextLines = applyVoiceLinesToDraftLines(draft.lines, parsed.lines);
+    const nextStatus: DraftBillStatus =
+      nextLines.length === 0
+        ? 'DRAFT'
+        : draft.status === 'PENDING_CLARIFICATION'
+          ? 'PENDING_CLARIFICATION'
+          : 'READY';
+
+    const updated = await this.ctx.billingService.updateDraft(shop.id, draft.id, {
+      lines: nextLines,
+      status: nextStatus,
+    });
+    await this.sendDraftSummary(shop, updated, from);
+
+    return {
+      messageId: msg.id,
+      from,
+      shopId: shop.id,
+      action: 'DRAFT_UPDATED_FROM_REPLY',
+      draftId: draft.id,
+    };
+  }
+
+  private compactPaymentLabel(mode: DraftBillRecord['paymentMode']): string {
+    switch (mode) {
+      case 'CASH':
+        return 'Cash';
+      case 'UPI':
+        return 'UPI';
+      case 'CREDIT':
+        return 'Udhaar';
+      case 'MIXED':
+        return 'Mixed';
+      default:
+        return String(mode);
+    }
+  }
+
+  private lineAmount(l: InvoiceLineInput): number {
+    return l.overrideLineTotal ?? round2(l.qty * l.rate);
+  }
+
+  /**
+   * Compact draft message: header with the draft reference, up to 6 item lines, and the total.
+   * Buttons: Make bill (confirm), Change (swipe-reply hint), Cancel.
+   * Returns the WhatsApp message id(s) and stores them on the draft.
+   */
+  private async sendDraftSummary(
+    shop: ShopRecord,
+    draft: DraftBillRecord,
+    to: string,
+    estimatedTotalOverride?: number,
+    prefixNote?: string,
+  ): Promise<string[]> {
+    const MAX_ITEM_LINES = 6;
+    const refLabel = formatDraftShortRef(draft.shortRef);
+    const partyLabel = draft.partyName ?? 'Walk-in';
+    const paymentLabel = this.compactPaymentLabel(draft.paymentMode);
+
+    const total =
+      draft.kachaBillResult?.instantGrandTotal ??
+      estimatedTotalOverride ??
+      round2(draft.lines.reduce((sum, l) => sum + this.lineAmount(l), 0));
+
+    const bodyLines: string[] = [];
+    if (prefixNote) bodyLines.push(prefixNote);
+    bodyLines.push(
+      `${refLabel ? `Draft ${refLabel}` : 'Draft'} · ${partyLabel} · ${paymentLabel}`,
+    );
+    if (draft.lines.length === 0) {
+      bodyLines.push('No items yet. Swipe-reply with a voice note or text to add items.');
+    }
+    for (const l of draft.lines.slice(0, MAX_ITEM_LINES)) {
+      bodyLines.push(
+        `${l.itemName} ${l.qty} ${l.unit} · ${compactRupees(this.lineAmount(l))}`,
+      );
+    }
+    if (draft.lines.length > MAX_ITEM_LINES) {
+      bodyLines.push(`+${draft.lines.length - MAX_ITEM_LINES} more`);
+    }
+    bodyLines.push(`Total ${compactRupees(total)}`);
+
+    const buttons: WhatsappButton[] = [];
+    if (draft.lines.length > 0) {
+      buttons.push({ id: `confirm:${draft.id}`, title: 'Make bill' });
+    }
+    buttons.push({ id: `change:${draft.id}`, title: 'Change' });
+    buttons.push({ id: `cancel:${draft.id}`, title: 'Cancel' });
+
+    const res = await this.transport.sendInteractiveButtons(
+      to,
+      bodyLines.join('\n'),
+      buttons,
+      shop.name,
+    );
+    const ids = res.messageId ? [res.messageId] : [];
+    await this.rememberBotMessageIds(shop.id, draft.id, ids);
+    return ids;
+  }
+
   /**
    * Sends the next interactive step for a draft:
    * 1. Party disambiguation buttons (if ambiguous spoken party)
    * 2. Item disambiguation buttons (if ambiguous spoken item or kacha line with hints)
-   * 3. Ready summary (including instant grand total for kacha bills) with Confirm / Cancel buttons
+   * 3. Compact draft summary with Make bill / Change / Cancel buttons
+   * Message ids of every prompt are stored on the draft (`botMessageIds`).
    */
   private async sendDraftPrompt(
     shop: ShopRecord,
@@ -1136,21 +1435,6 @@ export class WhatsappBotService {
     estimatedTotalOverride?: number,
     prefixNote?: string,
   ): Promise<void> {
-    const lineSummary = draft.lines.map((l, idx) => {
-      const amt = l.overrideLineTotal ?? round2(l.qty * l.rate);
-      return `${idx + 1}. ${l.itemName} (${l.qty} ${l.unit}) - ${formatIndianCurrency(amt)}`;
-    });
-
-    const computedTotal =
-      draft.kachaBillResult?.instantGrandTotal ??
-      estimatedTotalOverride ??
-      round2(
-        draft.lines.reduce(
-          (sum, l) => sum + (l.overrideLineTotal ?? round2(l.qty * l.rate)),
-          0,
-        ),
-      );
-
     const headerParts: string[] = [];
     if (prefixNote) headerParts.push(prefixNote);
     if (draft.kachaBillResult) {
@@ -1165,9 +1449,20 @@ export class WhatsappBotService {
     if (draft.partyName) {
       headerParts.push(`Party: ${draft.partyName}`);
     }
-    if (lineSummary.length > 0) {
-      headerParts.push(lineSummary.join('\n'));
+    if (draft.lines.length > 0) {
+      headerParts.push(
+        draft.lines
+          .map((l, idx) => {
+            const amt = this.lineAmount(l);
+            return `${idx + 1}. ${l.itemName} (${l.qty} ${l.unit}) - ${formatIndianCurrency(amt)}`;
+          })
+          .join('\n'),
+      );
     }
+    const computedTotal =
+      draft.kachaBillResult?.instantGrandTotal ??
+      estimatedTotalOverride ??
+      round2(draft.lines.reduce((sum, l) => sum + this.lineAmount(l), 0));
     headerParts.push(`Est. Total: ${formatIndianCurrency(computedTotal)}`);
 
     // Priority 1: Clarify Party via interactive buttons/list
@@ -1181,29 +1476,29 @@ export class WhatsappBotService {
 
       if (candidates.length > 0) {
         const promptBody = `${headerParts.join('\n')}\n\nWhich customer did you mean by "${draft.clarificationMeta.rawPartyText}"?`;
-        if (candidates.length <= 3) {
-          await this.transport.sendInteractiveButtons(
-            to,
-            promptBody,
-            candidates.map((c) => ({
-              id: `pick_party:${draft.id}:${c.id}`,
-              title: c.name,
-            })),
-            'Tap to select & save alias',
-          );
-        } else {
-          await this.transport.sendInteractiveList(
-            to,
-            promptBody,
-            'Select Party',
-            candidates.map((c) => ({
-              id: `pick_party:${draft.id}:${c.id}`,
-              title: c.name,
-              ...(c.phone ? { description: c.phone } : {}),
-            })),
-            'Tap to select & save alias',
-          );
-        }
+        const res =
+          candidates.length <= 3
+            ? await this.transport.sendInteractiveButtons(
+                to,
+                promptBody,
+                candidates.map((c) => ({
+                  id: `pick_party:${draft.id}:${c.id}`,
+                  title: c.name,
+                })),
+                'Tap to select & save alias',
+              )
+            : await this.transport.sendInteractiveList(
+                to,
+                promptBody,
+                'Select Party',
+                candidates.map((c) => ({
+                  id: `pick_party:${draft.id}:${c.id}`,
+                  title: c.name,
+                  ...(c.phone ? { description: c.phone } : {}),
+                })),
+                'Tap to select & save alias',
+              );
+        await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
         return;
       }
     }
@@ -1227,45 +1522,34 @@ export class WhatsappBotService {
           pendingLine.itemText ??
           (pendingLine.spokenAmount ? `Rs.${pendingLine.spokenAmount} line` : `Line ${pendingLine.lineIndex + 1}`);
         const promptBody = `${headerParts.join('\n')}\n\nSelect item for "${refLabel}":`;
-        if (candidates.length <= 3) {
-          await this.transport.sendInteractiveButtons(
-            to,
-            promptBody,
-            candidates.map((it) => ({
-              id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
-              title: it.name,
-            })),
-            'Tap to select & save alias',
-          );
-        } else {
-          await this.transport.sendInteractiveList(
-            to,
-            promptBody,
-            'Select Item',
-            candidates.map((it) => ({
-              id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
-              title: it.name,
-              description: `${formatIndianCurrency(it.sellingPrice)} / ${it.baseUnit}`,
-            })),
-            'Tap to select & save alias',
-          );
-        }
+        const res =
+          candidates.length <= 3
+            ? await this.transport.sendInteractiveButtons(
+                to,
+                promptBody,
+                candidates.map((it) => ({
+                  id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
+                  title: it.name,
+                })),
+                'Tap to select & save alias',
+              )
+            : await this.transport.sendInteractiveList(
+                to,
+                promptBody,
+                'Select Item',
+                candidates.map((it) => ({
+                  id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
+                  title: it.name,
+                  description: `${formatIndianCurrency(it.sellingPrice)} / ${it.baseUnit}`,
+                })),
+                'Tap to select & save alias',
+              );
+        await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
         return;
       }
     }
 
-    // Priority 3: Ready to confirm (or kacha slip with instant total)
-    const buttons: WhatsappButton[] = [];
-    if (draft.lines.length > 0) {
-      buttons.push({ id: `confirm:${draft.id}`, title: 'Confirm Pakka Bill' });
-    }
-    buttons.push({ id: `cancel:${draft.id}`, title: 'Cancel' });
-
-    await this.transport.sendInteractiveButtons(
-      to,
-      headerParts.join('\n'),
-      buttons,
-      shop.name,
-    );
+    // Priority 3: Compact draft summary with Make bill / Change / Cancel
+    await this.sendDraftSummary(shop, draft, to, estimatedTotalOverride, prefixNote);
   }
 }
