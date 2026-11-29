@@ -1,7 +1,7 @@
 {
   "id": "f08d7d77-fa89-467f-a451-55b4af9fe42f",
   "recordId": "f08d7d77-fa89-467f-a451-55b4af9fe42f",
-  "status": "draft",
+  "status": "confirmed",
   "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees.",
   "modelOutput": {
     "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees.",

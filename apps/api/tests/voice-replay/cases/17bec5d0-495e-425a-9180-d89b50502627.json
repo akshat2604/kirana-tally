@@ -1,7 +1,7 @@
 {
   "id": "17bec5d0-495e-425a-9180-d89b50502627",
   "recordId": "17bec5d0-495e-425a-9180-d89b50502627",
-  "status": "draft",
+  "status": "confirmed",
   "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
   "modelOutput": {
     "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
@@ -103,5 +103,6 @@
       }
     ],
     "unread": []
-  }
+  },
+  "replay": "live"
 }

@@ -41,21 +41,24 @@ describe('voice replay set (spec 4.8)', () => {
   it('has one case file per logged recording with usable speech', () => {
     expect(cases.length).toBe(15);
     for (const c of cases) {
-      expect(c.status === 'draft' || c.status === 'confirmed').toBe(true);
+      expect(['draft', 'confirmed', 'skipped']).toContain(c.status);
       expect(c.recordId).toBe(c.id);
     }
   });
 
-  it.each(cases.map((c) => [c.id, c] as const))('replays %s', async (_id, c) => {
+  // Skipped cases (owner: not a useful test) are kept for the record but never replayed.
+  it.each(cases.filter((c) => c.status !== 'skipped').map((c) => [c.id, c] as const))('replays %s', async (_id, c) => {
     const ctx = await seeded();
     const gemini = new GeminiService({ apiKey: 'test-key', fetchFn: fakeGeminiReply(JSON.stringify(c.modelOutput)) });
     const result = await gemini.parseVoiceOrder({ transcript: c.transcript, fillUnresolvedLines: true }, ctx);
     const score = scoreCase(c, result);
-    if (c.status === 'confirmed') {
+    // A confirmed `replay: "live"` case is right only with a fresh AI reply (the saved one predates the
+    // current prompt): enforced by `npm run replay:live`, reported here.
+    if (c.status === 'confirmed' && c.replay !== 'live') {
       expect({ lineScore: score.lineScore, failures: score.failures }).toEqual({ lineScore: 1, failures: [] });
     } else {
       draftReport.push(
-        `${c.id} [draft] score ${score.lineScore.toFixed(2)}${score.failures.map((f) => `\n    - ${f}`).join('')}`,
+        `${c.id} [${c.status}${c.replay === 'live' ? ', live' : ''}] score ${score.lineScore.toFixed(2)}${score.failures.map((f) => `\n    - ${f}`).join('')}`,
       );
     }
   });

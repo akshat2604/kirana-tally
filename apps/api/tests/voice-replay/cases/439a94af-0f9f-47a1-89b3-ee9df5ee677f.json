@@ -1,7 +1,7 @@
 {
   "id": "439a94af-0f9f-47a1-89b3-ee9df5ee677f",
   "recordId": "439a94af-0f9f-47a1-89b3-ee9df5ee677f",
-  "status": "draft",
+  "status": "skipped",
   "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
   "modelOutput": {
     "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",

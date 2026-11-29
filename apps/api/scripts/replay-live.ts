@@ -58,6 +58,7 @@ async function main(): Promise<void> {
 
   const records = indexRecordings();
   const audioCases = loadCases()
+    .filter((c) => c.status !== 'skipped')
     .map((c) => ({ c, record: records.get(c.recordId) }))
     .filter((x): x is { c: ReplayCase; record: StoredRecord & { audio: { path: string; mimeType: string } } } => {
       if (!x.record?.audio) return false;

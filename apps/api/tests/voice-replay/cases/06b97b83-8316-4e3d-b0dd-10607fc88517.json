@@ -1,7 +1,7 @@
 {
   "id": "06b97b83-8316-4e3d-b0dd-10607fc88517",
   "recordId": "06b97b83-8316-4e3d-b0dd-10607fc88517",
-  "status": "draft",
+  "status": "confirmed",
   "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
   "modelOutput": {
     "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",

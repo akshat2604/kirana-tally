@@ -15,7 +15,9 @@ export interface ReplayCase {
   id: string;
   recordId: string;
   /** `draft` cases are reported and never fail the run; `confirmed` cases must score 1.0. */
-  status: 'draft' | 'confirmed';
+  status: 'draft' | 'confirmed' | 'skipped';
+  /** "live": only a fresh AI reply can pass it (see voice-replay.test.ts). */
+  replay?: 'live';
   transcript: string;
   /** The model's JSON reply as logged (real names replaced by CUSTOMER_n). */
   modelOutput: unknown;

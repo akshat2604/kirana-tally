@@ -1,7 +1,7 @@
 {
   "id": "c66486c2-a20a-4950-8404-b6726defbeff",
   "recordId": "c66486c2-a20a-4950-8404-b6726defbeff",
-  "status": "draft",
+  "status": "skipped",
   "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
   "modelOutput": {
     "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",

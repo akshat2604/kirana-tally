@@ -1,7 +1,7 @@
 {
   "id": "235bbcbd-4c60-4d6c-8e76-a4694b2ab25c",
   "recordId": "235bbcbd-4c60-4d6c-8e76-a4694b2ab25c",
-  "status": "draft",
+  "status": "confirmed",
   "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
   "modelOutput": {
     "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
@@ -151,5 +151,6 @@
     "unread": [
       "ek 31 dinon"
     ]
-  }
+  },
+  "replay": "live"
 }
