@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import Constants from 'expo-constants';
+import { apiUrlFromDevHost } from '../services/defaultApiUrl';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors } from '../theme/colors';
 import type { DeviceRole } from '../types';
 import { Button, Card, Field, ui } from './ui';
 
-const DEFAULT_API_URL = 'http://192.168.1.10:4000';
+// Same machine that serves the app's code in development (works for Simulator and phones on the same Wi-Fi).
+const DEFAULT_API_URL = apiUrlFromDevHost(Constants.expoConfig?.hostUri);
 
 export function LoginScreen() {
   const { t, language, toggleLanguage, requestOtp, verifyOtp, startOfflineDemo, showToast } =
