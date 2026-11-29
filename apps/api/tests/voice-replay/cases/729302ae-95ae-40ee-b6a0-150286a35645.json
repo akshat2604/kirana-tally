@@ -1,0 +1,21 @@
+{
+  "id": "729302ae-95ae-40ee-b6a0-150286a35645",
+  "recordId": "729302ae-95ae-40ee-b6a0-150286a35645",
+  "status": "draft",
+  "transcript": "rameh ji prasad",
+  "modelOutput": {
+    "transcript": "rameh ji prasad",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "Ramesh Sharma",
+    "partyGstin": "08AABCR1234C1Z2",
+    "invoiceDate": null,
+    "lines": []
+  },
+  "expected": {
+    "party": "Ramesh Sharma",
+    "paymentMode": "CASH",
+    "lines": [],
+    "unread": []
+  }
+}

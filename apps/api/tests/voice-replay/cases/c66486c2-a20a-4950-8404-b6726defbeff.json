@@ -1,0 +1,106 @@
+{
+  "id": "c66486c2-a20a-4950-8404-b6726defbeff",
+  "recordId": "c66486c2-a20a-4950-8404-b6726defbeff",
+  "status": "draft",
+  "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+  "modelOutput": {
+    "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_1",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "2 kilo aloo 100 rupaye",
+        "itemText": "aloo",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 100,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo pyaj 500 rupaye",
+        "itemText": "pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 500,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 liter doodh 500 rupaye",
+        "itemText": "doodh",
+        "qty": 2,
+        "unit": "Ltr",
+        "spokenAmount": 500,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek katta vimal ka 5250 rupaye",
+        "itemText": "vimal",
+        "qty": 1,
+        "unit": "katta",
+        "spokenAmount": 5250,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek katta baje ka 5050 rupaye",
+        "itemText": "baje",
+        "qty": 1,
+        "unit": "katta",
+        "spokenAmount": 5050,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_1",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Aloo",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 100,
+        "action": "ADD"
+      },
+      {
+        "item": "Pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 250,
+        "total": 500,
+        "action": "ADD"
+      },
+      {
+        "item": "Doodh",
+        "qty": 2,
+        "unit": "Ltr",
+        "rate": 250,
+        "total": 500,
+        "action": "ADD"
+      },
+      {
+        "item": "Vimal",
+        "qty": 1,
+        "unit": "katta",
+        "total": 5250,
+        "action": "ADD"
+      },
+      {
+        "item": "Baje",
+        "qty": 1,
+        "unit": "katta",
+        "total": 5050,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

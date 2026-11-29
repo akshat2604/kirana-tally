@@ -1,0 +1,89 @@
+{
+  "id": "170e8af9-cdbc-4a59-82c5-280187617bbc",
+  "recordId": "170e8af9-cdbc-4a59-82c5-280187617bbc",
+  "status": "draft",
+  "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+  "modelOutput": {
+    "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_1",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "pyaj 2 kilo 100 rupaye",
+        "itemText": "pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 100,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Vimal 5 kilo 250 rupaye",
+        "itemText": "Vimal",
+        "qty": 5,
+        "unit": "Kg",
+        "spokenAmount": 250,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Tansen char 450 rupaye",
+        "itemText": "Tansen",
+        "qty": 4,
+        "unit": null,
+        "spokenAmount": 450,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "special bidi 10 1215 rupaye",
+        "itemText": "special bidi",
+        "qty": 10,
+        "unit": null,
+        "spokenAmount": 1215,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_1",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 100,
+        "action": "ADD"
+      },
+      {
+        "item": "Vimal",
+        "qty": 5,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 250,
+        "action": "ADD"
+      },
+      {
+        "item": "Tansen",
+        "qty": 4,
+        "unit": "Pcs",
+        "total": 450,
+        "action": "ADD"
+      },
+      {
+        "item": "Special bidi",
+        "qty": 10,
+        "unit": "Pcs",
+        "total": 1215,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

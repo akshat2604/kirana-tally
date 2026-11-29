@@ -1,0 +1,89 @@
+{
+  "id": "6884a7b8-23c7-4655-befd-f173f99240b3",
+  "recordId": "6884a7b8-23c7-4655-befd-f173f99240b3",
+  "status": "draft",
+  "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees.",
+  "modelOutput": {
+    "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees.",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_4",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "16mm sariya 2 kg price per kg is 5000",
+        "itemText": "16mm sariya",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 10000,
+        "unitRate": 5000,
+        "action": "ADD"
+      },
+      {
+        "rawText": "12mm sariya 5 kg price per kg is 2000",
+        "itemText": "12mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "spokenAmount": 10000,
+        "unitRate": 2000,
+        "action": "ADD"
+      },
+      {
+        "rawText": "sugar loose 2 kg",
+        "itemText": "sugar loose",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "peda bunni one 200 rupees",
+        "itemText": "peda bunni",
+        "qty": 1,
+        "unit": null,
+        "spokenAmount": 200,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_4",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "16mm sariya",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 5000,
+        "total": 10000,
+        "action": "ADD"
+      },
+      {
+        "item": "12mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "rate": 2000,
+        "total": 10000,
+        "action": "ADD"
+      },
+      {
+        "item": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "unit": "Kg",
+        "total": null,
+        "action": "ADD"
+      },
+      {
+        "item": "Peda bunni",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 200,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

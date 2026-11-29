@@ -1,0 +1,57 @@
+{
+  "id": "06b97b83-8316-4e3d-b0dd-10607fc88517",
+  "recordId": "06b97b83-8316-4e3d-b0dd-10607fc88517",
+  "status": "draft",
+  "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
+  "modelOutput": {
+    "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_3",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "16mm sariya 5 kgs",
+        "itemText": "16mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": 5000,
+        "action": "ADD"
+      },
+      {
+        "rawText": "12mm sariya 6 kgs",
+        "itemText": "12mm sariya",
+        "qty": 6,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": 2000,
+        "action": "SET"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_3",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "16mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "rate": 5000,
+        "total": 25000,
+        "action": "ADD"
+      },
+      {
+        "item": "12mm sariya",
+        "qty": 6,
+        "unit": "Kg",
+        "rate": 2000,
+        "total": 12000,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

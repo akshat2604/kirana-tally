@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.build.json",
     "dev": "tsx watch src/index.ts",
     "tally:mock": "tsx src/tally/mockTallyServer.ts",
+    "replay:live": "tsx scripts/replay-live.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

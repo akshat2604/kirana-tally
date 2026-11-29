@@ -1,0 +1,105 @@
+{
+  "id": "439a94af-0f9f-47a1-89b3-ee9df5ee677f",
+  "recordId": "439a94af-0f9f-47a1-89b3-ee9df5ee677f",
+  "status": "draft",
+  "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
+  "modelOutput": {
+    "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_1",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "Vimal 2 chaar suti",
+        "itemText": "Vimal",
+        "qty": 2,
+        "unit": "suthi",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Tansen 2 chaar suti",
+        "itemText": "Tansen",
+        "qty": 2,
+        "unit": "suthi",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Shakkar 2 kilo 100",
+        "itemText": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 100,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Taj chai patti 1 kilo 520",
+        "itemText": "Tata Tea Premium 250g",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": 520,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "60 mm sariya 5 kg",
+        "itemText": "60 mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": 1000,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_1",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Vimal",
+        "qty": 2,
+        "unit": "suthi",
+        "total": null,
+        "action": "ADD"
+      },
+      {
+        "item": "Tansen",
+        "qty": 2,
+        "unit": "suti",
+        "total": null,
+        "action": "ADD"
+      },
+      {
+        "item": "Shakkar",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 100,
+        "action": "ADD"
+      },
+      {
+        "item": "Taj chai patti",
+        "qty": 1,
+        "unit": "Kg",
+        "total": 520,
+        "action": "ADD"
+      },
+      {
+        "item": "60 mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "rate": 1000,
+        "total": 5000,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

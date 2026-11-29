@@ -1,0 +1,21 @@
+{
+  "id": "413c826c-fb00-467a-9262-f1988d77704c",
+  "recordId": "413c826c-fb00-467a-9262-f1988d77704c",
+  "status": "draft",
+  "transcript": "aur do sahi hai fair",
+  "modelOutput": {
+    "transcript": "aur do sahi hai fair",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": []
+  },
+  "expected": {
+    "party": null,
+    "paymentMode": "CASH",
+    "lines": [],
+    "unread": []
+  }
+}
