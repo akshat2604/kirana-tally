@@ -962,6 +962,8 @@ function normalizePartyKey(text: string): string {
 }
 
 const AUTO_PARTY_SCORE = 0.85;
+/** Party look-alikes below this score are dropped from the suggestions (the spokenName is kept). */
+const MIN_PARTY_CANDIDATE_SCORE = 0.6;
 
 /**
  * Resolves the party named in a bill.
@@ -988,32 +990,37 @@ function resolvePartyDeterministically(
 
   const key = normalizePartyKey(clean);
   if ((options.lineItemTexts ?? []).some((t) => normalizePartyKey(t) === key)) return null;
-  if (looksLikeCatalogItem(clean, options.items, parties)) return null;
+  // Only an exact item name, alias or whole-word item label blocks the party. A fuzzy item
+  // look-alike ("Amni" ~ some item) must not swallow the customer's name: it stays the spoken name.
+  if (options.items && matchesItemByWords(clean, options.items)) return null;
 
   const match = matchParty(clean, parties);
-  if (match.decision === 'UNKNOWN' && match.candidates.length === 0) {
+  // Weak look-alikes (score below MIN_PARTY_CANDIDATE_SCORE) are not offered to the shopkeeper.
+  const kept = match.candidates.filter((c) => c.score >= MIN_PARTY_CANDIDATE_SCORE);
+  if (kept.length === 0) {
     return { rawText: clean, decision: 'UNKNOWN', candidates: [], spokenName: clean };
   }
-  const candidates = match.candidates.map((c) => ({
+  const candidates = kept.map((c) => ({
     partyId: c.item.id,
     partyName: c.item.name,
     score: c.score,
     matchedOn: c.matchedOn,
     ...(c.item.phone ? { phone: c.item.phone } : {}),
   }));
-  const best = match.bestMatch;
+  const best = match.bestMatch && kept.some((c) => c.item === match.bestMatch) ? match.bestMatch : undefined;
+  const decision = best ? match.decision : 'CLARIFY';
 
   if (!options.requireCue) {
     return {
       rawText: clean,
       spokenName: clean,
-      decision: match.decision,
+      decision,
       ...(best ? { party: best } : {}),
       candidates,
     };
   }
 
-  const bestScore = best ? (match.candidates.find((c) => c.item === best)?.score ?? 0) : 0;
+  const bestScore = best ? (kept.find((c) => c.item === best)?.score ?? 0) : 0;
   const strong = match.decision === 'AUTO_MATCH' && best !== undefined && bestScore >= AUTO_PARTY_SCORE;
   const utterance = options.utterance ?? '';
   const cued = stripped.labelled || PARTY_CUE_RE.test(utterance) || PARTY_CLAUSE_FOR_RE.test(utterance);

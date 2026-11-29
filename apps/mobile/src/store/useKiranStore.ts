@@ -97,6 +97,7 @@ import {
   setCartLineTotal,
   updateCartLineQty,
   upsertCartLine,
+  newCustomerChipName,
 } from './billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
 import { createVoiceSubmitGuard } from './voiceSubmitGuard';
@@ -609,7 +610,11 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       const sendAudioNow = Boolean(audioUri && serverSession && isOnline && !options?.queueOffline);
 
       // A customer is suggested (never set) unless one is already chosen.
-      const offerPartySuggestions = (suggestions: Array<{ partyId: string }> | undefined) => {
+      // The heard name also gets its "+ New customer" chip, shown next to the candidate chips.
+      const offerPartySuggestions = (
+        suggestions: Array<{ partyId: string }> | undefined,
+        spokenName?: string,
+      ) => {
         if (!suggestions || suggestions.length === 0 || selectedPartyRef.current) return false;
         const found = suggestions
           .map((s) => snapshot.parties.find((p) => p.id === s.partyId))
@@ -617,7 +622,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           .slice(0, 2);
         if (found.length > 0) {
           setSuggestedParties(found);
-          setSuggestedCustomerName(null);
+          setSuggestedCustomerName(newCustomerChipName(spokenName, found.map((p) => p.name)));
           return true;
         }
         return false;
@@ -738,7 +743,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
             onlineStatusToast = t('customerSetToast', { name: matched.name });
           }
         } else if (res.partySuggestions && res.partySuggestions.length > 0) {
-          if (offerPartySuggestions(res.partySuggestions)) {
+          if (offerPartySuggestions(res.partySuggestions, res.partySpokenName ?? res.partyRawText)) {
             onlineCustomerOrPayment = true;
             onlineStatusToast = t('customerSuggestToast', {
               name: res.partySuggestions.map((p) => p.partyName).join(', '),

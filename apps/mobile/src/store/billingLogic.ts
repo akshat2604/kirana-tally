@@ -2115,3 +2115,17 @@ export function buildLocalKachaDraftFromText(
     sourceLabel: 'KACHA_PHOTO',
   };
 }
+
+/**
+ * The "+ New customer" chip name to show next to the candidate chips: the spoken name, unless it is
+ * blank or equals (case-insensitive) one of the candidate names already offered as chips.
+ */
+export function newCustomerChipName(
+  spokenName: string | null | undefined,
+  candidateNames: readonly string[],
+): string | null {
+  const name = spokenName?.trim();
+  if (!name) return null;
+  const key = name.toLowerCase();
+  return candidateNames.some((c) => c.trim().toLowerCase() === key) ? null : name;
+}

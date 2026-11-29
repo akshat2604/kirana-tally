@@ -52,6 +52,32 @@ describe('customer cue phrases and spokenName', () => {
   });
 });
 
+describe('voice bill: a customer name is never lost to a look-alike item or a weak party match', () => {
+  const parse = async (partyText: string, transcript: string) =>
+    geminiReturning({
+      transcript,
+      partyText,
+      lines: [
+        { rawText: 'sawla 2 kilo', itemText: 'sawla', qty: 2, unit: 'Kg' },
+        { rawText: 'lehsun 120 rupaye', itemText: 'lehsun', spokenAmount: 120 },
+      ],
+    }).parseVoiceOrder({ transcript, fillUnresolvedLines: true }, await demoCtx());
+
+  it('"Amni Jain" (Gemini partyText) keeps the spoken name as UNKNOWN, never dropped', async () => {
+    const res = await parse('Amni Jain', 'amni jain sawla 2 kilo lehsun 120 rupaye');
+    expect(res.party).toMatchObject({ decision: 'UNKNOWN', spokenName: 'Amni Jain', candidates: [] });
+    expect(res.party?.party).toBeUndefined();
+    expect(res.draftStatus).toBe('PENDING_CLARIFICATION');
+  });
+
+  it('"Mahendra ji Jain" drops look-alike candidates scoring below 0.6 and keeps the spoken name', async () => {
+    const res = await parse('Mahendra ji Jain', 'Mahendra ji Jain ke liye sawla 2 kilo lehsun 120 rupaye');
+    expect(res.party?.spokenName).toBe('Mahendra ji Jain');
+    expect(res.party?.party).toBeUndefined();
+    expect(res.party?.candidates.every((c) => c.score >= 0.6)).toBe(true);
+  });
+});
+
 describe('voice bill: one item under two names is one line', () => {
   const parseLines = async (lines: unknown[]) =>
     geminiReturning({ transcript: 't', lines }).parseVoiceOrder(
