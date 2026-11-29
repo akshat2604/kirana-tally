@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 99 shared + 31 tally-xml + 1 knowledge + 121 api + 78 mobile = **330 tests** (326 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 99 shared + 31 tally-xml + 11 knowledge + 126 api + 80 mobile = **347 tests** (343 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -187,6 +187,8 @@ There are **two different demo shops**. Do not confuse them.
 
 18. **Customer from speech** (2026-11-29): auto-set only with a cue word (khata/udhaar/naam/ji/seth…) and a strong match; otherwise the cart shows "Customer?" chips. A bare first name with no qty is a customer suggestion on the typed/fallback path; if Gemini itself returns a person's name as an item line, that line is still created (fix in `postProcessRawLines`). A suggested customer keeps a WhatsApp draft at PENDING_CLARIFICATION.
 19. **Bill PDF is made on the phone** (`apps/mobile/src/print/billHtml.ts`, expo-print); the thermal page height is fixed (164×1400pt), so very long bills may cut off and short ones leave blank paper. Not verified on a device.
+
+20. **Voice training log** (`services/knowledge/src/voice-log`, `apps/api/src/services/voiceLogStore.ts`): on by default outside tests, writes to `data/voice-log/` (git-ignored; real customer voices). Labelled only for counter bills; WhatsApp drafts, photo orders and draft-confirm are recorded but not labelled; no retention policy yet. Export: `GET /voice-log/export` (redacted JSONL).
 
 When you fix one of these, update this list.
 
