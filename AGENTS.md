@@ -208,6 +208,7 @@ When you fix one of these, update this list.
 5. **Every user-facing string goes in both `en` and `hi`** in `translations.ts`.
 6. **Testers don't fix code.** Agents testing from the user's point of view file findings (see `docs/USER_TESTING.md` §5) and hand them to the owner.
 7. Update §6 when you find or fix a known issue, and the test-count baseline in §3 when you add tests.
+8. **Helper agents (owner decision, 2026-11-29, after `/usage` flagged subagent cost).** Use `model: haiku` on every Agent call. Cap each brief: about 40 tool calls for a bug fix, about 80 for a feature. Read only the files the brief names. Run only the workspace tests the change touches while working; run `npm run typecheck && npm test` once, in the main checkout, after merging. Set `effort: low` only for mechanical work (renames, doc edits, test expectation updates) and only when the owner asks for it.
 
 ### Ownership (historical: Gemini swarm "Kiran – Milestones 2 & 3")
 
