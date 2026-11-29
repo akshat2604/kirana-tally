@@ -282,6 +282,8 @@ export function BillingScreen() {
               <Text style={styles.link}>{t('billTabPast')} ›</Text>
             </Pressable>
           </View>
+          <View style={styles.customerBox}>
+          <Text style={styles.customerBoxLabel}>{t('customerLabel')}</Text>
           <Pressable
             style={styles.customerLine}
             onPress={() => setShowPartyPicker((v) => !v)}
@@ -384,6 +386,7 @@ export function BillingScreen() {
               )}
             </View>
           )}
+          </View>
         </View>
 
         {!isWritable && (
@@ -666,6 +669,16 @@ const styles = StyleSheet.create({
   header: { gap: spacing.sm },
   pastRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44 },
   customerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+  customerBox: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
+  },
+  customerBoxLabel: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.textMuted },
   link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
   body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: colors.textPrimary, flexShrink: 1 },
   small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: colors.textMuted, flexShrink: 1 },
