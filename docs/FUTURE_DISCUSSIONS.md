@@ -29,6 +29,9 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 - Removing the customer list and GSTINs from the AI request does not remove names spoken aloud: the audio still goes to Google. Decide whether that is acceptable for the pilot.
 - Photos of purchase bills show the supplier's name and GSTIN to the AI.
 
+### Bill auditor (owner, 30 Nov 2026)
+- An auditor that reviews every approved bill against the Kiran draft it came from, and again against Tally after the next sync, so no wrong data goes unnoticed.
+
 ### Parser and scale
 - Send the AI a short list of likely items instead of the whole catalog (needed before shops reach about 2,000 items).
 - Whether the phone's offline parser should grow at all, or stay basic.
