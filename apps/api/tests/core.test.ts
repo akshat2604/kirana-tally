@@ -870,6 +870,25 @@ describe('Kiran core API', () => {
       })
     ).json().draft.id as string;
 
+    // The purchase line's GST is not yet approved by the owner: confirm is refused until it is.
+    const blockedPurchase = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts/${purchaseDraftId}/confirm`,
+      headers: auth(counterToken),
+      payload: {},
+    });
+    expect(blockedPurchase.statusCode).toBe(409);
+    expect(blockedPurchase.json().code).toBe('DRAFT_NEEDS_VERIFICATION');
+
+    const approvePurchase = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts/${purchaseDraftId}/lines/0/approve-gst`,
+      headers: auth(counterToken),
+      payload: { gstSlab: 5 },
+    });
+    expect(approvePurchase.statusCode, approvePurchase.body).toBe(200);
+    expect(approvePurchase.json().draft.lines[0].gstApproved).toBe(true);
+
     const confirmPurchase = await app.inject({
       method: 'POST',
       url: `${base}/drafts/${purchaseDraftId}/confirm`,

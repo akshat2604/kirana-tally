@@ -540,11 +540,57 @@ export type DraftCheck =
   | { kind: 'UNCLEAR_ITEMS'; count: number }
   | { kind: 'CUSTOMER' }
   | { kind: 'NEW_ITEM'; name: string }
-  | { kind: 'NO_PRICE'; name: string };
+  | { kind: 'NO_PRICE'; name: string }
+  | { kind: 'GST_NOT_APPROVED'; name: string };
+
+/** Where a draft line's GST rate came from (set by the server on the drafts routes). */
+export type DraftGstSource = 'ITEM' | 'KNOWLEDGE' | 'SUGGESTED' | 'UNKNOWN';
+
+/** GST fields the drafts routes add to each line (absent on offline cart-built drafts). */
+export interface DraftLineGstFields {
+  gstSource?: DraftGstSource;
+  gstApproved?: boolean;
+}
+
+/** Translation key for the small source word shown next to a draft line's GST rate. */
+export function draftGstSourceKey(
+  source: DraftGstSource | undefined,
+): 'draftGstSourceTally' | 'draftGstSourceKnowledge' | 'draftGstSourceSuggested' | 'draftGstSourceUnknown' {
+  switch (source) {
+    case 'KNOWLEDGE':
+      return 'draftGstSourceKnowledge';
+    case 'SUGGESTED':
+      return 'draftGstSourceSuggested';
+    case 'UNKNOWN':
+      return 'draftGstSourceUnknown';
+    default:
+      return 'draftGstSourceTally';
+  }
+}
+
+/**
+ * Local mirror of the server's approve-GST action: the line takes the chosen slab and is approved.
+ * Other lines and the rest of the draft are unchanged.
+ */
+export function approveDraftLineGstLocally(
+  draft: MobileDraft,
+  lineIndex: number,
+  gstSlab: number,
+): MobileDraft {
+  return {
+    ...draft,
+    lines: draft.lines.map((l, i) =>
+      i === lineIndex
+        ? ({ ...l, gstSlab, gstApproved: true } as MobileDraft['lines'][number])
+        : l,
+    ),
+  };
+}
 
 /**
  * What still needs a person's check before a draft can become a bill (same rule as the server's
- * `draftVerificationChecks`). New items in a draft are verified by "Edit in Cart".
+ * `draftVerificationChecks`). New items in a draft are verified by "Edit in Cart". A line whose GST
+ * came from knowledge or a suggestion must be approved by the owner first.
  */
 export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
   const checks: DraftCheck[] = [];
@@ -562,6 +608,11 @@ export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
         ? { kind: 'NEW_ITEM', name: issue.itemName }
         : { kind: 'NO_PRICE', name: issue.itemName },
     );
+  }
+  for (const line of draft.lines as Array<MobileDraft['lines'][number] & DraftLineGstFields>) {
+    if (line.gstSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
+      checks.push({ kind: 'GST_NOT_APPROVED', name: line.itemName });
+    }
   }
   return checks;
 }

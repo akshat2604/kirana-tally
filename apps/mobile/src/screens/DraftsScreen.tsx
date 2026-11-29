@@ -1,11 +1,18 @@
 import React, { useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
-import { draftVerificationChecks } from '../store/billingLogic';
+import {
+  draftGstSourceKey,
+  draftVerificationChecks,
+  type DraftLineGstFields,
+} from '../store/billingLogic';
 import { formatRupees } from '../i18n';
 import { colors, spacing } from '../theme/colors';
 import type { MobileDraft } from '../types';
 import { Badge, Button, Card, Chip, EmptyState, Row, ui } from './ui';
+
+/** GST slabs the owner can pick for a draft line (current GST 2.0 slabs). */
+const GST_PICK_SLABS = [0, 5, 18, 40] as const;
 
 export function DraftsScreen() {
   const { t, drafts, session, addDemoKachaSlip, isWritable } = useKiranStore();
@@ -38,6 +45,7 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
     loadDraftIntoCart,
     tagKachaHint,
     resolveDraftCustomer,
+    approveDraftGst,
     getKachaPdfUrl,
   } = useKiranStore();
   const [busy, setBusy] = useState(false);
@@ -67,7 +75,9 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
           ? t('draftCheckCustomer')
           : c.kind === 'NEW_ITEM'
             ? t('draftCheckNewItem', { name: c.name })
-            : t('draftCheckNoPrice', { name: c.name }),
+            : c.kind === 'GST_NOT_APPROVED'
+              ? t('draftCheckGst', { name: c.name })
+              : t('draftCheckNoPrice', { name: c.name }),
   );
   const canConfirm = isWritable && draft.lines.length > 0 && checks.length === 0;
 
@@ -127,14 +137,49 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
         </View>
       )}
 
-      {draft.lines.map((l, idx) => (
-        <View key={`${l.itemId}-${idx}`} style={ui.spread}>
-          <Text style={[ui.body, { flex: 1 }]} numberOfLines={1}>
-            {l.itemName} · {l.qty} {l.unit}
-          </Text>
-          <Text style={ui.body}>{formatRupees(l.overrideLineTotal ?? l.qty * l.rate)}</Text>
-        </View>
-      ))}
+      {draft.lines.map((l, idx) => {
+        const gst = l as typeof l & DraftLineGstFields;
+        const showGst = gst.gstSource !== undefined && draft.status !== 'FINALIZED';
+        const needsApproval = showGst && gst.gstApproved !== true;
+        return (
+          <View key={`${l.itemId}-${idx}`} style={{ gap: 2 }}>
+            <View style={ui.spread}>
+              <Text style={[ui.body, { flex: 1 }]} numberOfLines={1}>
+                {l.itemName} · {l.qty} {l.unit}
+              </Text>
+              <Text style={ui.body}>{formatRupees(l.overrideLineTotal ?? l.qty * l.rate)}</Text>
+            </View>
+            {showGst && (
+              <View style={ui.spread}>
+                <Text style={[ui.muted, needsApproval ? { color: colors.warning, fontWeight: '700' } : null]}>
+                  {t('draftGstLine', { rate: String(l.gstSlab) })} · {t(draftGstSourceKey(gst.gstSource))}
+                </Text>
+                {needsApproval && isWritable && (
+                  <Button
+                    small
+                    variant="outline"
+                    label={t('draftGstOkBtn')}
+                    loading={busy}
+                    onPress={() => void run(() => approveDraftGst(draft.id, idx, l.gstSlab))}
+                  />
+                )}
+              </View>
+            )}
+            {needsApproval && isWritable && (
+              <Row>
+                <Text style={ui.muted}>{t('draftGstPickLabel')}</Text>
+                {GST_PICK_SLABS.map((slab) => (
+                  <Chip
+                    key={slab}
+                    label={`${slab}%`}
+                    onPress={() => void run(() => approveDraftGst(draft.id, idx, slab))}
+                  />
+                ))}
+              </Row>
+            )}
+          </View>
+        );
+      })}
 
       {kacha && (
         <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>

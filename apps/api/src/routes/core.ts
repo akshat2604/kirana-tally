@@ -2,10 +2,12 @@ import type {} from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import {
   canonicalPriceKey,
+  GstSlabSchema,
   InvoiceLineInputSchema,
   type RobustPriceStats,
 } from '@kirana/shared';
 import { z } from 'zod';
+import { approveDraftLineGst, draftWithGst } from '../services/billing.js';
 import { crossShopPriceStats, shopPriceStats } from '../services/priceStats.js';
 import {
   AppError,
@@ -287,32 +289,41 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       ...(q['status'] ? { status: q['status'] } : {}),
       ...(q['channel'] ? { channel: q['channel'] } : {}),
     } as Parameters<typeof billingService.listDrafts>[1];
-    return { drafts: await billingService.listDrafts(shopId, filter) };
+    const drafts = await billingService.listDrafts(shopId, filter);
+    return { drafts: await Promise.all(drafts.map((d) => draftWithGst(ctx.repo, shopId, d))) };
   });
 
   app.get('/api/shops/:shopId/drafts/:draftId', read, async (request) => {
     const { shopId, draftId } = DraftParams.parse(request.params);
     const draft = await billingService.getDraft(shopId, draftId);
     if (!draft) throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft ${draftId} not found`);
-    return { draft };
+    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
   });
 
   app.post('/api/shops/:shopId/drafts', write, async (request, reply) => {
     const { shopId } = ShopParams.parse(request.params);
     DraftLinesBody.parse(request.body ?? {});
     const draft = await billingService.createDraft(shopId, body<CreateDraftInput>(request.body));
-    return reply.code(201).send({ draft });
+    return reply.code(201).send({ draft: await draftWithGst(ctx.repo, shopId, draft) });
   });
 
   app.patch('/api/shops/:shopId/drafts/:draftId', write, async (request) => {
     const { shopId, draftId } = DraftParams.parse(request.params);
-    return {
-      draft: await billingService.updateDraft(
-        shopId,
-        draftId,
-        body<UpdateDraftInput>(DraftLinesBody.parse(request.body ?? {})),
-      ),
-    };
+    const draft = await billingService.updateDraft(
+      shopId,
+      draftId,
+      body<UpdateDraftInput>(DraftLinesBody.parse(request.body ?? {})),
+    );
+    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
+  });
+
+  // Owner approves the GST rate of one draft line (index into draft.lines).
+  app.post('/api/shops/:shopId/drafts/:draftId/lines/:index/approve-gst', write, async (request) => {
+    const { shopId, draftId } = DraftParams.parse(request.params);
+    const index = z.coerce.number().int().min(0).parse((request.params as { index: string }).index);
+    const { gstSlab } = z.object({ gstSlab: GstSlabSchema }).parse(request.body ?? {});
+    const draft = await approveDraftLineGst(ctx.repo, shopId, draftId, index, gstSlab);
+    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
   });
 
   app.delete('/api/shops/:shopId/drafts/:draftId', write, async (request) => {

@@ -18,7 +18,7 @@ import {
   type TallyVoucherLine,
 } from '@kirana/knowledge';
 import type { KiranRepository } from '../db/repository.js';
-import type { StockItem } from '@kirana/shared';
+import { canonicalPriceKey, type StockItem } from '@kirana/shared';
 
 /** How far back the knowledge base looks at sales. */
 export const KB_WINDOW_DAYS = 180;
@@ -239,4 +239,39 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
       return recommendForLine(input, rows, globalRows);
     },
   };
+}
+
+/** Confidence at which the knowledge base's usual GST is trusted for a draft line. */
+const GST_TRUST_LEVELS: ReadonlySet<string> = new Set(['MEDIUM', 'HIGH']);
+
+export interface UsualGstReading {
+  slab: number;
+  source: 'SHOP' | 'GLOBAL';
+  confidence: ItemKnowledge['confidence'];
+}
+
+/**
+ * Read helper: the GST this shop (or, failing that, the cross-shop knowledge) usually bills an item
+ * at. Only MEDIUM or HIGH confidence counts. Pure reads, no writes.
+ */
+export async function readUsualGst(
+  ops: Pick<KiranRepository, 'listShopKnowledge' | 'listGlobalKnowledge'>,
+  shopId: string,
+  input: { itemId?: string; itemName: string; unit: string },
+): Promise<UsualGstReading | null> {
+  const canonical = canonicalPriceKey(input.itemName, input.unit);
+  const shopRows = await ops.listShopKnowledge(shopId);
+  const shopRow =
+    (input.itemId ? shopRows.find((r) => r.itemKey === input.itemId) : undefined) ??
+    shopRows.find((r) => r.canonicalKey === canonical);
+  if (shopRow && shopRow.usualGstSlab !== undefined && GST_TRUST_LEVELS.has(shopRow.confidence)) {
+    return { slab: shopRow.usualGstSlab, source: 'SHOP', confidence: shopRow.confidence };
+  }
+  const [global] = (await ops.listGlobalKnowledge([canonical])).filter(
+    (g) => g.canonicalKey === canonical,
+  );
+  if (global && global.usualGstSlab !== undefined && GST_TRUST_LEVELS.has(global.confidence)) {
+    return { slab: global.usualGstSlab, source: 'GLOBAL', confidence: global.confidence };
+  }
+  return null;
 }

@@ -72,6 +72,7 @@ import {
   buildLocalKachaDraftFromText,
   canWrite,
   cartLinesNeedingVerification,
+  approveDraftLineGstLocally,
   draftVerificationChecks,
   verifyCartLine,
   aliasToTeach,
@@ -204,6 +205,7 @@ export interface KiranStoreValue {
   confirmDraft: (draftId: string) => Promise<FinalizedInvoice | null>;
   tagKachaHint: (draftId: string, lineIndex: number, hint: KachaBillPriceHint) => void;
   resolveDraftCustomer: (draftId: string, partyId: string, saveAlias?: string) => Promise<void>;
+  approveDraftGst: (draftId: string, lineIndex: number, gstSlab: number) => Promise<void>;
   loadDraftIntoCart: (draftId: string) => void;
   discardDraft: (draftId: string) => Promise<void>;
   captureKachaPhotoDraft: (params: {
@@ -1183,6 +1185,22 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite, persistSnapshot, role, snapshot],
   );
 
+  const approveDraftGst = useCallback(
+    async (draftId: string, lineIndex: number, gstSlab: number) => {
+      if (!guardWrite()) return;
+      const updatedDrafts = snapshot.drafts.map((d) =>
+        d.id === draftId ? approveDraftLineGstLocally(d, lineIndex, gstSlab) : d,
+      );
+      persistSnapshot({ ...snapshot, drafts: updatedDrafts });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .approveDraftLineGst(snapshot.session.shopId, draftId, lineIndex, gstSlab)
+          .catch(() => {});
+      }
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
   const confirmDraft = useCallback(
     async (draftId: string): Promise<FinalizedInvoice | null> => {
       if (!guardWrite() || !snapshot.shop) return null;
@@ -1830,6 +1848,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     confirmDraft,
     tagKachaHint,
     resolveDraftCustomer,
+    approveDraftGst,
     loadDraftIntoCart,
     discardDraft,
     captureKachaPhotoDraft,

@@ -591,6 +591,21 @@ export class KiranApiClient {
     await this.requestJson<unknown>('DELETE', `/api/shops/${shopId}/drafts/${draftId}`);
   }
 
+  /** Owner approves a draft line's GST rate (line index into the draft's lines). */
+  async approveDraftLineGst(
+    shopId: string,
+    draftId: string,
+    lineIndex: number,
+    gstSlab: number,
+  ): Promise<MobileDraft> {
+    const data = await this.requestJson<{ draft: RawRecord }>(
+      'POST',
+      `/api/shops/${shopId}/drafts/${draftId}/lines/${lineIndex}/approve-gst`,
+      { gstSlab },
+    );
+    return normalizeDraft(data.draft);
+  }
+
   async confirmDraft(
     shopId: string,
     draftId: string,
