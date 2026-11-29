@@ -87,9 +87,12 @@ npm test                   # all 4 workspaces
 npm run dev:api            # API on http://localhost:4000 (in-memory demo shop)
 npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
+npm run build:admin        # builds apps/admin; the API serves it at /admin when ADMIN_PASSWORD is set
+npm run replay:pull -- [--mask]   # admin reviews -> confirmed replay cases (needs DATABASE_URL=file:...)
+npm run replay:live -- --live-only  # replay cases marked live against Gemini
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 114 shared + 31 tally-xml + 35 knowledge + 239 api + 188 mobile = **607 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 114 shared + 31 tally-xml + 35 knowledge + 285 api + 189 mobile + 17 admin = **671 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -103,6 +106,8 @@ The API does **not** auto-load `.env`. To use one:
 cp .env.example .env    # then edit; never commit .env
 cd apps/api && npx tsx --env-file=../../.env src/index.ts
 ```
+
+**Admin tool:** set `ADMIN_PASSWORD` (without it every `/api/admin/*` and `/admin` path is 404), run `npm run build:admin`, open `http://localhost:4000/admin`. `DATABASE_URL=file:<dir>` stores everything in PGlite on disk (path is relative to the process cwd; `data/kiran-db/` is git-ignored). Admin routes: login, overview, recordings (+audio, review), knowledge changes (undo / decide), shops (read-only); code in `apps/api/src/routes/admin.ts`.
 
 **Postgres mode:** set `DATABASE_URL`. On startup the API applies the SQL migrations in `apps/api/drizzle/` (creating tables on an empty database) and, if `SEED_DEMO_SHOP=true`, seeds the demo shop once. After changing `apps/api/src/db/schema.ts`, run `npm run db:generate --workspace=@kirana/api` and commit the new migration. `apps/api/tests/postgres.test.ts` runs the Postgres repository against an in-process PGlite database.
 
@@ -208,6 +213,9 @@ There are **two different demo shops**. Do not confuse them.
 
 29. **Customers added on the phone** (fixed 2026-11-30, not verified on a device): their bills and receipts used to fail with `404 PARTY_NOT_FOUND`, and a refused bill stopped the whole sync batch. Now the phone queues new parties (`pendingParties`) and uploads them with its own id; the server creates a missing party from a bill or receipt (`services/phoneParty.ts`); a refused bill returns status `FAILED` and the rest still save. A bill or receipt waits while its party has not uploaded (so udhaar is never matched by name to someone else). Gaps: a party the server permanently refuses keeps its bills queued; aliases added before a party uploads are not queued; refused bills are not shown in the app beyond the pending count; a bill naming a party that was merged away on the server would create it again.
 
+28. **Admin tool** (2026-11-30, not opened in a browser by the owner): Gemini prices in `config.ts` are placeholders, so AI cost is an estimate. Known gaps: the recording `<audio>` element cannot send the admin Bearer token, so playback will likely get 401 (fix: short-lived `?token=` on the audio route or a blob fetch); `unreadText` is not stored in voice-log records so the detail page does not show it; knowledge rows show item ids, not names; WhatsApp parses have no voice-log record, so their AI cost counts as spend without a bill; USUAL_RATE changes have no writer yet; a rejected pakka proposal is proposed again on every refresh; `replay:pull --mask` only masks names found in `expected.party` and `modelOutput.partyText`. GST and pakka knowledge changes now wait for owner approval in the admin tool (nothing applies them automatically). `@electric-sql/pglite` is now a runtime dependency.
+29. **Loose vs packet** (2026-11-30): a spoken weight/volume (Kg, ltr, ml...) no longer auto-matches a packet item unless the exact name or an alias matched; it becomes a new loose item marked Check with the packet offered. Open: the mock Tally seed teaches "doodh" and "paneer" as aliases, so those still auto-match the packets; owner to confirm. **Deferred:** replay scorer accepts catalog names and seeds case customers, and replacing `CUSTOMER_n` placeholders with real names in the replay cases (queued Task 11 in `docs/superpowers/plans/2026-11-30-admin-tool.md`).
+
 When you fix one of these, update this list.
 
 ---
@@ -220,7 +228,7 @@ When you fix one of these, update this list.
 4. **Shared contracts change carefully.** `packages/shared/src/schemas.ts` and `apps/api/src/types.ts` are used by everything. Announce changes, keep fields backward compatible where possible, and rebuild (`npm run build --workspace=@kirana/shared`) so other workspaces see them.
 5. **Every user-facing string goes in both `en` and `hi`** in `translations.ts`.
 6. **Testers don't fix code.** Agents testing from the user's point of view file findings (see `docs/USER_TESTING.md` §5) and hand them to the owner.
-7. Update §6 when you find or fix a known issue, and the test-count baseline in §3 when you add tests.
+7. Update §6 when you find or fix a known issue. Only the orchestrator updates the test-count baseline in §3, once at the end of a build (see the `lean-agent-builds` skill); workers never edit it.
 8. **Helper agents (owner decision, 2026-11-29, after `/usage` flagged subagent cost).** Use `model: haiku` on every Agent call. Cap each brief: about 40 tool calls for a bug fix, about 80 for a feature. Read only the files the brief names. Run only the workspace tests the change touches while working; run `npm run typecheck && npm test` once, in the main checkout, after merging. Set `effort: low` only for mechanical work (renames, doc edits, test expectation updates) and only when the owner asks for it.
 
 ### Ownership (historical: Gemini swarm "Kiran – Milestones 2 & 3")

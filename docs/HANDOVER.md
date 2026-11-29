@@ -2,6 +2,13 @@
 
 Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental checkpoints so either agent can resume immediately if tokens run out.
 
+## Checkpoint 10: Admin tool (2026-11-30)
+
+- **Open it locally:** `npm run build:admin`, then `ADMIN_PASSWORD=<pick one> DATABASE_URL=file:./data/kiran-db SEED_DEMO_SHOP=true` with the API (`cd apps/api && npx tsx --env-file=../../.env src/index.ts`, or `npm run dev:api` with those vars exported), and browse to `http://localhost:4000/admin`. For UI work use `npm run dev --workspace=@kirana/admin` (Vite).
+- **Checks:** typecheck and tests pass, 671 tests (114 shared, 31 tally-xml, 35 knowledge, 285 api, 189 mobile, 17 admin).
+- **Not verified in a browser:** all admin pages, audio playback (likely 401, see AGENTS.md §6 item 28), charts.
+- **Deferred:** queued Task 11 (replay scorer / real names in replay cases).
+
 ## State at Checkpoint 4 (2026-11-29 ~13:08 IST)
 
 - **Mode:** Single-agent mode (swarm paused cleanly with zero workers killed; all workers `waiting`).
