@@ -66,6 +66,10 @@ curl "$API/knowledge/items" -H "Authorization: Bearer $TOKEN"              # sho
 - A sync refreshes the knowledge base at its end. A failed refresh never fails the sync.
 - A new item billed for the first time takes its GST from global knowledge when that knows the item with MEDIUM or HIGH confidence (its GST is then not pending). Otherwise its GST stays pending for the Tally preflight.
 
+## Pakka or kacha from history
+
+Each item is classified over the 180-day knowledge window. "On Tally" counts Tally bills plus Kiran invoices that carried the item on a pakka line; "total" adds the Kiran kacha-only invoices. An item with 3 or more bills on Tally is **PAKKA**, and its "on pakka bill by default" flag is set on. An item with at least 3 bills in total and under 20% of them on Tally is **KACHA**, and the flag is set off. Anything else (including a single sale) gets no category and the flag is left alone. The knowledge base never overwrites a flag the owner set by hand: it only changes a flag that is unset or still holds the value it last wrote. The refresh result reports `setPakka` and `setKacha`. Note: the rule is in `pakkaCategoryFor`; the flag-tracking field is kept on the knowledge row, so it survives only where the row is stored in memory until the Postgres columns are added.
+
 ## Limits of the demo
 
 - Mock state lives in memory. Restarting the mock resets it to the seed.

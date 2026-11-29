@@ -259,3 +259,64 @@ describe('global knowledge and billing', () => {
     expect(result.shopItems).toBeGreaterThan(0);
   });
 });
+
+describe('pakka category sets the default pakka flag', () => {
+  async function itemNamed(re: RegExp): Promise<{ id: string; name: string; baseUnit: string; sellingPrice: number }> {
+    const items = (await app.inject({ method: 'GET', url: `${base}/items`, headers: auth(counterToken) })).json()
+      .items as Array<{ id: string; name: string; baseUnit: string; sellingPrice: number }>;
+    const found = items.find((i) => re.test(i.name));
+    expect(found, `item matching ${re}`).toBeDefined();
+    return found!;
+  }
+
+  async function setFlag(itemId: string, value: boolean): Promise<void> {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `${base}/items/${itemId}`,
+      headers: auth(counterToken),
+      payload: { onPakkaBillByDefault: value },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+  }
+
+  it('Parle-G is PAKKA from Tally history and its default flag is on', async () => {
+    const parle = await itemNamed(/^Parle-G/i);
+    const result = await refresh();
+    expect(result.setPakka).toBeGreaterThanOrEqual(0);
+    expect(result.setKacha).toBeGreaterThanOrEqual(0);
+    expect(result.itemsUpdated).toBe(result.setPakka + result.setKacha);
+
+    const row = (await kbItems()).find((r) => r.itemKey === parle.id) as KbRow & { pakkaCategory?: string };
+    expect(row.pakkaCategory).toBe('PAKKA');
+    expect((await repo.getStockItem(DEMO_SHOP_ID, parle.id))!.onPakkaBillByDefault).toBe(true);
+  });
+
+  it('an item sold 3+ times only as kacha lines is KACHA and its flag is off', async () => {
+    const poha = await itemNamed(/poha/i);
+    await refresh();
+    const row = (await kbItems()).find((r) => r.itemKey === poha.id) as KbRow & { pakkaCategory?: string };
+    expect(row.kiranBillCount).toBeGreaterThanOrEqual(3);
+    expect(row.pakkaCategory).toBe('KACHA');
+    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBe(false);
+  });
+
+  it('an item with a single sale gets no category and its flag is left as the owner set it', async () => {
+    const ghee = await itemNamed(/Saras Desi Ghee/i);
+    await setFlag(ghee.id, true);
+    await cashSale(ghee.id, ghee.name, ghee.baseUnit, ghee.sellingPrice, 5);
+    await refresh();
+    const row = (await kbItems()).find((r) => r.itemKey === ghee.id) as KbRow & { pakkaCategory?: string };
+    expect(row.pakkaCategory).toBeUndefined();
+    expect((await repo.getStockItem(DEMO_SHOP_ID, ghee.id))!.onPakkaBillByDefault).toBe(true);
+  });
+
+  it('a flag the owner set by hand is not overwritten, even when the category disagrees', async () => {
+    const soap = await itemNamed(/Lux International Soap/i);
+    for (let i = 0; i < 3; i++) await cashSale(soap.id, soap.name, soap.baseUnit, soap.sellingPrice, 18);
+    await setFlag(soap.id, false);
+    await refresh();
+    const row = (await kbItems()).find((r) => r.itemKey === soap.id) as KbRow & { pakkaCategory?: string };
+    expect(row.pakkaCategory).toBe('PAKKA');
+    expect((await repo.getStockItem(DEMO_SHOP_ID, soap.id))!.onPakkaBillByDefault).toBe(false);
+  });
+});

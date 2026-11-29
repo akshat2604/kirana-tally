@@ -6,6 +6,7 @@
 import {
   buildGlobalKnowledge,
   buildShopKnowledge,
+  pakkaCategoryFor,
   recommendForLine,
   type GlobalItemKnowledge,
   type ItemKnowledge,
@@ -40,6 +41,10 @@ export interface KnowledgeRefreshResult {
   globalItems: number;
   /** Items whose default section (pakka / not on pakka bill) was set from the knowledge base. */
   itemsUpdated: number;
+  /** Items set to on-pakka-bill by default (category PAKKA). */
+  setPakka: number;
+  /** Items set to not-on-pakka-bill by default (category KACHA). */
+  setKacha: number;
   refreshedAt: string;
 }
 
@@ -62,6 +67,13 @@ export interface KnowledgeServiceOptions {
 
 function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+/** The default section an item gets from its pakka category; undefined leaves the flag as it is. */
+function desiredPakkaFlag(category: ItemKnowledge['pakkaCategory']): boolean | undefined {
+  if (category === 'PAKKA') return true;
+  if (category === 'KACHA') return false;
+  return undefined;
 }
 
 function addDays(date: Date, days: number): Date {
@@ -112,28 +124,42 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
   const store = createKnowledgeStore(repo);
   const now = opts.now ?? (() => new Date());
 
+  /**
+   * Sets each item's `onPakkaBillByDefault` from its pakka category. An item the owner set by hand is
+   * never overwritten: the knowledge base only changes a flag that is unset, or that still holds the
+   * value the knowledge base last wrote (`pakkaSetByKnowledge` on the previous row). Mutates
+   * `shopRows` to record the value written, so the next refresh can tell owner from knowledge.
+   */
   async function applyPakkaDefaults(
     shopId: string,
     shopRows: ItemKnowledge[],
-    globalRows: GlobalItemKnowledge[],
-  ): Promise<number> {
-    let updated = 0;
+    previousByKey: Map<string, ItemKnowledge>,
+  ): Promise<{ setPakka: number; setKacha: number }> {
+    const counts = { setPakka: 0, setKacha: 0 };
     const items: StockItem[] = await repo.listStockItems(shopId);
     const byId = new Map(items.map((i) => [i.id, i]));
     for (const row of shopRows) {
       const item = byId.get(row.itemKey);
       if (!item) continue;
-      const reco = recommendForLine({ itemId: row.itemKey, itemName: row.itemName, unit: row.baseUnit }, shopRows, globalRows);
-      // The pakka habit is judged on this shop's own sales count (row confidence), not on the
-      // price recommendation's source.
-      if (reco.usuallyOnPakkaBill === undefined || row.confidence === 'LOW') continue;
+      const previouslySet = previousByKey.get(row.itemKey)?.pakkaSetByKnowledge;
       const current = item.onPakkaBillByDefault;
-      if (current === reco.usuallyOnPakkaBill) continue;
-      if (current !== undefined && row.confidence !== 'HIGH') continue;
-      await repo.upsertStockItem({ ...item, onPakkaBillByDefault: reco.usuallyOnPakkaBill });
-      updated += 1;
+      const kbOwns = current === undefined || (previouslySet !== undefined && current === previouslySet);
+      // The owner's own choice: leave it alone and stop treating the item as knowledge-set.
+      if (!kbOwns) continue;
+      const desired = desiredPakkaFlag(row.pakkaCategory);
+      if (desired === undefined) {
+        // No opinion this time: keep the value the knowledge base set earlier, if it still holds.
+        if (current !== undefined) row.pakkaSetByKnowledge = previouslySet;
+        continue;
+      }
+      if (current !== desired) {
+        await repo.upsertStockItem({ ...item, onPakkaBillByDefault: desired });
+        if (desired) counts.setPakka += 1;
+        else counts.setKacha += 1;
+      }
+      row.pakkaSetByKnowledge = desired;
     }
-    return updated;
+    return counts;
   }
 
   async function pullTally(shopId: string, today: Date): Promise<KnowledgeRefreshResult['tally']> {
@@ -166,7 +192,11 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
         store.listKiranSaleLines(shopId, since.toISOString()),
       ]);
 
+      // Teach the cart: an item the shop usually puts on (or keeps off) a pakka bill gets that default.
+      // Read the previous rows first, so the "set by knowledge" record survives the replace below.
+      const previousByKey = new Map((await store.getShopKnowledge(shopId)).map((r) => [r.itemKey, r]));
       const shopRows = buildShopKnowledge({ shopId, items, tallyVoucherLines, kiranSaleLines, now: today });
+      const { setPakka, setKacha } = await applyPakkaDefaults(shopId, shopRows, previousByKey);
       await store.saveShopKnowledge(shopId, shopRows);
 
       // Global knowledge is built from every shop's own rows; no shop identity is kept in the output.
@@ -176,17 +206,15 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
       const globalRows: GlobalItemKnowledge[] = buildGlobalKnowledge(allShopRows, { minShops: 3, now: today });
       await store.saveGlobalKnowledge(globalRows);
 
-      // Teach the cart: an item the shop usually keeps off (or puts on) the pakka bill gets that
-      // default section. Unset defaults are filled at MEDIUM confidence; a set one changes only at HIGH.
-      const itemsUpdated = await applyPakkaDefaults(shopId, shopRows, globalRows);
-
       return {
         tally,
         shopItems: shopRows.length,
         tallyLines: tallyVoucherLines.length,
         kiranLines: kiranSaleLines.length,
         globalItems: globalRows.length,
-        itemsUpdated,
+        itemsUpdated: setPakka + setKacha,
+        setPakka,
+        setKacha,
         refreshedAt: today.toISOString(),
       };
     },
@@ -196,6 +224,7 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
       const globalRows = await store.getGlobalKnowledge(rows.map((r) => r.canonicalKey));
       return rows.map((row) => ({
         ...row,
+        pakkaCategory: pakkaCategoryFor(row),
         recommendation: recommendForLine(
           { itemId: row.itemKey, itemName: row.itemName, unit: row.baseUnit },
           rows,

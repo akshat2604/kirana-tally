@@ -4,12 +4,38 @@ import type {
   KbItemInput,
   KiranSaleLine,
   KnowledgeConfidence,
+  PakkaCategory,
   ShopKnowledgeInput,
   TallyVoucherLine,
 } from './types.js';
 
 /** Sales lines needed before the share of pakka sales is reported. */
 export const MIN_SALES_FOR_PAKKA_SHARE = 5;
+
+/** Bills on Tally (pushed Kiran invoices included) at or above this make an item PAKKA. */
+export const PAKKA_MIN_TALLY_BILLS = 3;
+/** Bills in total needed before an item can be called KACHA. */
+export const KACHA_MIN_TOTAL_BILLS = 3;
+/** Share of bills on Tally below which an item (with enough bills) is KACHA. */
+export const KACHA_MAX_TALLY_SHARE = 0.2;
+
+/**
+ * Classifies an item as pakka or kacha from how often it reaches Tally, over the KB window.
+ * onTally = Tally bills + Kiran invoices with a pakka line. total = Tally bills + all Kiran invoices.
+ * - onTally >= 3 -> 'PAKKA'
+ * - else total >= 3 and onTally / total < 0.2 -> 'KACHA'
+ * - else undefined (too little evidence, or a mixed history)
+ * Returns undefined when the row lacks `kiranPakkaBillCount` (an unknown pakka count must not be
+ * read as zero, or an item would be marked kacha by mistake).
+ */
+export function pakkaCategoryFor(row: ItemKnowledge): PakkaCategory | undefined {
+  if (row.kiranPakkaBillCount === undefined) return undefined;
+  const onTally = row.tallyBillCount + row.kiranPakkaBillCount;
+  const total = row.tallyBillCount + row.kiranBillCount;
+  if (onTally >= PAKKA_MIN_TALLY_BILLS) return 'PAKKA';
+  if (total >= KACHA_MIN_TOTAL_BILLS && onTally / total < KACHA_MAX_TALLY_SHARE) return 'KACHA';
+  return undefined;
+}
 
 interface Sample {
   source: 'TALLY' | 'KIRAN';
@@ -136,6 +162,9 @@ export function buildShopKnowledge(input: ShopKnowledgeInput): ItemKnowledge[] {
     const first = group[0]!;
     const tallyBills = new Set(group.filter((s) => s.source === 'TALLY').map((s) => s.billKey));
     const kiranBills = new Set(group.filter((s) => s.source === 'KIRAN').map((s) => s.billKey));
+    const kiranPakkaBills = new Set(
+      group.filter((s) => s.source === 'KIRAN' && s.pakka).map((s) => s.billKey),
+    );
 
     const rates = group.map((s) => s.rateInclusivePaise).filter((r): r is number => r !== undefined);
     const stats = rates.length > 0 ? robustPriceStats(rates) : undefined;
@@ -149,7 +178,7 @@ export function buildShopKnowledge(input: ShopKnowledgeInput): ItemKnowledge[] {
 
     const lastSoldAt = group.map((s) => s.at).sort().at(-1);
 
-    rows.push({
+    const base: ItemKnowledge = {
       shopId: input.shopId,
       itemKey: catalog?.id ?? canonicalKey,
       canonicalKey,
@@ -157,6 +186,7 @@ export function buildShopKnowledge(input: ShopKnowledgeInput): ItemKnowledge[] {
       baseUnit: catalog?.baseUnit ?? first.unit,
       tallyBillCount: tallyBills.size,
       kiranBillCount: kiranBills.size,
+      kiranPakkaBillCount: kiranPakkaBills.size,
       ...(lastSoldAt ? { lastSoldAt } : {}),
       ...(stats
         ? {
@@ -170,7 +200,9 @@ export function buildShopKnowledge(input: ShopKnowledgeInput): ItemKnowledge[] {
       ...(onPakkaShare !== undefined ? { onPakkaShare } : {}),
       confidence: confidenceFromBills(tallyBills.size + kiranBills.size),
       updatedAt,
-    });
+    };
+    const pakkaCategory = pakkaCategoryFor(base);
+    rows.push(pakkaCategory ? { ...base, pakkaCategory } : base);
   }
 
   return rows.sort((a, b) => a.itemName.localeCompare(b.itemName));

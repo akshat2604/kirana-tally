@@ -63,6 +63,12 @@ export interface ShopKnowledgeInput {
   now?: Date;
 }
 
+/**
+ * How often an item reaches Tally as a pakka (GST) bill, judged over the KB window.
+ * PAKKA: usually on pakka bills. KACHA: usually kept off them. Undefined: too little evidence.
+ */
+export type PakkaCategory = 'PAKKA' | 'KACHA';
+
 /** Shop-level knowledge for one item. */
 export interface ItemKnowledge {
   shopId: string;
@@ -75,6 +81,18 @@ export interface ItemKnowledge {
   tallyBillCount: number;
   /** Distinct Kiran invoices that contained the item. */
   kiranBillCount: number;
+  /**
+   * Distinct Kiran invoices that carried the item on a pakka line. These are pushed to Tally, so they
+   * count toward "on Tally". Undefined on rows read back from storage that does not keep this field.
+   */
+  kiranPakkaBillCount?: number;
+  /** Pakka/kacha classification from `pakkaCategoryFor`. Undefined when there is too little evidence. */
+  pakkaCategory?: PakkaCategory;
+  /**
+   * The `onPakkaBillByDefault` value the knowledge base last wrote to the item, or undefined when it
+   * has never written one. Used so an owner's own choice of the flag is never overwritten.
+   */
+  pakkaSetByKnowledge?: boolean;
   /** ISO timestamp of the latest sale from either source. */
   lastSoldAt?: string;
   medianRatePaise?: number;
