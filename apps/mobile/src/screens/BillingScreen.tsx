@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
-import { colors, radius, spacing } from '../theme/colors';
+import { colors, radius, spacing, typography } from '../theme';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, StockItemWithLive } from '../types';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
@@ -12,13 +12,17 @@ import { VoiceMicButton } from '../components/VoiceMicButton';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
 import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
+import { BillItemEditor } from '../components/bill/BillItemEditor';
+import { PaymentSheet } from '../components/bill/PaymentSheet';
 import {
-  cartKachaLines,
-  cartKachaTotal,
-  cartLinesNeedingVerification,
-  cartPakkaLines,
-  lineMathText,
-} from '../store/billingLogic';
+  billRowAmount,
+  billRowNeedsCheck,
+  billRowQtyText,
+  billRowUnpriced,
+  firstLineNeedingCheck,
+  kachaSummary,
+} from '../components/bill/billRows';
+import { cartKachaLines, cartLinesNeedingVerification, cartPakkaLines } from '../store/billingLogic';
 import { Button, EmptyState, ui } from './ui';
 
 function matchesSearch(item: StockItemWithLive, q: string): boolean {
@@ -28,42 +32,6 @@ function matchesSearch(item: StockItemWithLive, q: string): boolean {
     item.name.toLowerCase().includes(needle) ||
     (item.barcode ?? '').includes(needle) ||
     (item.aliases ?? []).some((a) => a.toLowerCase().includes(needle))
-  );
-}
-
-const lineAmount = (l: CartLine) => l.overrideLineTotal ?? l.qty * l.rate;
-
-/** Small segmented control used for the Current/Past switch and payment mode. */
-function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-  compact,
-}: {
-  options: Array<[T, string]>;
-  value: T;
-  onChange: (v: T) => void;
-  compact?: boolean;
-}) {
-  return (
-    <View style={[styles.segment, compact && styles.segmentCompact]}>
-      {options.map(([key, label]) => {
-        const active = key === value;
-        return (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            onPress={() => onChange(key)}
-            style={[styles.segmentItem, compact && styles.segmentItemCompact, active && styles.segmentItemActive]}
-          >
-            <Text style={[styles.segmentText, active && styles.segmentTextActive]} numberOfLines={1}>
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -87,13 +55,7 @@ export function BillingScreen() {
     paymentMode,
     setPaymentMode,
     addItemToCart,
-    updateCartQty,
-    updateCartRate,
-    updateCartQtyTo,
-    updateCartTotal,
-    verifyCartItem,
     setLineOnPakkaBill,
-    removeCartItem,
     clearCart,
     finalizeBill,
     saveCartAsKachaSlip,
@@ -108,6 +70,10 @@ export function BillingScreen() {
   const [partySearch, setPartySearch] = useState('');
   const [showPartyPicker, setShowPartyPicker] = useState(false);
   const [showTax, setShowTax] = useState(false);
+  const [kachaOpen, setKachaOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [payOpen, setPayOpen] = useState(false);
+  const [editLineId, setEditLineId] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
@@ -115,18 +81,14 @@ export function BillingScreen() {
   const [finalizing, setFinalizing] = useState(false);
   const [savingKacha, setSavingKacha] = useState(false);
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
-  const [rateEditLineId, setRateEditLineId] = useState<string | null>(null);
-  const [rateDraft, setRateDraft] = useState('');
-  // Which number the inline editor changes: the rate (default), the quantity, or the line total.
-  const [rateEditField, setRateEditField] = useState<'rate' | 'qty' | 'total'>('rate');
 
   const unverifiedCount = useMemo(() => cartLinesNeedingVerification(cart).length, [cart]);
   // Lines on the GST bill vs. lines the shop keeps off it (kacha). Both are billed and recorded.
   const pakkaLines = useMemo(() => cartPakkaLines(cart), [cart]);
   const kachaLines = useMemo(() => cartKachaLines(cart), [cart]);
-  const kachaTotal = useMemo(() => cartKachaTotal(cart), [cart]);
+  const kacha = useMemo(() => kachaSummary(kachaLines), [kachaLines]);
   const pakkaTotal = cartTotals?.grandTotal ?? 0;
-  const amountToCollect = pakkaTotal + kachaTotal;
+  const amountToCollect = pakkaTotal + kacha.total;
   const results = useMemo(
     () => (search.trim() ? items.filter((i) => matchesSearch(i, search)).slice(0, 8) : []),
     [items, search],
@@ -148,13 +110,12 @@ export function BillingScreen() {
   const hasExactCustomerMatch = useMemo(() => {
     if (!trimmedPartySearch) return false;
     const needle = trimmedPartySearch.toLowerCase();
-    return parties.some(
-      (p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle,
-    );
+    return parties.some((p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle);
   }, [parties, trimmedPartySearch]);
 
   const onPickItem = (item: StockItemWithLive) => {
     setSearch('');
+    setAddOpen(false);
     if (item.isLooseItem) return setRupeeItem(item);
     if (item.alternateUnits && item.alternateUnits.length > 0) return setPackItem(item);
     addItemToCart(item);
@@ -174,7 +135,19 @@ export function BillingScreen() {
     }
   };
 
-  const onFinalize = async () => {
+  // Make bill: lines that need a check open first (the gate is unchanged); otherwise ask how to pay.
+  const onMakeBill = () => {
+    const first = firstLineNeedingCheck(cart);
+    if (first) {
+      setEditLineId(first.lineId);
+      return;
+    }
+    setPaymentMode('CASH');
+    setPayOpen(true);
+  };
+
+  const onConfirmPay = async () => {
+    setPayOpen(false);
     setFinalizing(true);
     try {
       await finalizeBill();
@@ -183,549 +156,427 @@ export function BillingScreen() {
     }
   };
 
+  const onSelectPayMode = (next: PaymentMode) => {
+    setPaymentMode(next);
+    if (next === 'CREDIT' && !selectedParty) {
+      setPayOpen(false);
+      setShowPartyPicker(true);
+    }
+  };
+
   const onSaveAsKacha = async () => {
     setSavingKacha(true);
     try {
       const saved = await saveCartAsKachaSlip({ deductStock: deductStockOnKacha });
-      if (saved) setActiveTab('drafts');
+      if (saved) {
+        setPayOpen(false);
+        setActiveTab('drafts');
+      }
     } finally {
       setSavingKacha(false);
     }
   };
 
-  const startRateEdit = (line: CartLine, field: 'rate' | 'qty' | 'total' = 'rate') => {
-    if (!isWritable) return;
-    setRateEditLineId(line.lineId);
-    setRateEditField(field);
-    const current =
-      field === 'qty'
-        ? line.qty
-        : field === 'total'
-          ? lineAmount(line)
-          : line.rate > 0
-            ? line.rate
-            : line.suggestedRate ?? 0;
-    setRateDraft(current > 0 ? String(current) : '');
-  };
-
-  const handlePaymentModeChange = (nextMode: PaymentMode) => {
-    setPaymentMode(nextMode);
-    if (nextMode === 'CREDIT' && !selectedParty) {
-      setShowPartyPicker(true);
-    }
-  };
-  const commitRateEdit = () => {
-    if (rateEditLineId) {
-      const value = Number(rateDraft.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(value) && value > 0) {
-        if (rateEditField === 'qty') updateCartQtyTo(rateEditLineId, value);
-        else if (rateEditField === 'total') updateCartTotal(rateEditLineId, value);
-        else updateCartRate(rateEditLineId, value);
-      }
-    }
-    setRateEditLineId(null);
-    setRateDraft('');
-  };
-
   const isGst = shop?.gstMode === 'REGULAR';
-  const payModes: Array<[PaymentMode, string]> = [
-    ['CASH', t('payCash')],
-    ['UPI', t('payUpi')],
-    ['CREDIT', t('payUdhaar')],
-  ];
-  const gstTotal = cartTotals
-    ? cartTotals.totalCgst + cartTotals.totalSgst + cartTotals.totalIgst
-    : 0;
-  const cartLabel =
-    cart.length > 0 ? `${t('billTabCurrent')} · ${cart.length}` : t('billTabCurrent');
-  const pastLabel = invoices.length > 0 ? `${t('billTabPast')} · ${invoices.length}` : t('billTabPast');
+  const gstTotal = cartTotals ? cartTotals.totalCgst + cartTotals.totalSgst + cartTotals.totalIgst : 0;
+  const customerName = selectedParty ? selectedParty.name : t('walkInCashCustomer');
+
+  // Tax details and kacha controls live inside the payment sheet, behind a tap.
+  const sheetExtra = (
+    <View style={{ gap: spacing.sm }}>
+      {cartTotals ? (
+        <View style={styles.box}>
+          <Pressable style={styles.taxToggle} onPress={() => setShowTax((v) => !v)} accessibilityRole="button">
+            <Text style={styles.small}>
+              {isGst ? `${t('taxDetails')} · GST ${formatRupees(gstTotal)}` : t('taxDetails')}
+            </Text>
+            <Text style={[styles.chevron, showTax && styles.chevronOpen]}>›</Text>
+          </Pressable>
+          {showTax ? (
+            <View style={{ gap: spacing.xs }}>
+              <TotalRow label={t('taxableValueLabel')} value={cartTotals.totalTaxableValue} />
+              {isGst ? (
+                cartTotals.isInterState ? (
+                  <TotalRow label={t('igstLabel')} value={cartTotals.totalIgst} />
+                ) : (
+                  <>
+                    <TotalRow label={t('cgstLabel')} value={cartTotals.totalCgst} />
+                    <TotalRow label={t('sgstLabel')} value={cartTotals.totalSgst} />
+                  </>
+                )
+              ) : (
+                <TotalRow label={t('gstExemptLabel')} value={0} />
+              )}
+              {cartTotals.roundOff !== 0 ? <TotalRow label={t('roundOffLabel')} value={cartTotals.roundOff} /> : null}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.box}>
+        <Pressable
+          onPress={() => void onSaveAsKacha()}
+          disabled={!isWritable || savingKacha}
+          accessibilityRole="button"
+          style={[styles.kachaBtn, (!isWritable || savingKacha) && styles.disabled]}
+        >
+          <Text style={styles.body}>{t('saveAsKachaBtn')}</Text>
+        </Pressable>
+        <View style={styles.kachaToggle}>
+          <Text style={[styles.small, { flex: 1 }]}>{t('deductStockOnKachaToggle')}</Text>
+          <Switch value={deductStockOnKacha} onValueChange={setDeductStockOnKacha} disabled={!isWritable} />
+        </View>
+      </View>
+    </View>
+  );
+
+  if (mode === 'past') {
+    return (
+      <View style={ui.screen}>
+        <Pressable onPress={() => setMode('current')} style={styles.backRow} accessibilityRole="button">
+          <Text style={styles.link}>‹ {t('billTabCurrent')}</Text>
+        </Pressable>
+        <PastBillsView />
+      </View>
+    );
+  }
 
   return (
     <View style={ui.screen}>
-      <View style={styles.topBar}>
-        <Segmented
-          options={[
-            ['current', cartLabel],
-            ['past', pastLabel],
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {/* Header: shop name, past-bills link, customer line */}
+        <View style={styles.header}>
+          <View style={styles.shopRow}>
+            <Text style={styles.shopName} numberOfLines={1}>
+              {shop?.name ?? ''}
+            </Text>
+            <Pressable onPress={() => setMode('past')} hitSlop={8} accessibilityRole="button">
+              <Text style={styles.link}>{t('billTabPast')} ›</Text>
+            </Pressable>
+          </View>
+          <Pressable
+            style={styles.customerLine}
+            onPress={() => setShowPartyPicker((v) => !v)}
+            accessibilityRole="button"
+          >
+            <Text style={styles.body} numberOfLines={1}>
+              {t('billCustomerLine', { name: customerName })}
+            </Text>
+            <Text style={styles.link}>{t('billChangeLink')}</Text>
+          </Pressable>
+
+          {!selectedParty && suggestedParties.length > 0 && (
+            <View style={styles.suggestRow}>
+              <Text style={styles.small}>{t('customerSuggestQuestion')}</Text>
+              {suggestedParties.map((p) => (
+                <Pressable
+                  key={p.id}
+                  style={styles.suggestChip}
+                  accessibilityRole="button"
+                  onPress={() => setSelectedParty(p)}
+                >
+                  <Text style={styles.suggestChipText} numberOfLines={1}>
+                    {p.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+
+          {!selectedParty && suggestedCustomerName && (
+            <View style={styles.suggestRow}>
+              <Pressable
+                style={[styles.addCustomerChip, !isWritable && styles.disabled]}
+                disabled={!isWritable}
+                accessibilityRole="button"
+                onPress={() => void quickAddCustomer(suggestedCustomerName)}
+              >
+                <Text style={styles.addCustomerChipText} numberOfLines={1}>
+                  {t('newCustomerChip', { name: suggestedCustomerName })}
+                </Text>
+              </Pressable>
+              <Pressable
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('close')}
+                onPress={dismissSuggestedCustomerName}
+                style={styles.dismissChipBtn}
+              >
+                <Text style={styles.small}>✕</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {showPartyPicker && (
+            <View style={styles.box}>
+              <TextInput
+                style={styles.search}
+                placeholder={t('searchCustomerPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                value={partySearch}
+                onChangeText={setPartySearch}
+              />
+              {[null, ...partyResults].map((p) => (
+                <Pressable
+                  key={p?.id ?? 'walkin'}
+                  style={styles.partyOption}
+                  onPress={() => {
+                    setSelectedParty(p);
+                    setShowPartyPicker(false);
+                    setPartySearch('');
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.body,
+                      (selectedParty?.id ?? null) === (p?.id ?? null) && { color: colors.primary },
+                    ]}
+                  >
+                    {p ? p.name : t('walkInCashCustomer')}
+                  </Text>
+                  {p?.phone ? <Text style={styles.small}>{p.phone}</Text> : null}
+                </Pressable>
+              ))}
+              {trimmedPartySearch.length > 0 && !hasExactCustomerMatch && (
+                <Pressable
+                  style={[styles.addPartyRow, !isWritable && styles.disabled]}
+                  disabled={!isWritable}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    const name = trimmedPartySearch;
+                    setShowPartyPicker(false);
+                    setPartySearch('');
+                    void quickAddCustomer(name);
+                  }}
+                >
+                  <Text style={styles.addPartyRowText}>
+                    {t('addNewCustomerOption', { name: trimmedPartySearch })}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+        </View>
+
+        {!isWritable && (
+          <View style={ui.readOnlyBanner}>
+            <Text style={ui.readOnlyText}>{t('readOnlyBannerTitle')}</Text>
+          </View>
+        )}
+
+        {/* Item list */}
+        {cart.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyMic}>🎤</Text>
+            <Text style={styles.body}>{t('billEmptyHint')}</Text>
+            <Text style={styles.small}>{t('billEmptyOr')}</Text>
+          </View>
+        ) : (
+          <View style={styles.card}>
+            {pakkaLines.map((line) => {
+              const amount = billRowAmount(line);
+              const check = billRowNeedsCheck(line);
+              const unpriced = billRowUnpriced(line);
+              return (
+                <Pressable
+                  key={line.lineId}
+                  onPress={() => setEditLineId(line.lineId)}
+                  accessibilityRole="button"
+                  style={[styles.row, check && styles.rowCheck]}
+                >
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.body} numberOfLines={1}>
+                      {check ? '⚠ ' : ''}
+                      {line.itemName}
+                    </Text>
+                    <Text style={styles.small} numberOfLines={1}>
+                      {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
+                    </Text>
+                  </View>
+                  <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>
+                </Pressable>
+              );
+            })}
+
+            {kachaLines.length > 0 && (
+              <>
+                <Pressable
+                  style={styles.row}
+                  onPress={() => setKachaOpen((v) => !v)}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.small, { flex: 1 }]}>
+                    {t('kachaCollapsedLine', { count: String(kacha.count), amount: formatRupees(kacha.total) })}
+                  </Text>
+                  <Text style={[styles.chevron, kachaOpen && styles.chevronOpen]}>›</Text>
+                </Pressable>
+                {kachaOpen &&
+                  kachaLines.map((line) => (
+                    <Pressable
+                      key={line.lineId}
+                      onPress={() => setEditLineId(line.lineId)}
+                      accessibilityRole="button"
+                      style={styles.row}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.body} numberOfLines={1}>
+                          {line.itemName}
+                        </Text>
+                        <Text style={styles.small} numberOfLines={1}>
+                          {billRowQtyText(line, language)}
+                        </Text>
+                      </View>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: false }}
+                        accessibilityLabel={t('includeInBillBtn')}
+                        disabled={!isWritable}
+                        onPress={() => setLineOnPakkaBill(line.lineId, true)}
+                        style={styles.includeBtn}
+                      >
+                        <Text style={styles.link}>{t('includeInBillBtn')}</Text>
+                      </Pressable>
+                      <Text style={styles.amount}>{formatRupees(billRowAmount(line))}</Text>
+                    </Pressable>
+                  ))}
+              </>
+            )}
+          </View>
+        )}
+
+        <View style={styles.listFooter}>
+          <Pressable
+            onPress={() => setAddOpen(true)}
+            disabled={!isWritable}
+            accessibilityRole="button"
+            style={styles.addLink}
+          >
+            <Text style={styles.link}>{t('billAddItemLink')}</Text>
+          </Pressable>
+          {cart.length > 0 && (
+            <Pressable onPress={clearCart} hitSlop={8} accessibilityRole="button" style={styles.addLink}>
+              <Text style={[styles.link, { color: colors.danger }]}>{t('cancel')}</Text>
+            </Pressable>
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Thumb zone: mic, total and the make-bill button */}
+      <View style={styles.bottom}>
+        <View style={styles.micRow}>
+          <VoiceMicButton disabled={!isWritable} />
+          <Pressable
+            style={styles.typeBtn}
+            disabled={!isWritable}
+            onPress={() => setVoiceOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('typeOrderBtn')}
+          >
+            <Text style={styles.typeBtnText}>⌨</Text>
+          </Pressable>
+        </View>
+        {cart.length > 0 && (
+          <View style={styles.footer}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.small}>
+                {kachaLines.length > 0 ? t('amountToCollectLabel') : t('grandTotalLabel')}
+              </Text>
+              <Text style={styles.total}>
+                {formatRupees(kachaLines.length > 0 ? amountToCollect : pakkaTotal)}
+              </Text>
+            </View>
+            <Button
+              variant={unverifiedCount > 0 ? 'outline' : 'secondary'}
+              label={unverifiedCount > 0 ? t('verifyItemsBtn', { count: String(unverifiedCount) }) : t('makeBillBtn')}
+              onPress={onMakeBill}
+              loading={finalizing}
+              disabled={!isWritable}
+              style={styles.makeBtn}
+            />
+          </View>
+        )}
       </View>
 
-      {mode === 'past' ? (
-        <PastBillsView />
-      ) : (
-        <>
-          <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-            {!isWritable && (
-              <View style={ui.readOnlyBanner}>
-                <Text style={ui.readOnlyText}>{t('readOnlyBannerTitle')}</Text>
-              </View>
-            )}
-
-            {/* Add items: search + three input methods */}
+      {/* Add items: search, barcode, kacha photo */}
+      <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
+        <View style={styles.overlay}>
+          <Pressable style={{ flex: 1 }} onPress={() => setAddOpen(false)} />
+          <View style={styles.sheet}>
             <TextInput
               style={styles.search}
-              placeholder={`🔍  ${t('billingSearchPlaceholder')}`}
+              placeholder={t('billingSearchPlaceholder')}
               placeholderTextColor={colors.textMuted}
               value={search}
               onChangeText={setSearch}
               autoCorrect={false}
+              autoFocus
             />
-            {results.length > 0 && (
-              <View style={styles.results}>
-                {results.map((item, idx) => {
-                  const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => onPickItem(item)}
-                      disabled={!isWritable}
-                      style={({ pressed }) => [
-                        styles.resultRow,
-                        idx < results.length - 1 && styles.divider,
-                        pressed && { backgroundColor: colors.surfaceMuted },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.resultName} numberOfLines={1}>
-                          {item.name}
-                        </Text>
-                        <Text style={styles.meta}>
-                          {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
-                        </Text>
-                      </View>
-                      {usual !== undefined ? (
-                        <Text style={styles.usualPriceHint}>
-                          {`${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`}
-                        </Text>
-                      ) : (
-                        <Text style={styles.resultPrice}>
-                          {formatRupees(item.sellingPrice)}/{item.baseUnit}
-                        </Text>
-                      )}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-            <View style={styles.inputRow}>
-              <Pressable
-                style={[styles.inputBtn, styles.voiceBtn, !isWritable && styles.disabled]}
-                disabled={!isWritable}
-                onPress={() => setVoiceOpen(true)}
-              >
-                <Text style={styles.voiceBtnText}>⌨ {t('typeOrderBtn')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.inputBtn, !isWritable && styles.disabled]}
-                disabled={!isWritable}
-                onPress={() => setScannerOpen(true)}
-              >
-                <Text style={styles.inputBtnText}>📷 {t('scanBarcodeBtn')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.inputBtn, !isWritable && styles.disabled]}
-                disabled={!isWritable}
-                onPress={() => void onKachaPhoto()}
-              >
-                <Text style={styles.inputBtnText}>🧾 {t('kachaPhotoBtn')}</Text>
-              </Pressable>
-            </View>
-
-            {/* Customer card — always visible so the shopkeeper can pick/add a customer anytime */}
-            <View style={styles.bill}>
-              <View style={styles.customerHeaderRow}>
+            {results.map((item) => {
+              const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+              return (
                 <Pressable
-                  style={styles.customerRow}
-                  onPress={() => setShowPartyPicker((v) => !v)}
+                  key={item.id}
+                  onPress={() => onPickItem(item)}
+                  disabled={!isWritable}
+                  style={styles.resultRow}
                 >
-                  <Text style={styles.meta}>{t('customerLabel')}</Text>
-                  <Text style={styles.customerName} numberOfLines={1}>
-                    👤 {selectedParty ? selectedParty.name : t('walkInCashCustomer')} ▾
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.body} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={styles.small}>
+                      {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
+                    </Text>
+                  </View>
+                  <Text style={styles.small}>
+                    {usual !== undefined
+                      ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
+                      : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
                   </Text>
                 </Pressable>
-                {selectedParty && (
-                  <Pressable
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('walkInCashCustomer')}
-                    disabled={!isWritable}
-                    onPress={() => {
-                      setSelectedParty(null);
-                      setShowPartyPicker(false);
-                    }}
-                    style={[styles.clearPartyBtn, !isWritable && styles.disabled]}
-                  >
-                    <Text style={styles.clearPartyText}>✕</Text>
-                  </Pressable>
-                )}
-              </View>
-
-              {!selectedParty && suggestedParties.length > 0 && (
-                <View style={styles.suggestRow}>
-                  <Text style={styles.meta}>{t('customerSuggestQuestion')}</Text>
-                  {suggestedParties.map((p) => (
-                    <Pressable
-                      key={p.id}
-                      style={styles.suggestChip}
-                      accessibilityRole="button"
-                      onPress={() => setSelectedParty(p)}
-                    >
-                      <Text style={styles.suggestChipText} numberOfLines={1}>
-                        {p.name}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-
-              {!selectedParty && suggestedCustomerName && (
-                <View style={styles.suggestRow}>
-                  <Pressable
-                    style={[styles.addCustomerChip, !isWritable && styles.disabled]}
-                    disabled={!isWritable}
-                    accessibilityRole="button"
-                    onPress={() => void quickAddCustomer(suggestedCustomerName)}
-                  >
-                    <Text style={styles.addCustomerChipText} numberOfLines={1}>
-                      {t('newCustomerChip', { name: suggestedCustomerName })}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('close')}
-                    onPress={dismissSuggestedCustomerName}
-                    style={styles.dismissChipBtn}
-                  >
-                    <Text style={styles.dismissChipText}>✕</Text>
-                  </Pressable>
-                </View>
-              )}
-
-              {showPartyPicker && (
-                <View style={{ gap: spacing.xs }}>
-                  <TextInput
-                    style={styles.search}
-                    placeholder={t('searchCustomerPlaceholder')}
-                    placeholderTextColor={colors.textMuted}
-                    value={partySearch}
-                    onChangeText={setPartySearch}
-                  />
-                  {[null, ...partyResults].map((p) => (
-                    <Pressable
-                      key={p?.id ?? 'walkin'}
-                      style={styles.partyOption}
-                      onPress={() => {
-                        setSelectedParty(p);
-                        setShowPartyPicker(false);
-                        setPartySearch('');
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.partyOptionText,
-                          (selectedParty?.id ?? null) === (p?.id ?? null) && { color: colors.primaryDark },
-                        ]}
-                      >
-                        {p ? p.name : t('walkInCashCustomer')}
-                      </Text>
-                      {p?.phone ? <Text style={styles.meta}>{p.phone}</Text> : null}
-                    </Pressable>
-                  ))}
-                  {trimmedPartySearch.length > 0 && !hasExactCustomerMatch && (
-                    <Pressable
-                      style={[styles.addPartyRow, !isWritable && styles.disabled]}
-                      disabled={!isWritable}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        const name = trimmedPartySearch;
-                        setShowPartyPicker(false);
-                        setPartySearch('');
-                        void quickAddCustomer(name);
-                      }}
-                    >
-                      <Text style={styles.addPartyRowText}>
-                        {t('addNewCustomerOption', { name: trimmedPartySearch })}
-                      </Text>
-                    </Pressable>
-                  )}
-                </View>
-              )}
+              );
+            })}
+            <View style={styles.sheetRow}>
+              <Pressable
+                style={[styles.sheetBtn, !isWritable && styles.disabled]}
+                disabled={!isWritable}
+                onPress={() => {
+                  setAddOpen(false);
+                  setScannerOpen(true);
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.body}>{t('scanBarcodeBtn')}</Text>
+              </Pressable>
+              <Pressable
+                style={[styles.sheetBtn, !isWritable && styles.disabled]}
+                disabled={!isWritable}
+                onPress={() => {
+                  setAddOpen(false);
+                  void onKachaPhoto();
+                }}
+                accessibilityRole="button"
+              >
+                <Text style={styles.body}>{t('kachaPhotoBtn')}</Text>
+              </Pressable>
             </View>
+          </View>
+        </View>
+      </Modal>
 
-            {/* The bill */}
-            <View style={styles.bill}>
-              {cart.length === 0 ? (
-                <EmptyState title={t('cartEmptyTitle')} hint={t('addItemsHint')} />
-              ) : (
-                <>
-                  <View style={styles.billHead}>
-                    <Text style={styles.billHeadText}>
-                      {t('itemsCount', { count: String(cart.length) })}
-                    </Text>
-                    <Pressable onPress={clearCart} hitSlop={8}>
-                      <Text style={styles.clearText}>{t('cancel')}</Text>
-                    </Pressable>
-                  </View>
-                  {pakkaLines.map((line, idx) => {
-                    const amount = lineAmount(line);
-                    const unpriced = amount <= 0;
-                    const awaitingVerify = !unpriced && (line.isNewItem || line.needsCheck) && !line.verified;
-                    const showUsualPill =
-                      line.suggestedRate !== undefined &&
-                      line.suggestedRate > 0 &&
-                      (line.rate === 0 || line.needsCheck || line.isNewItem);
-                    return (
-                      <View key={line.lineId} style={[styles.line, idx < pakkaLines.length - 1 && styles.divider]}>
-                        <Pressable
-                          style={{ flex: 1, gap: 2 }}
-                          onPress={() => startRateEdit(line)}
-                          onLongPress={() => removeCartItem(line.lineId)}
-                        >
-                          <Text style={styles.lineName} numberOfLines={1}>
-                            {line.itemName}
-                          </Text>
-                          <View style={styles.lineMetaRow}>
-                            {line.isNewItem ? <Text style={[styles.tag, styles.tagNew]}>{t('newItemBadge')}</Text> : null}
-                            {line.needsCheck ? <Text style={[styles.tag, styles.tagCheck]}>{t('checkItemBadge')}</Text> : null}
-                            <Text style={[styles.meta, unpriced && { color: colors.danger, fontWeight: '700' }]} numberOfLines={1}>
-                              {unpriced
-                                ? t('tapToSetPrice')
-                                : `${lineMathText(line, language)}${line.note ? ` · ${line.note}` : ''}`}
-                            </Text>
-                          </View>
-                          {line.heardText ? (
-                            <Text style={styles.heardText} numberOfLines={1}>
-                              {t('heardLabel', { text: line.heardText })}
-                            </Text>
-                          ) : null}
-                          {line.needsCheck && line.checkReason ? (
-                            <Text style={[styles.tag, styles.tagCheck, styles.checkReason]}>{line.checkReason}</Text>
-                          ) : null}
-                        </Pressable>
-                        <View style={styles.stepper}>
-                          <Pressable
-                            hitSlop={6}
-                            style={styles.stepBtn}
-                            onPress={() => updateCartQty(line.lineId, -1)}
-                            accessibilityLabel="−"
-                          >
-                            <Text style={styles.stepText}>−</Text>
-                          </Pressable>
-                          <Pressable
-                            hitSlop={6}
-                            onPress={() => startRateEdit(line, 'qty')}
-                            accessibilityRole="button"
-                            accessibilityLabel={t('qtyLabel')}
-                          >
-                            <Text style={styles.stepQty} numberOfLines={1}>
-                              {line.qty}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            hitSlop={6}
-                            style={styles.stepBtn}
-                            onPress={() => updateCartQty(line.lineId, 1)}
-                            accessibilityLabel="+"
-                          >
-                            <Text style={styles.stepText}>+</Text>
-                          </Pressable>
-                        </View>
-                        <Pressable
-                          onPress={() => startRateEdit(line, 'total')}
-                          accessibilityRole="button"
-                          accessibilityLabel={t('totalLabel')}
-                        >
-                          <Text style={[styles.lineAmount, unpriced && { color: colors.danger }]}>
-                            {formatRupees(amount)}
-                          </Text>
-                        </Pressable>
-                        {(awaitingVerify || showUsualPill) && rateEditLineId !== line.lineId && (
-                          <View style={styles.verifyRow}>
-                            {showUsualPill && (
-                              <Pressable
-                                accessibilityRole="button"
-                                disabled={!isWritable}
-                                onPress={() => updateCartRate(line.lineId, line.suggestedRate!)}
-                                style={({ pressed }) => [styles.usualPillBtn, pressed && { opacity: 0.8 }]}
-                              >
-                                <Text style={styles.usualPillText}>
-                                  {t('usualRateHint', { rate: formatRupees(line.suggestedRate!) })}
-                                </Text>
-                              </Pressable>
-                            )}
-                            {awaitingVerify && (
-                              <Pressable
-                                accessibilityRole="button"
-                                onPress={() => verifyCartItem(line.lineId)}
-                                style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.8 }]}
-                              >
-                                <Text style={styles.verifyText}>✓ {t('verifyBtn')}</Text>
-                              </Pressable>
-                            )}
-                          </View>
-                        )}
-                        {rateEditLineId === line.lineId && (
-                          <View style={styles.rateEdit}>
-                            <Text style={styles.meta}>
-                              {rateEditField === 'qty'
-                                ? t('qtyLabel')
-                                : rateEditField === 'total'
-                                  ? t('totalLabel')
-                                  : t('priceLabel')}
-                            </Text>
-                            <TextInput
-                              style={styles.rateInput}
-                              value={rateDraft}
-                              onChangeText={setRateDraft}
-                              keyboardType="decimal-pad"
-                              autoFocus
-                              onSubmitEditing={commitRateEdit}
-                              onBlur={commitRateEdit}
-                            />
-                            <Button small label={t('save')} onPress={commitRateEdit} />
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
+      <BillItemEditor lineId={editLineId} onClose={() => setEditLineId(null)} />
 
-                  {kachaLines.length > 0 && (
-                    <View style={styles.kachaSection}>
-                      <Text style={styles.kachaHead}>{t('notOnPakkaBillTitle')}</Text>
-                      <Text style={styles.meta}>{t('notOnPakkaBillHint')}</Text>
-                      {kachaLines.map((line, idx) => (
-                        <View
-                          key={line.lineId}
-                          style={[styles.offBillRow, idx < kachaLines.length - 1 && styles.divider]}
-                        >
-                          <View style={{ flex: 1, gap: 2 }}>
-                            <Text style={styles.lineName} numberOfLines={1}>
-                              {line.itemName}
-                            </Text>
-                            <Text style={styles.meta} numberOfLines={1}>
-                              {`${line.qty} ${line.unit} · ${formatRupees(lineAmount(line))}`}
-                            </Text>
-                          </View>
-                          <Pressable
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: false }}
-                            accessibilityLabel={t('includeInBillBtn')}
-                            onPress={() => setLineOnPakkaBill(line.lineId, true)}
-                            style={({ pressed }) => [styles.bigCheckRow, pressed && { opacity: 0.8 }]}
-                          >
-                            <View style={styles.bigCheckBox} />
-                            <Text style={styles.bigCheckLabel}>{t('includeInBillBtn')}</Text>
-                          </Pressable>
-                        </View>
-                      ))}
-                      <View style={styles.kachaTotals}>
-                        <TotalRow label={t('pakkaBillTotalLabel')} value={pakkaTotal} />
-                        <TotalRow label={t('kachaTotalLabel')} value={kachaTotal} />
-                      </View>
-                    </View>
-                  )}
-                </>
-              )}
-            </View>
-
-            {/* Payment, tax, kacha — only once there is something to bill */}
-            {cart.length > 0 && (
-              <View style={styles.bill}>
-                <Segmented options={payModes} value={paymentMode} onChange={handlePaymentModeChange} compact />
-                {paymentMode === 'CREDIT' && !selectedParty && (
-                  <Text style={styles.udhaarWarningText}>{t('selectCustomerForUdhaar')}</Text>
-                )}
-
-                {cartTotals && (
-                  <>
-                    <Pressable style={styles.taxToggle} onPress={() => setShowTax((v) => !v)}>
-                      <Text style={styles.meta}>
-                        {isGst
-                          ? `${t('taxDetails')} · GST ${formatRupees(gstTotal)}`
-                          : t('taxDetails')}
-                      </Text>
-                      <Text style={styles.meta}>{showTax ? '▴' : '▾'}</Text>
-                    </Pressable>
-                    {showTax && (
-                      <View style={{ gap: 4 }}>
-                        <TotalRow label={t('taxableValueLabel')} value={cartTotals.totalTaxableValue} />
-                        {isGst ? (
-                          cartTotals.isInterState ? (
-                            <TotalRow label={t('igstLabel')} value={cartTotals.totalIgst} />
-                          ) : (
-                            <>
-                              <TotalRow label={t('cgstLabel')} value={cartTotals.totalCgst} />
-                              <TotalRow label={t('sgstLabel')} value={cartTotals.totalSgst} />
-                            </>
-                          )
-                        ) : (
-                          <TotalRow label={t('gstExemptLabel')} value={0} />
-                        )}
-                        {cartTotals.roundOff !== 0 && (
-                          <TotalRow label={t('roundOffLabel')} value={cartTotals.roundOff} />
-                        )}
-                      </View>
-                    )}
-                  </>
-                )}
-
-                <View style={styles.kachaRow}>
-                  <Pressable
-                    onPress={() => void onSaveAsKacha()}
-                    disabled={!isWritable || savingKacha}
-                    style={[styles.kachaBtn, (!isWritable || savingKacha) && styles.disabled]}
-                  >
-                    <Text style={styles.kachaBtnText}>🧾 {t('saveAsKachaBtn')}</Text>
-                  </Pressable>
-                  <View style={styles.kachaToggle}>
-                    <Text style={styles.metaSmall} numberOfLines={2}>
-                      {t('deductStockOnKachaToggle')}
-                    </Text>
-                    <Switch
-                      value={deductStockOnKacha}
-                      onValueChange={setDeductStockOnKacha}
-                      disabled={!isWritable}
-                    />
-                  </View>
-                </View>
-              </View>
-            )}
-          </ScrollView>
-
-          {/* Tap-to-speak mic, thumb zone above the sticky total */}
-          <VoiceMicButton disabled={!isWritable} />
-
-          {/* Sticky total + one big action */}
-          {cart.length > 0 && (
-            <View style={styles.footer}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.footerLabel}>
-                  {kachaLines.length > 0 ? t('amountToCollectLabel') : t('grandTotalLabel')}
-                </Text>
-                <Text style={styles.footerTotal}>
-                  {formatRupees(kachaLines.length > 0 ? amountToCollect : pakkaTotal)}
-                </Text>
-              </View>
-              <Button
-                variant={unverifiedCount > 0 ? 'primary' : 'secondary'}
-                label={
-                  unverifiedCount > 0
-                    ? t('verifyItemsBtn', { count: String(unverifiedCount) })
-                    : `${t('makeBillBtn')} →`
-                }
-                onPress={() => void onFinalize()}
-                loading={finalizing}
-                disabled={!isWritable || (paymentMode === 'CREDIT' && !selectedParty)}
-                style={{ minWidth: 150 }}
-              />
-            </View>
-          )}
-        </>
-      )}
+      <PaymentSheet
+        visible={payOpen}
+        mode={paymentMode}
+        total={kachaLines.length > 0 ? amountToCollect : pakkaTotal}
+        onSelect={onSelectPayMode}
+        onConfirm={() => void onConfirmPay()}
+        onClose={() => setPayOpen(false)}
+        confirmDisabled={paymentMode === 'CREDIT' && !selectedParty}
+        showUdhaarWarning={paymentMode === 'CREDIT' && !selectedParty}
+        confirmLoading={finalizing}
+        extra={sheetExtra}
+      />
 
       <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} />
       <VoiceOrderModal visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
@@ -738,221 +589,135 @@ export function BillingScreen() {
 function TotalRow({ label, value }: { label: string; value: number }) {
   return (
     <View style={ui.spread}>
-      <Text style={styles.meta}>{label}</Text>
-      <Text style={styles.totalValue}>{formatRupees(value)}</Text>
+      <Text style={styles.small}>{label}</Text>
+      <Text style={styles.small}>{formatRupees(value)}</Text>
     </View>
   );
 }
 
+// Four sizes only (13, 16, 18, 24) and weights 400/600 on this screen.
 const styles = StyleSheet.create({
-  topBar: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    backgroundColor: colors.background,
-  },
-  scroll: { padding: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xl * 2, gap: spacing.md },
-
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.md,
-    padding: 3,
-  },
-  segmentCompact: { borderRadius: radius.md },
-  segmentItem: {
+  scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+  header: { gap: spacing.sm },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shopName: {
     flex: 1,
-    paddingVertical: 9,
-    alignItems: 'center',
-    borderRadius: radius.md - 2,
-  },
-  segmentItemCompact: { paddingVertical: 7 },
-  segmentItemActive: {
-    backgroundColor: colors.surface,
-    shadowColor: '#1E2A44',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  segmentText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
-  segmentTextActive: { color: colors.textPrimary },
-
-  search: {
-    minHeight: 46,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: typography.title,
+    fontWeight: typography.weight.semibold,
     color: colors.textPrimary,
-    backgroundColor: colors.surface,
   },
-  results: {
+  customerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+  link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
+  body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: colors.textPrimary, flexShrink: 1 },
+  small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: colors.textMuted, flexShrink: 1 },
+  backRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, minHeight: 44, justifyContent: 'center' },
+  box: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.borderLight,
-    marginTop: -spacing.xs,
+    padding: spacing.md,
+    gap: spacing.sm,
   },
-  resultRow: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
-  resultName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  resultPrice: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
-  usualPriceHint: { fontSize: 13, fontWeight: '700', color: colors.info },
-
-  inputRow: { flexDirection: 'row', gap: spacing.sm },
-  inputBtn: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-  inputBtnText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
-  voiceBtn: { flex: 1.3, backgroundColor: colors.primary, borderColor: colors.primary },
-  voiceBtnText: { fontSize: 14, fontWeight: '800', color: colors.textOnPrimary },
-
-  bill: {
+  card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.borderLight,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
   },
-  billHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 2 },
-  billHeadText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase' },
-  clearText: { fontSize: 13, fontWeight: '700', color: colors.danger },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
+  },
+  rowCheck: { backgroundColor: 'rgba(253,230,138,0.2)', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
+  amount: {
+    minWidth: 72,
+    textAlign: 'right',
+    fontSize: typography.body,
+    fontWeight: typography.weight.semibold,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  warnText: { color: colors.warning },
+  chevron: { fontSize: typography.body, color: colors.textMuted, width: 16, textAlign: 'center' },
+  chevronOpen: { transform: [{ rotate: '90deg' }] },
+  includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  emptyBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
+  emptyMic: { fontSize: typography.total },
+  listFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  addLink: { minHeight: 44, justifyContent: 'center' },
 
-  line: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-  },
-  divider: { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
-  lineName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
-  lineMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  lineAmount: { minWidth: 64, textAlign: 'right', fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-  // Not-on-pakka-bill section (kacha lines at the bottom of the bill)
-  kachaSection: {
-    marginTop: spacing.md,
+  bottom: {
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderLight,
     paddingTop: spacing.sm,
-    borderTopWidth: 2,
-    borderTopColor: colors.border,
-    gap: spacing.xs,
-  },
-  kachaHead: { fontSize: 15, fontWeight: '800', color: colors.warning },
-  offBillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    paddingBottom: spacing.md,
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
   },
-  bigCheckRow: {
-    flexDirection: 'row',
+  micRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  typeBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 48,
-    paddingHorizontal: spacing.sm,
-  },
-  bigCheckBox: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.sm,
-    borderWidth: 2.5,
-    borderColor: colors.primary,
+    justifyContent: 'center',
     backgroundColor: colors.surface,
   },
-  bigCheckLabel: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
-  kachaTotals: { gap: 2, marginTop: spacing.xs },
-  meta: { fontSize: 12, color: colors.textMuted, flexShrink: 1 },
-  metaSmall: { fontSize: 11, color: colors.textMuted, flexShrink: 1 },
-  tag: {
-    fontSize: 10,
-    fontWeight: '800',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: radius.pill,
-    overflow: 'hidden',
-  },
-  tagNew: { backgroundColor: colors.infoLight, color: colors.info },
-  tagCheck: { backgroundColor: colors.warningLight, color: colors.warning },
-  checkReason: { alignSelf: 'flex-start', fontSize: 12, marginTop: 2 },
-  heardText: { fontSize: 12, color: colors.textMuted, fontStyle: 'italic' },
-
-  stepper: {
+  typeBtnText: { fontSize: typography.body, color: colors.textSecondary },
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radius.pill,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  stepBtn: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 18, fontWeight: '800', color: colors.primaryDark },
-  stepQty: { minWidth: 26, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-
-  verifyRow: {
-    width: '100%',
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  usualPillBtn: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.infoLight,
-    borderWidth: 1,
-    borderColor: colors.info,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  usualPillText: { color: colors.info, fontSize: 13, fontWeight: '800' },
-  verifyBtn: {
-    minHeight: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.secondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  verifyText: { color: colors.textOnPrimary, fontSize: 14, fontWeight: '800' },
-  rateEdit: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  rateInput: {
-    flex: 1,
-    minHeight: 38,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    fontSize: 16,
+  total: {
+    fontSize: typography.total,
+    fontWeight: typography.weight.semibold,
     color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
+  makeBtn: { minWidth: 160, minHeight: 56 },
 
-  customerHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  customerRow: { flex: 1, gap: 2, paddingTop: 2 },
-  clearPartyBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(30,42,68,0.35)' },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    maxHeight: '75%',
+  },
+  search: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    fontSize: typography.body,
+    color: colors.textPrimary,
+    backgroundColor: colors.surface,
+  },
+  resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
+  sheetRow: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.sm },
+  sheetBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clearPartyText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary },
+
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   suggestChip: {
     backgroundColor: colors.primarySoft,
@@ -960,81 +725,49 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 6,
     maxWidth: '100%',
   },
-  suggestChipText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+  suggestChipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
   addCustomerChip: {
     backgroundColor: colors.whatsappLight,
     borderWidth: 1,
     borderColor: colors.whatsapp,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 8,
     maxWidth: '85%',
   },
-  addCustomerChipText: { fontSize: 13, fontWeight: '800', color: colors.whatsapp },
-  dismissChipBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dismissChipText: { fontSize: 12, fontWeight: '800', color: colors.textMuted },
-  customerName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  addCustomerChipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
+  dismissChipBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   partyOption: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    minHeight: 44,
     paddingHorizontal: spacing.xs,
   },
-  partyOptionText: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   addPartyRow: {
-    paddingVertical: spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: spacing.sm,
     borderRadius: radius.sm,
     backgroundColor: colors.whatsappLight,
     borderWidth: 1,
     borderColor: colors.whatsapp,
   },
-  addPartyRowText: { fontSize: 14, fontWeight: '800', color: colors.whatsapp },
-  udhaarWarningText: { fontSize: 12, fontWeight: '700', color: colors.danger },
+  addPartyRowText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
 
-  taxToggle: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
-  totalValue: { fontSize: 13, color: colors.textSecondary },
-
-  kachaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
-    paddingTop: spacing.sm,
-  },
+  taxToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
   kachaBtn: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
-    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  kachaBtnText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
-  kachaToggle: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
-
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderLight,
-  },
-  footerLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  footerTotal: { fontSize: 24, fontWeight: '900', color: colors.secondaryDark },
-
+  kachaToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   disabled: { opacity: 0.5 },
 });

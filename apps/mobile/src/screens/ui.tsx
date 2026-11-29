@@ -10,7 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, shadow, spacing } from '../theme';
+import { colors, radius, shadow, spacing, typography } from '../theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[ui.card, style]}>{children}</View>;
@@ -153,10 +153,10 @@ export const ui = StyleSheet.create({
     gap: spacing.sm,
     ...shadow.soft,
   },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
-  muted: { fontSize: 13, color: colors.textMuted },
-  body: { fontSize: 15, color: colors.textPrimary },
-  strong: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  sectionTitle: { fontSize: typography.title, fontWeight: '800', color: colors.textPrimary },
+  muted: { fontSize: typography.small, color: colors.textMuted },
+  body: { fontSize: typography.body, color: colors.textPrimary },
+  strong: { fontSize: typography.body, fontWeight: '700', color: colors.textPrimary },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   button: {
@@ -173,8 +173,8 @@ export const ui = StyleSheet.create({
   buttonDisabled: { opacity: 0.5 },
   // Press feedback for buttons and chips: a slight dip in opacity and size.
   buttonPressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
-  buttonText: { fontSize: 16, fontWeight: '700' },
-  buttonTextSmall: { fontSize: 14 },
+  buttonText: { fontSize: typography.body, fontWeight: '700' },
+  buttonTextSmall: { fontSize: typography.small },
   field: { gap: spacing.xs },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
   input: {
@@ -198,13 +198,13 @@ export const ui = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
+  chipText: { fontSize: typography.small, fontWeight: '600', color: colors.textSecondary },
   chipTextActive: { color: colors.textOnPrimary },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, alignSelf: 'flex-start' },
   badgeText: { fontSize: 12, fontWeight: '700' },
   empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.sm },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: colors.textSecondary },
-  emptyHint: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+  emptyTitle: { fontSize: typography.body, fontWeight: '700', color: colors.textSecondary },
+  emptyHint: { fontSize: typography.small, color: colors.textMuted, textAlign: 'center' },
   divider: { height: 1, backgroundColor: colors.borderLight, marginVertical: spacing.xs },
   readOnlyBanner: {
     backgroundColor: colors.readOnlyBannerBg,
