@@ -38,7 +38,7 @@ import {
   type TranslationKey,
 } from '../i18n';
 import { KiranApiClient } from '../services/api';
-import { runOfflineSync } from '../services/sync';
+import { mergeInvoicesById, runOfflineSync } from '../services/sync';
 import type {
   AppPersistedSnapshot,
   AppTab,
@@ -194,6 +194,10 @@ export interface KiranStoreValue {
   exportTallyMastersXml: () => Promise<string | null>;
   exportTallyVouchersXml: () => Promise<string | null>;
   getInvoicePdfUrl: (invoiceId: string, format: 'thermal' | 'a4') => string | null;
+  /** Pulls bills made elsewhere (WhatsApp, other sessions) from the server into Past Bills. */
+  refreshInvoices: () => Promise<void>;
+  /** clientEventIds of bills saved on this phone but not yet synced. */
+  unsyncedInvoiceIds: ReadonlySet<string>;
   getKachaPdfUrl: (draftId: string) => string | null;
   getAuthHeaders: () => Record<string, string>;
 
@@ -1245,6 +1249,27 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     return xml;
   }, [isOnline, persistSnapshot, snapshot]);
 
+  const refreshInvoices = useCallback(async () => {
+    const session = snapshot.session;
+    if (!session || session.isDemoMode) return;
+    try {
+      const remote = await apiRef.current.listInvoices(session.shopId);
+      setSnapshot((prev) => {
+        const next = { ...prev, invoices: mergeInvoicesById(prev.invoices, remote) };
+        void storageRef.current.saveSnapshot(next);
+        return next;
+      });
+      setIsOnline(true);
+    } catch {
+      // Offline: Past Bills keeps showing what this phone already has.
+    }
+  }, [snapshot.session]);
+
+  const unsyncedInvoiceIds = useMemo(
+    () => new Set(snapshot.pendingInvoices.map((p) => p.clientEventId)),
+    [snapshot.pendingInvoices],
+  );
+
   const getInvoicePdfUrl = useCallback(
     (invoiceId: string, format: 'thermal' | 'a4'): string | null => {
       if (!snapshot.session || snapshot.session.isDemoMode) return null;
@@ -1357,6 +1382,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     exportTallyMastersXml,
     exportTallyVouchersXml,
     getInvoicePdfUrl,
+    refreshInvoices,
+    unsyncedInvoiceIds,
     getKachaPdfUrl,
     getAuthHeaders,
     syncStatus,

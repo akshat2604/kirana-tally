@@ -1,82 +1,17 @@
-import React, { useState } from 'react';
-import {
-  Modal,
-  Pressable,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
-import { formatWhatsAppBillText } from '../store/billingLogic';
+import React from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, spacing } from '../theme/colors';
+import { useBillShare } from './useBillShare';
 
 export function PostBillShareModal() {
-  const {
-    shop,
-    language,
-    lastFinalizedInvoice,
-    clearLastFinalizedInvoice,
-    getInvoicePdfUrl,
-    getAuthHeaders,
-    showToast,
-    t,
-  } = useKiranStore();
-
-  const [busy, setBusy] = useState(false);
+  const { shop, lastFinalizedInvoice, clearLastFinalizedInvoice, t } = useKiranStore();
+  const { busy, sharePdf: shareInvoicePdf, shareText, a4Label } = useBillShare();
 
   if (!lastFinalizedInvoice || !shop) return null;
 
-  const sharePdf = async (format: 'thermal' | 'a4') => {
-    setBusy(true);
-    try {
-      const safeName = lastFinalizedInvoice.invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const pdfUrl = getInvoicePdfUrl(lastFinalizedInvoice.id, format);
-
-      if (pdfUrl && FileSystem.cacheDirectory) {
-        const localUri = `${FileSystem.cacheDirectory}Kiran_${safeName}_${format}.pdf`;
-        const download = await FileSystem.downloadAsync(pdfUrl, localUri, {
-          headers: getAuthHeaders(),
-        });
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(download.uri, {
-            mimeType: 'application/pdf',
-            dialogTitle: `${shop.name} - ${lastFinalizedInvoice.invoiceNumber}`,
-          });
-          return;
-        }
-      }
-
-      // Offline Demo Mode fallback: write formatted receipt text file and share via native sheet / WhatsApp
-      const summaryText = formatWhatsAppBillText(shop, lastFinalizedInvoice, language);
-      if (FileSystem.cacheDirectory && (await Sharing.isAvailableAsync())) {
-        const txtUri = `${FileSystem.cacheDirectory}Kiran_${safeName}_${format}.txt`;
-        await FileSystem.writeAsStringAsync(txtUri, summaryText);
-        await Sharing.shareAsync(txtUri, {
-          mimeType: 'text/plain',
-          dialogTitle: `${shop.name} - ${lastFinalizedInvoice.invoiceNumber}`,
-        });
-      } else {
-        await Share.share({ message: summaryText });
-      }
-    } catch {
-      const summaryText = formatWhatsAppBillText(shop, lastFinalizedInvoice, language);
-      await Share.share({ message: summaryText }).catch(() => {});
-      showToast(t('shareWhatsAppTextBtn'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const shareWhatsAppText = async () => {
-    const summaryText = formatWhatsAppBillText(shop, lastFinalizedInvoice, language);
-    await Share.share({ message: summaryText });
-  };
-
-  const a4Label =
-    shop.gstMode === 'REGULAR' ? t('shareA4GstBtn') : t('shareBillOfSupplyBtn');
+  const sharePdf = (format: 'thermal' | 'a4') => shareInvoicePdf(lastFinalizedInvoice, format);
+  const shareWhatsAppText = () => shareText(lastFinalizedInvoice);
 
   return (
     <Modal

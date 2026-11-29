@@ -48,7 +48,7 @@ function toCounterSyncPayload(pending: PendingSyncInvoice): CounterSyncInvoicePa
   };
 }
 
-function mergeInvoicesById(
+export function mergeInvoicesById(
   local: readonly FinalizedInvoice[],
   synced: readonly FinalizedInvoice[],
 ): FinalizedInvoice[] {

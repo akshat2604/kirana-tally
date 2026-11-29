@@ -85,7 +85,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 35 api (15 core + 9 ai-wa-pdf + 8 voice-bill + 3 postgres) + 26 mobile (9 billingLogic + 4 defaultApiUrl + 5 sync + 3 translations + 5 voiceCart) = **148 tests** (145 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 35 api (15 core + 9 ai-wa-pdf + 8 voice-bill + 3 postgres) + 30 mobile (9 billingLogic + 4 billHistory + 4 defaultApiUrl + 5 sync + 3 translations + 5 voiceCart) = **152 tests** (149 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
