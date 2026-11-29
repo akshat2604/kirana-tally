@@ -35,6 +35,14 @@ describe('extractSpokenRate', () => {
     expect(extractSpokenRate('रु 1000 किलो काजू')).toMatchObject({ rate: 1000, perUnit: 'Kg', remainingText: 'काजू' });
     expect(extractSpokenRate('₹ 60 per kg chawal')).toMatchObject({ rate: 60, perUnit: 'Kg', remainingText: 'chawal' });
     expect(extractSpokenRate('rs 1,000 per kilo kaju')).toMatchObject({ rate: 1000, perUnit: 'Kg' });
+    expect(extractSpokenRate('₹ 5 per kg')).toMatchObject({ rate: 5, perUnit: 'Kg' });
+  });
+
+  it('does not read a small rupee-prefixed amount before a unit as a rate', () => {
+    // "rs 2 kg atta" is 2 kg of atta; only "per" or an amount of 10 or more makes it a rate.
+    expect(extractSpokenRate('rs 2 kg atta')).toBeUndefined();
+    expect(extractSpokenRate('₹ 9 kilo cheeni')).toBeUndefined();
+    expect(extractSpokenRate('rs 10 kg kaju')).toMatchObject({ rate: 10, perUnit: 'Kg' });
   });
 
   it('reads bhav / hisaab phrases without a unit', () => {

@@ -40,9 +40,13 @@ const WEIGHT_SAID_RE = new RegExp(
   'iu',
 );
 
-/** "rs 1000 kg", "रु १००० किलो", "₹60 per kg": currency, amount, then the unit (optionally "per" or "/"). */
+/**
+ * "rs 1000 kg", "रु १००० किलो", "₹60 per kg": currency, amount, then the unit. Group 2 is the
+ * "per" / "/" word when one was said. A prefix amount is a per-unit rate only with "per" or when it
+ * is 10 or more (see `extractSpokenRate`); "rs 2 kg atta" is 2 kg of atta.
+ */
 const PREFIX_RATE_RE = new RegExp(
-  String.raw`${NOT_WORD_CHAR_BEFORE}(?:${CURRENCY_ALT})\s*(\d+(?:,\d{3})*(?:\.\d+)?|[०-९]+)\s*(?:(?:${PER_ALT})\s*|\/)?(${UNIT_ALT})${NOT_WORD_CHAR_AFTER}`,
+  String.raw`${NOT_WORD_CHAR_BEFORE}(?:${CURRENCY_ALT})\s*(\d+(?:,\d{3})*(?:\.\d+)?|[०-९]+)\s*(?:(${PER_ALT}|\/)\s*)?(${UNIT_ALT})${NOT_WORD_CHAR_AFTER}`,
   'iu',
 );
 
@@ -148,9 +152,12 @@ export function extractSpokenRate(text: string): SpokenRate | undefined {
     const amount = Number(
       prefix[1]!.replace(/,/g, '').replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)),
     );
-    const unitWord = prefix[2]!;
+    const saidPer = prefix[2] !== undefined;
+    const unitWord = prefix[3]!;
     const perUnit = perUnitOf(unitWord);
-    if (Number.isFinite(amount) && amount > 0 && perUnit) {
+    // "rs 2 kg atta" is 2 kg of atta, not a rate; "rs 1000 kg kaju" and "₹5 per kg" are rates.
+    const isRate = saidPer || amount >= 10;
+    if (Number.isFinite(amount) && amount > 0 && perUnit && isRate) {
       const before = text.slice(0, prefix.index);
       const after = text.slice(prefix.index + prefix[0].length);
       return {

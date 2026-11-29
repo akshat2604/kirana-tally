@@ -170,6 +170,44 @@ describe('Postgres mode', () => {
     expect(parle).toMatchObject({ tallyBillCount: 1, kiranBillCount: 0, usualGstSlab: 5 });
   });
 
+  it('round-trips the pakka classification fields of shop knowledge', async () => {
+    type ShopRow = Parameters<PostgresRepository['replaceShopKnowledge']>[1][number];
+    const repo = new PostgresRepository(DATABASE_URL);
+    const now = new Date().toISOString();
+    const base = {
+      shopId: DEMO_SHOP_ID,
+      canonicalKey: 'pakka-roundtrip|pc',
+      itemName: 'Pakka roundtrip',
+      baseUnit: 'Pcs',
+      tallyBillCount: 3,
+      kiranBillCount: 2,
+      confidence: 'MEDIUM',
+      updatedAt: now,
+    };
+    const withFields = {
+      ...base,
+      itemKey: 'pakka-roundtrip-set',
+      kiranPakkaBillCount: 2,
+      pakkaCategory: 'PAKKA',
+      pakkaSetByKnowledge: true,
+    } as unknown as ShopRow;
+    const withoutFields = {
+      ...base,
+      itemKey: 'pakka-roundtrip-unset',
+      canonicalKey: 'pakka-roundtrip-unset|pc',
+    } as unknown as ShopRow;
+    await repo.replaceShopKnowledge(DEMO_SHOP_ID, [withFields, withoutFields]);
+    const rows = await repo.listShopKnowledge(DEMO_SHOP_ID);
+    const set = rows.find((r) => r.itemKey === 'pakka-roundtrip-set');
+    const unset = rows.find((r) => r.itemKey === 'pakka-roundtrip-unset');
+    expect(set).toMatchObject({ kiranPakkaBillCount: 2, pakkaCategory: 'PAKKA', pakkaSetByKnowledge: true });
+    expect(unset).toBeDefined();
+    expect(unset).not.toHaveProperty('kiranPakkaBillCount');
+    expect(unset).not.toHaveProperty('pakkaCategory');
+    expect(unset).not.toHaveProperty('pakkaSetByKnowledge');
+    await repo.close();
+  });
+
   it('replaces knowledge atomically: a failed insert leaves the old rows in place', async () => {
     type ShopRow = Parameters<PostgresRepository['replaceShopKnowledge']>[1][number];
     type GlobalRow = Parameters<PostgresRepository['replaceGlobalKnowledge']>[0][number];
