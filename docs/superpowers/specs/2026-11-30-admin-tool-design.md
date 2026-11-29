@@ -45,17 +45,20 @@ Storage (owner: "file based or local storage but easily adaptable to an actual d
 ### 4.1 Storage
 - `DATABASE_URL=file:<dir>` (e.g. `file:./data/kiran-db`, git-ignored) opens PGlite at that folder via the existing `PostgresRepository`; `postgres://…` keeps working as today; unset keeps the in-memory demo. Migrations run on startup as today.
 - The voice-log audio and records stay in `data/voice-log` (files, unchanged).
+- Where it runs (*my call*, consistent with `docs/PILOT_PLAN.md`): PGlite on disk is for the owner's Mac during development and early testing. The pilot server (DigitalOcean) uses its managed Postgres through `DATABASE_URL`, as already planned. A hosted container's disk may be wiped on redeploy, so the voice-log folder there needs a persistent volume; this is noted in `docs/FUTURE_DISCUSSIONS.md` for the deploy step.
 - New tables (Drizzle migration):
-  - `ai_usage`: id, shopId, at, channel, model, promptTokens, outputTokens, costInr, voiceLogId?, draftId?, invoiceId? (filled when the bill is approved).
+  - `ai_usage`: id, shopId, at, channel, model, promptTokens, outputTokens, costInr, voiceLogId?, draftId?. No invoice column: the link to an approved bill goes through the voice-log record's label (one invoice can have many recordings).
   - `knowledge_changes`: id, shopId? (null = global), at, kind (`ALIAS`, `PAKKA_FLAG`, `USUAL_RATE`, `USUAL_GST`, `PAKKA_CATEGORY`), itemId?, before, after, evidence (JSON: bill counts, shares, confidence), status (`APPLIED`, `PENDING_APPROVAL`, `UNDONE`, `REJECTED`), decidedAt?.
   - `parser_reviews`: id, voiceLogId, shopId, reviewedAt, verdict (`CORRECT`, `FIXED`), expected (lines, party, payment, unread — same shape as replay case `expected`).
 
 ### 4.2 Recording changes
-- **AI usage:** wire `GeminiService`'s existing `onUsage` hook to write an `ai_usage` row for every Gemini call (counter voice, photo, WhatsApp). When a voice log record is labelled with an invoice, its usage rows get that `invoiceId`.
+- **AI usage:** wire `GeminiService`'s existing `onUsage` hook to write an `ai_usage` row for every Gemini call (counter voice, photo, WhatsApp), with the voice-log record id and draft id of that call.
 - **Knowledge changes:** every place the knowledge base writes to a shop (learned alias on Verify, `onPakkaBillByDefault` from a refresh, pakka category) writes a `knowledge_changes` row with before/after and evidence.
   - Applies right away (`APPLIED`): aliases, usual rate.
   - Waits (`PENDING_APPROVAL`, not applied until approved): anything that changes a GST rate or decides whether an item goes on the GST bill (`USUAL_GST` used for new items, `PAKKA_FLAG`, `PAKKA_CATEGORY`). *My call:* pakka/kacha decides whether GST is charged, so it counts as GST.
   - Undo restores `before` only if the current value still equals `after`; otherwise it reports "changed since" and does nothing (protects a later manual choice).
+  - While a change is pending, the shop keeps its current value; a later refresh that proposes the same change does not create a second row, and one that proposes a different value replaces the pending row. Approval applies `after` only if the current value still equals `before`; otherwise it reports "changed since" and the row is closed as `REJECTED` (*my call*, mirrors undo).
+  - Undoing an alias removes it on the server; the phone drops it the next time it pulls items, since items carry their aliases. The builder checks that the phone replaces (not merges) an item's alias list on pull; if it merges, that is fixed in the same task.
 
 ### 4.3 Admin login
 - `ADMIN_PASSWORD` (env) → `POST /api/admin/login` returns an admin JWT (`role: ADMIN`, 12 h). All `/api/admin/*` routes require it; shop tokens get `403`. No `ADMIN_PASSWORD` set → admin routes are off (404). Login attempts are rate-limited (5 per minute per IP).
@@ -68,7 +71,7 @@ Storage (owner: "file based or local storage but easily adaptable to an actual d
 
 ### 4.5 Metrics (definitions)
 - **Line accuracy** of a recording = understood lines whose label diff is `KEPT` ÷ max(understood lines, approved lines from voice). Unlabelled recordings are excluded. Shop and daily figures are averages over recordings.
-- **Cost per bill** = sum of `ai_usage.costInr` for a shop and period ÷ bills in that period. **Cost per approved bill** = sum of usage rows with an `invoiceId` ÷ distinct invoices. Gemini prices in `config.ts` are placeholders until confirmed; the page says so.
+- **Cost per bill** = sum of `ai_usage.costInr` for a shop and period ÷ bills in that period. **Cost per approved bill** = sum of usage rows whose voice-log record is labelled with an invoice ÷ distinct such invoices (every recording that fed a bill counts toward it). Usage that never became a bill is shown separately as "AI spend without a bill". Gemini prices in `config.ts` are placeholders until confirmed; the page says so.
 
 ### 4.6 Replay cases from reviews
 `npm run replay:pull` reads `parser_reviews` (from the configured database) and writes/updates `apps/api/tests/voice-replay/cases/<id>.json` with `status: "confirmed"`, names replaced by placeholders as in the parser design §4.8. The owner commits them. The admin page shows which reviews are not yet pulled.

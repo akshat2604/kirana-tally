@@ -35,4 +35,5 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 ### Parser and scale
 - Send the AI a short list of likely items instead of the whole catalog (needed before shops reach about 2,000 items).
 - Whether the phone's offline parser should grow at all, or stay basic.
-- A real database before the pilot (today a server restart loses shop data).
+- A real database before the pilot (today a server restart loses shop data). Local dev can use PGlite on disk (`DATABASE_URL=file:…`); the DigitalOcean pilot server uses managed Postgres.
+- On a hosted server, the voice-log folder needs a persistent volume (or object storage), or recordings are lost on redeploy.
