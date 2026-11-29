@@ -2,15 +2,15 @@
 
 Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5XbtT1EAybndvqC3T).
 
-## Decided on 29 November 2026 (none of these are built yet)
+## Decided on 29 November 2026 (voice parser split built 29-30 November 2026, not verified on a device; the kacha review tab is not built)
 
 | Question | Decision |
 |---|---|
-| A line the app cannot understand | Show it as transcript text for the shopkeeper to fix. Do not guess an item. |
-| New item with unknown GST | The counter asks before billing. No silent 5%. |
-| Customer names and GSTINs sent to the AI | Stop sending them. |
-| Kacha sales and Tally | Build a review tab. Once the entries are approved, they are passed to Tally. |
-| Voice recordings | Keep up to 100 for testing. Revisit when we scale. |
+| A line the app cannot understand | Show it as transcript text for the shopkeeper to fix. Do not guess an item. (built) |
+| New item with unknown GST | The counter asks before billing. No silent 5%. (built) |
+| Customer names and GSTINs sent to the AI | Stop sending them. (built) |
+| Kacha sales and Tally | NOT BUILT. Build a review tab. Once the entries are approved, they are passed to Tally. |
+| Voice recordings | Keep up to 100 for testing. Revisit when we scale. (built) |
 
 ## To discuss later
 
