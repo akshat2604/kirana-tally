@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { XMLParser } from 'fast-xml-parser';
 import { fromPaise, round2, toPaise } from '@kirana/shared';
 
 export { fromPaise, round2, toPaise };
@@ -437,4 +438,39 @@ export function asArray<T>(value: T | T[] | null | undefined): T[] {
     return [];
   }
   return Array.isArray(value) ? value : [value];
+}
+
+/**
+ * Parses a Tally XML document into a plain tree (attributes under `@_` keys, text values kept as strings).
+ * Runs the same Tally sanitizer as the importer first. Throws on malformed XML.
+ */
+export function parseTallyXmlTree(xml: string): Record<string, unknown> {
+  const parser = new XMLParser({
+    ignoreAttributes: false,
+    attributeNamePrefix: '@_',
+    parseTagValue: false,
+    trimValues: true,
+  });
+  return parser.parse(sanitizeTallyXmlForImport(xml)) as Record<string, unknown>;
+}
+
+/**
+ * Collects every node stored under `key` anywhere in a parsed Tally tree (arrays flattened).
+ * Does not descend into a matched node.
+ */
+export function findTallyNodes(node: unknown, key: string, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  if (Array.isArray(node)) {
+    for (const child of node) findTallyNodes(child, key, out);
+  } else if (node && typeof node === 'object') {
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+      if (k === key) {
+        for (const match of asArray(v)) {
+          if (match && typeof match === 'object') out.push(match as Record<string, unknown>);
+        }
+      } else {
+        findTallyNodes(v, key, out);
+      }
+    }
+  }
+  return out;
 }

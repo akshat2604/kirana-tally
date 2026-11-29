@@ -8,6 +8,7 @@ import type { KiranRepository } from './db/repository.js';
 import { registerAiRoutes } from './routes/ai.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerPdfRoutes } from './routes/pdf.js';
+import { registerTallyLiveRoutes } from './routes/tallyLive.js';
 import { registerWhatsappRoutes } from './routes/whatsapp.js';
 import { AuthService, createAuthMiddleware } from './services/auth.js';
 import { BillingServiceImpl } from './services/billing.js';
@@ -116,6 +117,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   });
 
   registerCoreRoutes(app, ctx);
+  registerTallyLiveRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
   await registerWhatsappRoutes(app, ctx);
   await registerPdfRoutes(app, ctx);

@@ -16,7 +16,8 @@
     "test": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run test --workspaces --if-present",
     "dev:api": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run dev --workspace=@kirana/api",
     "dev:mobile": "npm run build --workspace=@kirana/shared && npm run start --workspace=@kirana/mobile",
-    "generate:sample-xml": "npm run build --workspace=@kirana/shared && npm run generate:sample --workspace=@kirana/tally-xml"
+    "generate:sample-xml": "npm run build --workspace=@kirana/shared && npm run generate:sample --workspace=@kirana/tally-xml",
+    "tally:mock": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run tally:mock --workspace=@kirana/api"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

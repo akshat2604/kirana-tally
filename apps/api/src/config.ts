@@ -26,6 +26,8 @@ export interface AppConfig {
   whatsappAppSecret?: string;
   seedDemoShop: boolean;
   geminiPricing: GeminiPricingConfig;
+  /** TallyPrime HTTP XML server (TALLY_URL). Demo default: the local mock on port 9000. */
+  tallyUrl: string;
 }
 
 function cleanOptionalEnv(val: string | undefined): string | undefined {
@@ -111,5 +113,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       : {}),
     seedDemoShop,
     geminiPricing: loadGeminiPricing(env),
+    tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
   };
 }
