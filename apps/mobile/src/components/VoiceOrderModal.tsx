@@ -102,7 +102,7 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
       return;
     }
 
-    if (res.addedCount === 0 && !res.queuedOffline && !recordedUri) {
+    if (res.addedCount === 0 && !res.customerOrPaymentApplied && !res.queuedOffline && !recordedUri) {
       setFeedback(t('voiceParsedNothing'));
       return;
     }

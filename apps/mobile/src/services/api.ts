@@ -14,6 +14,7 @@ import type {
   CreateItemPayload,
   CreatePartyPayload,
   DeviceRole,
+  KnowledgeItemSummary,
   MobileDraft,
   PartyWithLive,
   StockItemWithLive,
@@ -103,6 +104,10 @@ export interface ParseAiResponse {
    * Suggestions only: the customer is never set from these without the shopkeeper's tap.
    */
   partySuggestions?: Array<{ partyId: string; partyName: string }>;
+  /** Voice only: raw spoken customer name when not auto-matched (useful for 1-tap customer add). */
+  partyRawText?: string;
+  /** Payment mode recognized from the utterance / draft. */
+  paymentMode?: PaymentMode;
 }
 
 export type VoiceLineAction = 'ADD' | 'SET' | 'REMOVE';
@@ -117,6 +122,10 @@ export interface VoiceLineResult {
   /** The server picked the closest match for an unclear name. */
   guessed: boolean;
   line?: InvoiceLineInput;
+  /** Advisory usual rate (in rupees) from knowledge recommendations. */
+  suggestedRate?: number;
+  recommendationSource?: 'SHOP' | 'GLOBAL';
+  recommendationReason?: string;
 }
 
 /** Cart summary sent with a recording so the speaker can refer back to earlier items. */
@@ -616,12 +625,16 @@ export class KiranApiClient {
     );
     const voiceLines = normalizeVoiceLines(data);
     const partySuggestions = voicePartySuggestions(data);
+    const partyRawText = voicePartyRawText(data);
+    const paymentMode = voicePaymentMode(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
       ...(typeof data.voiceLogId === 'string' ? { voiceLogId: data.voiceLogId } : {}),
       ...(voiceLines ? { voiceLines } : {}),
       ...(partySuggestions ? { partySuggestions } : {}),
+      ...(partyRawText ? { partyRawText } : {}),
+      ...(paymentMode ? { paymentMode } : {}),
     };
   }
 
@@ -677,6 +690,15 @@ export class KiranApiClient {
   }> {
     return this.requestJson('GET', `/api/shops/${shopId}/tally/preflight`);
   }
+
+  // --- Knowledge Recommendations ---
+  async getKnowledgeItems(shopId: string): Promise<KnowledgeItemSummary[]> {
+    const data = await this.requestJson<{ items?: KnowledgeItemSummary[] }>(
+      'GET',
+      `/api/shops/${shopId}/knowledge/items`,
+    );
+    return data.items ?? [];
+  }
 }
 
 /** parse-voice returns `{ parsed: { transcript }, draft }`; older builds put `transcript` at the top. */
@@ -684,6 +706,25 @@ function voiceTranscript(data: RawRecord): string | undefined {
   if (typeof data.transcript === 'string') return data.transcript;
   const parsed = data.parsed as RawRecord | undefined;
   return parsed && typeof parsed.transcript === 'string' ? parsed.transcript : undefined;
+}
+
+function voicePartyRawText(data: RawRecord): string | undefined {
+  const parsed = data.parsed as RawRecord | undefined;
+  const party = parsed?.party as RawRecord | null | undefined;
+  if (!party || party.decision === 'AUTO_MATCH') return undefined;
+  if (typeof party.rawText !== 'string') return undefined;
+  const trimmed = party.rawText.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function voicePaymentMode(data: RawRecord): PaymentMode | undefined {
+  const parsed = data.parsed as RawRecord | undefined;
+  const draft = data.draft as RawRecord | undefined;
+  const mode = parsed?.paymentMode ?? draft?.paymentMode;
+  if (mode === 'CASH' || mode === 'UPI' || mode === 'CREDIT' || mode === 'MIXED') {
+    return mode;
+  }
+  return undefined;
 }
 
 /**
@@ -714,6 +755,18 @@ function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
     const r = raw as RawRecord;
     const action = r.action === 'SET' || r.action === 'REMOVE' ? r.action : 'ADD';
     const line = r.draftLine as InvoiceLineInput | undefined;
+    const suggestedRate =
+      typeof r.suggestedRate === 'number' && Number.isFinite(r.suggestedRate) && r.suggestedRate > 0
+        ? r.suggestedRate
+        : undefined;
+    const recommendationSource =
+      r.recommendationSource === 'SHOP' || r.recommendationSource === 'GLOBAL'
+        ? r.recommendationSource
+        : undefined;
+    const recommendationReason =
+      typeof r.recommendationReason === 'string' && r.recommendationReason.trim().length > 0
+        ? r.recommendationReason
+        : undefined;
     return {
       action,
       ...(typeof r.targetItemId === 'string' ? { targetItemId: r.targetItemId } : {}),
@@ -722,6 +775,9 @@ function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
       isNewItem: r.isNewItem === true,
       guessed: r.status === 'CLARIFY' && Boolean(line),
       ...(line ? { line } : {}),
+      ...(suggestedRate !== undefined ? { suggestedRate } : {}),
+      ...(recommendationSource ? { recommendationSource } : {}),
+      ...(recommendationReason ? { recommendationReason } : {}),
     };
   });
 }

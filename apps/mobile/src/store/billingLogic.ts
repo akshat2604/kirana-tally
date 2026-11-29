@@ -113,6 +113,8 @@ export interface BuildCartLineOptions {
   rupeeAmount?: number;
   rateOverride?: number;
   lineId?: string;
+  /** Advisory rate (in rupees) from knowledge recommendations. */
+  suggestedRate?: number;
 }
 
 /**
@@ -124,6 +126,10 @@ export function buildCartLineFromItem(
   options: BuildCartLineOptions = {},
 ): CartLine {
   const lineId = options.lineId ?? makeClientId('line');
+  const suggestedRatePart =
+    options.suggestedRate !== undefined && options.suggestedRate > 0
+      ? { suggestedRate: options.suggestedRate }
+      : {};
 
   // Case 1: Loose rupee-amount billing ("₹50 ki cheeni")
   if (options.rupeeAmount !== undefined && options.rupeeAmount > 0) {
@@ -152,6 +158,7 @@ export function buildCartLineFromItem(
       gstSlab: item.gstSlab,
       overrideLineTotal: rupeeCalc.lineTotal,
       note: `₹${rupeeCalc.lineTotal} (${rupeeCalc.displayQty})`,
+      ...suggestedRatePart,
       onPakkaBill: defaultOnPakkaBill(item),
     };
   }
@@ -188,6 +195,7 @@ export function buildCartLineFromItem(
     isTaxInclusive: item.isTaxInclusive,
     gstSlab: item.gstSlab,
     ...(packNote ? { note: packNote } : {}),
+    ...suggestedRatePart,
     onPakkaBill: defaultOnPakkaBill(item),
   };
 }
@@ -220,6 +228,13 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
     ...existing,
     qty: nextQty,
     baseQty: nextBaseQty,
+    ...(existing.suggestedRate === undefined && incoming.suggestedRate !== undefined
+      ? {
+          suggestedRate: incoming.suggestedRate,
+          ...(incoming.recommendationSource ? { recommendationSource: incoming.recommendationSource } : {}),
+          ...(incoming.recommendationReason ? { recommendationReason: incoming.recommendationReason } : {}),
+        }
+      : {}),
     ...(existing.conversionFactor !== 1
       ? { note: `${nextQty} ${existing.unit} = ${nextBaseQty} ${existing.baseUnit}` }
       : {}),
@@ -239,6 +254,9 @@ export function invoiceLineToCartLine(
     needsCheck?: boolean;
     lineId?: string;
     spokenText?: string;
+    suggestedRate?: number;
+    recommendationSource?: 'SHOP' | 'GLOBAL';
+    recommendationReason?: string;
     /** Defaults to true (pakka); pass `defaultOnPakkaBill(item)` for catalog items. */
     onPakkaBill?: boolean;
   } = {},
@@ -265,6 +283,11 @@ export function invoiceLineToCartLine(
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
     ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
+    ...(flags.suggestedRate !== undefined && flags.suggestedRate > 0
+      ? { suggestedRate: flags.suggestedRate }
+      : {}),
+    ...(flags.recommendationSource ? { recommendationSource: flags.recommendationSource } : {}),
+    ...(flags.recommendationReason ? { recommendationReason: flags.recommendationReason } : {}),
     onPakkaBill: flags.onPakkaBill ?? true,
   };
 }
@@ -330,6 +353,11 @@ export function applyVoiceLinesToCart(
       needsCheck: v.guessed,
       spokenText: v.itemText,
       ...(catalogItem ? { onPakkaBill: defaultOnPakkaBill(catalogItem) } : {}),
+      ...(v.suggestedRate !== undefined && v.suggestedRate > 0
+        ? { suggestedRate: v.suggestedRate }
+        : {}),
+      ...(v.recommendationSource ? { recommendationSource: v.recommendationSource } : {}),
+      ...(v.recommendationReason ? { recommendationReason: v.recommendationReason } : {}),
     });
     if (cartLine.isNewItem) newItems += 1;
 
@@ -614,9 +642,15 @@ export interface QuickOrderParseResult {
   matchedParty?: PartyWithLive;
   /** Customers the speaker may mean (max 2). Shown as tappable chips; never set automatically. */
   partySuggestions: PartyWithLive[];
+  /** Clean customer name extracted from an explicit party cue when no existing party matched. */
+  unknownPartyName?: string;
+  /** Payment mode detected from utterance keywords (CREDIT or UPI). */
+  paymentMode?: PaymentMode;
   clarifications: ClarificationRequest[];
   unmatchedClauses: string[];
 }
+
+export type QuickOrderResult = QuickOrderParseResult;
 
 /** Same strength the server uses for an automatic customer (see gemini.ts AUTO_PARTY_SCORE). */
 const AUTO_PARTY_SCORE = 0.85;
@@ -625,11 +659,17 @@ const ITEM_LIKE_SCORE = 0.7;
 
 /** Cue words that say "this is a customer / khata" (Latin and Devanagari). Mirrors gemini.ts. */
 export const PARTY_CUE_RE =
-  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|खाता|खाते|उधार|नाम|जी)(?![\p{L}\p{M}])/iu;
+  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|customer|party|grahak|ग्राहक|खाता|खाते|उधार|नाम|जी)(?![\p{L}\p{M}])/iu;
 
 /** Words that carry no name when a customer clause is reduced to the name ("Ramesh ji ke khate mein"). */
 const PARTY_FILLER_RE =
-  /^(?:ke|ka|ki|ko|mein|me|men|par|pe|liye|likho|likh|lo|do|dena|bill|khata|khate|khaate|udhaar|udhar|naam|ji|bhai|bhaiya|seth|account|for|party|customer|खाता|खाते|उधार|नाम|जी|में|के|का|की|को)$/iu;
+  /^(?:ke|ka|ki|ko|mein|me|men|par|pe|liye|likho|likh|lo|do|dena|bill|khata|khate|khaate|udhaar|udhar|naam|ji|bhai|bhaiya|seth|account|for|party|customer|grahak|ग्राहक|खाता|खाते|उधार|नाम|जी|में|के|का|की|को)$/iu;
+
+const CREDIT_MODE_RE =
+  /\b(?:udhaar|udhar|khata|khate|baaki|baki|credit)\b|उधार|खाता|खाते|बाकी/i;
+const UPI_MODE_RE = /\b(?:upi|phonepe|gpay|google\s*pay|paytm)\b/i;
+const PAYMENT_ONLY_WORD_RE =
+  /^(?:udhaar|udhar|khata|khate|khaate|baaki|baki|credit|upi|phonepe|gpay|google|pay|paytm|cash|nakad|mein|me|men|par|pe|se|ko|ka|ki|ke|likho|likh|karo|kardo|kar|do|de|dena|lo|mode|payment|उधार|खाता|खाते|बाकी|में|पर|से|नकद)$/iu;
 
 function normalizePartyText(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
@@ -648,10 +688,14 @@ export function isItemLikeText(text: string, items: readonly StockItem[]): boole
  * name a customer, unless the words could be a catalog item (then they stay an item).
  */
 export function partyNameFromClause(clause: string, items: readonly StockItem[]): string | undefined {
-  const prefix = clause.match(/^(?:for|party|customer)\s+(.+)$/i);
+  const prefix = clause.match(/^(?:for|party|customer|grahak|ग्राहक)\s+(.+)$/i);
   let name: string | undefined;
   if (prefix) {
-    name = prefix[1].trim();
+    name = prefix[1]
+      .trim()
+      .split(/\s+/)
+      .filter((w) => w && !PARTY_FILLER_RE.test(w))
+      .join(' ');
   } else {
     if (!PARTY_CUE_RE.test(clause) || /\d/.test(clause)) return undefined;
     name = clause
@@ -679,7 +723,7 @@ export function resolveQuickOrderParty(
   spokenName: string,
   parties: readonly PartyWithLive[],
 ): QuickPartyDecision {
-  const match = matchParty(spokenName, parties);
+  const match = matchParty(spokenName, parties, { clarifyThreshold: 0.65 });
   if (match.candidates.length === 0) return { kind: 'NONE' };
   const best = match.bestMatch as PartyWithLive | undefined;
   const score = best ? (match.candidates.find((c) => c.item === best)?.score ?? 0) : 0;
@@ -707,6 +751,13 @@ export function parseQuickOrderText(
   const unmatchedClauses: string[] = [];
   const partySuggestions: PartyWithLive[] = [];
   let matchedParty: PartyWithLive | undefined;
+  let unknownPartyName: string | undefined;
+
+  const paymentMode: PaymentMode | undefined = CREDIT_MODE_RE.test(text)
+    ? 'CREDIT'
+    : UPI_MODE_RE.test(text)
+      ? 'UPI'
+      : undefined;
 
   const splitClauses = text
     .split(/(?:,|\n|\band\b|\baur\b|और)+/i)
@@ -724,10 +775,28 @@ export function parseQuickOrderText(
   }
 
   for (const clause of clauses) {
-    // A customer clause ("for Ramesh", "Sharma ji ke naam") is never an item.
-    const partyName = parties.length > 0 ? partyNameFromClause(clause, items) : undefined;
+    const hasDigitsOrQty =
+      /\d/.test(clause) ||
+      Boolean(parseIndianQuantity(clause)) ||
+      Boolean(extractSpokenRate(clause)) ||
+      analyzeSpokenPack(clause).hasMeasure;
+
+    // A pure payment-mode clause ("udhaar", "khata mein", "upi") sets paymentMode without
+    // creating a bogus provisional item.
+    if (!hasDigitsOrQty && (CREDIT_MODE_RE.test(clause) || UPI_MODE_RE.test(clause))) {
+      const words = normalizePartyText(clause).split(' ').filter(Boolean);
+      if (words.length > 0 && words.every((w) => PAYMENT_ONLY_WORD_RE.test(w))) {
+        continue;
+      }
+    }
+
+    // A customer clause ("for Ramesh", "customer Rahul", "Sharma ji ke naam") is never an item.
+    const partyName = !hasDigitsOrQty ? partyNameFromClause(clause, items) : undefined;
     if (partyName) {
-      const decision = resolveQuickOrderParty(clause, partyName, parties);
+      const decision =
+        parties.length > 0
+          ? resolveQuickOrderParty(clause, partyName, parties)
+          : { kind: 'NONE' as const };
       if (decision.kind === 'AUTO') {
         matchedParty ??= decision.party;
         continue;
@@ -740,8 +809,25 @@ export function parseQuickOrderText(
         }
         continue;
       }
-      // No known customer matches: the clause falls through and is heard as an item, so a
-      // heard word is never dropped (the owner can fix the new item later).
+      // Explicit party cue with no matching existing party: offer as unknownPartyName for 1-tap add
+      // and do NOT turn it into a provisional new item.
+      unknownPartyName ??= partyName;
+      continue;
+    }
+
+    // Bare customer name without cue ("2 maggi, Ramesh"): if it matches an existing party and
+    // does not strongly match a catalog item, suggest the party instead of creating `new_ramesh`.
+    if (!hasDigitsOrQty && parties.length > 0 && !isItemLikeText(clause, items)) {
+      const barePartyMatch = matchParty(clause, parties, { clarifyThreshold: 0.65 });
+      if (barePartyMatch.candidates.length > 0) {
+        for (const c of barePartyMatch.candidates.slice(0, 2)) {
+          const p = c.item as PartyWithLive;
+          if (partySuggestions.length < 2 && !partySuggestions.some((s) => s.id === p.id)) {
+            partySuggestions.push(p);
+          }
+        }
+        continue;
+      }
     }
 
     // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
@@ -882,7 +968,17 @@ export function parseQuickOrderText(
     lines.push(rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
   }
 
-  return { lines, matchedParty, partySuggestions, clarifications, unmatchedClauses };
+  return {
+    lines,
+    matchedParty,
+    partySuggestions,
+    ...(unknownPartyName && !matchedParty && partySuggestions.length === 0
+      ? { unknownPartyName }
+      : {}),
+    ...(paymentMode ? { paymentMode } : {}),
+    clarifications,
+    unmatchedClauses,
+  };
 }
 
 // ---------------------------------------------------------------------------

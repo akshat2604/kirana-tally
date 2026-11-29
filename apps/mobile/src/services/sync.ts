@@ -250,14 +250,15 @@ export async function runOfflineSync(params: {
     next = { ...next, pendingAiQueue: remainingAi };
   }
 
-  // 4. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox)
+  // 4. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox, knowledge)
   try {
-    const [shop, items, parties, drafts, outbox] = await Promise.all([
+    const [shop, items, parties, drafts, outbox, knowledgeItems] = await Promise.all([
       apiClient.getShop(shopId),
       apiClient.listItems(shopId),
       apiClient.listParties(shopId),
       apiClient.listDrafts(shopId),
       apiClient.listTallyOutbox(shopId).catch(() => next.tallyOutbox),
+      apiClient.getKnowledgeItems(shopId).catch(() => next.knowledgeItems ?? []),
     ]);
     reachedServer = true;
 
@@ -272,6 +273,7 @@ export async function runOfflineSync(params: {
       parties,
       drafts,
       tallyOutbox: outbox,
+      knowledgeItems,
       lastSyncedAt: new Date().toISOString(),
     };
   } catch (err) {

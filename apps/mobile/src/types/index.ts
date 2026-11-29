@@ -68,11 +68,35 @@ export interface CartLine {
   verified?: boolean;
   /** The item name as spoken (voice order). Verifying a best guess teaches it as an alias. */
   spokenText?: string;
+  /** Advisory rate (in rupees) from shop/global knowledge recommendations. */
+  suggestedRate?: number;
+  /** Source of the advisory rate recommendation. */
+  recommendationSource?: 'SHOP' | 'GLOBAL';
+  /** Human-readable explanation for the recommended rate. */
+  recommendationReason?: string;
   /**
    * true = on the GST (pakka) invoice. false = kacha: sold, stock and cash/udhaar recorded,
    * but not on the GST bill (shown in the "Not on pakka bill" section of the cart).
    */
   onPakkaBill: boolean;
+}
+
+export interface KnowledgeItemSummary {
+  itemKey: string;
+  canonicalKey: string;
+  itemName: string;
+  baseUnit: string;
+  medianRatePaise?: number;
+  usualGstSlab?: number;
+  confidence: 'LOW' | 'MEDIUM' | 'HIGH';
+  recommendation: {
+    suggestedRatePaise?: number;
+    suggestedGstSlab?: number;
+    usuallyOnPakkaBill?: boolean;
+    reason: string;
+    source: 'SHOP' | 'GLOBAL' | 'NONE';
+    confidence: 'LOW' | 'MEDIUM' | 'HIGH';
+  };
 }
 
 /**
@@ -211,6 +235,8 @@ export interface AppPersistedSnapshot {
   draftPaymentMode?: PaymentMode;
   /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */
   draftVoiceLogIds?: string[];
+  /** Cached per-shop item knowledge summaries & price recommendations. */
+  knowledgeItems?: KnowledgeItemSummary[];
 }
 
 export interface CreateItemPayload {

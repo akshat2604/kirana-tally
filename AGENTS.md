@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 104 shared + 31 tally-xml + 26 knowledge + 141 api + 92 mobile = **394 tests** (390 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 104 shared + 31 tally-xml + 26 knowledge + 154 api + 97 mobile = **412 tests** (408 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -192,6 +192,8 @@ There are **two different demo shops**. Do not confuse them.
 21. **Not-on-pakka-bill (kacha) lines** (2026-11-29, not verified on a device). Items the shop usually does not put on the GST bill (loose cheeni etc.: `StockItem.onPakkaBillByDefault`, default `defaultOnPakkaBill` = loose with 0% GST or no HSN) show in a "Not on pakka bill" section of the counter cart; the shopkeeper taps "Include in bill" to move a line up. Finalizing splits the bill: pakka lines get the C-series GST invoice; kacha lines become a `KachaSlip` (stock deducted, udhaar on CREDIT, no invoice number, **no Tally outbox row**). The server takes them as `kachaLines` on the counter sync item. **Open CA decision:** whether kacha sales are exported to Tally (e.g. as a daily cash summary) is not decided; until it is, kacha turnover is not in the Tally export, so turnover must be reported another way. Gaps: a pakka line cannot be moved down to the kacha section (no row menu); WhatsApp/draft bills are always pakka; the server's online draft confirm does not split kacha lines.
 
 22. **Knowledge base** (`services/knowledge/src/kb`, `reco`; `apps/api/src/services/knowledge.ts`; Tally pull via Voucher Register in `apps/api/src/tally/`): every finalized Kiran invoice counts as pakka; kacha-slip lines (price source `KACHA`) are the "not on pakka bill" signal. After each refresh an item's `onPakkaBillByDefault` is set from its own sales (unset -> filled at MEDIUM confidence, changed only at HIGH), so the cart learns which items go in "Not on pakka bill". This can overwrite an owner's manual PATCH of that flag at HIGH confidence. Recommendations (rate/GST) are served by `GET /knowledge/items` but not yet used in voice parsing or shown in the app; nothing schedules `refresh` except a Tally sync. Voucher Register parsing is not checked against a real TallyPrime.
+
+23. **Sizes, bottles and customer tails in voice** (2026-11-29, not verified on a device): "16 mm area" keeps the size in the product name as a line with qty 1 flagged for check; "bottle/botal/बोतल" is a count word; "<name> ke khate mein" at the end of a clause (no comma) is read as the customer. Open: a combined phrase like "500 ml oil 2 bottle" still loses the 2; the quantity meaning of a size ("16 mm area" = 16 pieces? or 1 piece of 16 mm?) needs the owner's confirmation; Gemini-path sizes are not covered by these tests.
 
 When you fix one of these, update this list.
 

@@ -457,3 +457,38 @@ describe('voice bill: per-unit rate spoken with the item is not an amount and no
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
+
+describe('voice bill: sizes, bottles and customer names said without a comma', () => {
+  async function parseAll(text: string) {
+    const ctx = await demoCtx();
+    return new GeminiService({ apiKey: '' }).parseVoiceOrder({ text, fillUnresolvedLines: true }, ctx);
+  }
+
+  it('"16 mm area" keeps the size in the product name, not as a quantity of "mm"', async () => {
+    const res = await parseAll('16 mm area');
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0]!.status).not.toBe('AUTO_MATCH');
+    expect(res.draftLines[0]).toMatchObject({ qty: 1, unit: 'Pcs' });
+    expect(res.draftLines[0]!.itemName).toMatch(/^16 mm area$/i);
+  });
+
+  it('"2 bottle maggi" reads 2 as a count of bottles/packets, not as part of the name', async () => {
+    const res = await parseAll('2 bottle maggi');
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'item-maggi-70g', qty: 2 });
+  });
+
+  it('a customer said at the end of a clause, without a comma, is set and removed from the item', async () => {
+    const res = await parseAll('2 kilo cheeni Ramesh ji ke khate mein');
+    expect(res.party).toMatchObject({ decision: 'AUTO_MATCH' });
+    expect(res.lines[0]!.status).toBe('AUTO_MATCH');
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'item-cheeni-loose', qty: 2, unit: 'Kg' });
+  });
+
+  it('an ambiguous name at the end ("Suresh ke khate mein") is a customer suggestion, never an item', async () => {
+    const res = await parseAll('maggi 2 Suresh ke khate mein');
+    expect(res.draftLines).toHaveLength(1);
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'item-maggi-70g', qty: 2 });
+    expect(JSON.stringify(res.lines)).not.toMatch(/suresh ke khate/i);
+    expect(res.party?.decision).not.toBe('UNKNOWN');
+  });
+});

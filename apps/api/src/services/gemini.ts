@@ -1,9 +1,16 @@
 import { z } from 'zod';
+import {
+  recommendForLine,
+  type GlobalItemKnowledge,
+  type ItemKnowledge,
+  type LineRecommendation,
+} from '@kirana/knowledge';
 import { loadGeminiPricing, type GeminiPricingConfig } from '../config.js';
 import {
   analyzeSpokenPack,
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
+  canonicalProvisionalUnit,
   cleanSpokenItemName,
   extractSpokenRate,
   fromPaise,
@@ -89,6 +96,8 @@ export interface ShopCatalogContext {
   items: readonly StockItem[];
   parties: readonly Party[];
   benchmarks?: readonly GlobalPriceBenchmark[];
+  shopKnowledge?: readonly ItemKnowledge[];
+  globalKnowledge?: readonly GlobalItemKnowledge[];
 }
 
 export interface VoiceOrderInput {
@@ -187,6 +196,10 @@ export interface ParsedLineResolution {
   suggestedGstSlab?: GstSlab;
   suggestedGstCategory?: string;
   suggestedGstConfidence?: 'HIGH' | 'MEDIUM';
+  /** Suggested tax-inclusive rate (in rupees) from shop/global knowledge. */
+  suggestedRate?: number;
+  recommendationSource?: 'SHOP' | 'GLOBAL';
+  recommendationReason?: string;
 }
 
 export interface AiParseResult {
@@ -315,7 +328,7 @@ function normalizeMewariQuantityText(text: string): string {
 
 function stripMewariLinkers(text: string): string {
   return text
-    .replace(/^(?:ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)\s+/i, '')
+    .replace(/^(?:for|of|ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)\s+/i, '')
     .replace(/\s+(?:ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -434,6 +447,22 @@ function stripPartyLabels(text: string): { name: string; labelled: boolean } {
   return { name, labelled };
 }
 
+function isPlausiblePartyPhrase(
+  candidate: string,
+  parties: readonly Party[],
+  items?: readonly StockItem[],
+  options: { allowGenericCash?: boolean } = {},
+): boolean {
+  const clean = candidate.trim();
+  if (!clean || !/\p{L}/u.test(clean)) return false;
+  if (/\d/.test(clean)) return false;
+  if (EXPLICIT_UNIT_TOKEN_RE.test(clean)) return false;
+  if (EXPLICIT_RUPEE_RE.test(clean)) return false;
+  if (!options.allowGenericCash && GENERIC_CASH_PARTY_RE.test(clean)) return false;
+  if (looksLikeCatalogItem(clean, items, parties)) return false;
+  return true;
+}
+
 function extractPartyAndCleanUtterance(
   text: string,
   parties: readonly Party[],
@@ -456,14 +485,56 @@ function extractPartyAndCleanUtterance(
     }
   }
 
-  // Pattern 2: Explicit "Party: <name>" / "Customer: <name>" / "Supplier: <name>"
+  // Pattern 1b: the name just before the cue, with no comma: "cheeni 2 kilo Ramesh ji ke khate mein".
+  // Only the last 1-2 words are considered, and only when they are a plausible customer.
+  if (!partyText) {
+    // Two words first ("Ramesh ji"), then one ("Suresh"), so a quantity before the name is not part of it.
+    const cueTail = /\s+(?:ra|ri|re|ke|ka|ki|रा|री|रे|के|का|की)\s+(?:khata|khate|khaate|account|naam|खाता|खाते)\s*(?:mein|me|m|par|pe|में)?\s*$/iu;
+    for (const width of [/(\S+\s+\S+)/, /(\S+)/]) {
+      const tailMatch = working.match(new RegExp(`${width.source}${cueTail.source}`, 'iu'));
+      if (!tailMatch) continue;
+      const candidate = tailMatch[1].trim();
+      if (/\d/.test(candidate) || looksLikeCatalogItem(candidate, items, parties)) continue;
+      // The cue ("ke khate mein") is unambiguous, so it always leaves the item text. The name goes
+      // to the party resolver, which sets it only when it is a strong match and otherwise suggests it.
+      partyText = candidate;
+      working = working.slice(0, tailMatch.index).trim();
+      break;
+    }
+  }
+
+  // Pattern 2: Explicit "Party: <name>" / "Customer <name>" / "Grahak <name>" / "Supplier <name>"
   if (!partyText) {
     const labelMatch = working.match(
-      /(?:^|[,\n;])\s*(?:party|customer|grahak|supplier|buyer|name)\s*[:\-]\s*([^,\n;]+)/i,
+      /(?:^|[,\n;])\s*(?:party|customer|grahak|ग्राहक|supplier|buyer|name)\s*(?:[:\-]\s*|\s+)([^,\n;]+)/iu,
     );
-    if (labelMatch && !looksLikeCatalogItem(labelMatch[1].trim(), items, parties)) {
+    if (
+      labelMatch &&
+      isPlausiblePartyPhrase(labelMatch[1], parties, items, { allowGenericCash: true })
+    ) {
       partyText = labelMatch[1].trim();
       working = working.replace(labelMatch[0], ' ').trim();
+    }
+  }
+
+  // Pattern 2b: Segment "for <name>", "ke liye <name>", "ke naam <name>" or "<name> ke liye/ke naam"
+  if (!partyText) {
+    const forPrefixMatch = working.match(
+      /(?:^|[,\n;]|\baur\b|\band\b)\s*(?:for|ke\s+liye|ke\s+naam(?:\s+se)?|के\s+लिए|के\s+नाम(?:\s+से)?)\s+([^,\n;]+)/iu,
+    );
+    if (forPrefixMatch && isPlausiblePartyPhrase(forPrefixMatch[1], parties, items)) {
+      partyText = forPrefixMatch[1].trim();
+      working = working.replace(forPrefixMatch[0], ' ').trim();
+    }
+  }
+
+  if (!partyText) {
+    const forSuffixMatch = working.match(
+      /(?:^|[,\n;]|\baur\b|\band\b)\s*([^,\n;]+?)\s+(?:ke\s+liye|ke\s+naam(?:\s+se)?|ka\s+naam|के\s+लिए|के\s+नाम(?:\s+से)?|का\s+नाम)(?=\s*(?:$|[,\n;]))/iu,
+    );
+    if (forSuffixMatch && isPlausiblePartyPhrase(forSuffixMatch[1], parties, items)) {
+      partyText = forSuffixMatch[1].trim();
+      working = working.replace(forSuffixMatch[0], ' ').trim();
     }
   }
 
@@ -538,12 +609,29 @@ export function detectSpokenCorrection(segment: string): {
   return { text, ...(action ? { action } : {}), onlyCorrectionWords: Boolean(action) && !text };
 }
 
+/** A length/size word after a number: 16 mm, 2 inch, 3 ft, 10 cm. */
+const DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
+
 function parseSingleFallbackLine(
   rawSegment: string,
   items: readonly StockItem[],
 ): RawExtractedLine | null {
   const original = rawSegment.trim();
   if (!original) return null;
+
+  // Sizes such as "16 mm area", "12 mm": the number is a dimension, not a quantity. The size stays in
+  // the product name and the line is flagged for the owner to check (the quantity is not known).
+  const dimension = DIMENSION_RE.exec(original);
+  if (dimension && !/\b(?:kg|kilo|gram|gm|g|ml|ltr|l|litre|liter|pcs|pc|packet|pkt|box|bag|bottle|dozen|darjan)\b/i.test(original)) {
+    return {
+      rawText: original,
+      itemText: original.replace(/\s+/g, ' ').trim(),
+      qty: 1,
+      unit: null,
+      spokenAmount: null,
+      unitRate: null,
+    };
+  }
 
   const normalized = normalizeMewariQuantityText(original);
   if (!normalized) return null;
@@ -1078,14 +1166,77 @@ function stripTrailingPackPhrase(itemText: string | null): string | null {
   return stripped || itemText;
 }
 
+interface LineRecommendationResult {
+  reco: LineRecommendation;
+  suggestedRate?: number;
+  recoGstSlab?: GstSlab;
+  effectiveGstSlab?: GstSlab;
+}
+
+function computeLineRecommendation(params: {
+  itemId?: string;
+  itemName: string;
+  baseUnit: string;
+  convFactor: number;
+  spokenRatePaise?: number;
+  extractedGstSlab?: GstSlab;
+  applyRecoGstToLine: boolean;
+  shopKnowledge?: readonly ItemKnowledge[];
+  globalKnowledge?: readonly GlobalItemKnowledge[];
+}): LineRecommendationResult {
+  const reco = recommendForLine(
+    {
+      ...(params.itemId ? { itemId: params.itemId } : {}),
+      itemName: params.itemName,
+      unit: params.baseUnit,
+      ...(params.spokenRatePaise !== undefined ? { spokenRatePaise: params.spokenRatePaise } : {}),
+    },
+    params.shopKnowledge ?? [],
+    params.globalKnowledge ?? [],
+  );
+  const recoGstSlab =
+    params.extractedGstSlab === undefined &&
+    reco.suggestedGstSlab !== undefined &&
+    reco.confidence !== 'LOW'
+      ? normalizeExtractedGstSlab(reco.suggestedGstSlab)
+      : undefined;
+  const effectiveGstSlab =
+    params.extractedGstSlab ?? (params.applyRecoGstToLine ? recoGstSlab : undefined);
+  const suggestedRate =
+    reco.suggestedRatePaise !== undefined && reco.suggestedRatePaise > 0
+      ? round2((reco.suggestedRatePaise / 100) * params.convFactor)
+      : undefined;
+  return { reco, suggestedRate, recoGstSlab, effectiveGstSlab };
+}
+
+function recoFieldsForResolution(
+  res: LineRecommendationResult,
+): Partial<ParsedLineResolution> {
+  return {
+    ...(res.recoGstSlab !== undefined ? { suggestedGstSlab: res.recoGstSlab } : {}),
+    ...(res.suggestedRate !== undefined
+      ? {
+          suggestedRate: res.suggestedRate,
+          ...(res.reco.source !== 'NONE' ? { recommendationSource: res.reco.source } : {}),
+          recommendationReason: res.reco.reason,
+        }
+      : {}),
+  };
+}
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
-  options: { voucherType?: InvoiceVoucherType; fillUnresolved?: boolean } = {},
+  options: {
+    voucherType?: InvoiceVoucherType;
+    fillUnresolved?: boolean;
+    partyText?: string | null;
+  } = {},
 ): {
   lines: ParsedLineResolution[];
   draftLines: InvoiceLineInput[];
   estimatedTotal: number;
+  detectedPartyText?: string;
 } {
   const isPurchase = options.voucherType === 'PURCHASE';
   const resolutions: ParsedLineResolution[] = [];
@@ -1093,6 +1244,10 @@ function postProcessRawLines(
   let totalPaise = 0;
   let lineAction: VoiceLineAction = 'ADD';
   let guessedFromAmbiguous: string | undefined;
+  let detectedPartyText: string | undefined;
+  const normTargetPartyKey = options.partyText
+    ? normalizePartyKey(stripPartyLabels(options.partyText).name)
+    : '';
   const pushRes = (r: Omit<ParsedLineResolution, 'action'>): void => {
     const resolved: ParsedLineResolution = { ...r, action: lineAction };
     if (guessedFromAmbiguous && resolved.status === 'AUTO_MATCH') {
@@ -1164,7 +1319,10 @@ function postProcessRawLines(
     }
     // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
     // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
-    if (itemText) {
+    // A size ("16 mm area") keeps its number: the number is part of the product name.
+    if (itemText && DIMENSION_RE.test(rawText)) {
+      itemText = itemText.replace(/\s+/g, ' ').trim();
+    } else if (itemText) {
       const cleaned = cleanSpokenItemName(itemText);
       if (cleaned !== itemText && matchCatalogItem(itemText, ctx.items).decision !== 'AUTO_MATCH') {
         itemText = cleaned;
@@ -1219,6 +1377,33 @@ function postProcessRawLines(
 
     // A weak fuzzy guess ("chocolate" ~ "Colgate") is worse than a new item the owner can rename.
     const topScore = itemMatch.candidates[0]?.score ?? 0;
+    const hasStrongItemMatch =
+      itemMatch.decision === 'AUTO_MATCH' || topScore >= MIN_GUESS_SCORE;
+
+    // Drop spurious customer/party lines before creating a provisional item or weak match.
+    const isBareNameLine =
+      spokenAmount === undefined &&
+      unitRate === undefined &&
+      !unitWasExplicit &&
+      (qty === undefined || qty === 1);
+    if (isBareNameLine && !hasStrongItemMatch) {
+      const cleanLineParty = stripPartyLabels(itemText).name;
+      const linePartyKey = normalizePartyKey(cleanLineParty);
+      const matchesPartyText = Boolean(
+        normTargetPartyKey && linePartyKey && linePartyKey === normTargetPartyKey,
+      );
+      const partyProbe = matchParty(cleanLineParty, ctx.parties);
+      const partyTopScore = partyProbe.candidates[0]?.score ?? 0;
+      const matchesKnownParty =
+        partyProbe.decision !== 'UNKNOWN' && partyTopScore >= MIN_GUESS_SCORE;
+      if (matchesPartyText || matchesKnownParty) {
+        if (!options.partyText && !detectedPartyText) {
+          detectedPartyText = itemText;
+        }
+        continue;
+      }
+    }
+
     const decision: MatchDecision =
       options.fillUnresolved && itemMatch.decision === 'CLARIFY' && topScore < MIN_GUESS_SCORE
         ? 'UNKNOWN'
@@ -1226,6 +1411,25 @@ function postProcessRawLines(
 
     if (decision === 'UNKNOWN') {
       const gstHint = suggestKiranaHsnGst(itemText);
+      const provisionalUnit = canonicalProvisionalUnit(unitWasExplicit ? unit : undefined);
+      const qtyForRate = qty !== undefined && qty > 0 ? qty : 1;
+      const spokenRatePaise =
+        unitRate !== undefined && unitRate >= 0
+          ? toPaise(unitRate)
+          : spokenAmount !== undefined && spokenAmount > 0
+            ? toPaise(spokenAmount / qtyForRate)
+            : undefined;
+      const recoRes = computeLineRecommendation({
+        itemName: itemText,
+        baseUnit: provisionalUnit,
+        convFactor: 1,
+        spokenRatePaise,
+        extractedGstSlab,
+        applyRecoGstToLine: true,
+        shopKnowledge: ctx.shopKnowledge,
+        globalKnowledge: ctx.globalKnowledge,
+      });
+
       const provisionalLine = options.fillUnresolved
         ? buildProvisionalInvoiceLine({
             spokenName: itemText,
@@ -1234,9 +1438,18 @@ function postProcessRawLines(
             ...(unitRate !== undefined ? { unitRate } : {}),
             ...(spokenAmount !== undefined ? { spokenAmount } : {}),
             ...(extractedHsnCode ? { hsnCode: extractedHsnCode } : {}),
-            ...(extractedGstSlab !== undefined ? { gstSlab: extractedGstSlab } : {}),
+            ...(recoRes.effectiveGstSlab !== undefined ? { gstSlab: recoRes.effectiveGstSlab } : {}),
           })
         : undefined;
+      if (
+        provisionalLine &&
+        provisionalLine.rate === 0 &&
+        recoRes.suggestedRate !== undefined
+      ) {
+        provisionalLine.rate = recoRes.suggestedRate;
+      }
+      const recoFields = recoFieldsForResolution(recoRes);
+      const resolvedSuggestedGstSlab = recoRes.recoGstSlab ?? gstHint?.gstSlab;
       pushRes({
         ...(provisionalLine
           ? { draftLine: provisionalLine, isNewItem: true, targetItemId: provisionalLine.itemId }
@@ -1256,10 +1469,13 @@ function postProcessRawLines(
         ...(gstHint
           ? {
               suggestedHsnCode: gstHint.hsnCode,
-              suggestedGstSlab: gstHint.gstSlab,
               suggestedGstCategory: gstHint.category,
               suggestedGstConfidence: gstHint.confidence,
             }
+          : {}),
+        ...recoFields,
+        ...(resolvedSuggestedGstSlab !== undefined
+          ? { suggestedGstSlab: resolvedSuggestedGstSlab }
           : {}),
       });
       if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
@@ -1330,6 +1546,16 @@ function postProcessRawLines(
 
       if (pricing.decision === 'AUTO_INFER' && pricing.selected) {
         const sel = pricing.selected;
+        const recoRes = computeLineRecommendation({
+          itemId: matchedItem.id,
+          itemName: matchedItem.name,
+          baseUnit: matchedItem.baseUnit,
+          convFactor: sel.conversionFactor,
+          extractedGstSlab,
+          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          shopKnowledge: ctx.shopKnowledge,
+          globalKnowledge: ctx.globalKnowledge,
+        });
         const isLoose = sel.kind === 'LOOSE_WEIGHT_RUPEE_BILLING';
         const rate = isLoose ? sel.referenceRate : sel.effectiveRate;
         const needsOverride = isLoose || round2(sel.qty * rate) !== sel.total;
@@ -1342,7 +1568,9 @@ function postProcessRawLines(
           rate,
           ...(needsOverride ? { overrideLineTotal: sel.total } : {}),
           ...(extractedHsnCode ? { extractedHsnCode } : {}),
-          ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+          ...(recoRes.effectiveGstSlab !== undefined
+            ? { extractedGstSlab: recoRes.effectiveGstSlab }
+            : {}),
         });
         draftLines.push(draftLine);
         totalPaise += toPaise(sel.total);
@@ -1361,10 +1589,23 @@ function postProcessRawLines(
           parsedQty: sel.qty,
           parsedUnit: sel.unit,
           ...(extractedHsnCode ? { extractedHsnCode } : {}),
-          ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+          ...(recoRes.effectiveGstSlab !== undefined
+            ? { extractedGstSlab: recoRes.effectiveGstSlab }
+            : {}),
+          ...recoFieldsForResolution(recoRes),
         });
       } else if (options.fillUnresolved) {
         const best = pricing.candidates[0];
+        const recoRes = computeLineRecommendation({
+          itemId: matchedItem.id,
+          itemName: matchedItem.name,
+          baseUnit: matchedItem.baseUnit,
+          convFactor: best?.conversionFactor ?? 1,
+          extractedGstSlab,
+          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          shopKnowledge: ctx.shopKnowledge,
+          globalKnowledge: ctx.globalKnowledge,
+        });
         const draftLine = best
           ? buildInvoiceLineInputFromItem({
               item: matchedItem,
@@ -1376,6 +1617,10 @@ function postProcessRawLines(
               ...(round2(best.qty * best.effectiveRate) !== round2(spokenAmount)
                 ? { overrideLineTotal: spokenAmount }
                 : {}),
+              ...(extractedHsnCode ? { extractedHsnCode } : {}),
+              ...(recoRes.effectiveGstSlab !== undefined
+                ? { extractedGstSlab: recoRes.effectiveGstSlab }
+                : {}),
             })
           : buildInvoiceLineInputFromItem({
               item: matchedItem,
@@ -1384,6 +1629,10 @@ function postProcessRawLines(
               conversionFactor: 1,
               baseQty: 1,
               rate: spokenAmount,
+              ...(extractedHsnCode ? { extractedHsnCode } : {}),
+              ...(recoRes.effectiveGstSlab !== undefined
+                ? { extractedGstSlab: recoRes.effectiveGstSlab }
+                : {}),
             });
         totalPaise += toPaise(spokenAmount);
         pushRes({
@@ -1398,9 +1647,24 @@ function postProcessRawLines(
           itemCandidates,
           pricingInference: pricing,
           spokenAmount,
+          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          ...(recoRes.effectiveGstSlab !== undefined
+            ? { extractedGstSlab: recoRes.effectiveGstSlab }
+            : {}),
+          ...recoFieldsForResolution(recoRes),
         });
       } else {
         // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
+        const recoRes = computeLineRecommendation({
+          itemId: matchedItem.id,
+          itemName: matchedItem.name,
+          baseUnit: matchedItem.baseUnit,
+          convFactor: 1,
+          extractedGstSlab,
+          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          shopKnowledge: ctx.shopKnowledge,
+          globalKnowledge: ctx.globalKnowledge,
+        });
         totalPaise += toPaise(spokenAmount);
         pushRes({
           lineIndex: idx,
@@ -1413,6 +1677,7 @@ function postProcessRawLines(
           itemCandidates,
           pricingInference: pricing,
           spokenAmount,
+          ...recoFieldsForResolution(recoRes),
         });
       }
       continue;
@@ -1507,6 +1772,30 @@ function postProcessRawLines(
       }
     }
 
+    const spokenRatePaise =
+      unitRate !== undefined && unitRate >= 0
+        ? toPaise(unitRate / (convFactor || 1))
+        : spokenAmount !== undefined && spokenAmount > 0
+          ? toPaise(spokenAmount / (baseQty || 1))
+          : undefined;
+    const recoRes = computeLineRecommendation({
+      itemId: matchedItem.id,
+      itemName: matchedItem.name,
+      baseUnit: matchedItem.baseUnit,
+      convFactor,
+      spokenRatePaise,
+      extractedGstSlab,
+      applyRecoGstToLine: Boolean(matchedItem.gstPending),
+      shopKnowledge: ctx.shopKnowledge,
+      globalKnowledge: ctx.globalKnowledge,
+    });
+
+    let filledRateFromReco = false;
+    if (rate <= 0 && recoRes.suggestedRate !== undefined) {
+      rate = recoRes.suggestedRate;
+      filledRateFromReco = true;
+    }
+
     const draftLine = buildInvoiceLineInputFromItem({
       item: matchedItem,
       qty: convQty,
@@ -1516,7 +1805,9 @@ function postProcessRawLines(
       rate,
       ...(overrideLineTotal !== undefined ? { overrideLineTotal } : {}),
       ...(extractedHsnCode ? { extractedHsnCode } : {}),
-      ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+      ...(recoRes.effectiveGstSlab !== undefined
+        ? { extractedGstSlab: recoRes.effectiveGstSlab }
+        : {}),
     });
     draftLines.push(draftLine);
     const lineAmount = overrideLineTotal ?? round2(convQty * rate);
@@ -1526,8 +1817,11 @@ function postProcessRawLines(
       lineIndex: idx,
       rawText,
       itemText,
-      status: 'AUTO_MATCH',
-      reason: `Matched ${matchedItem.name}: ${convQty} ${convUnit} (${baseQty} ${matchedItem.baseUnit}) @ ₹${rate}/${convUnit}`,
+      status: filledRateFromReco ? 'CLARIFY' : 'AUTO_MATCH',
+      ...(filledRateFromReco ? { clarificationType: 'PRICING_AMBIGUOUS' as const } : {}),
+      reason: filledRateFromReco
+        ? `Matched ${matchedItem.name}: suggested rate ₹${rate}/${convUnit} from ${recoRes.reco.source === 'SHOP' ? 'shop' : 'global'} history (verify price)`
+        : `Matched ${matchedItem.name}: ${convQty} ${convUnit} (${baseQty} ${matchedItem.baseUnit}) @ ₹${rate}/${convUnit}`,
       matchedItem,
       draftLine,
       itemCandidates,
@@ -1535,12 +1829,16 @@ function postProcessRawLines(
       parsedQty: convQty,
       parsedUnit: convUnit,
       ...(extractedHsnCode ? { extractedHsnCode } : {}),
-      ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+      ...(recoRes.effectiveGstSlab !== undefined
+        ? { extractedGstSlab: recoRes.effectiveGstSlab }
+        : {}),
+      ...recoFieldsForResolution(recoRes),
     });
   }
 
   // draftLines/totalPaise above are rebuilt after corrections are applied.
-  return consolidateLineActions(resolutions);
+  const consolidated = consolidateLineActions(resolutions);
+  return detectedPartyText ? { ...consolidated, detectedPartyText } : consolidated;
 }
 
 function lineAmountPaise(r: ParsedLineResolution): number {
@@ -1753,7 +2051,9 @@ export class GeminiService {
         ? `Items ALREADY on the bill from earlier recordings: ${JSON.stringify(cartSummary)}`
         : 'The bill is empty so far.',
       '',
-      'Items NOT in the dictionary are still sold: output them like any other line with the name as spoken (never drop a line because the item is unknown).',
+      'Rules:',
+      '- NEVER put a customer/person name or party name in `lines[]`; put customer/party names ONLY in `partyText`.',
+      '- Items NOT in the dictionary are still sold: output them like any other line with the name as spoken (never drop a line because the item is unknown).',
       '',
       'Corrections — shopkeepers often change their mind while reciting a bill:',
       '- Within this recording, output the FINAL state only. "2 kilo cheeni... nahi nahi 3 kilo" -> ONE cheeni line with qty 3. "maggi bhi... nahi maggi rehne do" -> no maggi line.',
@@ -1982,16 +2282,23 @@ export class GeminiService {
       throw new Error('Either audioBase64 or transcript/text must be provided');
     }
 
-    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties, {
-      utterance: rawExtraction.transcript || plainText,
-      lineItemTexts: rawExtraction.lines.map((l) => l.itemText ?? '').filter(Boolean),
-      items: ctx.items,
-      requireCue: true,
-    });
-    const { lines, draftLines, estimatedTotal } = postProcessRawLines(
+    const { lines, draftLines, estimatedTotal, detectedPartyText } = postProcessRawLines(
       rawExtraction.lines,
       withCartItemsForMatching(ctx, input.currentCart),
-      { fillUnresolved: Boolean(input.fillUnresolvedLines) },
+      {
+        fillUnresolved: Boolean(input.fillUnresolvedLines),
+        partyText: rawExtraction.partyText,
+      },
+    );
+    const party = resolvePartyDeterministically(
+      rawExtraction.partyText || detectedPartyText,
+      ctx.parties,
+      {
+        utterance: rawExtraction.transcript || plainText,
+        lineItemTexts: lines.map((l) => l.itemText ?? '').filter(Boolean),
+        items: ctx.items,
+        requireCue: true,
+      },
     );
     const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 
@@ -2236,7 +2543,7 @@ export class GeminiService {
     const { lines, draftLines, estimatedTotal } = postProcessRawLines(
       rawExtraction.lines,
       ctx,
-      { voucherType },
+      { voucherType, partyText: rawExtraction.partyText },
     );
     const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 

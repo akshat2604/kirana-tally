@@ -66,6 +66,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       listParties: vi.fn().mockResolvedValue(base.parties),
       listDrafts: vi.fn().mockResolvedValue(base.drafts),
       listTallyOutbox: vi.fn().mockResolvedValue([fin.outboxEvent]),
+      getKnowledgeItems: vi.fn().mockResolvedValue([]),
     } as unknown as KiranApiClient;
 
     const res = await runOfflineSync({ snapshot, apiClient, storage });
@@ -128,6 +129,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       listParties: vi.fn().mockResolvedValue(base.parties),
       listDrafts: vi.fn().mockResolvedValue(base.drafts),
       listTallyOutbox: vi.fn().mockResolvedValue([]),
+      getKnowledgeItems: vi.fn().mockResolvedValue([]),
     } as unknown as KiranApiClient;
 
     const res = await runOfflineSync({
@@ -179,6 +181,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       listParties: vi.fn().mockResolvedValue(base.parties),
       listDrafts: vi.fn().mockResolvedValue(base.drafts),
       listTallyOutbox: vi.fn().mockResolvedValue([]),
+      getKnowledgeItems: vi.fn().mockResolvedValue([]),
     } as unknown as KiranApiClient;
 
     const res = await runOfflineSync({
@@ -229,6 +232,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       listParties: vi.fn().mockResolvedValue(base.parties),
       listDrafts: vi.fn().mockResolvedValue(base.drafts),
       listTallyOutbox: vi.fn().mockResolvedValue([]),
+      getKnowledgeItems: vi.fn().mockResolvedValue([]),
     } as unknown as KiranApiClient;
 
     const res = await runOfflineSync({ snapshot, apiClient, storage });
@@ -269,6 +273,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       listParties: vi.fn().mockRejectedValue(networkErr),
       listDrafts: vi.fn().mockRejectedValue(networkErr),
       listTallyOutbox: vi.fn().mockRejectedValue(networkErr),
+      getKnowledgeItems: vi.fn().mockRejectedValue(networkErr),
     } as unknown as KiranApiClient;
 
     const res = await runOfflineSync({ snapshot, apiClient, storage });
@@ -277,5 +282,54 @@ describe('mobile offline sync engine (S8 & S9)', () => {
     expect(res.snapshot.pendingInvoices[0]!.attempts).toBe(1);
     expect(res.report.failedInvoiceIds).toEqual([fin.pendingSync.clientEventId]);
     expect(res.report.errors.length).toBeGreaterThan(0);
+  });
+
+  it('pulls knowledgeItems recommendations during sync and retains cached ones on error', async () => {
+    const storage = new MemoryKiranStorage();
+    await storage.init();
+
+    const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+    const sampleKnowledge = [
+      {
+        itemKey: base.items[0]!.id,
+        canonicalKey: `${base.items[0]!.name.toLowerCase()}::${base.items[0]!.baseUnit.toLowerCase()}`,
+        itemName: base.items[0]!.name,
+        baseUnit: base.items[0]!.baseUnit,
+        confidence: 'HIGH' as const,
+        recommendation: {
+          suggestedRatePaise: 4200,
+          reason: 'Shop history median',
+          source: 'SHOP' as const,
+          confidence: 'HIGH' as const,
+        },
+      },
+    ];
+    const apiClient = {
+      syncCounterInvoices: vi.fn(),
+      createReceipt: vi.fn(),
+      parseVoice: vi.fn(),
+      parseImage: vi.fn(),
+      getShop: vi.fn().mockResolvedValue(base.shop!),
+      listItems: vi.fn().mockResolvedValue(base.items),
+      listParties: vi.fn().mockResolvedValue(base.parties),
+      listDrafts: vi.fn().mockResolvedValue(base.drafts),
+      listTallyOutbox: vi.fn().mockResolvedValue([]),
+      getKnowledgeItems: vi.fn().mockResolvedValue(sampleKnowledge),
+    } as unknown as KiranApiClient;
+
+    const res = await runOfflineSync({ snapshot: base, apiClient, storage });
+    expect(res.snapshot.knowledgeItems).toEqual(sampleKnowledge);
+
+    // If knowledge fetch fails, previously cached knowledgeItems are preserved
+    const failingKnowledgeClient = {
+      ...apiClient,
+      getKnowledgeItems: vi.fn().mockRejectedValue(new Error('500')),
+    } as unknown as KiranApiClient;
+    const res2 = await runOfflineSync({
+      snapshot: res.snapshot,
+      apiClient: failingKnowledgeClient,
+      storage,
+    });
+    expect(res2.snapshot.knowledgeItems).toEqual(sampleKnowledge);
   });
 });

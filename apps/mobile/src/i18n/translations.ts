@@ -323,6 +323,16 @@ export const en = {
   printCompositionNote: 'Composition dealer: tax is not charged separately on this bill.',
   printThankYou: 'Thank you! Visit again.',
   printFailedToast: 'Could not make the bill PDF. Sent as WhatsApp text instead.',
+
+  // Knowledge hints & Customer UI
+  usualRateHint: 'Usual {rate}',
+  addNewCustomerOption: '+ Add "{name}"',
+  addCustomerChip: '+ Add {name}',
+  selectCustomerForUdhaar: 'Select a customer above to make an Udhaar bill',
+  customerAddedToast: '{name} added as customer',
+  customerSetToast: 'Customer: {name}',
+  customerSuggestToast: 'Suggested customer: {name}',
+  paymentModeSetToast: 'Payment mode: {mode}',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -652,6 +662,16 @@ export const hi: Record<TranslationKey, string> = {
   printCompositionNote: 'कंपोज़ीशन डीलर: इस बिल पर कर अलग से नहीं लगाया गया है।',
   printThankYou: 'धन्यवाद! फिर पधारिए।',
   printFailedToast: 'बिल PDF नहीं बन सका। इसके बजाय WhatsApp टेक्स्ट भेजा गया।',
+
+  // Knowledge hints & Customer UI
+  usualRateHint: 'आम भाव {rate}',
+  addNewCustomerOption: '+ "{name}" जोड़ें',
+  addCustomerChip: '+ {name} जोड़ें',
+  selectCustomerForUdhaar: 'उधार बिल बनाने के लिए ऊपर ग्राहक चुनें',
+  customerAddedToast: '{name} ग्राहक जोड़े गए',
+  customerSetToast: 'ग्राहक: {name}',
+  customerSuggestToast: 'ग्राहक सुझाव: {name}',
+  paymentModeSetToast: 'भुगतान तरीका: {mode}',
 };
 
 export const translations = {

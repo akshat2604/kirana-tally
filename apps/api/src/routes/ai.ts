@@ -131,12 +131,14 @@ async function loadShopCatalogContext(
   shopId: string,
 ): Promise<ShopCatalogContext> {
   const shop = await ctx.catalogService.getShop(shopId);
-  const [items, parties, benchmarks] = await Promise.all([
+  const [items, parties, benchmarks, shopKnowledge, globalKnowledge] = await Promise.all([
     ctx.repo.listStockItems(shopId),
     ctx.repo.listParties(shopId),
     ctx.repo.listGlobalPriceBenchmarks(),
+    ctx.repo.listShopKnowledge(shopId),
+    ctx.repo.listGlobalKnowledge(),
   ]);
-  return { shop, items, parties, benchmarks };
+  return { shop, items, parties, benchmarks, shopKnowledge, globalKnowledge };
 }
 
 async function extractMultipartPayload(request: FastifyRequest): Promise<{

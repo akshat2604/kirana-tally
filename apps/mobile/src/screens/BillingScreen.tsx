@@ -77,6 +77,10 @@ export function BillingScreen() {
     selectedParty,
     setSelectedParty,
     suggestedParties,
+    suggestedCustomerName,
+    dismissSuggestedCustomerName,
+    quickAddCustomer,
+    getItemSuggestedRate,
     paymentMode,
     setPaymentMode,
     addItemToCart,
@@ -120,8 +124,9 @@ export function BillingScreen() {
     () => (search.trim() ? items.filter((i) => matchesSearch(i, search)).slice(0, 8) : []),
     [items, search],
   );
+  const trimmedPartySearch = partySearch.trim();
   const partyResults = useMemo(() => {
-    const q = partySearch.trim().toLowerCase();
+    const q = trimmedPartySearch.toLowerCase();
     return parties
       .filter((p) => p.role !== 'SUPPLIER')
       .filter(
@@ -132,7 +137,14 @@ export function BillingScreen() {
           (p.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
       )
       .slice(0, 8);
-  }, [parties, partySearch]);
+  }, [parties, trimmedPartySearch]);
+  const hasExactCustomerMatch = useMemo(() => {
+    if (!trimmedPartySearch) return false;
+    const needle = trimmedPartySearch.toLowerCase();
+    return parties.some(
+      (p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle,
+    );
+  }, [parties, trimmedPartySearch]);
 
   const onPickItem = (item: StockItemWithLive) => {
     setSearch('');
@@ -177,7 +189,20 @@ export function BillingScreen() {
   const startRateEdit = (line: CartLine) => {
     if (!isWritable) return;
     setRateEditLineId(line.lineId);
-    setRateDraft(line.rate > 0 ? String(line.rate) : '');
+    setRateDraft(
+      line.rate > 0
+        ? String(line.rate)
+        : line.suggestedRate
+          ? String(line.suggestedRate)
+          : '',
+    );
+  };
+
+  const handlePaymentModeChange = (nextMode: PaymentMode) => {
+    setPaymentMode(nextMode);
+    if (nextMode === 'CREDIT' && !selectedParty) {
+      setShowPartyPicker(true);
+    }
   };
   const commitRateEdit = () => {
     if (rateEditLineId) {
@@ -236,30 +261,39 @@ export function BillingScreen() {
             />
             {results.length > 0 && (
               <View style={styles.results}>
-                {results.map((item, idx) => (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => onPickItem(item)}
-                    disabled={!isWritable}
-                    style={({ pressed }) => [
-                      styles.resultRow,
-                      idx < results.length - 1 && styles.divider,
-                      pressed && { backgroundColor: colors.surfaceMuted },
-                    ]}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.resultName} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text style={styles.meta}>
-                        {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
-                      </Text>
-                    </View>
-                    <Text style={styles.resultPrice}>
-                      {formatRupees(item.sellingPrice)}/{item.baseUnit}
-                    </Text>
-                  </Pressable>
-                ))}
+                {results.map((item, idx) => {
+                  const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onPickItem(item)}
+                      disabled={!isWritable}
+                      style={({ pressed }) => [
+                        styles.resultRow,
+                        idx < results.length - 1 && styles.divider,
+                        pressed && { backgroundColor: colors.surfaceMuted },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.resultName} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.meta}>
+                          {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
+                        </Text>
+                      </View>
+                      {usual !== undefined ? (
+                        <Text style={styles.usualPriceHint}>
+                          {`${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`}
+                        </Text>
+                      ) : (
+                        <Text style={styles.resultPrice}>
+                          {formatRupees(item.sellingPrice)}/{item.baseUnit}
+                        </Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
               </View>
             )}
             <View style={styles.inputRow}>
@@ -286,6 +320,128 @@ export function BillingScreen() {
               </Pressable>
             </View>
 
+            {/* Customer card — always visible so the shopkeeper can pick/add a customer anytime */}
+            <View style={styles.bill}>
+              <View style={styles.customerHeaderRow}>
+                <Pressable
+                  style={styles.customerRow}
+                  onPress={() => setShowPartyPicker((v) => !v)}
+                >
+                  <Text style={styles.meta}>{t('customerLabel')}</Text>
+                  <Text style={styles.customerName} numberOfLines={1}>
+                    👤 {selectedParty ? selectedParty.name : t('walkInCashCustomer')} ▾
+                  </Text>
+                </Pressable>
+                {selectedParty && (
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('walkInCashCustomer')}
+                    disabled={!isWritable}
+                    onPress={() => {
+                      setSelectedParty(null);
+                      setShowPartyPicker(false);
+                    }}
+                    style={[styles.clearPartyBtn, !isWritable && styles.disabled]}
+                  >
+                    <Text style={styles.clearPartyText}>✕</Text>
+                  </Pressable>
+                )}
+              </View>
+
+              {!selectedParty && suggestedParties.length > 0 && (
+                <View style={styles.suggestRow}>
+                  <Text style={styles.meta}>{t('customerSuggestQuestion')}</Text>
+                  {suggestedParties.map((p) => (
+                    <Pressable
+                      key={p.id}
+                      style={styles.suggestChip}
+                      accessibilityRole="button"
+                      onPress={() => setSelectedParty(p)}
+                    >
+                      <Text style={styles.suggestChipText} numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              {!selectedParty && suggestedCustomerName && (
+                <View style={styles.suggestRow}>
+                  <Pressable
+                    style={[styles.addCustomerChip, !isWritable && styles.disabled]}
+                    disabled={!isWritable}
+                    accessibilityRole="button"
+                    onPress={() => void quickAddCustomer(suggestedCustomerName)}
+                  >
+                    <Text style={styles.addCustomerChipText} numberOfLines={1}>
+                      {t('addCustomerChip', { name: suggestedCustomerName })}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('close')}
+                    onPress={dismissSuggestedCustomerName}
+                    style={styles.dismissChipBtn}
+                  >
+                    <Text style={styles.dismissChipText}>✕</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {showPartyPicker && (
+                <View style={{ gap: spacing.xs }}>
+                  <TextInput
+                    style={styles.search}
+                    placeholder={t('searchCustomerPlaceholder')}
+                    placeholderTextColor={colors.textMuted}
+                    value={partySearch}
+                    onChangeText={setPartySearch}
+                  />
+                  {[null, ...partyResults].map((p) => (
+                    <Pressable
+                      key={p?.id ?? 'walkin'}
+                      style={styles.partyOption}
+                      onPress={() => {
+                        setSelectedParty(p);
+                        setShowPartyPicker(false);
+                        setPartySearch('');
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.partyOptionText,
+                          (selectedParty?.id ?? null) === (p?.id ?? null) && { color: colors.primaryDark },
+                        ]}
+                      >
+                        {p ? p.name : t('walkInCashCustomer')}
+                      </Text>
+                      {p?.phone ? <Text style={styles.meta}>{p.phone}</Text> : null}
+                    </Pressable>
+                  ))}
+                  {trimmedPartySearch.length > 0 && !hasExactCustomerMatch && (
+                    <Pressable
+                      style={[styles.addPartyRow, !isWritable && styles.disabled]}
+                      disabled={!isWritable}
+                      accessibilityRole="button"
+                      onPress={() => {
+                        const name = trimmedPartySearch;
+                        setShowPartyPicker(false);
+                        setPartySearch('');
+                        void quickAddCustomer(name);
+                      }}
+                    >
+                      <Text style={styles.addPartyRowText}>
+                        {t('addNewCustomerOption', { name: trimmedPartySearch })}
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+            </View>
+
             {/* The bill */}
             <View style={styles.bill}>
               {cart.length === 0 ? (
@@ -304,6 +460,10 @@ export function BillingScreen() {
                     const amount = lineAmount(line);
                     const unpriced = amount <= 0;
                     const awaitingVerify = !unpriced && (line.isNewItem || line.needsCheck) && !line.verified;
+                    const showUsualPill =
+                      line.suggestedRate !== undefined &&
+                      line.suggestedRate > 0 &&
+                      (line.rate === 0 || line.needsCheck || line.isNewItem);
                     return (
                       <View key={line.lineId} style={[styles.line, idx < pakkaLines.length - 1 && styles.divider]}>
                         <Pressable
@@ -348,15 +508,29 @@ export function BillingScreen() {
                         <Text style={[styles.lineAmount, unpriced && { color: colors.danger }]}>
                           {formatRupees(amount)}
                         </Text>
-                        {awaitingVerify && rateEditLineId !== line.lineId && (
+                        {(awaitingVerify || showUsualPill) && rateEditLineId !== line.lineId && (
                           <View style={styles.verifyRow}>
-                            <Pressable
-                              accessibilityRole="button"
-                              onPress={() => verifyCartItem(line.lineId)}
-                              style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.8 }]}
-                            >
-                              <Text style={styles.verifyText}>✓ {t('verifyBtn')}</Text>
-                            </Pressable>
+                            {showUsualPill && (
+                              <Pressable
+                                accessibilityRole="button"
+                                disabled={!isWritable}
+                                onPress={() => updateCartRate(line.lineId, line.suggestedRate!)}
+                                style={({ pressed }) => [styles.usualPillBtn, pressed && { opacity: 0.8 }]}
+                              >
+                                <Text style={styles.usualPillText}>
+                                  {t('usualRateHint', { rate: formatRupees(line.suggestedRate!) })}
+                                </Text>
+                              </Pressable>
+                            )}
+                            {awaitingVerify && (
+                              <Pressable
+                                accessibilityRole="button"
+                                onPress={() => verifyCartItem(line.lineId)}
+                                style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.8 }]}
+                              >
+                                <Text style={styles.verifyText}>✓ {t('verifyBtn')}</Text>
+                              </Pressable>
+                            )}
                           </View>
                         )}
                         {rateEditLineId === line.lineId && (
@@ -417,66 +591,13 @@ export function BillingScreen() {
               )}
             </View>
 
-            {/* Customer, payment, tax, kacha — only once there is something to bill */}
+            {/* Payment, tax, kacha — only once there is something to bill */}
             {cart.length > 0 && (
               <View style={styles.bill}>
-                <Pressable style={styles.customerRow} onPress={() => setShowPartyPicker((v) => !v)}>
-                  <Text style={styles.meta}>{t('customerLabel')}</Text>
-                  <Text style={styles.customerName} numberOfLines={1}>
-                    👤 {selectedParty ? selectedParty.name : t('walkInCashCustomer')} ▾
-                  </Text>
-                </Pressable>
-                {!selectedParty && suggestedParties.length > 0 && (
-                  <View style={styles.suggestRow}>
-                    <Text style={styles.meta}>{t('customerSuggestQuestion')}</Text>
-                    {suggestedParties.map((p) => (
-                      <Pressable
-                        key={p.id}
-                        style={styles.suggestChip}
-                        accessibilityRole="button"
-                        onPress={() => setSelectedParty(p)}
-                      >
-                        <Text style={styles.suggestChipText} numberOfLines={1}>
-                          {p.name}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
+                <Segmented options={payModes} value={paymentMode} onChange={handlePaymentModeChange} compact />
+                {paymentMode === 'CREDIT' && !selectedParty && (
+                  <Text style={styles.udhaarWarningText}>{t('selectCustomerForUdhaar')}</Text>
                 )}
-                {showPartyPicker && (
-                  <View style={{ gap: spacing.xs }}>
-                    <TextInput
-                      style={styles.search}
-                      placeholder={t('searchCustomerPlaceholder')}
-                      placeholderTextColor={colors.textMuted}
-                      value={partySearch}
-                      onChangeText={setPartySearch}
-                    />
-                    {[null, ...partyResults].map((p) => (
-                      <Pressable
-                        key={p?.id ?? 'walkin'}
-                        style={styles.partyOption}
-                        onPress={() => {
-                          setSelectedParty(p);
-                          setShowPartyPicker(false);
-                          setPartySearch('');
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.partyOptionText,
-                            (selectedParty?.id ?? null) === (p?.id ?? null) && { color: colors.primaryDark },
-                          ]}
-                        >
-                          {p ? p.name : t('walkInCashCustomer')}
-                        </Text>
-                        {p?.phone ? <Text style={styles.meta}>{p.phone}</Text> : null}
-                      </Pressable>
-                    ))}
-                  </View>
-                )}
-
-                <Segmented options={payModes} value={paymentMode} onChange={setPaymentMode} compact />
 
                 {cartTotals && (
                   <>
@@ -633,6 +754,7 @@ const styles = StyleSheet.create({
   resultRow: { flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.md },
   resultName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   resultPrice: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+  usualPriceHint: { fontSize: 13, fontWeight: '700', color: colors.info },
 
   inputRow: { flexDirection: 'row', gap: spacing.sm },
   inputBtn: {
@@ -729,7 +851,25 @@ const styles = StyleSheet.create({
   stepText: { fontSize: 18, fontWeight: '800', color: colors.primaryDark },
   stepQty: { minWidth: 26, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.textPrimary },
 
-  verifyRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end' },
+  verifyRow: {
+    width: '100%',
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  usualPillBtn: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.infoLight,
+    borderWidth: 1,
+    borderColor: colors.info,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  usualPillText: { color: colors.info, fontSize: 13, fontWeight: '800' },
   verifyBtn: {
     minHeight: 36,
     paddingHorizontal: spacing.md,
@@ -756,7 +896,17 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
 
-  customerRow: { gap: 2, paddingTop: 2 },
+  customerHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  customerRow: { flex: 1, gap: 2, paddingTop: 2 },
+  clearPartyBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearPartyText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary },
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   suggestChip: {
     backgroundColor: colors.primarySoft,
@@ -768,6 +918,25 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   suggestChipText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+  addCustomerChip: {
+    backgroundColor: colors.whatsappLight,
+    borderWidth: 1,
+    borderColor: colors.whatsapp,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    maxWidth: '85%',
+  },
+  addCustomerChipText: { fontSize: 13, fontWeight: '800', color: colors.whatsapp },
+  dismissChipBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dismissChipText: { fontSize: 12, fontWeight: '800', color: colors.textMuted },
   customerName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
   partyOption: {
     flexDirection: 'row',
@@ -776,6 +945,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
   },
   partyOptionText: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+  addPartyRow: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+    backgroundColor: colors.whatsappLight,
+    borderWidth: 1,
+    borderColor: colors.whatsapp,
+  },
+  addPartyRowText: { fontSize: 14, fontWeight: '800', color: colors.whatsapp },
+  udhaarWarningText: { fontSize: 12, fontWeight: '700', color: colors.danger },
 
   taxToggle: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 },
   totalValue: { fontSize: 13, color: colors.textSecondary },

@@ -48,6 +48,7 @@ import type {
   CreateItemPayload,
   CreatePartyPayload,
   DeviceRole,
+  KnowledgeItemSummary,
   MobileDraft,
   PartyWithLive,
   PendingAiInput,
@@ -134,14 +135,20 @@ export interface KiranStoreValue {
   invoices: FinalizedInvoice[];
   receipts: ReceiptVoucher[];
   tallyOutbox: TallySyncEvent[];
+  knowledgeItems: KnowledgeItemSummary[];
+  getItemSuggestedRate: (item: StockItemWithLive) => number | undefined;
   pendingDraftsCount: number;
 
   // Cart & Billing
   cart: CartLine[];
   selectedParty: PartyWithLive | null;
   setSelectedParty: (party: PartyWithLive | null) => void;
-  /** Customers the speaker may mean (max 2). Never set without a tap; cleared once a customer is set or the cart is empty. */
+  /** Customers the speaker may mean (max 2). Never set without a tap; cleared once a customer is set or the cart is cleared. */
   suggestedParties: PartyWithLive[];
+  /** Spoken/typed customer name that didn't match an existing party (for 1-tap "+ Add <name>"). */
+  suggestedCustomerName: string | null;
+  dismissSuggestedCustomerName: () => void;
+  quickAddCustomer: (name: string) => Promise<PartyWithLive | null>;
   paymentMode: PaymentMode;
   setPaymentMode: (mode: PaymentMode) => void;
   cartTotals: GstInvoiceCalculationResult | null;
@@ -155,7 +162,12 @@ export interface KiranStoreValue {
   applyVoiceOrQuickText: (
     text: string,
     options?: { audioUri?: string; queueOffline?: boolean },
-  ) => Promise<{ addedCount: number; queuedOffline: boolean; skipped?: 'DUPLICATE' }>;
+  ) => Promise<{
+    addedCount: number;
+    queuedOffline: boolean;
+    skipped?: 'DUPLICATE';
+    customerOrPaymentApplied?: boolean;
+  }>;
   updateCartQty: (lineId: string, delta: number) => void;
   /** Sets the price of a cart line (new items arrive at ₹0 when no price was spoken). */
   updateCartRate: (lineId: string, rate: number) => void;
@@ -240,16 +252,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const [activeTab, setActiveTab] = useState<AppTab>('billing');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [voiceLogIds, setVoiceLogIds] = useState<string[]>([]);
-  const [selectedParty, setSelectedParty] = useState<PartyWithLive | null>(null);
+  const [selectedParty, setSelectedPartyState] = useState<PartyWithLive | null>(null);
   const [suggestedParties, setSuggestedParties] = useState<PartyWithLive[]>([]);
+  const [suggestedCustomerName, setSuggestedCustomerName] = useState<string | null>(null);
   const selectedPartyRef = useRef<PartyWithLive | null>(null);
-  useEffect(() => {
-    selectedPartyRef.current = selectedParty;
-    if (selectedParty) setSuggestedParties((prev) => (prev.length > 0 ? [] : prev));
-  }, [selectedParty]);
-  useEffect(() => {
-    if (cart.length === 0) setSuggestedParties((prev) => (prev.length > 0 ? [] : prev));
-  }, [cart.length]);
+  const setSelectedParty = useCallback((party: PartyWithLive | null) => {
+    selectedPartyRef.current = party;
+    setSelectedPartyState(party);
+    if (party) {
+      setSuggestedParties((prev) => (prev.length > 0 ? [] : prev));
+      setSuggestedCustomerName(null);
+    }
+  }, []);
+  const dismissSuggestedCustomerName = useCallback(() => {
+    setSuggestedCustomerName(null);
+  }, []);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
   // Latest committed cart, for reads that happen after an await (voice results).
   const cartRef = useRef<CartLine[]>(cart);
@@ -459,10 +476,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setCart([]);
       setVoiceLogIds([]);
       setSelectedParty(null);
+      setSuggestedParties([]);
+      setSuggestedCustomerName(null);
       setPaymentMode('CASH');
       setActiveTab('billing');
     },
-    [snapshot.language],
+    [setSelectedParty, snapshot.language],
   );
 
   const startOfflineDemo = useCallback(
@@ -474,10 +493,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setCart([]);
       setVoiceLogIds([]);
       setSelectedParty(null);
+      setSuggestedParties([]);
+      setSuggestedCustomerName(null);
       setPaymentMode('CASH');
       setActiveTab('billing');
     },
-    [persistSnapshot, snapshot.language],
+    [persistSnapshot, setSelectedParty, snapshot.language],
   );
 
   const logout = useCallback(async () => {
@@ -488,12 +509,35 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     setCart([]);
     setVoiceLogIds([]);
     setSelectedParty(null);
+    setSuggestedParties([]);
+    setSuggestedCustomerName(null);
     setPaymentMode('CASH');
     setLastFinalizedInvoice(null);
     setActiveClarification(null);
     setIsOnline(false);
     apiRef.current.setAuthToken(undefined);
-  }, [snapshot.language]);
+  }, [setSelectedParty, snapshot.language]);
+
+  // --- Knowledge Recommendations ---
+  const knowledgeItems = useMemo(
+    () => snapshot.knowledgeItems ?? [],
+    [snapshot.knowledgeItems],
+  );
+
+  const getItemSuggestedRate = useCallback(
+    (item: StockItemWithLive): number | undefined => {
+      const lowerName = item.name.trim().toLowerCase();
+      const match = knowledgeItems.find(
+        (k) => k.itemKey === item.id || k.itemName.trim().toLowerCase() === lowerName,
+      );
+      const paise = match?.recommendation?.suggestedRatePaise;
+      if (paise !== undefined && paise > 0) {
+        return Math.round(paise) / 100;
+      }
+      return undefined;
+    },
+    [knowledgeItems],
+  );
 
   // --- Cart & Billing ---
   const cartTotals = useMemo(() => {
@@ -507,11 +551,15 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       options?: { qty?: number; unit?: string; rupeeAmount?: number; rateOverride?: number },
     ) => {
       if (!guardWrite()) return false;
-      const line = buildCartLineFromItem(item, options);
+      const suggestedRate = getItemSuggestedRate(item);
+      const line = buildCartLineFromItem(item, {
+        ...options,
+        ...(suggestedRate !== undefined ? { suggestedRate } : {}),
+      });
       setCart((prev) => upsertCartLine(prev, line));
       return true;
     },
-    [guardWrite],
+    [getItemSuggestedRate, guardWrite],
   );
 
   const scanBarcodeToCart = useCallback(
@@ -543,7 +591,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     async (
       text: string,
       options?: { audioUri?: string; queueOffline?: boolean },
-    ): Promise<{ addedCount: number; queuedOffline: boolean; notSent?: boolean }> => {
+    ): Promise<{
+      addedCount: number;
+      queuedOffline: boolean;
+      notSent?: boolean;
+      customerOrPaymentApplied?: boolean;
+    }> => {
       if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
 
       const audioUri = options?.audioUri;
@@ -553,39 +606,83 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
       // A customer is suggested (never set) unless one is already chosen.
       const offerPartySuggestions = (suggestions: Array<{ partyId: string }> | undefined) => {
-        if (!suggestions || suggestions.length === 0 || selectedPartyRef.current) return;
+        if (!suggestions || suggestions.length === 0 || selectedPartyRef.current) return false;
         const found = suggestions
           .map((s) => snapshot.parties.find((p) => p.id === s.partyId))
           .filter((p): p is PartyWithLive => Boolean(p))
           .slice(0, 2);
-        if (found.length > 0) setSuggestedParties(found);
+        if (found.length > 0) {
+          setSuggestedParties(found);
+          setSuggestedCustomerName(null);
+          return true;
+        }
+        return false;
       };
 
       // Typed text is parsed on the phone right away, unless a recording is being sent to the
       // server with it (the server parses both together; doing both would add items twice).
       let addedCount = 0;
+      let customerOrPaymentApplied = false;
+      let localStatusToast: string | undefined;
       if (!sendAudioNow) {
         const parsed = parseQuickOrderText(text, snapshot.items, snapshot.parties);
-        if (parsed.matchedParty) setSelectedParty(parsed.matchedParty);
-        else if (parsed.partySuggestions.length > 0 && !selectedPartyRef.current) {
+        if (parsed.matchedParty) {
+          setSelectedParty(parsed.matchedParty);
+          customerOrPaymentApplied = true;
+          localStatusToast = t('customerSetToast', { name: parsed.matchedParty.name });
+        } else if (parsed.partySuggestions.length > 0 && !selectedPartyRef.current) {
           setSuggestedParties(parsed.partySuggestions);
+          setSuggestedCustomerName(null);
+          customerOrPaymentApplied = true;
+          localStatusToast = t('customerSuggestToast', {
+            name: parsed.partySuggestions.map((p) => p.name).join(', '),
+          });
+        } else if (parsed.unknownPartyName && !selectedPartyRef.current) {
+          setSuggestedCustomerName(parsed.unknownPartyName);
+          setSuggestedParties([]);
+          customerOrPaymentApplied = true;
+          localStatusToast = t('customerSuggestToast', { name: parsed.unknownPartyName });
         }
+
+        if (parsed.paymentMode) {
+          setPaymentMode(parsed.paymentMode);
+          customerOrPaymentApplied = true;
+          localStatusToast ??= t('paymentModeSetToast', {
+            mode:
+              parsed.paymentMode === 'CREDIT'
+                ? t('payUdhaar')
+                : parsed.paymentMode === 'UPI'
+                  ? t('payUpi')
+                  : t('payCash'),
+          });
+        }
+
         if (parsed.lines.length > 0) {
-          setCart((prev) => parsed.lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
+          const enrichedLines = parsed.lines.map((l) => {
+            if (l.suggestedRate !== undefined) return l;
+            const item = snapshot.items.find((i) => i.id === l.itemId);
+            const sr = item ? getItemSuggestedRate(item) : undefined;
+            return sr !== undefined ? { ...l, suggestedRate: sr } : l;
+          });
+          setCart((prev) => enrichedLines.reduce((acc, l) => upsertCartLine(acc, l), prev));
         }
         if (parsed.clarifications.length > 0) setActiveClarification(parsed.clarifications[0]);
         addedCount = parsed.lines.length;
         const newCount = parsed.lines.filter((l) => l.isNewItem).length;
-        if (newCount > 0) showToast(t('voiceNewItemsAdded', { count: String(newCount) }));
+        if (newCount > 0) {
+          showToast(t('voiceNewItemsAdded', { count: String(newCount) }));
+        } else if (addedCount === 0 && customerOrPaymentApplied && localStatusToast && !audioUri) {
+          showToast(localStatusToast);
+        }
       }
 
       // Offline demo shop: there is no server to turn speech into items.
       if (audioUri && !serverSession) {
         showToast(t('voiceNeedsServer'));
-        return { addedCount, queuedOffline: false, notSent: true };
+        return { addedCount, queuedOffline: false, notSent: true, customerOrPaymentApplied };
       }
       if (!serverSession || !(options?.queueOffline || !isOnline || audioUri)) {
-        return { addedCount, queuedOffline: false };
+        return { addedCount, queuedOffline: false, customerOrPaymentApplied };
       }
 
       const queueForLater = () => {
@@ -608,7 +705,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
       if (!sendAudioNow) {
         queueForLater();
-        return { addedCount, queuedOffline: true };
+        return { addedCount, queuedOffline: true, customerOrPaymentApplied };
       }
 
       try {
@@ -625,13 +722,52 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           ...(cart.length > 0 ? { currentCart: cartToVoiceContext(cart) } : {}),
         });
         const draft = res.draft;
+
+        // Always apply customer and payment mode from the parse, even if 0 item lines came back.
+        let onlineCustomerOrPayment = false;
+        let onlineStatusToast: string | undefined;
+        if (draft?.partyId) {
+          const matched = snapshot.parties.find((p) => p.id === draft.partyId) ?? null;
+          if (matched) {
+            setSelectedParty(matched);
+            onlineCustomerOrPayment = true;
+            onlineStatusToast = t('customerSetToast', { name: matched.name });
+          }
+        } else if (res.partySuggestions && res.partySuggestions.length > 0) {
+          if (offerPartySuggestions(res.partySuggestions)) {
+            onlineCustomerOrPayment = true;
+            onlineStatusToast = t('customerSuggestToast', {
+              name: res.partySuggestions.map((p) => p.partyName).join(', '),
+            });
+          }
+        } else if (res.partyRawText && !selectedPartyRef.current) {
+          setSuggestedCustomerName(res.partyRawText);
+          setSuggestedParties([]);
+          onlineCustomerOrPayment = true;
+          onlineStatusToast = t('customerSuggestToast', { name: res.partyRawText });
+        }
+
+        const resolvedPayMode = res.paymentMode ?? draft?.paymentMode;
+        if (resolvedPayMode === 'CREDIT' || resolvedPayMode === 'UPI') {
+          setPaymentMode(resolvedPayMode);
+          onlineCustomerOrPayment = true;
+          onlineStatusToast ??= t('paymentModeSetToast', {
+            mode: resolvedPayMode === 'CREDIT' ? t('payUdhaar') : t('payUpi'),
+          });
+        }
+
         if (res.voiceLines && res.voiceLines.length > 0) {
           // The server-side draft was only the vehicle for the parse; drop it so it can't be
           // confirmed a second time from the Drafts screen. The cart is the review step.
           if (draft) void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
           // The request waited on the network: apply the voice lines to the cart as it is now,
           // so taps made meanwhile are kept. Counts for the toast use the latest committed cart.
-          const voiceLines = res.voiceLines;
+          const voiceLines = res.voiceLines.map((v) => {
+            if (v.suggestedRate !== undefined || !v.line) return v;
+            const item = snapshot.items.find((i) => i.id === v.line?.itemId);
+            const sr = item ? getItemSuggestedRate(item) : undefined;
+            return sr !== undefined ? { ...v, suggestedRate: sr } : v;
+          });
           const change = applyVoiceLinesToCart(cartRef.current, voiceLines, snapshot.items);
           const touched = change.added + change.updated + change.removed;
           if (touched > 0) {
@@ -640,11 +776,6 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
               const voiceLogId = res.voiceLogId;
               setVoiceLogIds((prev) => (prev.includes(voiceLogId) ? prev : [...prev, voiceLogId]));
             }
-            if (draft?.partyId) {
-              setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
-            } else {
-              offerPartySuggestions(res.partySuggestions);
-            }
             showToast(
               t('voiceCartChanged', {
                 added: String(change.added),
@@ -652,26 +783,37 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
                 removed: String(change.removed),
               }) + (change.newItems > 0 ? ` ${t('voiceNewItemsAdded', { count: String(change.newItems) })}` : ''),
             );
-            return { addedCount: addedCount + change.added + change.updated, queuedOffline: false };
+            return {
+              addedCount: addedCount + change.added + change.updated,
+              queuedOffline: false,
+              customerOrPaymentApplied: onlineCustomerOrPayment,
+            };
           }
         }
         const lines = draft ? draftToCartLines(draft) : [];
         if (draft && lines.length > 0) {
           // The counter cart is the review step: the owner checks the AI's items before billing.
           setCart((prev) => lines.reduce((acc, l) => upsertCartLine(acc, l), prev));
-          if (draft.partyId) {
-            setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
-          } else {
-            offerPartySuggestions(res.partySuggestions);
-          }
           // The server-side draft was only the vehicle for the parse; drop it so it can't be
           // confirmed a second time from the Drafts screen.
           void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
           showToast(t('voiceItemsAdded', { count: String(lines.length) }));
-          return { addedCount: addedCount + lines.length, queuedOffline: false };
+          return {
+            addedCount: addedCount + lines.length,
+            queuedOffline: false,
+            customerOrPaymentApplied: onlineCustomerOrPayment,
+          };
         }
         if (draft) {
           void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
+        }
+        if (onlineCustomerOrPayment && onlineStatusToast) {
+          showToast(onlineStatusToast);
+          return {
+            addedCount,
+            queuedOffline: false,
+            customerOrPaymentApplied: true,
+          };
         }
         const transcript = res.transcript?.trim() ?? '';
         if (transcript.startsWith('[Offline dev mode')) {
@@ -681,13 +823,23 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         } else {
           showToast(t('voiceParsedNothing'));
         }
-        return { addedCount, queuedOffline: false };
+        return { addedCount, queuedOffline: false, customerOrPaymentApplied: false };
       } catch {
         queueForLater();
-        return { addedCount, queuedOffline: true };
+        return { addedCount, queuedOffline: true, customerOrPaymentApplied };
       }
     },
-    [cart, guardWrite, isOnline, persistSnapshot, showToast, snapshot, t],
+    [
+      cart,
+      getItemSuggestedRate,
+      guardWrite,
+      isOnline,
+      persistSnapshot,
+      setSelectedParty,
+      showToast,
+      snapshot,
+      t,
+    ],
   );
 
   /**
@@ -698,11 +850,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     async (
       text: string,
       options?: { audioUri?: string; queueOffline?: boolean },
-    ): Promise<{ addedCount: number; queuedOffline: boolean; skipped?: 'DUPLICATE' }> => {
+    ): Promise<{
+      addedCount: number;
+      queuedOffline: boolean;
+      skipped?: 'DUPLICATE';
+      customerOrPaymentApplied?: boolean;
+    }> => {
       const audioUri = options?.audioUri;
       const guard = voiceGuardRef.current;
       if (!guard.tryBegin(audioUri)) return { addedCount: 0, queuedOffline: false, skipped: 'DUPLICATE' };
-      let result: { addedCount: number; queuedOffline: boolean; notSent?: boolean };
+      let result: {
+        addedCount: number;
+        queuedOffline: boolean;
+        notSent?: boolean;
+        customerOrPaymentApplied?: boolean;
+      };
       try {
         result = await runVoiceOrQuickText(text, options);
       } catch (error) {
@@ -710,7 +872,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         throw error;
       }
       guard.finish(audioUri, !result.notSent);
-      return { addedCount: result.addedCount, queuedOffline: result.queuedOffline };
+      return {
+        addedCount: result.addedCount,
+        queuedOffline: result.queuedOffline,
+        ...(result.customerOrPaymentApplied !== undefined
+          ? { customerOrPaymentApplied: result.customerOrPaymentApplied }
+          : {}),
+      };
     },
     [runVoiceOrQuickText],
   );
@@ -779,8 +947,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     setCart([]);
     setVoiceLogIds([]);
     setSelectedParty(null);
+    setSuggestedParties([]);
+    setSuggestedCustomerName(null);
     setPaymentMode('CASH');
-  }, []);
+  }, [setSelectedParty]);
 
   const finalizeBill = useCallback(
     async (narration?: string): Promise<FinalizedInvoice | null> => {
@@ -834,6 +1004,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setCart([]);
       setVoiceLogIds([]);
       setSelectedParty(null);
+      setSuggestedParties([]);
+      setSuggestedCustomerName(null);
       setPaymentMode('CASH');
       if (result.invoice) {
         setLastFinalizedInvoice(result.invoice);
@@ -1045,10 +1217,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         ? snapshot.parties.find((p) => p.id === draft.partyId) ?? null
         : null;
       setSelectedParty(party);
+      setSuggestedParties([]);
+      setSuggestedCustomerName(null);
       setPaymentMode(draft.paymentMode ?? 'CASH');
       setActiveTab('billing');
     },
-    [guardWrite, snapshot.drafts, snapshot.parties],
+    [guardWrite, setSelectedParty, snapshot.drafts, snapshot.parties],
   );
 
   const discardDraft = useCallback(
@@ -1115,6 +1289,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setCart([]);
       setVoiceLogIds([]);
       setSelectedParty(null);
+      setSuggestedParties([]);
+      setSuggestedCustomerName(null);
       setPaymentMode('CASH');
       showToast(t('kachaSlipSavedToast'));
       return savedDraft;
@@ -1127,6 +1303,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       persistSnapshot,
       role,
       selectedParty,
+      setSelectedParty,
       showToast,
       snapshot,
       t,
@@ -1298,6 +1475,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       return created;
     },
     [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const quickAddCustomer = useCallback(
+    async (name: string): Promise<PartyWithLive | null> => {
+      const trimmed = name.trim();
+      if (!trimmed) return null;
+      const created = await createParty({ name: trimmed, role: 'CUSTOMER' });
+      if (!created) return null;
+      setSelectedParty(created);
+      setSuggestedCustomerName(null);
+      setSuggestedParties([]);
+      showToast(t('customerAddedToast', { name: created.name }));
+      return created;
+    },
+    [createParty, setSelectedParty, showToast, t],
   );
 
   const addPartyAlias = useCallback(
@@ -1552,11 +1744,16 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     invoices: snapshot.invoices,
     receipts: snapshot.receipts,
     tallyOutbox: snapshot.tallyOutbox,
+    knowledgeItems,
+    getItemSuggestedRate,
     pendingDraftsCount,
     cart,
     selectedParty,
     setSelectedParty,
     suggestedParties,
+    suggestedCustomerName,
+    dismissSuggestedCustomerName,
+    quickAddCustomer,
     paymentMode,
     setPaymentMode,
     cartTotals,

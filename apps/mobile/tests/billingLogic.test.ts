@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ReadOnlyStaffError,
+  applyVoiceLinesToCart,
   buildCartLineFromItem,
   computeCartTotals,
   confirmDraftLocally,
@@ -167,5 +168,76 @@ describe('mobile offline billing logic', () => {
     expect(() =>
       resolveItemGstLocally('READ_ONLY_STAFF', [quick, ...items], quick.id, 5),
     ).toThrow(ReadOnlyStaffError);
+  });
+
+  it('suggests an existing party on bare name ("2 maggi, Ramesh") without creating a provisional item', () => {
+    const { items, parties } = demo();
+    const res = parseQuickOrderText('2 maggi, Ramesh', items, parties);
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines.some((l) => l.itemId === 'new_ramesh')).toBe(false);
+    expect(res.matchedParty).toBeUndefined();
+    expect(res.partySuggestions.map((p) => p.name)).toContain('Ramesh Sharma');
+    expect(res.unknownPartyName).toBeUndefined();
+  });
+
+  it('extracts unknownPartyName for cued unknown customer ("for Rahul" / "customer Rahul") without creating new_rahul', () => {
+    const { items, parties } = demo();
+    for (const phrase of ['2 maggi, for Rahul', '2 maggi, customer Rahul']) {
+      const res = parseQuickOrderText(phrase, items, parties);
+      expect(res.lines).toHaveLength(1);
+      expect(res.lines.some((l) => l.itemId === 'new_rahul')).toBe(false);
+      expect(res.unknownPartyName).toBe('Rahul');
+    }
+  });
+
+  it('detects CREDIT and UPI payment modes without creating bogus items', () => {
+    const { items, parties } = demo();
+    for (const phrase of ['udhaar', 'khata mein', '2 maggi, udhaar']) {
+      const res = parseQuickOrderText(phrase, items, parties);
+      expect(res.paymentMode).toBe('CREDIT');
+      expect(res.lines.some((l) => l.isNewItem)).toBe(false);
+    }
+    const upiRes = parseQuickOrderText('2 maggi, gpay', items, parties);
+    expect(upiRes.paymentMode).toBe('UPI');
+    expect(upiRes.lines).toHaveLength(1);
+  });
+
+  it('preserves suggestedRate and recommendationSource on CartLine in applyVoiceLinesToCart and buildCartLineFromItem', () => {
+    const { items } = demo();
+    const maggi = items.find((i) => /maggi/i.test(i.name))!;
+    const tapped = buildCartLineFromItem(maggi, { qty: 1, suggestedRate: 14 });
+    expect(tapped.suggestedRate).toBe(14);
+
+    const changed = applyVoiceLinesToCart(
+      [],
+      [
+        {
+          action: 'ADD',
+          targetItemId: maggi.id,
+          isNewItem: false,
+          guessed: false,
+          suggestedRate: 14,
+          recommendationSource: 'SHOP',
+          recommendationReason: 'Shop median ₹14',
+          line: {
+            itemId: maggi.id,
+            itemName: maggi.name,
+            tallyItemName: maggi.tallyName,
+            qty: 2,
+            unit: maggi.baseUnit,
+            rate: 0,
+            isTaxInclusive: maggi.isTaxInclusive,
+            gstSlab: maggi.gstSlab,
+          },
+        },
+      ],
+      items,
+    );
+    expect(changed.cart).toHaveLength(1);
+    expect(changed.cart[0]).toMatchObject({
+      suggestedRate: 14,
+      recommendationSource: 'SHOP',
+      recommendationReason: 'Shop median ₹14',
+    });
   });
 });
