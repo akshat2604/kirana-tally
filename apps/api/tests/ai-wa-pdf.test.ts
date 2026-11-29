@@ -238,7 +238,8 @@ describe('GeminiService — Hindi/Mewari Audio, Photo & Kacha Bill parsing', () 
     expect(capturedUrl).toContain('gemini-3.5-flash-lite:generateContent');
     expect(capturedInlineMime).toBe('audio/ogg');
     expect(capturedPrompt).toContain('forchun tel');
-    expect(capturedPrompt).toContain('Ramesh Sharma');
+    // Spec 4.1: the customer list is no longer sent to the model (the app matches parties).
+    expect(capturedPrompt).not.toContain('Ramesh Sharma');
 
     // Party "shrma ji" must trigger CLARIFY between Ramesh Sharma and Suresh Sharma
     expect(result.party?.decision).toBe('CLARIFY');

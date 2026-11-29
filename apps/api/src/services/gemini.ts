@@ -7,6 +7,7 @@ import {
 } from '@kirana/knowledge';
 import { loadGeminiPricing, type GeminiPricingConfig } from '../config.js';
 import { findUnreadSpans } from './voiceCoverage.js';
+import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
 import {
   analyzeSpokenPack,
   buildProvisionalInvoiceLine,
@@ -244,6 +245,8 @@ export interface RawExtractedLine {
   unit?: string | null;
   spokenAmount?: number | null;
   unitRate?: number | null;
+  /** The unit the rate is per ("1 kilo kela 50 rupe" -> "Kg"), when the speaker said one. */
+  rateUnit?: string | null;
   action?: VoiceLineAction | null;
   hsnCode?: string | null;
   gstSlab?: number | null;
@@ -311,6 +314,7 @@ function readRawLine(raw: unknown, unreadText: string[]): RawExtractedLine | nul
     unit: readText(raw.unit),
     spokenAmount: readNumber(raw.spokenAmount, 'positive'),
     unitRate: readNumber(raw.unitRate, 'nonnegative'),
+    rateUnit: readText(raw.rateUnit),
     action: readEnum(raw.action, RAW_LINE_ACTIONS),
     hsnCode: readText(raw.hsnCode),
     gstSlab: readNumber(raw.gstSlab, 'nonnegative'),
@@ -438,36 +442,18 @@ function stripCodeFences(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
+/**
+ * What the model sees of the shop: item names and aliases, as a spelling hint only. No prices,
+ * units, packs, customers or GSTINs. Those are app decisions (spec 4.1).
+ */
 function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
-  items: Array<Record<string, unknown>>;
-  parties: Array<Record<string, unknown>>;
+  items: Array<{ name: string; aliases: string[] }>;
 } {
   const items = ctx.items.map((item) => ({
     name: item.name,
     aliases: item.aliases.slice(0, 8),
-    baseUnit: item.baseUnit,
-    sellingPrice: item.sellingPrice,
-    ...(item.isLooseItem ? { isLooseItem: true } : {}),
-    ...(item.alternateUnits && item.alternateUnits.length > 0
-      ? {
-          alternateUnits: item.alternateUnits.map((alt) => ({
-            unit: alt.unit,
-            conversionFactor: alt.conversionFactor,
-            sellingPrice: alt.sellingPrice,
-            aliases: alt.aliases,
-          })),
-        }
-      : {}),
   }));
-
-  const parties = ctx.parties.map((p) => ({
-    name: p.name,
-    aliases: p.aliases.slice(0, 6),
-    role: p.role,
-    ...(p.gstin ? { gstin: p.gstin } : {}),
-  }));
-
-  return { items, parties };
+  return { items };
 }
 
 // ---------------------------------------------------------------------------
@@ -1406,6 +1392,20 @@ function newItemPriceFlag(
   return `₹${round2(perUnitRate)}/${unit} is far from the usual ~₹${Math.round(usual)}/${unit}`;
 }
 
+/**
+ * A price per `rateUnit` restated per `lineUnit` (50 per Kg -> 0.05 per gm). Undefined when the
+ * two units are not the same kind of measure (e.g. a rate per Kg for an item sold per Pcs).
+ */
+function rateInUnit(rate: number, rateUnit: string, lineUnit: string): number | undefined {
+  const rateKey = rateUnit.toLowerCase();
+  const lineKey = lineUnit.toLowerCase();
+  if (rateKey === lineKey) return rate;
+  const per = MEASURE_UNITS[rateKey];
+  const line = MEASURE_UNITS[lineKey];
+  if (!per || !line || per.family !== line.family) return undefined;
+  return rate * (line.toBase / per.toBase);
+}
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
@@ -1413,6 +1413,11 @@ function postProcessRawLines(
     voucherType?: InvoiceVoucherType;
     fillUnresolved?: boolean;
     partyText?: string | null;
+    /**
+     * True for lines the AI read (spec 4.3): a field the AI gave is kept as it is, and phrase
+     * patterns only fill fields the AI left empty.
+     */
+    trustAiFields?: boolean;
   } = {},
 ): {
   lines: ParsedLineResolution[];
@@ -1461,14 +1466,17 @@ function postProcessRawLines(
     let unit = raw.unit?.trim() || undefined;
     let spokenAmount = raw.spokenAmount ?? undefined;
     let unitRate = raw.unitRate ?? undefined;
+    const rateUnit = raw.rateUnit?.trim() || undefined;
+    const trust = Boolean(options.trustAiFields);
     const extractedHsnCode = isPurchase ? normalizeExtractedHsn(raw.hsnCode) : undefined;
     const extractedGstSlab = isPurchase ? normalizeExtractedGstSlab(raw.gstSlab) : undefined;
     let unitWasExplicit = Boolean(unit);
 
     // A per-unit rate spoken with the item ("kaju 250 gram 1000 rupaye kilo") is a rate, not an
     // amount, and never part of the name. Looked for in the item text first, then the utterance.
-    const rateInItem = itemText ? extractSpokenRate(itemText) : undefined;
-    const spokenRate = rateInItem ?? extractSpokenRate(rawText);
+    const aiRateGiven = trust && unitRate !== undefined;
+    const rateInItem = itemText && !aiRateGiven ? extractSpokenRate(itemText) : undefined;
+    const spokenRate = aiRateGiven ? undefined : (rateInItem ?? extractSpokenRate(rawText));
     const rateRemainder = rateInItem ? rateInItem.remainingText : undefined;
     if (spokenRate) {
       if (unitRate === undefined) unitRate = spokenRate.rate;
@@ -1484,11 +1492,11 @@ function postProcessRawLines(
     const probeText = normalizeMewariQuantityText(
       spokenRate ? spokenRate.remainingText : rawText || itemText || '',
     );
-    if (
-      probeText &&
-      ((qty === undefined && spokenAmount === undefined) ||
-        (unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(unit)))
-    ) {
+    const probeNeeded = trust
+      ? qty === undefined && spokenAmount === undefined
+      : (qty === undefined && spokenAmount === undefined) ||
+        Boolean(unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(unit));
+    if (probeText && probeNeeded) {
       const pq = parseIndianQuantity(probeText);
       if (pq) {
         if (pq.rupeeAmount !== undefined && spokenAmount === undefined) {
@@ -1496,7 +1504,7 @@ function postProcessRawLines(
           const rem = stripMewariLinkers(pq.remainingText);
           if (rem) itemText = rem;
         } else if (pq.qty > 0 && pq.unit !== 'INR') {
-          if (qty === undefined || (unit && pq.rawUnit)) {
+          if (qty === undefined || (!trust && unit && pq.rawUnit)) {
             qty = pq.qty;
             if (pq.rawUnit) {
               unit = pq.unit;
@@ -1504,6 +1512,7 @@ function postProcessRawLines(
             }
           }
           const rem = stripMewariLinkers(pq.remainingText);
+          // An item name that is just the whole phrase (the AI gave no name) is replaced by what is left.
           if (rem && (!itemText || itemText === rawText || itemText === rateRemainder)) {
             itemText = rem;
           }
@@ -1516,6 +1525,7 @@ function postProcessRawLines(
     if (itemText && (DIMENSION_RE.test(rawText) || PACK_SIZE_THEN_COUNT_RE.test(rawText))) {
       itemText = itemText.replace(/\s+/g, ' ').trim();
     } else if (itemText) {
+      // Name cleanup only strips quantity and rate words from the name; it never changes qty or rate.
       const cleaned = cleanSpokenItemName(itemText);
       if (cleaned !== itemText && matchCatalogItem(itemText, ctx.items).decision !== 'AUTO_MATCH') {
         itemText = cleaned;
@@ -1971,11 +1981,23 @@ function postProcessRawLines(
       baseQty = conv.baseQty;
     }
 
+    // A rate per a unit the speaker named ("1 kilo kela 50 rupe") is restated per the unit the line
+    // bills in. A unit that cannot be converted to the billed unit blocks the line (total 0, Check).
+    let rateUnitBlock: string | undefined;
+    let lineUnitRate = unitRate;
+    if (unitRate !== undefined && rateUnit) {
+      lineUnitRate = rateInUnit(unitRate, rateUnit, convUnit);
+      if (lineUnitRate === undefined) {
+        rateUnitBlock = `Rate is per ${rateUnit} but item is sold per ${convUnit}`;
+        lineUnitRate = 0;
+      }
+    }
+
     let rate = matchedItem.sellingPrice;
     let overrideLineTotal: number | undefined;
 
-    if (unitRate !== undefined && unitRate >= 0) {
-      rate = round2(unitRate);
+    if (lineUnitRate !== undefined && lineUnitRate >= 0) {
+      rate = round2(lineUnitRate);
     } else if (spokenAmount !== undefined && spokenAmount > 0) {
       rate = round2(spokenAmount / convQty);
       if (round2(convQty * rate) !== round2(spokenAmount)) {
@@ -1996,8 +2018,8 @@ function postProcessRawLines(
     }
 
     const spokenRatePaise =
-      unitRate !== undefined && unitRate >= 0
-        ? toPaise(unitRate / (convFactor || 1))
+      lineUnitRate !== undefined && lineUnitRate >= 0
+        ? toPaise(lineUnitRate / (convFactor || 1))
         : spokenAmount !== undefined && spokenAmount > 0
           ? toPaise(spokenAmount / (baseQty || 1))
           : undefined;
@@ -2014,10 +2036,11 @@ function postProcessRawLines(
     });
 
     let filledRateFromReco = false;
-    if (rate <= 0 && recoRes.suggestedRate !== undefined) {
+    if (!rateUnitBlock && rate <= 0 && recoRes.suggestedRate !== undefined) {
       rate = recoRes.suggestedRate;
       filledRateFromReco = true;
     }
+    if (rateUnitBlock) lineFlag = joinFlags(lineFlag, rateUnitBlock);
 
     const draftLine = buildInvoiceLineInputFromItem({
       item: matchedItem,
@@ -2264,11 +2287,8 @@ export class GeminiService {
       'Extract the spoken/written order into strict JSON ONLY. DO NOT calculate GST or multiply prices yourself — extract exact spoken/written phrases, quantities, units, and spoken rupee totals.',
       voucherTypeHint ? `Hinted voucherType: ${voucherTypeHint}.` : '',
       '',
-      'Shop Dukaan Dictionary (Items):',
+      'Shop Dukaan Dictionary (Items, spelling hints only):',
       JSON.stringify(dict.items),
-      '',
-      'Shop Parties (Customers & Suppliers):',
-      JSON.stringify(dict.parties),
       '',
       cartSummary.length > 0
         ? `Items ALREADY on the bill from earlier recordings: ${JSON.stringify(cartSummary)}`
@@ -2288,6 +2308,11 @@ export class GeminiService {
       '- Keep the pack word (bag, bori, katta, peti, dabba) in "rawText", and "unit": that word. "ek"/"one" before an item with a rupee amount is not a weight: leave unit null unless a unit was said.',
       '- Output each spoken item exactly ONCE. Do not add a translated or transliterated copy of a line. Write itemText as spoken.',
       '- Each item appears ONCE in lines. Never output the same item again under another name, synonym, translation or spelling (e.g. "cheeni" and "sugar" are one item; "चीनी" and "cheeni" are one item).',
+      '- Meaning, not arithmetic: give qty, unit, unitRate, rateUnit and spokenAmount exactly as said. Do not multiply or convert anything yourself.',
+      '- A per-unit price is unitRate, and rateUnit is the unit it is per ("1 kilo kela 50 rupe" -> unitRate 50, rateUnit "Kg"). Otherwise rateUnit is null.',
+      '- Names: write itemText as heard; never replace it with a dictionary name, and keep sizes in it ("16 mm sariya", "500 ml tel").',
+      '- rawText: copy rawText from your transcript, in the same script, so it can be matched back to the words said.',
+      '- Parts you heard but could not turn into a line go in "unreadText" (array of strings).',
       '',
       'Output JSON schema:',
       '{',
@@ -2305,9 +2330,11 @@ export class GeminiService {
       '      "qty": number_or_null,',
       '      "unit": "spoken unit e.g. Kg, gm, Ltr, Pcs, Pkt, Box, peti, pao, chhatak, darjan or null",',
       '      "spokenAmount": rupee_total_if_spoken_else_null,',
-      '      "unitRate": explicit_per_unit_rate_if_spoken_else_null',
+      '      "unitRate": explicit_per_unit_rate_if_spoken_else_null,',
+      '      "rateUnit": "unit the rate is per (Kg, Ltr, Pcs ...) or null"',
       '    }',
-      '  ]',
+      '  ],',
+      '  "unreadText": ["heard words no line uses"]',
       '}',
       '',
       'Examples:',
@@ -2318,6 +2345,9 @@ export class GeminiService {
       '- "shrma ji ra khata mein" -> paymentMode: "CREDIT", partyText: "shrma ji"',
       '- "do kurkure bees ke" (not in dictionary) -> itemText: "kurkure", qty: 2, spokenAmount: 20, action: "ADD"',
       '- "cheeni 3 kilo kar do" (cheeni already on bill) -> itemText: "cheeni", qty: 3, unit: "Kg", action: "SET"',
+      '',
+      'Worked examples (said -> output):',
+      ...VOICE_PROMPT_EXAMPLES.map((e) => `- said: "${e.said}" -> ${JSON.stringify(e.output)}`),
     ]
       .filter(Boolean)
       .join('\n');
@@ -2348,11 +2378,8 @@ export class GeminiService {
       caption ? `Shopkeeper caption/note: "${caption}"` : '',
       'Return strict JSON ONLY matching the schema below. Do NOT compute GST or sum totals yourself.',
       '',
-      'Shop Dukaan Dictionary (Items):',
+      'Shop Dukaan Dictionary (Items, spelling hints only):',
       JSON.stringify(dict.items),
-      '',
-      'Shop Parties:',
-      JSON.stringify(dict.parties),
       '',
       'Output JSON schema:',
       '{',
@@ -2370,6 +2397,7 @@ export class GeminiService {
       '      "unit": "unit string or null",',
       '      "spokenAmount": number_or_null,',
       '      "unitRate": number_or_null,',
+      '      "rateUnit": "unit the rate is per or null",',
       '      "hsnCode": "4-to-8-digit HSN/SAC string if printed on bill else null",',
       '      "gstSlab": "total GST slab number (0 | 5 | 12 | 18 | 28 | 40) if printed on bill else null"',
       '    }',
@@ -2549,6 +2577,7 @@ export class GeminiService {
       {
         fillUnresolved: Boolean(input.fillUnresolvedLines),
         partyText: rawExtraction.partyText,
+        trustAiFields: source === 'GEMINI',
       },
     );
     const party = resolvePartyDeterministically(
@@ -2806,7 +2835,7 @@ export class GeminiService {
     const { lines, draftLines, estimatedTotal } = postProcessRawLines(
       rawExtraction.lines,
       ctx,
-      { voucherType, partyText: rawExtraction.partyText },
+      { voucherType, partyText: rawExtraction.partyText, trustAiFields: source === 'GEMINI' },
     );
     const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 
