@@ -382,3 +382,78 @@ describe('voice bill: spoken weight vs pack items and alternate units', () => {
     expect(draft).toMatchObject({ itemName: 'Parle-G Biscuit 100g', unit: 'Carton', conversionFactor: 48 });
   });
 });
+
+describe('voice bill: per-unit rate spoken with the item is not an amount and not part of the name', () => {
+  async function parseText(text: string) {
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text, fillUnresolvedLines: true },
+      await demoCtx(),
+    );
+    return { res, draft: res.draftLines[0]! };
+  }
+
+  it('"kaju 250 gram 1000 rupaye kilo": new item "Kaju", 0.25 Kg at 1000, total 250', async () => {
+    const { res, draft } = await parseText('kaju 250 gram 1000 rupaye kilo');
+    expect(res.lines).toHaveLength(1);
+    expect(draft).toMatchObject({ itemId: 'new_kaju', itemName: 'Kaju', qty: 0.25, unit: 'Kg', rate: 1000 });
+    expect(draft.overrideLineTotal).toBeUndefined();
+    expect(round3(draft.qty * draft.rate)).toBe(250);
+  });
+
+  it('"cheeni 2 kilo 44 rupaye kilo": Sugar 2 Kg at 44', async () => {
+    const { draft } = await parseText('cheeni 2 kilo 44 rupaye kilo');
+    expect(draft).toMatchObject({ itemId: 'item-cheeni-loose', qty: 2, unit: 'Kg', rate: 44 });
+  });
+
+  it('"do kilo cheeni 44 ke bhav se": 2 Kg at 44', async () => {
+    const { draft } = await parseText('do kilo cheeni 44 ke bhav se');
+    expect(draft).toMatchObject({ itemId: 'item-cheeni-loose', qty: 2, unit: 'Kg', rate: 44 });
+  });
+
+  it('"chawal 3 kilo, 60 rupees per kg": 3 Kg at 60, rate kept out of the name', async () => {
+    const { res } = await parseText('chawal 3 kilo, 60 rupees per kg');
+    expect(res.draftLines).toHaveLength(1);
+    expect(res.draftLines[0]).toMatchObject({ qty: 3, unit: 'Kg', rate: 60 });
+    expect(res.draftLines[0]!.itemName).not.toMatch(/\d|kilo|rupees|per/i);
+  });
+
+  it('"badam aadha kilo 800 kilo wala": 0.5 Kg at 800', async () => {
+    const { draft } = await parseText('badam aadha kilo 800 kilo wala');
+    expect(draft).toMatchObject({ itemName: 'Badam Almond Loose', qty: 0.5, unit: 'Kg', rate: 800 });
+  });
+
+  it('"50 rupaye ki cheeni" stays a total amount: qty from the shop rate, line total 50', async () => {
+    const { draft } = await parseText('50 rupaye ki cheeni');
+    expect(draft).toMatchObject({ itemId: 'item-cheeni-loose', unit: 'Kg', rate: 44, overrideLineTotal: 50 });
+    expect(round3(draft.qty)).toBe(1.136);
+  });
+
+  it('"kaju 200" (a plain amount) is unchanged: new item at 200 total', async () => {
+    const { draft } = await parseText('kaju 200');
+    expect(draft).toMatchObject({ itemName: 'Kaju', qty: 1, rate: 200 });
+  });
+
+  it('fake Gemini returning the price in the item text: still a clean name at the rate', async () => {
+    const res = await geminiReturning({
+      transcript: 'kaju 1000 rupaye kilo',
+      lines: [
+        {
+          rawText: 'kaju 250 gram 1000 rupaye kilo',
+          itemText: 'kaju 1000 rupaye kilo',
+          qty: 0.25,
+          unit: 'Kg',
+          spokenAmount: null,
+          unitRate: null,
+        },
+      ],
+    }).parseVoiceOrder(
+      { text: 'kaju 250 gram 1000 rupaye kilo', fillUnresolvedLines: true },
+      await demoCtx(),
+    );
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'new_kaju', itemName: 'Kaju', qty: 0.25, unit: 'Kg', rate: 1000 });
+  });
+});
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}

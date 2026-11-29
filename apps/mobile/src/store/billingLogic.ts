@@ -3,6 +3,8 @@ import {
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
   calculateGstInvoice,
+  cleanSpokenItemName,
+  extractSpokenRate,
   isProvisionalItemId,
   linesNeedingVerification,
   convertRupeeAmountToQty,
@@ -660,10 +662,20 @@ export function parseQuickOrderText(
   const partySuggestions: PartyWithLive[] = [];
   let matchedParty: PartyWithLive | undefined;
 
-  const clauses = text
+  const splitClauses = text
     .split(/(?:,|\n|\band\b|\baur\b|और)+/i)
     .map((c) => c.trim())
     .filter(Boolean);
+  // A rate-only clause ("60 rupees per kg" after "chawal 3 kilo,") prices the clause before it.
+  const clauses: string[] = [];
+  for (const c of splitClauses) {
+    const rateOnly = extractSpokenRate(c);
+    if (rateOnly && !rateOnly.remainingText && clauses.length > 0) {
+      clauses[clauses.length - 1] = `${clauses[clauses.length - 1]} ${c}`;
+    } else {
+      clauses.push(c);
+    }
+  }
 
   for (const clause of clauses) {
     // A customer clause ("for Ramesh", "Sharma ji ke naam") is never an item.
@@ -688,9 +700,15 @@ export function parseQuickOrderText(
 
     // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
     // price it by the amount (or as the item's own Bag/Box pack).
-    const amountMatch = clause.match(
-      /(?:₹|rs\.?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupay|rs|₹|रुपये|रुपए)|\s(\d{2,}(?:\.\d+)?)\s*$/i,
-    );
+    // A per-unit rate ("kaju 250 gram 1000 rupaye kilo", "cheeni 44 ke bhav se") is a price per
+    // unit, not an amount, and is kept out of the item name. The rest of the clause is matched as usual.
+    const rate = extractSpokenRate(clause);
+    const workClause = rate ? rate.remainingText : clause;
+    const amountMatch = rate
+      ? null
+      : clause.match(
+          /(?:₹|rs\.?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupay|rs|₹|रुपये|रुपए)|\s(\d{2,}(?:\.\d+)?)\s*$/i,
+        );
     const pack = analyzeSpokenPack(clause);
     if (amountMatch && !pack.hasMeasure) {
       const amount = Number(amountMatch[1] ?? amountMatch[2] ?? amountMatch[3]);
@@ -711,12 +729,17 @@ export function parseQuickOrderText(
       }
     }
 
-    const parsedQty = parseIndianQuantity(clause);
-    const itemQuery = parsedQty?.remainingText?.trim() || clause;
-    const itemMatch = matchCatalogItem(itemQuery, items);
+    const parsedQty = parseIndianQuantity(workClause);
+    const itemQuery = parsedQty?.remainingText?.trim() || workClause;
+    const itemMatch = matchCatalogItem(cleanSpokenItemName(itemQuery), items);
+    const rateOverride = rate?.rate;
+    // A rate with no quantity: one unit at that rate, flagged for the owner to check.
+    const rateNeedsCheck = Boolean(rate) && !(parsedQty && parsedQty.qty > 0);
 
     if (itemMatch.decision === 'UNKNOWN') {
-      const spokenName = (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery).trim();
+      const spokenName = cleanSpokenItemName(
+        (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery).trim(),
+      );
       if (!/[\p{L}]/u.test(spokenName)) {
         unmatchedClauses.push(clause);
         continue;
@@ -729,6 +752,9 @@ export function parseQuickOrderText(
           : parsedQty && parsedQty.qty > 0
             ? { qty: parsedQty.qty, unit: parsedQty.rawUnit ? parsedQty.unit : undefined }
             : {}),
+        ...(rateOverride !== undefined
+          ? { unitRate: rateOverride, unit: rate?.perUnit ?? (parsedQty?.rawUnit ? parsedQty.unit : undefined) }
+          : {}),
       });
       lines.push(invoiceLineToCartLine(provisional, { isNewItem: true }));
       continue;
@@ -787,24 +813,24 @@ export function parseQuickOrderText(
 
     if (candidateUnit) {
       try {
-        lines.push(
-          buildCartLineFromItem(matchedItem, {
-            qty: parsedQty?.rawQty ?? qty,
-            unit: candidateUnit,
-          }),
-        );
+        const line = buildCartLineFromItem(matchedItem, {
+          qty: parsedQty?.rawQty ?? qty,
+          unit: candidateUnit,
+          ...(rateOverride !== undefined ? { rateOverride } : {}),
+        });
+        lines.push(rateNeedsCheck ? { ...line, needsCheck: true } : line);
         continue;
       } catch {
         // Fallback to item's base unit with canonical converted qty
       }
     }
 
-    lines.push(
-      buildCartLineFromItem(matchedItem, {
-        qty,
-        unit: matchedItem.baseUnit,
-      }),
-    );
+    const fallbackLine = buildCartLineFromItem(matchedItem, {
+      qty,
+      unit: matchedItem.baseUnit,
+      ...(rateOverride !== undefined ? { rateOverride } : {}),
+    });
+    lines.push(rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
   }
 
   return { lines, matchedParty, partySuggestions, clarifications, unmatchedClauses };

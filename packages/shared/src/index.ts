@@ -10,3 +10,4 @@ export * from './provisional-item.js';
 export * from './spoken-pack.js';
 export * from './generic-words.js';
 export * from './price-stats.js';
+export * from './spoken-rate.js';

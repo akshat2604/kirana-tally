@@ -4,6 +4,8 @@ import {
   analyzeSpokenPack,
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
+  cleanSpokenItemName,
+  extractSpokenRate,
   fromPaise,
   inferPricingFromSpokenAmount,
   provisionalItemIdFor,
@@ -482,6 +484,33 @@ function parseSingleFallbackLine(
   const normalized = normalizeMewariQuantityText(original);
   if (!normalized) return null;
 
+  // Per-unit rate ("kaju 250 gram 1000 rupaye kilo", "chawal 3 kilo, 60 rupees per kg"): the number is
+  // a rate, not an amount, and the rate words stay out of the name. The rest is parsed as usual.
+  const spokenRate = extractSpokenRate(normalized);
+  if (spokenRate) {
+    const inner = spokenRate.remainingText
+      ? parseSingleFallbackLine(spokenRate.remainingText, items)
+      : null;
+    if (!inner) {
+      // Rate-only segment ("60 rupees per kg" after a comma): deterministicParseTextOrder attaches it to the line before.
+      return {
+        rawText: original,
+        itemText: null,
+        qty: null,
+        unit: spokenRate.perUnit ?? null,
+        spokenAmount: null,
+        unitRate: spokenRate.rate,
+      };
+    }
+    return {
+      ...inner,
+      rawText: original,
+      unit: inner.unit ?? spokenRate.perUnit ?? null,
+      spokenAmount: inner.spokenAmount === spokenRate.rate ? null : inner.spokenAmount,
+      unitRate: spokenRate.rate,
+    };
+  }
+
   // Case 1: Explicit rupee phrase ("pachas rupiya ri cheeni", "₹50 ki cheeni", "290/- tel")
   if (EXPLICIT_RUPEE_RE.test(normalized)) {
     const pq = parseIndianQuantity(normalized);
@@ -634,6 +663,17 @@ function deterministicParseTextOrder(
     }
 
     const parsed = parseSingleFallbackLine(seg, ctx.items);
+    if (parsed && !parsed.itemText && typeof parsed.unitRate === 'number' && lines.length > 0) {
+      // "chawal 3 kilo, 60 rupees per kg": a rate-only segment prices the line just before it
+      const prev = lines[lines.length - 1]!;
+      lines[lines.length - 1] = {
+        ...prev,
+        unitRate: parsed.unitRate,
+        unit: prev.unit ?? parsed.unit,
+        spokenAmount: prev.spokenAmount === parsed.unitRate ? null : prev.spokenAmount,
+      };
+      continue;
+    }
     if (parsed) {
       // "nahi, 3 kilo" names no item: it corrects the line just before it
       const itemText = parsed.itemText || (action !== 'ADD' ? lines.at(-1)?.itemText : null);
@@ -1003,13 +1043,30 @@ function postProcessRawLines(
     let qty = raw.qty ?? undefined;
     let unit = raw.unit?.trim() || undefined;
     let spokenAmount = raw.spokenAmount ?? undefined;
-    const unitRate = raw.unitRate ?? undefined;
+    let unitRate = raw.unitRate ?? undefined;
     const extractedHsnCode = isPurchase ? normalizeExtractedHsn(raw.hsnCode) : undefined;
     const extractedGstSlab = isPurchase ? normalizeExtractedGstSlab(raw.gstSlab) : undefined;
     let unitWasExplicit = Boolean(unit);
 
+    // A per-unit rate spoken with the item ("kaju 250 gram 1000 rupaye kilo") is a rate, not an
+    // amount, and never part of the name. Looked for in the item text first, then the utterance.
+    const rateInItem = itemText ? extractSpokenRate(itemText) : undefined;
+    const spokenRate = rateInItem ?? extractSpokenRate(rawText);
+    const rateRemainder = rateInItem ? rateInItem.remainingText : undefined;
+    if (spokenRate) {
+      if (unitRate === undefined) unitRate = spokenRate.rate;
+      if (spokenAmount !== undefined && spokenAmount === spokenRate.rate) spokenAmount = undefined;
+      if (spokenRate.perUnit && !unit) {
+        unit = spokenRate.perUnit;
+        unitWasExplicit = true;
+      }
+      if (rateInItem) itemText = rateRemainder || undefined;
+    }
+
     // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
-    const probeText = normalizeMewariQuantityText(rawText || itemText || '');
+    const probeText = normalizeMewariQuantityText(
+      spokenRate ? spokenRate.remainingText : rawText || itemText || '',
+    );
     if (
       probeText &&
       ((qty === undefined && spokenAmount === undefined) ||
@@ -1030,12 +1087,16 @@ function postProcessRawLines(
             }
           }
           const rem = stripMewariLinkers(pq.remainingText);
-          if (rem && (!itemText || itemText === rawText)) {
+          if (rem && (!itemText || itemText === rawText || itemText === rateRemainder)) {
             itemText = rem;
           }
         }
       }
     }
+    // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
+    if (itemText) itemText = cleanSpokenItemName(itemText);
+    // A rate with no quantity and no amount: one unit at that rate, flagged for the owner to check.
+    const rateOnlyGuess = Boolean(spokenRate) && qty === undefined && spokenAmount === undefined;
 
     // Also normalize if Gemini supplied `qty: 250, unit: "gm"` or `qty: 1, unit: "pao"`
     if (qty !== undefined && unit) {
@@ -1285,6 +1346,9 @@ function postProcessRawLines(
     // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
     let finalQty = qty !== undefined && qty > 0 ? qty : 1;
     let requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
+    if (rateOnlyGuess) {
+      guessedFromAmbiguous = `${itemText} (qty not said, 1 ${requestedUnit} at ₹${unitRate})`;
+    }
 
     // A metric measure ("5 kilo atta") on a pack item ("Atta 10Kg", base Bag) cannot be billed as
     // that many packs. Loose item first, then the pack size; a non-whole pack count is a flagged guess.
