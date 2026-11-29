@@ -246,3 +246,37 @@ export async function priceCheckForLine(
 
   return { outlier: false, typicalPaise: 0, source: 'NONE', sampleCount: cross.sampleCount };
 }
+
+/**
+ * Marks voice/AI lines whose price is an outlier against the shop's (or cross-shop) history as a
+ * best guess (CLARIFY), so the counter cart shows Check and billing waits for Verify.
+ * Never throws: price history is advisory.
+ */
+export async function flagUnusualPrices<
+  L extends {
+    status: string;
+    draftLine?: InvoiceLineInput;
+    reason?: string;
+    clarificationType?: string;
+    isNewItem?: boolean;
+  },
+>(repo: KiranRepository, shopId: string, lines: readonly L[]): Promise<L[]> {
+  return Promise.all(
+    lines.map(async (l) => {
+      if (l.status !== 'AUTO_MATCH' || !l.draftLine || l.isNewItem) return l;
+      try {
+        const check = await priceCheckForLine(repo, shopId, l.draftLine);
+        if (!check.outlier) return l;
+        return {
+          ...l,
+          status: 'CLARIFY',
+          clarificationType: 'PRICING_AMBIGUOUS',
+          reason: `Unusual price: ${check.reason ?? 'far from the usual price'}`,
+        };
+      } catch (err) {
+        console.error('price check failed', err);
+        return l;
+      }
+    }),
+  );
+}

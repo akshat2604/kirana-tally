@@ -10,12 +10,14 @@ import { buildServer } from '../src/server.js';
 import { BillingServiceImpl } from '../src/services/billing.js';
 import {
   crossShopPriceStats,
+  flagUnusualPrices,
   priceCheckForLine,
   recordInvoicePrices,
   refreshGlobalBenchmarks,
   shopPriceStats,
 } from '../src/services/priceStats.js';
 import { MemoryRepository } from '../src/db/memory-repository.js';
+import type { KiranRepository } from '../src/db/repository.js';
 import { DEMO_OWNER_PHONE, DEMO_SHOP_ID, seedDemoKiranaShop } from '../src/db/index.js';
 
 const SUGAR_ID = 'item-cheeni-loose';
@@ -258,14 +260,17 @@ describe('global benchmark refresh', () => {
 
 describe('GET /api/shops/:shopId/items/:itemId/price-stats', () => {
   let app: FastifyInstance;
+  let serverRepo: KiranRepository;
   let token = '';
   const base = `/api/shops/${DEMO_SHOP_ID}`;
 
   beforeAll(async () => {
-    ({ app } = await buildServer({
+    let ctx;
+    ({ app, ctx } = await buildServer({
       config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined },
       logger: false,
     }));
+    serverRepo = ctx.repo;
     await app.ready();
     const otp = await app.inject({
       method: 'POST',
@@ -317,6 +322,42 @@ describe('GET /api/shops/:shopId/items/:itemId/price-stats', () => {
     const body = res.json();
     expect(body.shop).toMatchObject({ count: 1, medianRupees: 44 });
     expect(body.crossShop).toMatchObject({ reported: false, shopCount: 1, stats: null });
+  });
+
+  it('a voice line with an unusual price is billed but marked to check', async () => {
+    const auth = { authorization: `Bearer ${token}` };
+    const today = new Date().toISOString().slice(0, 10);
+    const sync = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth,
+      payload: {
+        invoices: [43, 44, 45, 44, 44].map((rate, i) => ({
+          clientEventId: `api-price-hist-${i}`,
+          invoiceDate: today,
+          lines: [sugarLine(rate)],
+        })),
+      },
+    });
+    expect(sync.statusCode).toBe(200);
+
+    // The voice route runs every parsed line through flagUnusualPrices.
+    const voice = await app.inject({
+      method: 'POST',
+      url: `${base}/ai/parse-voice`,
+      headers: auth,
+      payload: { text: 'cheeni 2 kilo' },
+    });
+    expect(voice.json().parsed.lines[0].status).toBe('AUTO_MATCH');
+
+    const line = (rate: number): { status: string; draftLine: InvoiceLineInput; reason?: string } => ({
+      status: 'AUTO_MATCH',
+      draftLine: sugarLine(rate),
+    });
+    const [odd, normal] = await flagUnusualPrices(serverRepo, DEMO_SHOP_ID, [line(2500), line(44)]);
+    expect(odd).toMatchObject({ status: 'CLARIFY', clarificationType: 'PRICING_AMBIGUOUS' });
+    expect(odd?.reason).toMatch(/Unusual price/);
+    expect(normal?.status).toBe('AUTO_MATCH');
   });
 
   it('requires a shop login', async () => {

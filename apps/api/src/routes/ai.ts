@@ -13,6 +13,7 @@ import {
   type ShopCatalogContext,
 } from '../services/gemini.js';
 import { buildClarificationMetaFromParseResult } from '../services/whatsapp.js';
+import { flagUnusualPrices } from '../services/priceStats.js';
 
 const ShopParamsSchema = z.object({
   shopId: z.string().min(1),
@@ -194,7 +195,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         ...(clarificationMeta ? { clarificationMeta } : {}),
       });
 
-      return reply.code(201).send({ parsed, draft });
+      // A price far from this shop's (or nearby shops') usual price is billed but marked for checking.
+      const lines = await flagUnusualPrices(ctx.repo, shopId, parsed.lines);
+      return reply.code(201).send({ parsed: { ...parsed, lines }, draft });
     },
   );
 
