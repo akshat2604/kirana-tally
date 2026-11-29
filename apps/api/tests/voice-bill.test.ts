@@ -6,6 +6,7 @@ import { MemoryRepository } from '../src/db/memory-repository.js';
 import { seedDemoKiranaShop } from '../src/db/seed.js';
 import { GeminiService, type ShopCatalogContext } from '../src/services/gemini.js';
 import { MOCK_TALLY_ITEMS } from '../src/services/tallyMasterSource.js';
+import { canonicalPriceKey } from '@kirana/shared';
 
 async function demoCtx(): Promise<ShopCatalogContext> {
   const repo = new MemoryRepository();
@@ -216,6 +217,91 @@ describe('voice bill over HTTP: new items are saved to inventory when billed', (
     expect(pending.some((p) => (p.id ?? p.itemId) === 'new_kaju')).toBe(true);
   });
 });
+
+describe('voice bill: qty x rate = amount', () => {
+  const SARIYA_TRANSCRIPT = {
+    transcript: 'Mahendra ji Jain ke khate mein 16mm sariya 2 kilo 10000 rupaye, 12mm sariya 5 kilo 10000 rupaye',
+    partyText: 'Mahendra ji Jain',
+    lines: [
+      { rawText: '16mm sariya 2 kilo 10000 rupaye', itemText: '16mm sariya', qty: 2, unit: 'Kg', spokenAmount: 10000, unitRate: 5000 },
+      { rawText: '12mm sariya 5 kilo 10000 rupaye', itemText: '12mm sariya', qty: 5, unit: 'Kg', spokenAmount: 10000, unitRate: 2000 },
+      { rawText: 'sugar loose 2 kilo', itemText: 'sugar loose', qty: 2, unit: 'Kg' },
+      { rawText: 'peda bunni 200 rupaye', itemText: 'peda bunni', spokenAmount: 200 },
+    ],
+  };
+
+  it('bills the real sariya transcript as 4 lines, each sariya line totalling its spoken amount', async () => {
+    const res = await geminiReturning(SARIYA_TRANSCRIPT).parseVoiceOrder(
+      { text: SARIYA_TRANSCRIPT.transcript, fillUnresolvedLines: true },
+      await demoCtx(),
+    );
+    expect(res.lines).toHaveLength(4);
+    const [sariya16, sariya12] = res.lines;
+    expect(sariya16!.draftLine).toMatchObject({ qty: 2, rate: 5000 });
+    expect(sariya12!.draftLine).toMatchObject({ qty: 5, rate: 2000 });
+    expect(round(sariya16!.draftLine!.qty * sariya16!.draftLine!.rate)).toBe(10000);
+    expect(round(sariya12!.draftLine!.qty * sariya12!.draftLine!.rate)).toBe(10000);
+    expect(sariya16!.reason).not.toMatch(/said/);
+    expect(sariya12!.reason).not.toMatch(/said/);
+    // Not auto-set: a name not in the shop is never a customer without the owner's confirmation.
+    expect(res.party?.spokenName).toBe('Mahendra ji Jain');
+    expect(res.party?.decision).not.toBe('AUTO_MATCH');
+  });
+
+  it('flags a qty x rate mismatch as a checked guess and keeps the line', async () => {
+    const [line] = (await geminiReturning({
+      transcript: 't',
+      lines: [{ rawText: '16mm sariya 2 kilo 50 rupaye 500', itemText: '16mm sariya', qty: 2, unit: 'Kg', unitRate: 50, spokenAmount: 500 }],
+    }).parseVoiceOrder({ text: 't', fillUnresolvedLines: true }, await demoCtx())).lines;
+    expect(line).toMatchObject({ status: 'CLARIFY' });
+    expect(line!.reason).toContain('said ₹500 but 2 × ₹50 = ₹100');
+    expect(line!.draftLine).toMatchObject({ qty: 2, rate: 50 });
+    expect(round(line!.draftLine!.qty * line!.draftLine!.rate)).toBe(100);
+  });
+
+  it('derives qty from amount / rate when only the rate and amount were said', async () => {
+    const [line] = (await geminiReturning({
+      transcript: 't',
+      lines: [{ rawText: '16mm sariya 10000 rupaye 5000 kilo', itemText: '16mm sariya', unitRate: 5000, spokenAmount: 10000 }],
+    }).parseVoiceOrder({ text: 't', fillUnresolvedLines: true }, await demoCtx())).lines;
+    expect(line!.draftLine).toMatchObject({ qty: 2, rate: 5000 });
+    expect(line!.status).toBe('UNKNOWN');
+    expect(line!.reason).not.toMatch(/said/);
+  });
+
+  it('flags a new item whose rate is far from the usual benchmark price', async () => {
+    const ctx = await demoCtx();
+    const benchmarks = [
+      {
+        id: 'bm-12mm',
+        canonicalKey: canonicalPriceKey('12mm sariya', 'Kg'),
+        unit: 'Kg',
+        avgSellingPrice: 60,
+        minPrice: 55,
+        maxPrice: 65,
+        shopCount: 3,
+        sampleCount: 9,
+      },
+    ];
+    const parse = (bms: typeof benchmarks) =>
+      geminiReturning(SARIYA_TRANSCRIPT).parseVoiceOrder(
+        { text: SARIYA_TRANSCRIPT.transcript, fillUnresolvedLines: true },
+        { ...ctx, benchmarks: bms },
+      );
+    const flagged = (await parse(benchmarks)).lines[1]!;
+    expect(flagged.status).toBe('CLARIFY');
+    expect(flagged.reason).toContain('usual ~₹60/Kg');
+    expect(flagged.draftLine).toMatchObject({ qty: 5, rate: 2000 });
+
+    const unflagged = (await parse([])).lines[1]!;
+    expect(unflagged.reason).not.toMatch(/usual/);
+    expect(unflagged.status).toBe('UNKNOWN');
+  });
+});
+
+function round(n: number): number {
+  return Math.round(n * 100) / 100;
+}
 
 describe('loose goods: "one <item> ₹amount" from Gemini', () => {
   const parse = async (lines: unknown[]) =>

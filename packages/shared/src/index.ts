@@ -12,3 +12,4 @@ export * from './generic-words.js';
 export * from './price-stats.js';
 export * from './spoken-rate.js';
 export * from './pakka-default.js';
+export * from './qty-rate-amount.js';

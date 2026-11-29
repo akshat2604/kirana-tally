@@ -20,8 +20,10 @@ import {
   matchParty,
   transliterateDevanagari,
   parseIndianQuantity,
+  canonicalPriceKey,
   phoneticSkeleton,
   reconcileKachaBillLines,
+  reconcileQtyRateAmount,
   resolveUnitPrice,
   round2,
   suggestKiranaHsnGst,
@@ -155,6 +157,8 @@ export interface ParsedPartyResolution {
   decision: MatchDecision;
   party?: Party;
   candidates: PartyCandidateSummary[];
+  /** The customer's name as heard, cue words removed. Set whenever a name was heard, matched or not. */
+  spokenName?: string;
 }
 
 export interface ItemCandidateSummary {
@@ -427,8 +431,10 @@ function partyMatchesStrongly(text: string, parties: readonly Party[]): boolean 
  * Words that say "this is the customer" in front of a name: "customer Ramesh Sharma",
  * "grahak: Ramesh", "party Ramesh", "for Ramesh". Only leading words are stripped.
  */
-const PARTY_LABEL_PREFIX_RE = /^(?:customer|party|grahak|ग्राहक|naam\s+se|for)\s*[:\-]?\s+/iu;
-const PARTY_LABEL_SUFFIX_RE = /\s+(?:ke\s+naam(?:\s+se)?|ka\s+naam|naam\s+se)$/iu;
+const PARTY_LABEL_PREFIX_RE =
+  /^(?:customer\s+name|party\s+name|customer|party|grahak|ग्राहक|naam\s+se|naam|for)\s*[:\-]?\s+/iu;
+const PARTY_LABEL_SUFFIX_RE =
+  /\s+(?:ke\s+naam(?:\s+se)?|ka\s+naam|naam\s+se|customer\s+name|party\s+name)$/iu;
 
 /** Removes a leading party label or a trailing "ke naam" phrase; reports whether one was present. */
 function stripPartyLabels(text: string): { name: string; labelled: boolean } {
@@ -506,7 +512,7 @@ function extractPartyAndCleanUtterance(
   // Pattern 2: Explicit "Party: <name>" / "Customer <name>" / "Grahak <name>" / "Supplier <name>"
   if (!partyText) {
     const labelMatch = working.match(
-      /(?:^|[,\n;])\s*(?:party|customer|grahak|ग्राहक|supplier|buyer|name)\s*(?:[:\-]\s*|\s+)([^,\n;]+)/iu,
+      /(?:^|[,\n;])\s*(?:customer\s+name|party\s+name|naam|party|customer|grahak|ग्राहक|supplier|buyer|name)\s*(?:[:\-]\s*|\s+)([^,\n;]+)/iu,
     );
     if (
       labelMatch &&
@@ -535,6 +541,17 @@ function extractPartyAndCleanUtterance(
     if (forSuffixMatch && isPlausiblePartyPhrase(forSuffixMatch[1], parties, items)) {
       partyText = forSuffixMatch[1].trim();
       working = working.replace(forSuffixMatch[0], ' ').trim();
+    }
+  }
+
+  // Pattern 2c: "<Name> customer name" / "<Name> party name" / "<Name> naam se" ending a clause
+  if (!partyText) {
+    const cueSuffixMatch = working.match(
+      /(?:^|[,\n;])\s*([^,\n;]+?)\s+(?:customer\s+name|party\s+name|naam\s+se)(?=\s*(?:$|[,\n;]))/iu,
+    );
+    if (cueSuffixMatch && isPlausiblePartyPhrase(cueSuffixMatch[1], parties, items)) {
+      partyText = cueSuffixMatch[1].trim();
+      working = working.replace(cueSuffixMatch[0], ' ').trim();
     }
   }
 
@@ -975,7 +992,7 @@ function resolvePartyDeterministically(
 
   const match = matchParty(clean, parties);
   if (match.decision === 'UNKNOWN' && match.candidates.length === 0) {
-    return { rawText: clean, decision: 'UNKNOWN', candidates: [] };
+    return { rawText: clean, decision: 'UNKNOWN', candidates: [], spokenName: clean };
   }
   const candidates = match.candidates.map((c) => ({
     partyId: c.item.id,
@@ -989,6 +1006,7 @@ function resolvePartyDeterministically(
   if (!options.requireCue) {
     return {
       rawText: clean,
+      spokenName: clean,
       decision: match.decision,
       ...(best ? { party: best } : {}),
       candidates,
@@ -1004,9 +1022,9 @@ function resolvePartyDeterministically(
     [best.name, best.tallyName, ...best.aliases].some((n) => Boolean(n) && normalizePartyKey(n) === key);
 
   if (best && strong && (cued || exactName)) {
-    return { rawText: clean, decision: 'AUTO_MATCH', party: best, candidates };
+    return { rawText: clean, decision: 'AUTO_MATCH', party: best, candidates, spokenName: clean };
   }
-  return { rawText: clean, decision: 'CLARIFY', candidates };
+  return { rawText: clean, decision: 'CLARIFY', candidates, spokenName: clean };
 }
 
 function normalizeExtractedHsn(raw?: string | null): string | undefined {
@@ -1264,6 +1282,29 @@ function looksLikePartyNotItem(
   return !exactItem && !matchesItemByWords(text, items);
 }
 
+function joinFlags(a: string | undefined, b: string | undefined): string | undefined {
+  return [a, b].filter((s): s is string => Boolean(s)).join('; ') || undefined;
+}
+
+/** A new item whose rate is far from the usual price (global benchmark) is flagged to check. */
+function newItemPriceFlag(
+  spokenName: string,
+  unit: string,
+  perUnitRate: number | undefined,
+  benchmarks: readonly GlobalPriceBenchmark[] = [],
+): string | undefined {
+  if (perUnitRate === undefined || perUnitRate <= 0 || benchmarks.length === 0) return undefined;
+  const key = canonicalPriceKey(spokenName, unit);
+  const unitKey = unit.trim().toLowerCase();
+  const benchmark = benchmarks.find(
+    (b) => b.canonicalKey === key && b.unit.trim().toLowerCase() === unitKey,
+  );
+  if (!benchmark) return undefined;
+  const usual = benchmark.avgSellingPrice;
+  if (perUnitRate <= usual * 3 && perUnitRate >= usual / 3) return undefined;
+  return `₹${round2(perUnitRate)}/${unit} is far from the usual ~₹${Math.round(usual)}/${unit}`;
+}
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
@@ -1284,6 +1325,8 @@ function postProcessRawLines(
   let totalPaise = 0;
   let lineAction: VoiceLineAction = 'ADD';
   let guessedFromAmbiguous: string | undefined;
+  /** Why this line is a checked guess (qty x rate mismatch, unusual new-item price). */
+  let lineFlag: string | undefined;
   let detectedPartyText: string | undefined;
   const normTargetPartyKey = options.partyText
     ? normalizePartyKey(stripPartyLabels(options.partyText).name)
@@ -1295,6 +1338,14 @@ function postProcessRawLines(
       resolved.clarificationType = 'ITEM_AMBIGUOUS';
       resolved.reason = `Best guess for "${guessedFromAmbiguous}": ${resolved.reason}`;
     }
+    if (lineFlag) {
+      // A flagged line is still billed; it is a checked guess until the owner confirms it.
+      if (resolved.status !== 'CLARIFY') {
+        resolved.status = 'CLARIFY';
+        resolved.clarificationType = resolved.clarificationType ?? 'PRICING_AMBIGUOUS';
+      }
+      resolved.reason = `${lineFlag}. ${resolved.reason}`;
+    }
     resolutions.push(resolved);
   };
 
@@ -1302,6 +1353,7 @@ function postProcessRawLines(
     const raw = rawLines[idx];
     lineAction = raw.action ?? 'ADD';
     guessedFromAmbiguous = undefined;
+    lineFlag = undefined;
     const rawText = (raw.rawText || raw.itemText || '').trim();
     let itemText = raw.itemText?.trim() || undefined;
     let qty = raw.qty ?? undefined;
@@ -1389,6 +1441,17 @@ function postProcessRawLines(
       }
     }
 
+    // Spoken qty x rate must equal the spoken amount. A mismatch keeps qty and rate (the total
+    // follows them) and flags the line. A missing qty comes from amount / rate.
+    const qtyRate = reconcileQtyRateAmount({ qty, unitRate, amount: spokenAmount });
+    if (qtyRate.mismatch) {
+      lineFlag = qtyRate.mismatch;
+      unitRate = qtyRate.rate;
+      spokenAmount = qtyRate.total;
+    } else if (qty === undefined && unitRate !== undefined && qtyRate.qty !== undefined) {
+      qty = qtyRate.qty;
+    }
+
     if (!itemText) {
       pushRes({
         lineIndex: idx,
@@ -1468,6 +1531,16 @@ function postProcessRawLines(
           : spokenAmount !== undefined && spokenAmount > 0
             ? toPaise(spokenAmount / qtyForRate)
             : undefined;
+      const perUnitRate =
+        unitRate !== undefined
+          ? unitRate
+          : spokenAmount !== undefined && spokenAmount > 0
+            ? spokenAmount / qtyForRate
+            : undefined;
+      lineFlag = joinFlags(
+        lineFlag,
+        newItemPriceFlag(itemText, provisionalUnit, perUnitRate, ctx.benchmarks),
+      );
       const recoRes = computeLineRecommendation({
         itemName: itemText,
         baseUnit: provisionalUnit,

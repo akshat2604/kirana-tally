@@ -26,6 +26,32 @@ function geminiReturning(body: unknown): GeminiService {
   return new GeminiService({ apiKey: 'test-key', fetchFn });
 }
 
+describe('customer cue phrases and spokenName', () => {
+  const parse = async (body: unknown, text: string) =>
+    geminiReturning(body).parseVoiceOrder({ text, fillUnresolvedLines: true }, await demoCtx());
+
+  it('keeps the spoken name for "<name> customer name" and "party name <name>" cues', async () => {
+    const suffix = await parse(
+      { transcript: 't', partyText: 'Mahendra ji Jain customer name', lines: [{ rawText: 'cheeni 2 kilo', itemText: 'cheeni', qty: 2, unit: 'Kg' }] },
+      'cheeni 2 kilo, Mahendra ji Jain customer name',
+    );
+    expect(suffix.party?.spokenName).toBe('Mahendra ji Jain');
+    expect(suffix.party?.decision).not.toBe('AUTO_MATCH');
+    const prefix = await parse({ transcript: 't', partyText: 'party name Mahendra ji Jain', lines: [] }, 't');
+    expect(prefix.party).toMatchObject({ spokenName: 'Mahendra ji Jain' });
+  });
+
+  it('returns spokenName for a name heard by the deterministic extractor, without auto-creating a party', async () => {
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'naam Mahendra ji Jain, 2 kilo cheeni', fillUnresolvedLines: true },
+      await demoCtx(),
+    );
+    expect(res.party?.spokenName).toBe('Mahendra ji Jain');
+    expect(res.party?.party).toBeUndefined();
+    expect(res.party?.decision).not.toBe('AUTO_MATCH');
+  });
+});
+
 describe('voice bill: one item under two names is one line', () => {
   const parseLines = async (lines: unknown[]) =>
     geminiReturning({ transcript: 't', lines }).parseVoiceOrder(
