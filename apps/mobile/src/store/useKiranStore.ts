@@ -11,6 +11,7 @@ import React, {
 import type {
   FinalizedInvoice,
   GstInvoiceCalculationResult,
+  GstSlab,
   KachaBillPriceHint,
   PaymentMode,
   ReceiptVoucher,
@@ -76,6 +77,9 @@ import {
   parseQuickOrderText,
   removeCartLine,
   resolveDraftParty,
+  resolveItemGstLocally,
+  reverseKachaStockLocally,
+  saveCartAsKachaSlipLocally,
   updateCartLineQty,
   upsertCartLine,
 } from './billingLogic';
@@ -138,6 +142,10 @@ export interface KiranStoreValue {
   removeCartItem: (lineId: string) => void;
   clearCart: () => void;
   finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
+  saveCartAsKachaSlip: (options?: {
+    deductStock?: boolean;
+    narration?: string;
+  }) => Promise<MobileDraft | null>;
 
   // Smart Clarification
   activeClarification: ClarificationRequest | null;
@@ -159,6 +167,7 @@ export interface KiranStoreValue {
 
   // Inventory & Dukaan Dictionary
   createItem: (payload: CreateItemPayload) => Promise<StockItemWithLive | null>;
+  resolveItemGst: (itemId: string, gstSlab: GstSlab, hsnCode?: string) => Promise<boolean>;
   recordStockIn: (itemId: string, qty: number, unit?: string) => Promise<boolean>;
   addItemAlias: (itemId: string, alias: string) => Promise<boolean>;
   mergeDuplicateItems: (primaryId: string, duplicateId: string) => Promise<boolean>;
@@ -785,13 +794,78 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const discardDraft = useCallback(
     async (draftId: string) => {
       if (!guardWrite()) return;
+      const target = snapshot.drafts.find((d) => d.id === draftId);
+      const updatedItems = target
+        ? reverseKachaStockLocally(target, snapshot.items)
+        : snapshot.items;
       const updatedDrafts = snapshot.drafts.filter((d) => d.id !== draftId);
-      persistSnapshot({ ...snapshot, drafts: updatedDrafts });
+      persistSnapshot({ ...snapshot, items: updatedItems, drafts: updatedDrafts });
       if (snapshot.session && !snapshot.session.isDemoMode) {
         void apiRef.current.deleteDraft(snapshot.session.shopId, draftId).catch(() => {});
       }
     },
     [guardWrite, persistSnapshot, snapshot],
+  );
+
+  const saveCartAsKachaSlip = useCallback(
+    async (options?: { deductStock?: boolean; narration?: string }): Promise<MobileDraft | null> => {
+      if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
+      const deductStock = options?.deductStock ?? true;
+      const { draft: localDraft, updatedItems } = saveCartAsKachaSlipLocally({
+        role,
+        shop: snapshot.shop,
+        cart,
+        items: snapshot.items,
+        party: selectedParty,
+        paymentMode,
+        deductStock,
+        narration: options?.narration,
+      });
+
+      let savedDraft = localDraft;
+      if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+        try {
+          const remote = await apiRef.current.createDraft(snapshot.session.shopId, {
+            channel: 'COUNTER_APP',
+            voucherType: 'SALES',
+            invoiceDate: localDraft.invoiceDate,
+            ...(selectedParty ? { partyId: selectedParty.id, partyName: selectedParty.name } : {}),
+            paymentMode,
+            lines: localDraft.lines,
+            ...(options?.narration ? { narration: options.narration } : {}),
+            status: 'READY',
+            documentKind: 'KACHA_SLIP',
+            deductStockOnKacha: deductStock,
+          });
+          savedDraft = remote;
+        } catch {
+          // Keep offline kacha draft locally
+        }
+      }
+
+      persistSnapshot({
+        ...snapshot,
+        items: updatedItems,
+        drafts: [savedDraft, ...snapshot.drafts],
+      });
+      setCart([]);
+      setSelectedParty(null);
+      setPaymentMode('CASH');
+      showToast(t('kachaSlipSavedToast'));
+      return savedDraft;
+    },
+    [
+      cart,
+      guardWrite,
+      isOnline,
+      paymentMode,
+      persistSnapshot,
+      role,
+      selectedParty,
+      showToast,
+      snapshot,
+      t,
+    ],
   );
 
   const captureKachaPhotoDraft = useCallback(
@@ -853,6 +927,26 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       return created;
     },
     [guardWrite, persistSnapshot, role, snapshot],
+  );
+
+  const resolveItemGst = useCallback(
+    async (itemId: string, gstSlab: GstSlab, hsnCode?: string): Promise<boolean> => {
+      if (!guardWrite()) return false;
+      const updatedItems = resolveItemGstLocally(role, snapshot.items, itemId, gstSlab, hsnCode);
+      persistSnapshot({ ...snapshot, items: updatedItems });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current
+          .updateItem(snapshot.session.shopId, itemId, {
+            gstSlab,
+            gstPending: false,
+            ...(hsnCode?.trim() ? { hsnCode: hsnCode.trim() } : {}),
+          })
+          .catch(() => {});
+      }
+      showToast(t('gstUpdatedToast', { slab: gstSlab }));
+      return true;
+    },
+    [guardWrite, persistSnapshot, role, showToast, snapshot, t],
   );
 
   const recordStockIn = useCallback(
@@ -1161,6 +1255,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     removeCartItem,
     clearCart,
     finalizeBill,
+    saveCartAsKachaSlip,
     activeClarification,
     openClarification: setActiveClarification,
     resolveClarification,
@@ -1173,6 +1268,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     captureKachaPhotoDraft,
     addDemoKachaSlip,
     createItem,
+    resolveItemGst,
     recordStockIn,
     addItemAlias,
     mergeDuplicateItems,

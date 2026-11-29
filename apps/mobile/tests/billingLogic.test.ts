@@ -3,9 +3,14 @@ import {
   ReadOnlyStaffError,
   buildCartLineFromItem,
   computeCartTotals,
+  confirmDraftLocally,
+  createItemLocally,
   finalizeOfflineInvoice,
   parseQuickOrderText,
   removeCartLine,
+  resolveItemGstLocally,
+  reverseKachaStockLocally,
+  saveCartAsKachaSlipLocally,
   upsertCartLine,
 } from '../src/store/billingLogic';
 import { createDemoSnapshot } from '../src/data/demoShop';
@@ -98,6 +103,69 @@ describe('mobile offline billing logic', () => {
         counterSequence,
         options: { paymentMode: 'CASH' },
       }),
+    ).toThrow(ReadOnlyStaffError);
+  });
+
+  it('saves cart as Kacha Slip without consuming GST invoice numbers, reverses stock on discard, and avoids double deduction on Pakka conversion', () => {
+    const { items, parties, shop, counterSequence } = demo();
+    const cheeni = items.find((i) => i.isLooseItem)!;
+    const cart = [buildCartLineFromItem(cheeni, { qty: 2 })];
+
+    const saved = saveCartAsKachaSlipLocally({
+      role: 'PRIMARY_COUNTER',
+      shop,
+      cart,
+      items,
+      paymentMode: 'CASH',
+      deductStock: true,
+    });
+    expect(saved.draft.documentKind).toBe('KACHA_SLIP');
+    expect(saved.draft.stockDeductedOnKacha).toBe(true);
+    const afterKacha = saved.updatedItems.find((i) => i.id === cheeni.id)!;
+    expect(afterKacha.liveStock).toBeCloseTo(cheeni.liveStock - 2, 3);
+
+    // Discarding reverses internal stock cleanly
+    const reversed = reverseKachaStockLocally(saved.draft, saved.updatedItems);
+    expect(reversed.find((i) => i.id === cheeni.id)!.liveStock).toBeCloseTo(cheeni.liveStock, 3);
+
+    // Converting to Pakka allocates C-series invoice without double-deducting stock!
+    const converted = confirmDraftLocally({
+      role: 'PRIMARY_COUNTER',
+      shop,
+      draft: saved.draft,
+      drafts: [saved.draft],
+      items: saved.updatedItems,
+      parties,
+      counterSequence,
+    });
+    expect(converted.invoice.invoiceNumber).toMatch(/C-0*1$/);
+    expect(converted.updatedItems.find((i) => i.id === cheeni.id)!.liveStock).toBeCloseTo(
+      cheeni.liveStock - 2,
+      3,
+    );
+  });
+
+  it('creates gstPending quick items and resolves GST slabs with write-role enforcement', () => {
+    const { items, shop } = demo();
+    const quick = createItemLocally('PRIMARY_COUNTER', shop.id, {
+      name: 'Local Papad',
+      baseUnit: 'Pkt',
+      sellingPrice: 60,
+      gstSlab: 0,
+      isTaxInclusive: true,
+      isQuickItem: true,
+      gstPending: true,
+    });
+    expect(quick.gstPending).toBe(true);
+
+    const updated = resolveItemGstLocally('PRIMARY_COUNTER', [quick, ...items], quick.id, 5, '1905');
+    const resolved = updated.find((i) => i.id === quick.id)!;
+    expect(resolved.gstPending).toBe(false);
+    expect(resolved.gstSlab).toBe(5);
+    expect(resolved.hsnCode).toBe('1905');
+
+    expect(() =>
+      resolveItemGstLocally('READ_ONLY_STAFF', [quick, ...items], quick.id, 5),
     ).toThrow(ReadOnlyStaffError);
   });
 });

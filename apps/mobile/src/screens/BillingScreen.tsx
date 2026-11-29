@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
@@ -39,6 +39,7 @@ export function BillingScreen() {
     removeCartItem,
     clearCart,
     finalizeBill,
+    saveCartAsKachaSlip,
     captureKachaPhotoDraft,
     setActiveTab,
     isWritable,
@@ -53,6 +54,8 @@ export function BillingScreen() {
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
   const [packItem, setPackItem] = useState<StockItemWithLive | null>(null);
   const [finalizing, setFinalizing] = useState(false);
+  const [savingKacha, setSavingKacha] = useState(false);
+  const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
 
   const quickItems = useMemo(
     () => items.filter((i) => i.isQuickItem || i.isLooseItem).slice(0, 12),
@@ -103,6 +106,16 @@ export function BillingScreen() {
       await finalizeBill();
     } finally {
       setFinalizing(false);
+    }
+  };
+
+  const onSaveAsKacha = async () => {
+    setSavingKacha(true);
+    try {
+      const saved = await saveCartAsKachaSlip({ deductStock: deductStockOnKacha });
+      if (saved) setActiveTab('drafts');
+    } finally {
+      setSavingKacha(false);
     }
   };
 
@@ -310,6 +323,21 @@ export function BillingScreen() {
               onPress={onFinalize}
               loading={finalizing}
               disabled={!isWritable || (paymentMode === 'CREDIT' && !selectedParty)}
+            />
+            <View style={[ui.spread, { marginTop: spacing.xs }]}>
+              <Text style={ui.muted}>{t('deductStockOnKachaToggle')}</Text>
+              <Switch
+                value={deductStockOnKacha}
+                onValueChange={setDeductStockOnKacha}
+                disabled={!isWritable}
+              />
+            </View>
+            <Button
+              variant="outline"
+              label={`🧾 ${t('saveAsKachaBtn')}`}
+              onPress={onSaveAsKacha}
+              loading={savingKacha}
+              disabled={!isWritable}
             />
             <Text style={ui.muted}>{t('finalizeOfflineNote')}</Text>
           </Card>

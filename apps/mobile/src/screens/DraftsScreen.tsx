@@ -72,12 +72,21 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
   return (
     <Card>
       <View style={ui.spread}>
-        <Badge
-          label={isWhatsapp ? t('draftChannelWhatsapp') : t('draftChannelCounter')}
-          tone={isWhatsapp ? 'whatsapp' : 'info'}
-        />
+        <Row>
+          <Badge
+            label={isWhatsapp ? t('draftChannelWhatsapp') : t('draftChannelCounter')}
+            tone={isWhatsapp ? 'whatsapp' : 'info'}
+          />
+          {draft.documentKind === 'KACHA_SLIP' ? (
+            <Badge label={t('kachaSlipBadge')} tone="warning" />
+          ) : null}
+        </Row>
         <Badge label={statusLabel} tone={draft.status === 'READY' ? 'success' : 'warning'} />
       </View>
+
+      {draft.stockDeductedOnKacha ? (
+        <Text style={ui.muted}>{t('kachaStockDeductedNote')}</Text>
+      ) : null}
 
       <Text style={ui.strong}>
         {draft.partyName ?? t('walkInCashCustomer')} · {draft.invoiceDate}

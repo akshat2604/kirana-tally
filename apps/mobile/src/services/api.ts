@@ -360,6 +360,20 @@ export class KiranApiClient {
     return normalizeStockItem(raw);
   }
 
+  async updateItem(
+    shopId: string,
+    itemId: string,
+    patch: Partial<CreateItemPayload>,
+  ): Promise<StockItemWithLive> {
+    const data = await this.requestJson<RawRecord>(
+      'PATCH',
+      `/api/shops/${shopId}/items/${itemId}`,
+      patch,
+    );
+    const raw = (data.item as RawRecord | undefined) ?? data;
+    return normalizeStockItem(raw);
+  }
+
   async addItemAlias(
     shopId: string,
     itemId: string,
@@ -485,6 +499,31 @@ export class KiranApiClient {
     return unwrapArray<RawRecord>(data, 'drafts').map(normalizeDraft);
   }
 
+  async createDraft(
+    shopId: string,
+    payload: {
+      channel: 'COUNTER_APP' | 'WHATSAPP_BOT';
+      voucherType?: 'SALES' | 'PURCHASE';
+      invoiceDate?: string;
+      partyId?: string;
+      partyName?: string;
+      paymentMode?: PaymentMode;
+      lines: InvoiceLineInput[];
+      narration?: string;
+      status?: MobileDraft['status'];
+      documentKind?: 'PAKKA' | 'KACHA_SLIP';
+      deductStockOnKacha?: boolean;
+    },
+  ): Promise<MobileDraft> {
+    const data = await this.requestJson<RawRecord>(
+      'POST',
+      `/api/shops/${shopId}/drafts`,
+      payload,
+    );
+    const raw = (data.draft as RawRecord | undefined) ?? data;
+    return normalizeDraft(raw);
+  }
+
   async updateDraft(
     shopId: string,
     draftId: string,
@@ -582,6 +621,14 @@ export class KiranApiClient {
   async listTallyOutbox(shopId: string): Promise<TallySyncEvent[]> {
     const data = await this.requestJson<unknown>('GET', `/api/shops/${shopId}/tally/outbox`);
     return unwrapArray<TallySyncEvent>(data, 'events');
+  }
+
+  async getTallyPreflight(shopId: string): Promise<{
+    ready: boolean;
+    pendingGstItems: StockItem[];
+    pendingOutboxCount: number;
+  }> {
+    return this.requestJson('GET', `/api/shops/${shopId}/tally/preflight`);
   }
 }
 

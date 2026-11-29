@@ -76,6 +76,8 @@ export interface MobileDraft extends DraftBill {
   }>;
   /** Source label for UI badge (e.g. 'WHATSAPP_AUDIO', 'KACHA_PHOTO', 'COUNTER_VOICE'). */
   sourceLabel?: string;
+  /** True when a KACHA_SLIP already deducted internal stock so Pakka conversion avoids double deduction. */
+  stockDeductedOnKacha?: boolean;
 }
 
 export interface PendingSyncInvoice {
@@ -178,6 +180,7 @@ export interface CreateItemPayload {
   isTaxInclusive: boolean;
   isQuickItem?: boolean;
   isLooseItem?: boolean;
+  gstPending?: boolean;
   openingStock?: number;
   aliases?: string[];
   alternateUnits?: StockItem['alternateUnits'];
@@ -219,6 +222,7 @@ export interface BillingFinalizeOptions {
   narration?: string;
   channel?: InvoiceChannel;
   draftId?: string;
+  skipStockDeduction?: boolean;
 }
 
 export interface DraftConfirmPayload {

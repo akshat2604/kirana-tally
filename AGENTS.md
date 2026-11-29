@@ -83,7 +83,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 58 shared + 26 tally-xml + 27 api (15 core + 9 ai-wa-pdf + 3 postgres) + 7 mobile = **118 tests** (115 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 58 shared + 26 tally-xml + 27 api (15 core + 9 ai-wa-pdf + 3 postgres) + 16 mobile (9 billingLogic + 4 sync + 3 translations) = **127 tests** (124 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -163,7 +163,7 @@ There are **two different demo shops**. Do not confuse them.
 3. **Android not set up on the dev Mac:** no Android SDK/emulator installed. Use Expo Go (SDK 58) on a real Android phone, or install Android Studio. (Expo upgraded 52 → 58 on 2026-11-29; iOS Simulator verified.)
 4. **Voice orders need the server + `GEMINI_API_KEY`.** The phone sends the recording (m4a, base64) to `/ai/parse-voice`; items come back into the counter cart for review. Without a Gemini key the server cannot transcribe audio and the app says so; the offline demo shop can only parse typed text. (Before 2026-11-29 the recording was never sent at all.)
 5. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording on a device/simulator after the expo-audio port (live Gemini parsing of an m4a via the API *is* verified), real WhatsApp webhooks, camera/mic permissions on a device.
-6. **Test coverage gaps:** mobile has tests only for `billingLogic.ts` (store/sync & i18n parity tests pending in Checkpoint 3). (`apps/api/tests/ai-wa-pdf.test.ts` added 2026-11-29, 9/9 passing.)
+6. **Test coverage gaps:** closed for `apps/api/tests/ai-wa-pdf.test.ts` (9/9) and `apps/mobile/tests/{sync,translations}.test.ts` (7/7) on 2026-11-29; React Native UI component rendering tests remain manual/simulator-driven.
 7. `.env` is not auto-loaded (see §3).
 
 When you fix one of these, update this list.

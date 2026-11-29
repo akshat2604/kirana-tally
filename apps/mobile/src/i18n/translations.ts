@@ -247,6 +247,19 @@ export const en = {
   logoutBtn: 'Switch Shop / Logout',
   importSuccessToast: 'Imported {items} items & {parties} parties from Tally XML!',
   exportSuccessToast: 'Tally XML ready to share!',
+
+  // Kacha Slip & Missing GST Preflight
+  saveAsKachaBtn: 'Save as Kacha Slip (No GST / Tally)',
+  deductStockOnKachaToggle: 'Deduct shop stock on Kacha slip',
+  kachaSlipSavedToast: 'Kacha slip saved (no GST number used)',
+  kachaSlipBadge: 'Kacha Slip · Not in Tally',
+  kachaStockDeductedNote: 'Shop stock already deducted (will not double-deduct on Pakka)',
+  gstPendingBadge: 'GST Pending',
+  gstSetLaterChip: 'Set Later',
+  gstSuggestionHint: 'Suggested: {slab}% GST · HSN {hsn} ({category}) — Tap to apply',
+  gstUpdatedToast: 'GST rate updated to {slab}%!',
+  tallyPreflightTitle: 'Review Missing GST Rates ({count} items)',
+  tallyPreflightDesc: 'Confirm GST % for these rush-hour items before sending XML to your CA:',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -500,6 +513,19 @@ export const hi: Record<TranslationKey, string> = {
   logoutBtn: 'दुकान बदलें / लॉगआउट',
   importSuccessToast: 'टैली XML से {items} सामान और {parties} पार्टियां इम्पोर्ट हुईं!',
   exportSuccessToast: 'टैली XML शेयर करने के लिए तैयार है!',
+
+  // Kacha Slip & Missing GST Preflight
+  saveAsKachaBtn: 'कच्ची पर्ची सेव करें (बिना GST / टैली)',
+  deductStockOnKachaToggle: 'कच्ची पर्ची पर दुकान का स्टॉक घटाएं',
+  kachaSlipSavedToast: 'कच्ची पर्ची सेव हो गई (GST नंबर खर्च नहीं हुआ)',
+  kachaSlipBadge: 'कच्ची पर्ची · टैली में नहीं',
+  kachaStockDeductedNote: 'स्टॉक पहले ही घट चुका है (पक्का करने पर दुबारा नहीं घटेगा)',
+  gstPendingBadge: 'GST बाकी',
+  gstSetLaterChip: 'बाद में सेट करें',
+  gstSuggestionHint: 'सुझाव: {slab}% GST · HSN {hsn} ({category}) — लगाने के लिए टैप करें',
+  gstUpdatedToast: 'GST दर {slab}% पर अपडेट हो गई!',
+  tallyPreflightTitle: 'बाकी GST दरें जांचें ({count} सामान)',
+  tallyPreflightDesc: 'CA को टैली XML भेजने से पहले इन सामानों की GST % तय करें:',
 };
 
 export const translations = {

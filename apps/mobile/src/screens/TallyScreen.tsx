@@ -3,9 +3,15 @@ import { ScrollView, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import type { GstMode, TallyCashMode, TallySyncStatus } from '@kirana/shared';
+import {
+  GST_SLABS,
+  suggestKiranaHsnGst,
+  type GstMode,
+  type TallyCashMode,
+  type TallySyncStatus,
+} from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
-import { spacing } from '../theme/colors';
+import { colors, spacing } from '../theme/colors';
 import { Badge, Button, Card, Chip, Row, ui } from './ui';
 
 async function shareXml(xml: string, fileName: string): Promise<void> {
@@ -26,7 +32,9 @@ export function TallyScreen() {
     isWritable,
     language,
     setLanguage,
+    items,
     tallyOutbox,
+    resolveItemGst,
     updateShopSettings,
     importTallyMastersXml,
     exportTallyMastersXml,
@@ -83,6 +91,7 @@ export function TallyScreen() {
     SYNCED_LIVE: t('outboxSynced'),
     FAILED: 'Failed',
   };
+  const pendingGstItems = items.filter((it) => it.gstPending === true);
   const recentOutbox = [...tallyOutbox]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 20);
@@ -122,6 +131,47 @@ export function TallyScreen() {
           ))}
         </Row>
       </Card>
+
+      {pendingGstItems.length > 0 && (
+        <Card style={{ borderColor: colors.warning }}>
+          <View style={ui.spread}>
+            <Text style={[ui.strong, { color: colors.warning }]}>
+              ⚠ {t('tallyPreflightTitle', { count: pendingGstItems.length })}
+            </Text>
+            <Badge label={t('gstPendingBadge')} tone="warning" />
+          </View>
+          <Text style={ui.muted}>{t('tallyPreflightDesc')}</Text>
+          {pendingGstItems.map((it) => {
+            const suggestion = suggestKiranaHsnGst(it.name, { isLoose: it.isLooseItem });
+            return (
+              <View key={it.id} style={{ gap: spacing.xs, paddingVertical: spacing.xs }}>
+                <Text style={ui.strong}>{it.name}</Text>
+                <Row>
+                  {GST_SLABS.map((slab) => (
+                    <Chip
+                      key={slab}
+                      label={
+                        suggestion && suggestion.gstSlab === slab ? `${slab}% ★` : `${slab}%`
+                      }
+                      active={suggestion?.gstSlab === slab}
+                      onPress={
+                        isWritable
+                          ? () =>
+                              void resolveItemGst(
+                                it.id,
+                                slab,
+                                suggestion?.gstSlab === slab ? suggestion.hsnCode : undefined,
+                              )
+                          : undefined
+                      }
+                    />
+                  ))}
+                </Row>
+              </View>
+            );
+          })}
+        </Card>
+      )}
 
       <Card>
         <Text style={ui.strong}>{t('tallyXmlCardTitle')}</Text>

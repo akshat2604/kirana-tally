@@ -590,11 +590,12 @@ export function finalizeOfflineInvoice(params: {
     createdAt: now,
   };
 
-  const { updatedItems, updatedParties } = applyInvoiceStockAndPartyDeltas(
+  const { updatedItems: deltaItems, updatedParties } = applyInvoiceStockAndPartyDeltas(
     invoice,
     params.items,
     params.parties,
   );
+  const updatedItems = params.options.skipStockDeduction ? [...params.items] : deltaItems;
 
   const nextCounterSequence: LocalCounterSequence = {
     financialYear: fy,
@@ -817,6 +818,7 @@ export function confirmDraftLocally(params: {
       narration: params.draft.narration,
       channel: params.draft.channel,
       draftId: params.draft.id,
+      skipStockDeduction: Boolean(params.draft.stockDeductedOnKacha),
     },
     now: params.now,
   });
@@ -832,6 +834,102 @@ export function confirmDraftLocally(params: {
     ...finalized,
     updatedDrafts,
   };
+}
+
+export interface SaveKachaSlipResult {
+  draft: MobileDraft;
+  updatedItems: StockItemWithLive[];
+}
+
+/**
+ * Saves the counter cart as a Kacha Slip (`documentKind: 'KACHA_SLIP'`).
+ * Never allocates a GST invoice number and never creates a Tally outbox event.
+ * Optionally deducts internal shop stock in base units (tracked via `stockDeductedOnKacha`
+ * so converting to Pakka later will not double-deduct stock).
+ */
+export function saveCartAsKachaSlipLocally(params: {
+  role: DeviceRole;
+  shop: Shop;
+  cart: readonly CartLine[];
+  items: readonly StockItemWithLive[];
+  party?: PartyWithLive | null;
+  paymentMode: PaymentMode;
+  deductStock?: boolean;
+  narration?: string;
+  now?: string;
+}): SaveKachaSlipResult {
+  assertCanWrite(params.role);
+  if (params.cart.length === 0) {
+    throw new Error('Cart is empty');
+  }
+
+  const now = params.now ?? new Date().toISOString();
+  const deductStock = params.deductStock ?? true;
+  const lines = cartLinesToInvoiceInputs(params.cart);
+
+  let updatedItems: StockItemWithLive[] = [...params.items];
+  if (deductStock) {
+    const deltaByItem = new Map<string, number>();
+    for (const line of params.cart) {
+      deltaByItem.set(
+        line.itemId,
+        round3((deltaByItem.get(line.itemId) ?? 0) - line.baseQty),
+      );
+    }
+    updatedItems = params.items.map((item) => {
+      const delta = deltaByItem.get(item.id);
+      return delta !== undefined
+        ? { ...item, liveStock: round3(item.liveStock + delta) }
+        : item;
+    });
+  }
+
+  const draft: MobileDraft = {
+    id: makeClientId('kacha'),
+    shopId: params.shop.id,
+    channel: 'COUNTER_APP',
+    voucherType: 'SALES',
+    invoiceDate: getTodayIso(),
+    ...(params.party ? { partyId: params.party.id, partyName: params.party.name } : {}),
+    ...(params.party?.gstin ? { partyGstin: params.party.gstin } : {}),
+    ...(params.party?.stateCode ? { partyStateCode: params.party.stateCode } : {}),
+    paymentMode: params.paymentMode,
+    lines,
+    ...(params.narration?.trim() ? { narration: params.narration.trim() } : {}),
+    status: 'READY',
+    documentKind: 'KACHA_SLIP',
+    deductStockOnKacha: deductStock,
+    ...(deductStock ? { stockDeductedOnKacha: true } : {}),
+    sourceLabel: 'KACHA_SLIP',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  return { draft, updatedItems };
+}
+
+export function reverseKachaStockLocally(
+  draft: MobileDraft,
+  items: readonly StockItemWithLive[],
+): StockItemWithLive[] {
+  if (!draft.stockDeductedOnKacha || draft.lines.length === 0) {
+    return [...items];
+  }
+  const deltaByItem = new Map<string, number>();
+  for (const line of draft.lines) {
+    const baseQty = line.baseQty ?? round3(line.qty * (line.conversionFactor ?? 1));
+    const reverseDelta = draft.voucherType === 'SALES' ? baseQty : -baseQty;
+    deltaByItem.set(
+      line.itemId,
+      round3((deltaByItem.get(line.itemId) ?? 0) + reverseDelta),
+    );
+  }
+  return items.map((item) => {
+    const delta = deltaByItem.get(item.id);
+    return delta !== undefined
+      ? { ...item, liveStock: round3(item.liveStock + delta) }
+      : item;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -859,11 +957,32 @@ export function createItemLocally(
     isTaxInclusive: payload.isTaxInclusive,
     isQuickItem: payload.isQuickItem ?? false,
     isLooseItem: payload.isLooseItem ?? false,
+    ...(payload.gstPending ? { gstPending: true } : {}),
     ...(payload.alternateUnits?.length ? { alternateUnits: payload.alternateUnits } : {}),
     aliases: (payload.aliases ?? []).map((a) => a.trim()).filter(Boolean),
     openingStock,
     liveStock: openingStock,
   };
+}
+
+export function resolveItemGstLocally(
+  role: DeviceRole,
+  items: readonly StockItemWithLive[],
+  itemId: string,
+  gstSlab: StockItem['gstSlab'],
+  hsnCode?: string,
+): StockItemWithLive[] {
+  assertCanWrite(role);
+  return items.map((item) =>
+    item.id === itemId
+      ? {
+          ...item,
+          gstSlab,
+          gstPending: false,
+          ...(hsnCode?.trim() ? { hsnCode: hsnCode.trim() } : {}),
+        }
+      : item,
+  );
 }
 
 export function applyStockInLocally(

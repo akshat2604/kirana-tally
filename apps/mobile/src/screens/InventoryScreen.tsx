@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, ScrollView, Switch, Text, View } from 'react-native';
-import { GST_SLABS, type GstSlab } from '@kirana/shared';
+import { GST_SLABS, suggestKiranaHsnGst, type GstSlab } from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
 import { colors, spacing } from '../theme/colors';
@@ -85,7 +85,11 @@ function ItemCard({
           {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
         </Text>
         {item.liveStock <= LOW_STOCK && <Badge label={t('lowStockLabel')} tone="danger" />}
-        <Badge label={`GST ${item.gstSlab}%`} />
+        {item.gstPending ? (
+          <Badge label={t('gstPendingBadge')} tone="warning" />
+        ) : (
+          <Badge label={`GST ${item.gstSlab}%`} />
+        )}
         {item.hsnCode ? <Text style={ui.muted}>HSN {item.hsnCode}</Text> : null}
       </Row>
       {(item.alternateUnits ?? []).map((u) => (
@@ -156,17 +160,24 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
   const [baseUnit, setBaseUnit] = useState('Pcs');
   const [price, setPrice] = useState('');
   const [gstSlab, setGstSlab] = useState<GstSlab>(5);
+  const [gstPending, setGstPending] = useState(false);
   const [hsn, setHsn] = useState('');
   const [opening, setOpening] = useState('');
   const [isLoose, setIsLoose] = useState(false);
   const [taxInclusive, setTaxInclusive] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  const gstSuggestion = useMemo(
+    () => (name.trim().length >= 2 ? suggestKiranaHsnGst(name, { isLoose }) : null),
+    [name, isLoose],
+  );
+
   const reset = () => {
     setName('');
     setBaseUnit('Pcs');
     setPrice('');
     setGstSlab(5);
+    setGstPending(false);
     setHsn('');
     setOpening('');
     setIsLoose(false);
@@ -181,10 +192,11 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
       name: name.trim(),
       baseUnit: baseUnit.trim() || 'Pcs',
       sellingPrice: Number(price),
-      gstSlab,
+      gstSlab: gstPending ? 0 : gstSlab,
+      ...(gstPending ? { gstPending: true } : {}),
       isTaxInclusive: taxInclusive,
       isLooseItem: isLoose,
-      isQuickItem: isLoose,
+      isQuickItem: isLoose || gstPending,
       ...(hsn.trim() ? { hsnCode: hsn.trim() } : {}),
       ...(Number(opening) > 0 ? { openingStock: Number(opening) } : {}),
     });
@@ -203,10 +215,38 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
         <Field label={t('baseUnitLabel')} value={baseUnit} onChangeText={setBaseUnit} />
         <Field label={t('sellingPriceLabel')} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
         <Text style={ui.fieldLabel}>{t('gstSlabLabel')}</Text>
+        {gstSuggestion ? (
+          <Chip
+            label={t('gstSuggestionHint', {
+              slab: gstSuggestion.gstSlab,
+              hsn: gstSuggestion.hsnCode,
+              category: gstSuggestion.category,
+            })}
+            active={!gstPending && gstSlab === gstSuggestion.gstSlab && hsn === gstSuggestion.hsnCode}
+            onPress={() => {
+              setGstPending(false);
+              setGstSlab(gstSuggestion.gstSlab);
+              setHsn(gstSuggestion.hsnCode);
+            }}
+          />
+        ) : null}
         <Row>
           {GST_SLABS.map((s) => (
-            <Chip key={s} label={`${s}%`} active={gstSlab === s} onPress={() => setGstSlab(s)} />
+            <Chip
+              key={s}
+              label={`${s}%`}
+              active={!gstPending && gstSlab === s}
+              onPress={() => {
+                setGstPending(false);
+                setGstSlab(s);
+              }}
+            />
           ))}
+          <Chip
+            label={t('gstSetLaterChip')}
+            active={gstPending}
+            onPress={() => setGstPending(true)}
+          />
         </Row>
         <Field label={t('hsnCodeLabel')} keyboardType="number-pad" value={hsn} onChangeText={setHsn} />
         <Field label={t('openingStockLabel')} keyboardType="decimal-pad" value={opening} onChangeText={setOpening} />
