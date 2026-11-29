@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Kiran: start everything",
+      "dependsOn": ["Kiran: API (real Gemini, uses .env)", "Kiran: mobile (Expo)"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    },
+    {
+      "label": "Kiran: API (real Gemini, uses .env)",
+      "type": "shell",
+      "command": "npx tsx --env-file=../../.env src/index.ts",
+      "options": { "cwd": "${workspaceFolder}/apps/api" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "kiran" }
+    },
+    {
+      "label": "Kiran: API (demo, no keys)",
+      "type": "shell",
+      "command": "npm run dev:api",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "kiran" }
+    },
+    {
+      "label": "Kiran: mobile (Expo)",
+      "type": "shell",
+      "command": "npm run dev:mobile -- --clear",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "kiran" }
+    },
+    {
+      "label": "Kiran: typecheck + tests",
+      "type": "shell",
+      "command": "npm run typecheck && npm test",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Projects: dashboard",
+      "type": "shell",
+      "command": "$HOME/Projects-hub/bin/projects",
+      "problemMatcher": []
+    }
+  ]
+}
