@@ -59,3 +59,8 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 ### Other datasets looked at
 - Open Food Facts India (~15K+ products, ODbL share-alike): later, for barcode scanning and pack sizes.
 - BigBasket list: skip (non-commercial licence). IndicVoices / Vaani speech: skip for now (no Mewari, not shopping talk; Gemini does the listening).
+
+## UI pointers (owner, 30 November 2026), for later
+
+- **Clear button for the Bill tab:** one tap resets the current bill (items, customer, payment) to empty, with a confirmation so a shopkeeper doesn't lose a bill by mistake.
+- **More visible UI change:** the Bill tab feels like an old government website. Needs a visual pass: modern type and spacing, clearer hierarchy, bigger tap targets, friendlier colours, and a more obvious primary action. Judge it by a shopkeeper's first look, not by a checklist.
