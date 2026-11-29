@@ -2,27 +2,40 @@ import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { formatRecordingTime } from '../store/billingLogic';
 import { useKiranStore } from '../store/useKiranStore';
+import type { VoiceNoItemsOutcome } from '../store/voiceNoItemsOutcome';
 import { colors, spacing } from '../theme';
 import { useVoiceRecorder } from './useVoiceRecorder';
+
+interface NothingUnderstood {
+  outcome: VoiceNoItemsOutcome;
+  transcript?: string;
+}
 
 /**
  * Tap to speak: first tap starts recording, second tap stops and sends the recording straight to
  * the server (no pop-up, no Apply step). Taps are ignored while the recording is being sent.
+ * When nothing reaches the cart, a card under the mic explains it and offers Speak again / Dismiss.
  */
 export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   const { t, applyVoiceOrQuickText, showToast } = useKiranStore();
   const { isRecording, elapsedSec, start, stop } = useVoiceRecorder();
   const [sending, setSending] = useState(false);
+  const [nothing, setNothing] = useState<NothingUnderstood | null>(null);
   const sendingRef = useRef(false);
   const blocked = disabled || sending;
+
+  const beginRecording = async () => {
+    const result = await start();
+    if (result === 'denied') showToast(t('micPermissionDenied'));
+    else if (result === 'error') showToast(t('micStartError'));
+  };
 
   const onPress = async () => {
     if (blocked || sendingRef.current) return;
 
     if (!isRecording) {
-      const result = await start();
-      if (result === 'denied') showToast(t('micPermissionDenied'));
-      else if (result === 'error') showToast(t('micStartError'));
+      setNothing(null);
+      await beginRecording();
       return;
     }
 
@@ -31,13 +44,13 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
     try {
       const uri = await stop();
       if (!uri) {
-        showToast(t('voiceParsedNothing'));
+        setNothing({ outcome: 'NOTHING_HEARD' });
         return;
       }
       const res = await applyVoiceOrQuickText('', { audioUri: uri });
       if (res.skipped === 'DUPLICATE') return;
-      if (res.addedCount === 0 && !res.customerOrPaymentApplied && !res.queuedOffline) {
-        showToast(t('voiceParsedNothing'));
+      if (res.outcome) {
+        setNothing({ outcome: res.outcome, transcript: res.transcript });
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('errorGeneric'));
@@ -45,6 +58,12 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
       sendingRef.current = false;
       setSending(false);
     }
+  };
+
+  const speakAgain = () => {
+    if (blocked || sendingRef.current || isRecording) return;
+    setNothing(null);
+    void beginRecording();
   };
 
   const status = sending
@@ -82,6 +101,40 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
         )}
       </Pressable>
       <Text style={styles.hint}>{isRecording ? t('voiceTapToSend') : t('voiceTapToSpeak')}</Text>
+
+      {nothing && !isRecording && !sending ? (
+        <View
+          accessibilityRole="alert"
+          style={styles.card}
+        >
+          <Text style={styles.cardTitle}>
+            {nothing.outcome === 'NOT_UNDERSTOOD'
+              ? t('voiceNotUnderstood')
+              : t('voiceNothingHeard')}
+          </Text>
+          {nothing.transcript ? (
+            <Text style={styles.cardTranscript}>&ldquo;{nothing.transcript}&rdquo;</Text>
+          ) : null}
+          <View style={styles.cardButtons}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('voiceSpeakAgain')}
+              onPress={speakAgain}
+              style={({ pressed }) => [styles.cardPrimary, pressed && styles.micPressed]}
+            >
+              <Text style={styles.cardPrimaryText}>{t('voiceSpeakAgain')}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('voiceDismiss')}
+              onPress={() => setNothing(null)}
+              style={({ pressed }) => [styles.cardSecondary, pressed && styles.micPressed]}
+            >
+              <Text style={styles.cardSecondaryText}>{t('voiceDismiss')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -126,4 +179,42 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textOnPrimary,
   },
   hint: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+  card: {
+    alignSelf: 'stretch',
+    marginHorizontal: spacing.md,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    padding: spacing.md,
+    gap: spacing.xs,
+    alignItems: 'center',
+  },
+  cardTitle: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+  cardTranscript: { fontSize: 16, color: colors.textSecondary, textAlign: 'center' },
+  cardButtons: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    alignSelf: 'stretch',
+  },
+  cardPrimary: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 10,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardPrimaryText: { fontSize: 18, fontWeight: '800', color: colors.textOnPrimary },
+  cardSecondary: {
+    flex: 1,
+    minHeight: 52,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.textSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardSecondaryText: { fontSize: 18, fontWeight: '700', color: colors.textSecondary },
 });

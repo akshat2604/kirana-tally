@@ -102,6 +102,7 @@ import {
 } from './billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
 import { createVoiceSubmitGuard } from './voiceSubmitGuard';
+import { decideVoiceNoItemsOutcome, type VoiceNoItemsOutcome } from './voiceNoItemsOutcome';
 import Constants from 'expo-constants';
 import { refreshSavedApiUrl } from '../services/defaultApiUrl';
 
@@ -172,6 +173,9 @@ export interface KiranStoreValue {
     queuedOffline: boolean;
     skipped?: 'DUPLICATE';
     customerOrPaymentApplied?: boolean;
+    /** Set when a recording was processed but no item reached the cart. */
+    outcome?: VoiceNoItemsOutcome;
+    transcript?: string;
   }>;
   updateCartQty: (lineId: string, delta: number) => void;
   /** Sets the price of a cart line (new items arrive at ₹0 when no price was spoken). */
@@ -603,6 +607,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       queuedOffline: boolean;
       notSent?: boolean;
       customerOrPaymentApplied?: boolean;
+      transcript?: string;
     }> => {
       if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
 
@@ -836,7 +841,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         } else {
           showToast(t('voiceParsedNothing'));
         }
-        return { addedCount, queuedOffline: false, customerOrPaymentApplied: false };
+        return { addedCount, queuedOffline: false, customerOrPaymentApplied: false, transcript };
       } catch {
         queueForLater();
         return { addedCount, queuedOffline: true, customerOrPaymentApplied };
@@ -868,6 +873,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       queuedOffline: boolean;
       skipped?: 'DUPLICATE';
       customerOrPaymentApplied?: boolean;
+      outcome?: VoiceNoItemsOutcome;
+      transcript?: string;
     }> => {
       const audioUri = options?.audioUri;
       const guard = voiceGuardRef.current;
@@ -877,6 +884,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         queuedOffline: boolean;
         notSent?: boolean;
         customerOrPaymentApplied?: boolean;
+        transcript?: string;
       };
       try {
         result = await runVoiceOrQuickText(text, options);
@@ -885,12 +893,23 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         throw error;
       }
       guard.finish(audioUri, !result.notSent);
+      // Nothing understood: the server draft was already deleted in runVoiceOrQuickText on every
+      // no-items path. Tell the mic button why, so it can show a card with Speak again / Dismiss.
+      const noItems = decideVoiceNoItemsOutcome({
+        hadAudio: Boolean(audioUri),
+        addedCount: result.addedCount,
+        customerOrPaymentApplied: Boolean(result.customerOrPaymentApplied),
+        queuedOffline: result.queuedOffline,
+        notSent: result.notSent,
+        transcript: result.transcript,
+      });
       return {
         addedCount: result.addedCount,
         queuedOffline: result.queuedOffline,
         ...(result.customerOrPaymentApplied !== undefined
           ? { customerOrPaymentApplied: result.customerOrPaymentApplied }
           : {}),
+        ...(noItems ? { outcome: noItems.outcome, transcript: noItems.transcript } : {}),
       };
     },
     [runVoiceOrQuickText],

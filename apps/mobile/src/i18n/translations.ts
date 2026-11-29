@@ -159,6 +159,10 @@ export const en = {
   voiceServerNoAi: 'Server cannot understand audio yet (Gemini key not set). Type the order below.',
   voiceRecordingEmpty: 'Recording was empty. Hold the phone closer and try again.',
   voiceParsedNothing: 'Could not recognize any item. Try typing item name and quantity.',
+  voiceNotUnderstood: "Didn't catch that",
+  voiceNothingHeard: 'Nothing was heard. Please try again.',
+  voiceSpeakAgain: 'Speak again',
+  voiceDismiss: 'Dismiss',
 
   rupeeModalTitle: 'Loose Item Rupee Billing',
   rupeeRateInfo: 'Rate: ₹{rate} / {unit}',
@@ -509,6 +513,10 @@ export const hi: Record<TranslationKey, string> = {
   voiceServerNoAi: 'सर्वर अभी आवाज़ नहीं समझ सकता (Gemini key सेट नहीं)। ऑर्डर नीचे लिखें।',
   voiceRecordingEmpty: 'रिकॉर्डिंग खाली थी। फ़ोन पास रखकर फिर से बोलें।',
   voiceParsedNothing: 'कोई सामान समझ नहीं आया। कृपया सामान का नाम और मात्रा लिखें।',
+  voiceNotUnderstood: 'समझ नहीं आया',
+  voiceNothingHeard: 'कुछ सुनाई नहीं दिया। फिर से बोलें।',
+  voiceSpeakAgain: 'फिर से बोलें',
+  voiceDismiss: 'छोड़ें',
 
   rupeeModalTitle: 'खुला सामान — रुपये के हिसाब से बिल',
   rupeeRateInfo: 'भाव: ₹{rate} / {unit}',
