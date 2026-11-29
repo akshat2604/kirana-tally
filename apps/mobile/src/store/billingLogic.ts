@@ -1,4 +1,5 @@
 import {
+  analyzeSpokenPack,
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
   calculateGstInvoice,
@@ -530,6 +531,31 @@ export function parseQuickOrderText(
             subtitle: c.item.phone ?? c.item.tallyName,
           })),
         });
+        continue;
+      }
+    }
+
+    // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
+    // price it by the amount (or as the item's own Bag/Box pack).
+    const amountMatch = clause.match(
+      /(?:₹|rs\.?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupay|rs|₹|रुपये|रुपए)|\s(\d{2,}(?:\.\d+)?)\s*$/i,
+    );
+    const pack = analyzeSpokenPack(clause);
+    if (amountMatch && !pack.hasMeasure) {
+      const amount = Number(amountMatch[1] ?? amountMatch[2] ?? amountMatch[3]);
+      const name = analyzeSpokenPack(clause.replace(amountMatch[0], ' ')).withoutPack;
+      const found = name && amount > 0 ? matchCatalogItem(name, items) : undefined;
+      const item = found?.decision === 'AUTO_MATCH' ? (found.bestMatch as StockItemWithLive) : undefined;
+      const ownPack = pack.packUnit
+        ? item?.alternateUnits?.find((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase())
+        : undefined;
+      if (item && ownPack) {
+        lines.push(buildCartLineFromItem(item, { qty: 1, unit: ownPack.unit, rateOverride: amount }));
+        continue;
+      }
+      if (item?.isLooseItem) {
+        const line = buildCartLineFromItem(item, { rupeeAmount: amount });
+        lines.push(pack.packUnit ? { ...line, needsCheck: true } : line);
         continue;
       }
     }

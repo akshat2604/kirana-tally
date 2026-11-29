@@ -35,6 +35,7 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 - [ ] Pilot day at the shop
 
 ## Later (asked to consider, not in the pilot)
+- Bag/bori size per item (e.g. sugar 1 bag = ? Kg), then bill bags as a pack
 - RFID / NFC — purpose undecided (NFC khata cards work on S24 + iPhone; stock tagging needs a UHF reader). Related project: `rfid-inventory`.
 - Customers ordering on the WhatsApp bot
 - In-app hold-to-talk voice (WhatsApp voice notes come first)

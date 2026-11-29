@@ -216,3 +216,18 @@ describe('voice bill over HTTP: new items are saved to inventory when billed', (
     expect(pending.some((p) => (p.id ?? p.itemId) === 'new_kaju')).toBe(true);
   });
 });
+
+describe('loose goods: "one <item> ₹amount" from Gemini', () => {
+  const parse = async (lines: unknown[]) =>
+    (await geminiReturning({ transcript: 't', lines }).parseVoiceOrder(
+      { text: 't', fillUnresolvedLines: true },
+      await demoCtx(),
+    )).draftLines;
+
+  it('derives weight from the amount when only "one" was said, but respects a spoken kilo', async () => {
+    const [byAmount] = await parse([{ rawText: 'one sugar 500', itemText: 'sugar', qty: 1, unit: null, spokenAmount: 500 }]);
+    expect(byAmount).toMatchObject({ qty: 11.364, unit: 'Kg', rate: 44, overrideLineTotal: 500 });
+    const [byWeight] = await parse([{ rawText: '1 kilo sugar 500', itemText: 'sugar', qty: 1, unit: 'Kg', spokenAmount: 500 }]);
+    expect(byWeight).toMatchObject({ qty: 1, rate: 500 });
+  });
+});

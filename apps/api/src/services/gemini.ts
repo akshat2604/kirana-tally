@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { loadGeminiPricing, type GeminiPricingConfig } from '../config.js';
 import {
+  analyzeSpokenPack,
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
   fromPaise,
@@ -976,6 +977,30 @@ function postProcessRawLines(
       : itemMatch.bestMatch!;
     const benchmark = findBenchmarkForItem(matchedItem, ctx.benchmarks);
 
+    // "one sugar ₹500": for loose goods, "one" with a rupee amount is just an article, so the
+    // quantity comes from the amount. A spoken measure ("1 kilo sugar 500") is respected.
+    const pack = analyzeSpokenPack(`${rawText} ${raw.unit ?? ''}`);
+    const hasOwnPack = Boolean(
+      pack.packUnit &&
+        matchedItem.alternateUnits?.some((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase()),
+    );
+    if (hasOwnPack) {
+      unit = pack.packUnit;
+      unitWasExplicit = true;
+    } else if (
+      matchedItem.isLooseItem &&
+      spokenAmount !== undefined &&
+      unitRate === undefined &&
+      !pack.hasMeasure &&
+      (qty === undefined || qty === 1)
+    ) {
+      qty = undefined;
+      unit = undefined;
+      unitWasExplicit = false;
+      // A bag/box this item has no size for: bill by amount and ask the shopkeeper to check.
+      if (pack.packUnit) guessedFromAmbiguous = `${itemText} (${pack.packUnit} size not set)`;
+    }
+
     // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
     if (spokenAmount !== undefined && qty === undefined) {
       const pricing = inferPricingFromSpokenAmount({
@@ -1317,6 +1342,8 @@ export class GeminiService {
       '- action "SET" = the speaker changes an item that is ALREADY on the bill (listed above): give the full new qty/unit/amount, not the difference. "cheeni 3 kilo kar do" -> SET cheeni qty 3 Kg. "atta 2 ki jagah 5" -> SET atta qty 5.',
       '- action "REMOVE" = drop an item already on the bill: "maggi hata do", "tel cancel", "sabun nahi chahiye".',
       '- "ek aur maggi" / "2 aur atta" adds more: use ADD with only the extra qty.',
+      '- Naming the same item again is NOT a correction. Without words like "nahi", "ki jagah", "kar do", "hata do", each mention is its own ADD line: "cheeni 500 ki, aur ek cheeni ki bori 5000" -> TWO ADD lines.',
+      '- Keep the pack word (bag, bori, katta, peti, dabba) in "rawText", and "unit": that word. "ek"/"one" before an item with a rupee amount is not a weight: leave unit null unless a unit was said.',
       '',
       'Output JSON schema:',
       '{',

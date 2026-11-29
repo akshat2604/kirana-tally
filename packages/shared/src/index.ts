@@ -7,3 +7,4 @@ export * from './invoice-number.js';
 export * from './pricing.js';
 export * from './kacha-bill.js';
 export * from './provisional-item.js';
+export * from './spoken-pack.js';
