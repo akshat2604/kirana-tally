@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
@@ -23,15 +23,12 @@ async function shareXml(xml: string, fileName: string): Promise<void> {
   }
 }
 
+// Rendered as a section inside MoreScreen (no outer scroll of its own).
 export function TallyScreen() {
   const {
     t,
     shop,
-    session,
-    role,
     isWritable,
-    language,
-    setLanguage,
     items,
     tallyOutbox,
     resolveItemGst,
@@ -40,7 +37,6 @@ export function TallyScreen() {
     exportTallyMastersXml,
     exportTallyVouchersXml,
     showToast,
-    logout,
   } = useKiranStore();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -97,17 +93,9 @@ export function TallyScreen() {
     .slice(0, 20);
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
-      <Text style={ui.sectionTitle}>{t('tallyTitle')}</Text>
-
+    <View style={{ gap: spacing.md }}>
       <Card>
         <Text style={ui.strong}>{t('shopProfileCardTitle')}</Text>
-        <Text style={ui.body}>{shop?.name}</Text>
-        <Text style={ui.muted}>
-          {[shop?.gstin, shop?.stateName, role === 'PRIMARY_COUNTER' ? t('rolePrimaryCounter') : t('roleReadOnlyStaff')]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
         <Text style={ui.fieldLabel}>{t('gstModeLabel')}</Text>
         <Row>
           {gstModes.map(([mode, label]) => (
@@ -210,19 +198,6 @@ export function TallyScreen() {
         )}
       </Card>
 
-      <Card>
-        <Text style={ui.strong}>{t('languageCardTitle')}</Text>
-        <Text style={ui.muted}>{t('switchLanguageHint')}</Text>
-        <Row>
-          <Chip label="हिंदी" active={language === 'hi'} onPress={() => setLanguage('hi')} />
-          <Chip label="English" active={language === 'en'} onPress={() => setLanguage('en')} />
-        </Row>
-      </Card>
-
-      <Card>
-        {session?.isDemoMode ? <Badge label={t('demoMode')} tone="info" /> : null}
-        <Button variant="danger" label={t('logoutBtn')} onPress={() => void logout()} />
-      </Card>
-    </ScrollView>
+    </View>
   );
 }

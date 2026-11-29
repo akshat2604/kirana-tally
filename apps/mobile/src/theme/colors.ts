@@ -1,34 +1,35 @@
+// Bahi-khata (ledger book) day palette: cream paper, navy ink, khata maroon.
+// Navy = confirm / make bill. Maroon = brand / voice. Green = WhatsApp & success.
 export const colors = {
-  // High-contrast Indian Kirana Counter Palette (legible under bright shop tube-lights)
-  primary: '#D97706', // Warm Saffron / Haldi Gold
-  primaryDark: '#B45309',
-  primaryLight: '#FEF3C7',
-  primarySoft: '#FFFBEB',
+  primary: '#9F1239', // Khata maroon: brand, active tab, header bar
+  primaryDark: '#7F0F2E',
+  primaryLight: '#FCE7EC',
+  primarySoft: '#FFF1F3',
 
-  secondary: '#0F766E', // Deep Teal for Confirm / Success actions
-  secondaryDark: '#115E59',
-  secondaryLight: '#CCFBF1',
+  secondary: '#1E2A44', // Navy ink: confirm / make bill actions
+  secondaryDark: '#141C30',
+  secondaryLight: '#DDE3F0',
 
-  whatsapp: '#16A34A', // WhatsApp Green for share / bot badges
+  whatsapp: '#15803D', // WhatsApp / success green
   whatsappLight: '#DCFCE7',
 
-  background: '#F8FAFC',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F1F5F9',
+  background: '#FFF8E7', // Cream paper
+  surface: '#FFFDF7',
+  surfaceMuted: '#F3E6C8',
 
-  textPrimary: '#0F172A', // High-contrast Slate-900
-  textSecondary: '#475569',
-  textMuted: '#64748B',
-  textOnPrimary: '#FFFFFF',
+  textPrimary: '#1E2A44', // Navy ink
+  textSecondary: '#3F4A63',
+  textMuted: '#5E574D',
+  textOnPrimary: '#FFF8E7',
 
-  border: '#CBD5E1',
-  borderLight: '#E2E8F0',
+  border: '#E2D2AE',
+  borderLight: '#EADCBC',
 
-  danger: '#DC2626',
+  danger: '#B91C1C',
   dangerLight: '#FEE2E2',
 
-  warning: '#EA580C',
-  warningLight: '#FFEDD5',
+  warning: '#B45309',
+  warningLight: '#FDE68A',
 
   info: '#1D4ED8',
   infoLight: '#DBEAFE',

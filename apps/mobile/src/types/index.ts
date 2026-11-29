@@ -17,7 +17,7 @@ import type {
 
 export type DeviceRole = 'PRIMARY_COUNTER' | 'READ_ONLY_STAFF';
 
-export type AppTab = 'billing' | 'drafts' | 'inventory' | 'parties' | 'tally';
+export type AppTab = 'billing' | 'drafts' | 'parties' | 'inventory' | 'more';
 
 export type Language = 'hi' | 'en';
 

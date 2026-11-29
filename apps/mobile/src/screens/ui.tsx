@@ -109,7 +109,7 @@ export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' |
   const map = {
     info: [colors.infoLight, colors.info],
     warning: [colors.warningLight, colors.warning],
-    success: [colors.secondaryLight, colors.secondaryDark],
+    success: [colors.whatsappLight, colors.whatsapp],
     danger: [colors.dangerLight, colors.danger],
     whatsapp: [colors.whatsappLight, colors.whatsapp],
   } as const;

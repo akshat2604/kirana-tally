@@ -12,7 +12,7 @@ import { BillingScreen } from './src/screens/BillingScreen';
 import { DraftsScreen } from './src/screens/DraftsScreen';
 import { InventoryScreen } from './src/screens/InventoryScreen';
 import { PartiesScreen } from './src/screens/PartiesScreen';
-import { TallyScreen } from './src/screens/TallyScreen';
+import { MoreScreen } from './src/screens/MoreScreen';
 import { colors, radius, spacing } from './src/theme/colors';
 
 function ActiveScreen() {
@@ -24,8 +24,8 @@ function ActiveScreen() {
       return <InventoryScreen />;
     case 'parties':
       return <PartiesScreen />;
-    case 'tally':
-      return <TallyScreen />;
+    case 'more':
+      return <MoreScreen />;
     case 'billing':
     default:
       return <BillingScreen />;

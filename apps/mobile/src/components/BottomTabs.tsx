@@ -1,22 +1,26 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, spacing } from '../theme/colors';
 import type { AppTab } from '../types';
 import type { TranslationKey } from '../i18n';
 
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
 interface TabConfig {
   id: AppTab;
   labelKey: TranslationKey;
-  icon: string;
+  icon: IconName;
+  activeIcon: IconName;
 }
 
 const TABS: TabConfig[] = [
-  { id: 'billing', labelKey: 'tabBilling', icon: '🧾' },
-  { id: 'drafts', labelKey: 'tabDrafts', icon: '💬' },
-  { id: 'inventory', labelKey: 'tabInventory', icon: '📦' },
-  { id: 'parties', labelKey: 'tabParties', icon: '📒' },
-  { id: 'tally', labelKey: 'tabTally', icon: '⚙️' },
+  { id: 'billing', labelKey: 'tabBilling', icon: 'receipt-outline', activeIcon: 'receipt' },
+  { id: 'drafts', labelKey: 'tabOrders', icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
+  { id: 'parties', labelKey: 'tabKhata', icon: 'book-outline', activeIcon: 'book' },
+  { id: 'inventory', labelKey: 'tabStock', icon: 'cube-outline', activeIcon: 'cube' },
+  { id: 'more', labelKey: 'tabMore', icon: 'ellipsis-horizontal-outline', activeIcon: 'ellipsis-horizontal' },
 ];
 
 export function BottomTabs() {
@@ -26,23 +30,25 @@ export function BottomTabs() {
     <View style={styles.container}>
       {TABS.map((tab) => {
         const isActive = activeTab === tab.id;
+        const color = isActive ? colors.primary : colors.textMuted;
         return (
           <Pressable
             key={tab.id}
             onPress={() => setActiveTab(tab.id)}
-            style={[styles.tab, isActive && styles.tabActive]}
+            style={styles.tab}
             accessibilityRole="tab"
+            accessibilityLabel={t(tab.labelKey)}
             accessibilityState={{ selected: isActive }}
           >
             <View style={styles.iconRow}>
-              <Text style={styles.icon}>{tab.icon}</Text>
+              <Ionicons name={isActive ? tab.activeIcon : tab.icon} size={24} color={color} />
               {tab.id === 'drafts' && pendingDraftsCount > 0 && (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{pendingDraftsCount}</Text>
                 </View>
               )}
             </View>
-            <Text style={[styles.label, isActive && styles.labelActive]}>
+            <Text style={[styles.label, { color }, isActive && styles.labelActive]} numberOfLines={1}>
               {t(tab.labelKey)}
             </Text>
           </Pressable>
@@ -58,26 +64,21 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: 1,
     borderTopColor: colors.border,
-    paddingTop: spacing.xs + 2,
+    paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
   },
   tab: {
     flex: 1,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: 2,
     borderRadius: radius.sm,
-  },
-  tabActive: {
-    backgroundColor: colors.primarySoft,
   },
   iconRow: {
     flexDirection: 'row',
     alignItems: 'center',
     position: 'relative',
-  },
-  icon: {
-    fontSize: 20,
   },
   badge: {
     position: 'absolute',
@@ -99,11 +100,9 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.textSecondary,
     marginTop: 2,
   },
   labelActive: {
-    color: colors.primaryDark,
     fontWeight: '800',
   },
 });

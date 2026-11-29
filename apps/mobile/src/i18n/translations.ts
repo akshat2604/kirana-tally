@@ -34,10 +34,13 @@ export const en = {
 
   // Tabs
   tabBilling: 'Bill',
-  tabDrafts: 'Drafts',
-  tabInventory: 'Stock',
-  tabParties: 'Khata',
-  tabTally: 'Tally',
+  tabOrders: 'Orders',
+  tabKhata: 'Khata',
+  tabStock: 'Stock',
+  tabMore: 'More',
+  moreTitle: 'More',
+  moreShopTitle: 'Shop',
+  moreLanguageSectionHint: 'Choose the app language',
 
   // Login Screen
   loginTitle: 'Welcome to Kiran',
@@ -322,10 +325,13 @@ export const hi: Record<TranslationKey, string> = {
 
   // Tabs
   tabBilling: 'बिल',
-  tabDrafts: 'ड्राफ्ट',
-  tabInventory: 'स्टॉक',
-  tabParties: 'खाता',
-  tabTally: 'टैली',
+  tabOrders: 'ऑर्डर',
+  tabKhata: 'खाता',
+  tabStock: 'स्टॉक',
+  tabMore: 'और',
+  moreTitle: 'और',
+  moreShopTitle: 'दुकान',
+  moreLanguageSectionHint: 'ऐप की भाषा चुनें',
 
   // Login Screen
   loginTitle: 'किरण में आपका स्वागत है',
