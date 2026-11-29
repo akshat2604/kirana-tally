@@ -10,7 +10,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, spacing } from '../theme/colors';
+import { colors, radius, shadow, spacing } from '../theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[ui.card, style]}>{children}</View>;
@@ -54,6 +54,7 @@ export function Button({
       disabled={disabled || loading}
       style={({ pressed }) => [
         ui.button,
+        variant === 'primary' && !small && ui.buttonPrimary,
         small && ui.buttonSmall,
         { backgroundColor: bg[variant] },
         isOutline && ui.buttonOutline,
@@ -99,7 +100,11 @@ export function Chip({
   onPress?: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[ui.chip, active && ui.chipActive]} accessibilityRole="button">
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [ui.chip, active && ui.chipActive, pressed && ui.buttonPressed]}
+      accessibilityRole="button"
+    >
       <Text style={[ui.chipText, active && ui.chipTextActive]}>{label}</Text>
     </Pressable>
   );
@@ -136,14 +141,17 @@ export function Row({ children, style }: { children: React.ReactNode; style?: St
 
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2, gap: spacing.md },
+  scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2, gap: spacing.lg },
+  // Cards: no hard border; a hairline plus the soft shadow. No overflow:hidden here because
+  // iOS clips its own shadow when overflow is hidden; clip inner children instead.
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderLight,
     padding: spacing.lg,
     gap: spacing.sm,
+    ...shadow.soft,
   },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
   muted: { fontSize: 13, color: colors.textMuted },
@@ -152,16 +160,19 @@ export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   button: {
-    minHeight: 48,
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Primary CTA: taller and pill-shaped.
+  buttonPrimary: { minHeight: 56, borderRadius: radius.pill },
   buttonSmall: { minHeight: 36, paddingHorizontal: spacing.md },
   buttonOutline: { borderWidth: 1.5, borderColor: colors.primary },
   buttonDisabled: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.85 },
+  // Press feedback for buttons and chips: a slight dip in opacity and size.
+  buttonPressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
   buttonText: { fontSize: 16, fontWeight: '700' },
   buttonTextSmall: { fontSize: 14 },
   field: { gap: spacing.xs },
@@ -177,6 +188,8 @@ export const ui = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chip: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,

@@ -552,10 +552,10 @@ const styles = StyleSheet.create({
   segmentItemCompact: { paddingVertical: 7 },
   segmentItemActive: {
     backgroundColor: colors.surface,
-    shadowColor: '#0F172A',
+    shadowColor: '#1E2A44',
     shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
   segmentText: { fontSize: 14, fontWeight: '700', color: colors.textMuted },

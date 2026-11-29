@@ -4,7 +4,7 @@ import type { FinalizedInvoice } from '@kirana/shared';
 import { formatRupees } from '../i18n';
 import { dayLabel, timeLabel } from '../store/billHistory';
 import { useKiranStore } from '../store/useKiranStore';
-import { colors, radius, spacing } from '../theme/colors';
+import { colors, radius, shadow, spacing } from '../theme';
 import { Badge } from '../screens/ui';
 import { useBillShare } from './useBillShare';
 
@@ -143,19 +143,20 @@ const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
   sheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
     paddingTop: spacing.sm,
     gap: spacing.md,
     maxHeight: '88%',
+    ...shadow.sheetTop,
   },
   handle: {
     alignSelf: 'center',
     width: 40,
     height: 4,
-    borderRadius: 2,
+    borderRadius: radius.pill,
     backgroundColor: colors.border,
   },
   headRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },

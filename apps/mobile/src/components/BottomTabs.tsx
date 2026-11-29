@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
-import { colors, radius, spacing } from '../theme/colors';
+import { colors, radius, shadow, spacing } from '../theme';
 import type { AppTab } from '../types';
 import type { TranslationKey } from '../i18n';
 
@@ -62,10 +62,13 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderLight,
     paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
+    ...shadow.sheetTop,
   },
   tab: {
     flex: 1,

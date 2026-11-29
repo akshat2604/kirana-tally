@@ -13,7 +13,7 @@ import { DraftsScreen } from './src/screens/DraftsScreen';
 import { InventoryScreen } from './src/screens/InventoryScreen';
 import { PartiesScreen } from './src/screens/PartiesScreen';
 import { MoreScreen } from './src/screens/MoreScreen';
-import { colors, radius, spacing } from './src/theme/colors';
+import { colors, radius, shadow, spacing } from './src/theme';
 
 function ActiveScreen() {
   const { activeTab } = useKiranStore();
@@ -101,9 +101,10 @@ const styles = StyleSheet.create({
     right: spacing.lg,
     bottom: 96,
     backgroundColor: colors.textPrimary,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
+    ...shadow.soft,
   },
   toastText: { color: colors.textOnPrimary, fontSize: 15, fontWeight: '600', textAlign: 'center' },
 });

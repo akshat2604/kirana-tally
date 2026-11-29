@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
-import { colors, radius, spacing } from '../theme/colors';
+import { colors, radius, shadow, spacing } from '../theme';
 import { useBillShare } from './useBillShare';
 
 export function PostBillShareModal() {
@@ -94,15 +94,16 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     padding: spacing.xl,
     gap: spacing.md,
+    ...shadow.sheetTop,
   },
   checkCircle: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: radius.pill,
     backgroundColor: colors.whatsappLight,
     alignItems: 'center',
     justifyContent: 'center',
