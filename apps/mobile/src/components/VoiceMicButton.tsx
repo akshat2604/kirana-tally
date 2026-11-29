@@ -47,7 +47,7 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
         setNothing({ outcome: 'NOTHING_HEARD' });
         return;
       }
-      const res = await applyVoiceOrQuickText('', { audioUri: uri });
+      const res = await applyVoiceOrQuickText('', { audioUri: uri, quietNoItems: true });
       if (res.skipped === 'DUPLICATE') return;
       if (res.outcome) {
         setNothing({ outcome: res.outcome, transcript: res.transcript });

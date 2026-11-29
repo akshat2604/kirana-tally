@@ -167,7 +167,7 @@ export interface KiranStoreValue {
   scanBarcodeToCart: (code: string) => { matched: boolean; message: string };
   applyVoiceOrQuickText: (
     text: string,
-    options?: { audioUri?: string; queueOffline?: boolean },
+    options?: { audioUri?: string; queueOffline?: boolean; /** Caller shows its own "didn't catch that" card. */ quietNoItems?: boolean },
   ) => Promise<{
     addedCount: number;
     queuedOffline: boolean;
@@ -601,7 +601,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const runVoiceOrQuickText = useCallback(
     async (
       text: string,
-      options?: { audioUri?: string; queueOffline?: boolean },
+      options?: { audioUri?: string; queueOffline?: boolean; /** Caller shows its own "didn't catch that" card. */ quietNoItems?: boolean },
     ): Promise<{
       addedCount: number;
       queuedOffline: boolean;
@@ -836,6 +836,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         const transcript = res.transcript?.trim() ?? '';
         if (transcript.startsWith('[Offline dev mode')) {
           showToast(t('voiceServerNoAi'));
+        } else if (options?.quietNoItems) {
+          // The mic button shows the "didn't catch that" card instead of a toast.
         } else if (transcript) {
           showToast(t('voiceHeardNoItems', { transcript }));
         } else {
@@ -867,7 +869,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const applyVoiceOrQuickText = useCallback(
     async (
       text: string,
-      options?: { audioUri?: string; queueOffline?: boolean },
+      options?: { audioUri?: string; queueOffline?: boolean; /** Caller shows its own "didn't catch that" card. */ quietNoItems?: boolean },
     ): Promise<{
       addedCount: number;
       queuedOffline: boolean;
