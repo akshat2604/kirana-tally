@@ -41,8 +41,9 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 
 ## Deferred on 30 November 2026 (owner: cut what can come later)
 
-### Parser fixes (specs ready: end of `docs/superpowers/plans/2026-11-30-admin-tool.md`, Tasks 10-11)
-- Spoken weight/volume never silently matches a packet item ("aloo 2 kilo" -> Bikaji Aloo Bhujia; "doodh 2 Ltr" -> Saras Gold 500ml x4 at ₹0; "paneer 1 Kg" -> Amul Paneer 200g x5 at ₹0).
+### Parser fixes (specs: end of `docs/superpowers/plans/2026-11-30-admin-tool.md`)
+- Task 10 (spoken weight/volume never silently matches a packet item) was built (0cca343). Open: the mock Tally seed teaches "doodh" and "paneer" as aliases of packet items, and alias matches are exempt, so those two words still match the packets. Decide whether such aliases stay exempt.
+- Admin tool gaps: audio playback likely fails (the audio tag cannot send the admin token; needs a short-lived `?token=` or blob fetch); `unreadText` not stored in voice-log records; knowledge rows show item ids, not names.
 - Replay scorer accepts the catalog name of a correctly matched word ("shakkar" -> Sugar (Loose Cheeni)); replay seed gets the case customers; case files use real names.
 - Live replay (30 Nov) with the new prompt: the AI read all 3 live cases correctly (banana rate phrase, "char char sau", sariya per-kg rate); remaining misses are the two items above. The banana recording's AI reply also returned a customer "Saurabh Patil" and unread "Hello My": listen to the audio to confirm.
 - Only 8 of 15 replay cases have audio; the other confirmed live cases can only be checked from their transcripts.
