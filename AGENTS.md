@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 77 shared + 26 tally-xml + 92 api (15 core + 9 ai-wa-pdf + 17 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 7 tally-live + 6 demo-tally-data + 17 price-stats + 4 postgres) + 43 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **238 tests** (234 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 86 shared + 31 tally-xml + 98 api (15 core + 9 ai-wa-pdf + 23 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 7 tally-live + 6 demo-tally-data + 17 price-stats + 4 postgres) + 48 mobile (5 aliasTeaching + 9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **263 tests** (259 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -178,9 +178,10 @@ There are **two different demo shops**. Do not confuse them.
 11. **WhatsApp reply-linking gaps:** a swipe-reply does not re-ask clarifications left from the first message; reply lookup scans all drafts in memory (fine for pilot, needs an index later); the app's Orders screen does not show `D-<n>` refs yet; the compact draft message prints `₹` while older bot messages print `Rs.`; Postgres columns `short_ref`/`bot_message_ids` are not exercised by `postgres.test.ts`.
 12. **Every cart tap re-saves the whole snapshot** to SQLite (draft-cart persistence). Fine at pilot size; save only the draft section if it gets slow.
 
-13. **Spoken weight vs pack item** (found 2026-11-29, fixed 2026-11-29, not verified by hand): "atta 5 kilo" now bills 0.5 Bag; "20 kilo" bills 2 Bag; a non-whole result ("3 kilo") or a missing pack size is flagged as a best guess (or the shop's loose item is used). A spoken carton/bori uses the item's own alternate unit (1 Carton = 48 Pkt). "ka carton" is stripped from the item name in the fallback parser.
+13. **Spoken weight vs pack item** (found 2026-11-29, fixed 2026-11-29, not verified by hand): "atta 5 kilo" now bills 0.5 Bag, flagged to check (only whole packs auto-match); "20 kilo" bills 2 Bag; a non-whole result ("3 kilo") or a missing pack size is flagged as a best guess (or the shop's loose item is used). A spoken carton/bori uses the item's own alternate unit (1 Carton = 48 Pkt). "ka carton" is stripped from the item name in the fallback parser.
 14. **Verify teaches an alias** (fixed 2026-11-29, not verified by hand): verifying a voice best guess in the counter cart saves the spoken word (1-3 words, not a pure number) as an alias of that item, locally and on the server (fire-and-forget). Choosing a clarification candidate already did this.
-15. **Demo data names were chosen to dodge test ambiguity** (e.g. sugar M-30 is "Safed Daana"); a real shop will have more look-alike names. GST slabs in demo data are being moved to GST 2.0 (0/5/18/40).
+15. **Demo data names were chosen to dodge test ambiguity** (e.g. sugar M-30 is "Safed Daana"); a real shop will have more look-alike names. The demo seed also teaches "atta" as an alias of Aashirvaad 10Kg, so "atta" auto-matches it.
+17. **GST 2.0 (2026-11-29):** `GST_SLABS` = 0/5/12/18/28/40 (12 and 28 only for old bills); new-item pickers use `CURRENT_GST_SLABS` 0/5/18/40; HSN table and all demo items moved to GST 2.0 rates. **Every rate needs CA confirmation before a real Tally import**, especially instant coffee (2101, maybe 18%), Maaza/Frooti (5% vs 18%), chips, lighter, broom, gud.
 
 16. **Price history gaps:** `refreshGlobalBenchmarks` has no trigger yet (no cron); WhatsApp drafts and the offline phone parser do not run the price check; the app does not show the price-stats route yet; shops have no city/district field, so cross-shop stats are not regional; purchase (cost) prices are not recorded.
 

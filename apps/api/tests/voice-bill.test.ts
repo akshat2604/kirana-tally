@@ -343,10 +343,11 @@ describe('voice bill: spoken weight vs pack items and alternate units', () => {
     return { line: res.lines[0]!, draft: res.draftLines[0]! };
   }
 
-  it('never bills "5 kilo" as 5 Bag of a 10Kg atta bag', async () => {
+  it('never bills "5 kilo" as 5 Bag of a 10Kg atta bag; half a sealed bag is checked', async () => {
     const { line, draft } = await parseOne('atta 5 kilo');
     expect(draft).toMatchObject({ itemName: 'Aashirvaad Shudh Chakki Atta 10Kg', qty: 0.5, unit: 'Bag', baseQty: 0.5 });
-    expect(line.status).toBe('AUTO_MATCH');
+    expect(line.status).toBe('CLARIFY');
+    expect(line.reason).toMatch(/10Kg pack/);
   });
 
   it('bills "20 kilo" of a 10Kg bag as 2 Bag', async () => {

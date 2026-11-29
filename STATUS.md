@@ -4,7 +4,7 @@ Billing + inventory app for kirana shops that sits between the shopkeeper and Ta
 Deep context: `AGENTS.md` · plan: `docs/PILOT_PLAN.md` · handover: `docs/HANDOVER.md`.
 
 ## Status
-2026-11-29 — Wave 1 merged; no bill until every line is verified; demo Tally bridge (fake TallyPrime + connector) merged. 191 tests pass. In progress: realistic Rajasthan demo company data, voice duplicate/generic-word fix, price history. Not yet tried on a phone.
+2026-11-29 — Verification gate; demo Tally bridge + 104-item Rajasthan demo company; GST 2.0 rates (CA to confirm); voice: no Hindi/English duplicates, generic words (tea/oil/atta) checked, pack sizes and cartons, Verify teaches aliases; price history with outlier check. 263 tests pass. Not yet tried on a phone.
 
 ## Run
 ```bash
@@ -30,7 +30,8 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 ## Next
 - [ ] You: look at the new look on Simulator/S24; kill + reopen the app with a bill in progress (should survive)
 - [ ] You: start the Meta WhatsApp Business account (approval takes days–weeks)
-- [ ] You: ask the CA for the Tally "All Masters" export
+- [ ] You: ask the CA for the Tally "All Masters" export, and to confirm GST 2.0 rates (AGENTS.md §6 item 17)
+- [ ] You: real pack sizes and prices (sugar bag, atta bags, cartons)
 - [ ] Wave 2: credit notes (cancel / partial return, CN series, Tally voucher)
 - [ ] Wave 2: merge drafts with price question; show D-refs in the app's Orders screen
 - [ ] Wave 2: WhatsApp OTP login; Raat dark mode
@@ -38,7 +39,8 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 - [ ] Pilot day at the shop
 
 ## Later (asked to consider, not in the pilot)
-- Bag/bori size per item (e.g. sugar 1 bag = ? Kg), then bill bags as a pack
+- Price history: refresh cross-shop benchmarks on a schedule; add shop city/district for regional prices; price check on WhatsApp drafts
+- Apparel / untagged-stock identity (saree question): supplier-bill anchor, photo match, own QR labels — decide which project
 - RFID / NFC — purpose undecided (NFC khata cards work on S24 + iPhone; stock tagging needs a UHF reader). Related project: `rfid-inventory`.
 - Customers ordering on the WhatsApp bot
 - In-app hold-to-talk voice (WhatsApp voice notes come first)

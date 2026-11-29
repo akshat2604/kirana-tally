@@ -177,7 +177,7 @@ export interface ParsedLineResolution {
   parsedUnit?: string;
   /** HSN/SAC code extracted from a wholesaler PURCHASE bill, if present. */
   extractedHsnCode?: string;
-  /** GST slab (0|5|12|18|28) extracted from a wholesaler PURCHASE bill, if present. */
+  /** GST slab (0|5|12|18|28|40) extracted from a wholesaler PURCHASE bill, if present. */
   extractedGstSlab?: GstSlab;
   /** Non-binding HSN hint for unknown items (never silently billed as Pakka GST). */
   suggestedHsnCode?: string;
@@ -738,7 +738,7 @@ function normalizeExtractedHsn(raw?: string | null): string | undefined {
 function normalizeExtractedGstSlab(raw?: number | null): GstSlab | undefined {
   if (raw === undefined || raw === null || !Number.isFinite(raw)) return undefined;
   const rounded = Math.round(raw);
-  if (rounded === 0 || rounded === 5 || rounded === 12 || rounded === 18 || rounded === 28) {
+  if (rounded === 0 || rounded === 5 || rounded === 12 || rounded === 18 || rounded === 28 || rounded === 40) {
     return rounded;
   }
   return undefined;
@@ -1226,7 +1226,7 @@ function postProcessRawLines(
     let requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
 
     // A metric measure ("5 kilo atta") on a pack item ("Atta 10Kg", base Bag) cannot be billed as
-    // that many packs. Loose item first, then the pack size; a non-whole result is a flagged guess.
+    // that many packs. Loose item first, then the pack size; a non-whole pack count is a flagged guess.
     const spokenMeasure = unitWasExplicit && unit ? MEASURE_UNITS[unit.toLowerCase()] : undefined;
     if (!ownAlt && spokenMeasure && !MEASURE_UNITS[matchedItem.baseUnit.toLowerCase()]) {
       const loose = findLooseItemForWord(itemText ?? '', ctx.items, matchedItem.id);
@@ -1241,12 +1241,12 @@ function postProcessRawLines(
         finalQty = 1;
         requestedUnit = matchedItem.baseUnit;
       } else {
+        // Whole sealed packs only: "half a 10Kg bag" is billed at the exact fraction but checked.
         const packs = (finalQty * spokenMeasure.toBase) / size.base;
-        const twice = packs * 2;
-        const isWholeOrHalf = Math.abs(twice - Math.round(twice)) < 1e-9;
-        finalQty = isWholeOrHalf ? Math.round(twice) / 2 : round3(packs);
+        const isWhole = Math.abs(packs - Math.round(packs)) < 1e-9;
+        finalQty = isWhole ? Math.round(packs) : round3(packs);
         requestedUnit = matchedItem.baseUnit;
-        if (!isWholeOrHalf) {
+        if (!isWhole) {
           guessedFromAmbiguous = `${itemText} (${size.label} pack)`;
         }
       }
@@ -1602,7 +1602,7 @@ export class GeminiService {
       ORDER:
         'This image is a customer handwritten grocery order list (Hindi/Mewari/English). Extract each requested item, quantity, unit, and any spoken/written rupee amount. Set voucherType="SALES".',
       PURCHASE:
-        'This image is a wholesaler/distributor purchase invoice (printed or handwritten). Extract supplier partyText, partyGstin (if visible), invoiceDate (YYYY-MM-DD if visible), and each line with itemText, qty, unit, unitRate, line total as spokenAmount, plus printed hsnCode (4-8 digits) and gstSlab (total GST %: 0, 5, 12, 18, or 28 — sum CGST%+SGST% if split) whenever visible. Set voucherType="PURCHASE".',
+        'This image is a wholesaler/distributor purchase invoice (printed or handwritten). Extract supplier partyText, partyGstin (if visible), invoiceDate (YYYY-MM-DD if visible), and each line with itemText, qty, unit, unitRate, line total as spokenAmount, plus printed hsnCode (4-8 digits) and gstSlab (total GST %: 0, 5, 12, 18, 28 or 40 — sum CGST%+SGST% if split) whenever visible. Set voucherType="PURCHASE".',
       KACHA_BILL:
         'This image is a rough handwritten kirana KACHA BILL / PARCHI. Some lines may ONLY have a rupee price (e.g. "50", "220/-") with NO item name, while other lines have an item name + total price (e.g. "forchun tel 290", "cheeni 50"). NEVER hallucinate an item name for a price-only line — set itemText: null and spokenAmount: <number> so Kiran computes an instant grand total safely! Exclude bottom "Total" summary rows from lines[].',
     };
@@ -1636,7 +1636,7 @@ export class GeminiService {
       '      "spokenAmount": number_or_null,',
       '      "unitRate": number_or_null,',
       '      "hsnCode": "4-to-8-digit HSN/SAC string if printed on bill else null",',
-      '      "gstSlab": "total GST slab number (0 | 5 | 12 | 18 | 28) if printed on bill else null"',
+      '      "gstSlab": "total GST slab number (0 | 5 | 12 | 18 | 28 | 40) if printed on bill else null"',
       '    }',
       '  ]',
       '}',
