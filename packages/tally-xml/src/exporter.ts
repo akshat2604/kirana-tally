@@ -416,7 +416,7 @@ function renderPartyLedgerMaster(
 
 /**
  * Generates a TallyPrime-importable `<ENVELOPE>` XML containing Units, Standard Ledgers
- * (Cash, Bank Account, Sales/Purchase @ 0–28%, CGST/SGST/IGST duty ledgers, Round Off),
+ * (Cash, Bank Account, Sales/Purchase @ 0–40%, CGST/SGST/IGST duty ledgers, Round Off),
  * StockItem masters, and Party Ledgers.
  */
 export function exportMastersToTallyXml(options: ExportMastersOptions): string {

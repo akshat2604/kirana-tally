@@ -1345,15 +1345,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1439,15 +1439,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1489,15 +1489,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1536,15 +1536,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1583,15 +1583,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1630,15 +1630,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1677,15 +1677,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1724,15 +1724,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1771,15 +1771,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1818,15 +1818,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1865,15 +1865,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1912,15 +1912,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -1959,15 +1959,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2006,15 +2006,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2053,15 +2053,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2100,15 +2100,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2194,15 +2194,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2476,15 +2476,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2523,15 +2523,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -2570,15 +2570,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3134,15 +3134,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3181,15 +3181,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3278,15 +3278,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>40</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3325,15 +3325,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>40</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3372,15 +3372,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>40</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3419,15 +3419,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3466,15 +3466,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3513,15 +3513,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>20</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>40</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3557,21 +3557,21 @@
             <GSTDETAILS.LIST>
               <APPLICABLEFROM>20260401</APPLICABLEFROM>
               <HSNCODE>2201</HSNCODE>
-              <TAXABILITY>Exempt</TAXABILITY>
+              <TAXABILITY>Taxable</TAXABILITY>
               <SRCOFGSTDETAILS>Specify Details Here</SRCOFGSTDETAILS>
               <STATEWISEDETAILS.LIST>
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>0</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>0</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>0</GSTRATE>
+                  <GSTRATE>18</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3613,15 +3613,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3663,15 +3663,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3710,15 +3710,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3757,15 +3757,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3804,15 +3804,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -3851,15 +3851,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4186,15 +4186,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4233,15 +4233,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4280,15 +4280,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4327,15 +4327,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4374,15 +4374,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4468,15 +4468,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4609,15 +4609,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4656,15 +4656,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>18</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4703,15 +4703,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4750,15 +4750,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>18</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4797,15 +4797,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>14</GSTRATE>
+                  <GSTRATE>9</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>28</GSTRATE>
+                  <GSTRATE>18</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -4985,15 +4985,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>

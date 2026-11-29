@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GstinSchema } from '@kirana/shared';
+import { CURRENT_GST_SLABS, GstinSchema } from '@kirana/shared';
 import { parseTallyMastersXml } from '@kirana/tally-xml';
 import { MemoryRepository } from '../src/db/memory-repository.js';
 import { seedDemoKiranaShop } from '../src/db/seed.js';
@@ -34,7 +34,7 @@ describe('demo Rajasthan kirana Tally data', () => {
     expect(MOCK_TALLY_ITEMS.length).toBeGreaterThanOrEqual(100);
     for (const item of MOCK_TALLY_ITEMS) {
       expect(item.hsnCode, item.tallyName).toMatch(/^\d{4,8}$/);
-      expect([0, 5, 12, 18, 28], item.tallyName).toContain(item.gstSlab);
+      expect([...CURRENT_GST_SLABS], item.tallyName).toContain(item.gstSlab);
     }
   });
 

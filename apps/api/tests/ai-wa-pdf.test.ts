@@ -582,6 +582,49 @@ describe('PDF Generator — Indian currency words, Thermal, A4 GST & Kacha Slip'
     });
     assertValidPdf(a4Igst);
 
+    // 4b. GST 2.0 40% slab (aerated drinks): intra-state CGST 20 + SGST 20 and inter-state IGST 40
+    const slab40Lines = [
+      {
+        itemId: 'item-thums-up',
+        itemName: 'Thums Up 750ml',
+        hsnCode: '2202',
+        qty: 2,
+        unit: 'Btl',
+        rate: 140,
+        isTaxInclusive: true,
+        gstSlab: 40 as const,
+      },
+    ];
+    const slab40Intra = calculateGstInvoice(slab40Lines, {
+      gstMode: 'REGULAR',
+      shopStateCode: '08',
+      partyStateCode: '08',
+    });
+    expect(slab40Intra.lines[0]).toMatchObject({ cgstRate: 20, sgstRate: 20, igstRate: 0 });
+    const slab40Inter = calculateGstInvoice(slab40Lines, {
+      gstMode: 'REGULAR',
+      shopStateCode: '08',
+      partyStateCode: '24',
+    });
+    expect(slab40Inter.lines[0]).toMatchObject({ cgstRate: 0, sgstRate: 0, igstRate: 40 });
+    for (const calc of [slab40Intra, slab40Inter]) {
+      const withSlab40 = {
+        ...invoice,
+        partyStateCode: calc.resolvedPartyStateCode,
+        lines: calc.lines,
+        gstSummary: calc.gstSummary,
+        hsnSummary: calc.hsnSummary,
+        totalTaxableValue: calc.totalTaxableValue,
+        totalCgst: calc.totalCgst,
+        totalSgst: calc.totalSgst,
+        totalIgst: calc.totalIgst,
+        roundOff: calc.roundOff,
+        grandTotal: calc.grandTotal,
+      };
+      assertValidPdf(await generateA4GstInvoicePdf(shop, withSlab40));
+      assertValidPdf(await generateThermalReceiptPdf(shop, withSlab40));
+    }
+
     // 5. Kacha Slip PDF (with KachaBillResult AND fallback without)
     const kachaResult = reconcileKachaBillLines(
       [

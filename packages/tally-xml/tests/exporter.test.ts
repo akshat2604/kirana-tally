@@ -755,3 +755,50 @@ describe('exportVouchersToTallyXml & validateTallyVoucherBalance', () => {
     expect(interVoucher?.['STATENAME']).toBe('Gujarat');
   });
 });
+
+describe('GST 2.0 40% slab ledgers', () => {
+  it('exports Sales/Purchase @ 40% and CGST/SGST @ 20%, IGST @ 40% duty ledgers', () => {
+    const xml = exportMastersToTallyXml({
+      shop: testShop,
+      items: [],
+      parties: [],
+      includeStandardLedgers: true,
+    });
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain('NAME="Sales @ 40%"');
+    expect(xml).toContain('NAME="Purchase @ 40%"');
+    expect(xml).toContain('NAME="CGST @ 20%"');
+    expect(xml).toContain('NAME="SGST @ 20%"');
+    expect(xml).toContain('NAME="IGST @ 40%"');
+    expect(xml).toContain('NAME="Sales @ 18%"');
+  });
+
+  it('exports a 40% stock item with its GST rate details', () => {
+    const xml = exportMastersToTallyXml({
+      shop: testShop,
+      items: [
+        {
+          id: 'item-thumsup',
+          shopId: 'shop-1',
+          name: 'Thums Up 750ml',
+          tallyName: 'Thums Up 750ml',
+          hsnCode: '22021090',
+          gstSlab: 40,
+          baseUnit: 'Btl',
+          mrp: 140,
+          sellingPrice: 140,
+          isTaxInclusive: true,
+          isQuickItem: false,
+          aliases: [],
+          openingStock: 10,
+          openingRate: 100,
+        },
+      ],
+      parties: [],
+      includeStandardLedgers: false,
+    });
+    expect(XMLValidator.validate(xml)).toBe(true);
+    expect(xml).toContain('<GSTRATE>20</GSTRATE>');
+    expect(xml).toContain('<GSTRATE>40</GSTRATE>');
+  });
+});

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, ScrollView, Switch, Text, View } from 'react-native';
-import { GST_SLABS, suggestKiranaHsnGst, type GstSlab } from '@kirana/shared';
+import { CURRENT_GST_SLABS, suggestKiranaHsnGst, type GstSlab } from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
 import { colors, spacing } from '../theme/colors';
@@ -231,7 +231,7 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
           />
         ) : null}
         <Row>
-          {GST_SLABS.map((s) => (
+          {CURRENT_GST_SLABS.map((s) => (
             <Chip
               key={s}
               label={`${s}%`}

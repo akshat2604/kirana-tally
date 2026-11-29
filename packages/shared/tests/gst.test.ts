@@ -79,8 +79,87 @@ describe('calculateGstLine', () => {
     expect(round2(line.taxableValue + line.igstAmount)).toBe(line.lineTotal);
   });
 
-  it('calculates tax-exclusive pricing across all 5 GST slabs (0/5/12/18/28%)', () => {
-    const slabs: GstSlab[] = [0, 5, 12, 18, 28];
+  it('GST 2.0 40% slab, tax-inclusive intra-state: CGST 20 + SGST 20, paise-exact', () => {
+    const line = calculateGstLine(
+      {
+        itemId: 'cola',
+        itemName: 'Thums Up 750ml',
+        hsnCode: '2202',
+        qty: 1,
+        unit: 'Btl',
+        rate: 140,
+        isTaxInclusive: true,
+        gstSlab: 40,
+      },
+      { gstMode: 'REGULAR', isInterState: false },
+    );
+
+    expect(line.taxableValue).toBe(100);
+    expect(line.cgstRate).toBe(20);
+    expect(line.sgstRate).toBe(20);
+    expect(line.cgstAmount).toBe(20);
+    expect(line.sgstAmount).toBe(20);
+    expect(line.igstRate).toBe(0);
+    expect(line.igstAmount).toBe(0);
+    expect(line.lineTotal).toBe(140);
+    expect(round2(line.taxableValue + line.cgstAmount + line.sgstAmount)).toBe(line.lineTotal);
+  });
+
+  it('GST 2.0 40% slab, tax-inclusive inter-state: IGST 40, paise-exact', () => {
+    const line = calculateGstLine(
+      {
+        itemId: 'cola',
+        itemName: 'Thums Up 750ml',
+        hsnCode: '2202',
+        qty: 1,
+        unit: 'Btl',
+        rate: 140,
+        isTaxInclusive: true,
+        gstSlab: 40,
+      },
+      { gstMode: 'REGULAR', isInterState: true },
+    );
+
+    expect(line.taxableValue).toBe(100);
+    expect(line.cgstRate).toBe(0);
+    expect(line.sgstRate).toBe(0);
+    expect(line.cgstAmount).toBe(0);
+    expect(line.sgstAmount).toBe(0);
+    expect(line.igstRate).toBe(40);
+    expect(line.igstAmount).toBe(40);
+    expect(line.lineTotal).toBe(140);
+    expect(round2(line.taxableValue + line.igstAmount)).toBe(line.lineTotal);
+  });
+
+  it('GST 2.0 40% slab, tax-exclusive with odd paise: intra and inter-state stay exact', () => {
+    const base = {
+      itemId: 'pan',
+      itemName: 'Pan Masala 40% test',
+      qty: 3,
+      unit: 'Pkt',
+      rate: 33.33,
+      isTaxInclusive: false,
+      gstSlab: 40 as GstSlab,
+    };
+    // taxable = round2(3 * 33.33) = 99.99 -> tax = 99.99 * 40% = 39.996 -> 40.00 on IGST
+    const inter = calculateGstLine(base, { gstMode: 'REGULAR', isInterState: true });
+    expect(inter.taxableValue).toBe(99.99);
+    expect(inter.igstRate).toBe(40);
+    expect(inter.igstAmount).toBe(40);
+    expect(inter.lineTotal).toBe(139.99);
+
+    // intra: half tax = 19.998 -> 20.00 each, total 139.99 (CGST === SGST)
+    const intra = calculateGstLine(base, { gstMode: 'REGULAR', isInterState: false });
+    expect(intra.cgstRate).toBe(20);
+    expect(intra.sgstRate).toBe(20);
+    expect(intra.cgstAmount).toBe(20);
+    expect(intra.sgstAmount).toBe(20);
+    expect(intra.lineTotal).toBe(139.99);
+    expect(round2(intra.taxableValue + intra.cgstAmount + intra.sgstAmount)).toBe(intra.lineTotal);
+  });
+
+  it('calculates tax-exclusive pricing across all 5 GST slabs (0/5/12/18/28/40%)', () => {
+    const slabs: GstSlab[] = [0, 5, 12, 18, 28, 40];
 
     for (const slab of slabs) {
       const intra = calculateGstLine(

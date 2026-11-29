@@ -23,7 +23,7 @@ kirana-tally/
 ```
 
 ### Key Capabilities
-- **Indian GST Engine (`@kirana/shared`)**: Paise-exact tax-inclusive (MRP) and tax-exclusive calculations across 0/5/12/18/28% slabs, intra-state CGST+SGST vs. inter-state IGST, Composition & Non-GST modes, HSN/slab summaries, and exact ₹1 round-off invariants.
+- **Indian GST Engine (`@kirana/shared`)**: Paise-exact tax-inclusive (MRP) and tax-exclusive calculations across 0/5/18/40% slabs (12% and 28% kept for pre-GST-2.0 bills), intra-state CGST+SGST vs. inter-state IGST, Composition & Non-GST modes, HSN/slab summaries, and exact ₹1 round-off invariants.
 - **Multi-Pack / Multi-UOM Pricing & Price-to-Qty Inference (`@kirana/shared`)**:
   - Supports selling the same item by single piece or full pack/box/carton (`AlternateUnit`) while always recording append-only stock deductions in base units (e.g., selling 1 Box = `-12` Pcs).
   - Tracks per-shop average/last selling prices alongside anonymized cross-shop `GlobalPriceBenchmark` prices so voice or slip entries like *"Item A 1950"* (when average price is ₹390) automatically infer `qty: 5 @ ₹390`, detect pack-price multiples, handle loose-weight rupee billing, or surface `CLARIFY` options when ambiguous.

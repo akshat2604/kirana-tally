@@ -79,7 +79,7 @@ describe('parseTallyMastersXml', () => {
     const parleg = result.stockItems.find((i) => i.tallyName === 'Parle-G Gold 100g');
     expect(parleg).toMatchObject({
       hsnCode: '19053100',
-      gstSlab: 18,
+      gstSlab: 5,
       baseUnit: 'Pkt',
       openingStock: 200,
       openingRate: 8.2,
@@ -91,7 +91,7 @@ describe('parseTallyMastersXml', () => {
     );
     expect(maggi).toMatchObject({
       hsnCode: '19023010',
-      gstSlab: 12,
+      gstSlab: 5,
       baseUnit: 'Pkt',
       openingStock: 150,
       openingRate: 11.5,
@@ -101,7 +101,7 @@ describe('parseTallyMastersXml', () => {
     const lux = result.stockItems.find((i) => i.tallyName === 'Lux Soap 100g');
     expect(lux).toMatchObject({
       hsnCode: '34011190',
-      gstSlab: 18,
+      gstSlab: 5,
       baseUnit: 'Pcs',
       openingStock: 120,
       openingRate: 29,
@@ -336,5 +336,53 @@ describe('parseTallyMastersXml', () => {
       },
     ]);
     expect(result.parties[0]?.stateCode).toBe('07');
+  });
+});
+
+describe('GST 2.0 40% slab in Tally masters', () => {
+  const stockItemXml = (rateLines: string) => `<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <BODY>
+    <EXPORTDATA>
+      <REQUESTDATA>
+        <TALLYMESSAGE>
+          <STOCKITEM NAME="Thums Up 750ml">
+            <BASEUNITS>Btl</BASEUNITS>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              ${rateLines}
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </EXPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+
+  it('reads CGST 20 + SGST 20 as a 40% slab without snapping to 28%', () => {
+    const result = parseTallyMastersXml(
+      stockItemXml(
+        '<RATEDETAILS.LIST><GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD><GSTRATE>20</GSTRATE></RATEDETAILS.LIST>' +
+          '<RATEDETAILS.LIST><GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD><GSTRATE>20</GSTRATE></RATEDETAILS.LIST>',
+      ),
+    );
+    expect(result.stockItems[0]?.gstSlab).toBe(40);
+    expect(result.warnings.filter((w) => w.includes('snapped'))).toHaveLength(0);
+  });
+
+  it('reads IGST 40 as a 40% slab', () => {
+    const result = parseTallyMastersXml(
+      stockItemXml('<RATEDETAILS.LIST><GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD><GSTRATE>40</GSTRATE></RATEDETAILS.LIST>'),
+    );
+    expect(result.stockItems[0]?.gstSlab).toBe(40);
+    expect(result.warnings.filter((w) => w.includes('snapped'))).toHaveLength(0);
+  });
+
+  it('still reads legacy 28% masters as 28% (old bills stay valid)', () => {
+    const result = parseTallyMastersXml(
+      stockItemXml('<RATEDETAILS.LIST><GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD><GSTRATE>28</GSTRATE></RATEDETAILS.LIST>'),
+    );
+    expect(result.stockItems[0]?.gstSlab).toBe(28);
   });
 });

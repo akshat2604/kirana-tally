@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
-  GST_SLABS,
+  CURRENT_GST_SLABS,
   suggestKiranaHsnGst,
   type GstMode,
   type TallyCashMode,
@@ -135,7 +135,7 @@ export function TallyScreen() {
               <View key={it.id} style={{ gap: spacing.xs, paddingVertical: spacing.xs }}>
                 <Text style={ui.strong}>{it.name}</Text>
                 <Row>
-                  {GST_SLABS.map((slab) => (
+                  {CURRENT_GST_SLABS.map((slab) => (
                     <Chip
                       key={slab}
                       label={

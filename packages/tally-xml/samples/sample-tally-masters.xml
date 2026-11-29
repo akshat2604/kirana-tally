@@ -268,22 +268,22 @@
                 <STATENAME>&#4; Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>Central Tax</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>State Tax</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>Integrated Tax</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
           </STOCKITEM>
         </TALLYMESSAGE>
 
-        <!-- 5. Maggi 2-Min Masala 70g (12% GST - TallyPrime 4.0 format) -->
+        <!-- 5. Maggi 2-Min Masala 70g (5% GST under GST 2.0 - TallyPrime 4.0 format) -->
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
           <STOCKITEM NAME="Maggi 2-Min Masala 70g" RESERVEDNAME="">
             <GUID>11111111-1111-4111-8111-000000000005</GUID>
@@ -312,15 +312,15 @@
                 <STATENAME>&#4; Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -359,15 +359,15 @@
                 <STATENAME>&#4; Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>

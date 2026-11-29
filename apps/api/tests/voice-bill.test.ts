@@ -37,7 +37,7 @@ describe('mock Tally masters', () => {
     const ctx = await demoCtx();
     expect(ctx.items.length).toBe(7 + MOCK_TALLY_ITEMS.length);
     const parle = ctx.items.find((i) => i.tallyName === 'Parle-G Biscuit 100g');
-    expect(parle).toMatchObject({ gstSlab: 18, hsnCode: '1905', baseUnit: 'Pkt', sellingPrice: 10 });
+    expect(parle).toMatchObject({ gstSlab: 5, hsnCode: '1905', baseUnit: 'Pkt', sellingPrice: 10 });
     expect(parle!.aliases).toContain('parle g');
     expect(ctx.items.find((i) => i.name === 'Toor Dal Loose')?.isLooseItem).toBe(true);
     expect(ctx.parties.some((p) => p.name === 'Rajasthan Dal Mill' && p.role === 'SUPPLIER')).toBe(true);

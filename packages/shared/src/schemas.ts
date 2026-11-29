@@ -7,14 +7,20 @@ import { z } from 'zod';
 export const GstModeSchema = z.enum(['REGULAR', 'COMPOSITION', 'NON_GST']);
 export type GstMode = z.infer<typeof GstModeSchema>;
 
-export const GST_SLABS = [0, 5, 12, 18, 28] as const;
+// All GST slabs Kiran accepts. 12% and 28% are pre-22-Sep-2025 (GST 2.0) rates:
+// kept so old bills, and Tally masters that still carry them, stay valid.
+// 40% is the GST 2.0 special rate (sin/luxury goods, aerated drinks).
+export const GST_SLABS = [0, 5, 12, 18, 28, 40] as const;
 export const GstSlabSchema = z.union([
   z.literal(0),
   z.literal(5),
   z.literal(12),
   z.literal(18),
   z.literal(28),
+  z.literal(40),
 ]);
+/** Slabs offered for NEW items (GST 2.0, effective 22-Sep-2025). Old 12/28 remain valid on history. */
+export const CURRENT_GST_SLABS = [0, 5, 18, 40] as const;
 export type GstSlab = z.infer<typeof GstSlabSchema>;
 
 export const TallyCashModeSchema = z.enum(['INDIVIDUAL', 'DAILY_SUMMARY']);

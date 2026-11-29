@@ -150,6 +150,22 @@
           </LEDGER>
         </TALLYMESSAGE>
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Sales @ 40%" ACTION="Create">
+            <NAME>Sales @ 40%</NAME>
+            <PARENT>Sales Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="Purchase @ 40%" ACTION="Create">
+            <NAME>Purchase @ 40%</NAME>
+            <PARENT>Purchase Accounts</PARENT>
+            <GSTAPPLICABLE>Applicable</GSTAPPLICABLE>
+            <GSTTYPEOFSUPPLY>Goods</GSTTYPEOFSUPPLY>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
           <LEDGER NAME="CGST @ 2.5%" ACTION="Create">
             <NAME>CGST @ 2.5%</NAME>
             <PARENT>Duties &amp; Taxes</PARENT>
@@ -255,6 +271,33 @@
             <TAXTYPE>GST</TAXTYPE>
             <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
             <RATEOFTAXCALCULATION>28</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="CGST @ 20%" ACTION="Create">
+            <NAME>CGST @ 20%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>CGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>20</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="SGST @ 20%" ACTION="Create">
+            <NAME>SGST @ 20%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>SGST/UTGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>20</RATEOFTAXCALCULATION>
+          </LEDGER>
+        </TALLYMESSAGE>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="IGST @ 40%" ACTION="Create">
+            <NAME>IGST @ 40%</NAME>
+            <PARENT>Duties &amp; Taxes</PARENT>
+            <TAXTYPE>GST</TAXTYPE>
+            <GSTDUTYHEAD>IGST</GSTDUTYHEAD>
+            <RATEOFTAXCALCULATION>40</RATEOFTAXCALCULATION>
           </LEDGER>
         </TALLYMESSAGE>
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
@@ -435,15 +478,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -481,15 +524,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>6</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>12</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>
@@ -530,15 +573,15 @@
                 <STATENAME>Any</STATENAME>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>CGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>SGST/UTGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>9</GSTRATE>
+                  <GSTRATE>2.5</GSTRATE>
                 </RATEDETAILS.LIST>
                 <RATEDETAILS.LIST>
                   <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
-                  <GSTRATE>18</GSTRATE>
+                  <GSTRATE>5</GSTRATE>
                 </RATEDETAILS.LIST>
               </STATEWISEDETAILS.LIST>
             </GSTDETAILS.LIST>

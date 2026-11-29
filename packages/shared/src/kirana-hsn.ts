@@ -1,6 +1,9 @@
 import { phoneticSkeleton, transliterateDevanagari } from './matching.js';
 import type { GstSlab } from './schemas.js';
 
+// GST 2.0 rates effective 22-Sep-2025, verify with CA.
+// Slabs are 0/5/18/40. Old 12% and 28% entries were moved to the new slabs.
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -243,6 +246,8 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
       'buttermilk',
       'lassi',
       'paneer',
+      'chena',
+      'chhena',
       'panir',
       'दही',
       'छाछ',
@@ -473,12 +478,12 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     ],
   },
 
-  // ---- 12% Processed Foods (Ghee, Butter, Noodles, Pasta, Namkeen, Juice, Pickle) ----
+  // ---- 5% Processed Foods, GST 2.0 (Ghee, Butter, Noodles, Pasta, Namkeen, Juice, Pickle) ----
   {
     id: 'ghee_butter',
     category: 'Ghee & Butter',
     hsnCode: '0405',
-    gstSlab: 12,
+    gstSlab: 5,
     keywords: [
       'ghee',
       'ghi',
@@ -501,7 +506,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'noodles_pasta',
     category: 'Noodles, Pasta & Vermicelli',
     hsnCode: '1902',
-    gstSlab: 12,
+    gstSlab: 5,
     keywords: [
       'maggi',
       'magi',
@@ -530,7 +535,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'namkeen_bhujia',
     category: 'Namkeen & Bhujia',
     hsnCode: '2106',
-    gstSlab: 12,
+    gstSlab: 5,
     keywords: [
       'namkeen',
       'namkin',
@@ -554,7 +559,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'fruit_juice',
     category: 'Fruit Juice & Drinks',
     hsnCode: '2009',
-    gstSlab: 12,
+    gstSlab: 5,
     keywords: [
       'juice',
       'fruit juice',
@@ -577,7 +582,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'pickle_sauce_jam',
     category: 'Pickle, Ketchup & Jam',
     hsnCode: '2106',
-    gstSlab: 12,
+    gstSlab: 5,
     keywords: [
       'pickle',
       'achaar',
@@ -597,12 +602,12 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     ],
   },
 
-  // ---- 18% FMCG (Biscuits, Soap, Detergent, Shampoo, Toothpaste, Hair Oil, Chocolates, Chips, Soft Drinks) ----
+  // ---- FMCG, GST 2.0: biscuits, soap, shampoo, toothpaste, hair oil, chocolates, chips 5%; detergent 18%; aerated soft drinks 40% ----
   {
     id: 'biscuits_bakery',
     category: 'Biscuits & Bakery',
     hsnCode: '1905',
-    gstSlab: 18,
+    gstSlab: 5,
     keywords: [
       'biscuit',
       'biscuits',
@@ -639,7 +644,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'soap_bodywash',
     category: 'Bath Soap & Handwash',
     hsnCode: '3401',
-    gstSlab: 18,
+    gstSlab: 5,
     keywords: [
       'soap',
       'sabun',
@@ -709,7 +714,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'toothpaste_oral_care',
     category: 'Toothpaste & Oral Care',
     hsnCode: '3306',
-    gstSlab: 18,
+    gstSlab: 5,
     keywords: [
       'toothpaste',
       'tooth paste',
@@ -734,7 +739,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'shampoo_hair_oil',
     category: 'Shampoo & Hair Oil',
     hsnCode: '3305',
-    gstSlab: 18,
+    gstSlab: 5,
     note: 'Shampoo and cosmetic hair oils attract 18% GST (HSN 3305)',
     keywords: [
       'shampoo',
@@ -774,7 +779,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'chocolates_confectionery',
     category: 'Chocolates & Confectionery',
     hsnCode: '1806',
-    gstSlab: 18,
+    gstSlab: 5,
     keywords: [
       'chocolate',
       'chocolates',
@@ -805,7 +810,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'branded_chips_snacks',
     category: 'Branded Chips & Packaged Snacks',
     hsnCode: '2106',
-    gstSlab: 18,
+    gstSlab: 5,
     keywords: [
       'chips',
       'potato chips',
@@ -830,8 +835,8 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
     id: 'soft_drinks_beverages',
     category: 'Soft Drinks & Cold Beverages',
     hsnCode: '2202',
-    gstSlab: 18,
-    note: 'Suggested 18% for packaged beverages (verify 28% + cess for aerated soft drinks with CA)',
+    gstSlab: 40,
+    note: 'Aerated/carbonated sugar-sweetened drinks: 40% under GST 2.0 (verify with CA). Packaged water and energy drinks are separate entries.',
     keywords: [
       'soft drink',
       'soft drinks',
@@ -853,13 +858,7 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
       'mountain dew',
       '7up',
       'seven up',
-      'sting',
-      'red bull',
       'soda',
-      'bisleri',
-      'kinley',
-      'aquafina',
-      'mineral water',
       'कोल्ड ड्रिंक',
       'कोक',
       'पेप्सी',
@@ -882,9 +881,6 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
       'vaseline',
       'boroplus',
       'boroline',
-      'talcum powder',
-      'ponds powder',
-      'nycil',
       'deodorant',
       'deo',
       'fogg',
@@ -895,6 +891,119 @@ export const KIRANA_HSN_GST_TABLE: readonly KiranaHsnGstEntry[] = [
       'फेसवॉश',
       'क्रीम',
     ],
+  },
+  // ---- Added for GST 2.0 coverage (verify with CA) ----
+  {
+    id: 'eggs',
+    category: 'Eggs / Anda',
+    hsnCode: '0407',
+    gstSlab: 0,
+    note: 'Eggs are 0% GST',
+    keywords: ['egg', 'eggs', 'anda', 'ande', 'अंडा', 'अंडे'],
+  },
+  {
+    id: 'roti_chapati',
+    category: 'Roti, Chapati, Khakhra & Paratha',
+    hsnCode: '1905',
+    gstSlab: 0,
+    note: 'Roti/chapati/khakhra/paratha are 0% GST',
+    keywords: ['roti', 'chapati', 'chapatti', 'phulka', 'khakhra', 'paratha', 'रोटी', 'चपाती', 'खाखरा', 'पराठा'],
+  },
+  {
+    id: 'cheese',
+    category: 'Cheese',
+    hsnCode: '0406',
+    gstSlab: 5,
+    keywords: ['cheese', 'cheese slice', 'processed cheese', 'amul cheese', 'चीज़', 'चीज'],
+  },
+  {
+    id: 'dry_fruits',
+    category: 'Dry Fruits & Nuts',
+    hsnCode: '0801',
+    gstSlab: 5,
+    keywords: ['badam', 'almonds', 'cashew nuts', 'kaju', 'kishmish', 'raisins', 'dry fruit', 'dry fruits', 'akhrot', 'पिस्ता', 'बादाम', 'काजू', 'किशमिश'],
+  },
+  {
+    id: 'cornflakes_breakfast',
+    category: 'Breakfast Cereals & Cornflakes',
+    hsnCode: '1904',
+    gstSlab: 5,
+    keywords: ['cornflakes', 'corn flakes', 'breakfast cereal', 'muesli', 'kellogg', 'kelloggs'],
+  },
+  {
+    id: 'candles_matches_agarbatti',
+    category: 'Candles, Matches & Agarbatti',
+    hsnCode: '3605',
+    gstSlab: 5,
+    note: 'Billed under 3605 (matches). Candles are HSN 3406 and agarbatti HSN 3307; confirm per item with CA.',
+    keywords: ['matchbox', 'matches', 'match box', 'candle', 'candles', 'mombatti', 'agarbatti', 'agarbati', 'incense', 'अगरबत्ती', 'माचिस', 'मोमबत्ती'],
+  },
+  {
+    id: 'feeding_bottles',
+    category: 'Feeding Bottles & Baby Care',
+    hsnCode: '3924',
+    gstSlab: 5,
+    keywords: ['feeding bottle', 'baby bottle', 'nipple', 'फीडिंग बोतल'],
+  },
+  {
+    id: 'shaving_talc',
+    category: 'Shaving Cream & Talcum Powder',
+    hsnCode: '3307',
+    gstSlab: 5,
+    keywords: ['shaving cream', 'shaving foam', 'shaving', 'talcum', 'talcum powder', 'talc', 'ponds powder', 'nycil', 'शेविंग क्रीम'],
+  },
+  {
+    id: 'insecticides_mosquito',
+    category: 'Insecticides & Mosquito Repellents',
+    hsnCode: '3808',
+    gstSlab: 18,
+    keywords: ['insecticide', 'mosquito', 'mosquito repellent', 'all out', 'good knight', 'odomos', 'mortein', 'hit spray', 'fly spray', 'cockroach', 'मच्छर'],
+  },
+  {
+    id: 'batteries',
+    category: 'Batteries',
+    hsnCode: '8506',
+    gstSlab: 18,
+    keywords: ['battery', 'batteries', 'duracell', 'eveready', 'exide', 'amaron', 'बैटरी'],
+  },
+  {
+    id: 'electrical_bulbs',
+    category: 'Electrical Bulbs & Tubes',
+    hsnCode: '8539',
+    gstSlab: 18,
+    keywords: ['bulb', 'led bulb', 'bulbs', 'tube light', 'led tube', 'बल्ब'],
+  },
+  {
+    id: 'packaged_water_small',
+    category: 'Packaged Drinking Water (below 20 L)',
+    hsnCode: '2201',
+    gstSlab: 18,
+    note: 'Packaged drinking water bottles below 20 L: 18% (verify with CA)',
+    keywords: ['mineral water', 'bisleri', 'kinley', 'aquafina', 'packaged water', 'bottle water', 'पानी की बोतल', 'मिनरल वाटर'],
+  },
+  {
+    id: 'packaged_water_20l',
+    category: 'Packaged Drinking Water (20 L jar)',
+    hsnCode: '2201',
+    gstSlab: 5,
+    note: '20 L jar drinking water: 5% (verify with CA)',
+    keywords: ['20 litre water', '20 ltr water', '20l water', '20 liter water', 'water jar', 'jar water', 'water can', 'पानी का जार'],
+  },
+  {
+    id: 'energy_drinks',
+    category: 'Caffeinated Energy Drinks',
+    hsnCode: '2202',
+    gstSlab: 40,
+    note: 'Caffeinated energy drinks: 40% under GST 2.0 (verify with CA)',
+    keywords: ['energy drink', 'energy drinks', 'red bull', 'sting', 'monster energy', 'rockstar', 'एनर्जी ड्रिंक'],
+  },
+  {
+    id: 'pan_masala_tobacco',
+    category: 'Pan Masala & Tobacco Products',
+    hsnCode: '2106',
+    gstSlab: 40,
+    note: 'Pan masala, gutka and tobacco: 40% under GST 2.0 (verify with CA)',
+    keywords: ['pan masala', 'gutka', 'gutkha', 'tobacco', 'zarda', 'cigarette', 'cigarettes', 'bidi', 'तंबाकू', 'गुटखा', 'पान मसाला', 'सिगरेट'],
   },
 ];
 

@@ -35,54 +35,30 @@
               <LEDGERNAME>Ramesh Sharma Enterprises</LEDGERNAME>
               <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
-              <AMOUNT>-6045.00</AMOUNT>
+              <AMOUNT>-5980.00</AMOUNT>
               <BILLALLOCATIONS.LIST>
                 <NAME>26-27/C-0001</NAME>
                 <BILLTYPE>New Ref</BILLTYPE>
-                <AMOUNT>-6045.00</AMOUNT>
+                <AMOUNT>-5980.00</AMOUNT>
               </BILLALLOCATIONS.LIST>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>38.55</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>CGST @ 6%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>17.50</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>179.15</AMOUNT>
+              <AMOUNT>100.72</AMOUNT>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>38.55</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>SGST @ 6%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>17.50</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>179.15</AMOUNT>
+              <AMOUNT>100.72</AMOUNT>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>Round Off</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>0.46</AMOUNT>
+              <AMOUNT>-0.18</AMOUNT>
             </LEDGERENTRIES.LIST>
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Chakki Atta</STOCKITEMNAME>
@@ -139,7 +115,7 @@
                 <BILLEDQTY>24 Pkt</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 12%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
                 <AMOUNT>291.60</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
@@ -159,7 +135,7 @@
                 <BILLEDQTY>40 Pkt</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
                 <AMOUNT>338.00</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
@@ -167,21 +143,21 @@
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Lux Soap 100g</STOCKITEMNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <RATE>330.51/Box</RATE>
-              <AMOUNT>1652.54</AMOUNT>
+              <RATE>371.43/Box</RATE>
+              <AMOUNT>1857.14</AMOUNT>
               <ACTUALQTY>60 Pcs = 5 Box</ACTUALQTY>
               <BILLEDQTY>60 Pcs = 5 Box</BILLEDQTY>
               <BATCHALLOCATIONS.LIST>
                 <GODOWNNAME>Main Location</GODOWNNAME>
                 <BATCHNAME>Primary Batch</BATCHNAME>
-                <AMOUNT>1652.54</AMOUNT>
+                <AMOUNT>1857.14</AMOUNT>
                 <ACTUALQTY>60 Pcs = 5 Box</ACTUALQTY>
                 <BILLEDQTY>60 Pcs = 5 Box</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-                <AMOUNT>1652.54</AMOUNT>
+                <AMOUNT>1857.14</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
             </ALLINVENTORYENTRIES.LIST>
           </VOUCHER>
@@ -312,42 +288,30 @@
               <LEDGERNAME>Mahadev Agro Distributors</LEDGERNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
-              <AMOUNT>11972.00</AMOUNT>
+              <AMOUNT>11869.00</AMOUNT>
               <BILLALLOCATIONS.LIST>
                 <NAME>26-27/C-0005</NAME>
                 <BILLTYPE>New Ref</BILLTYPE>
-                <AMOUNT>11972.00</AMOUNT>
+                <AMOUNT>11869.00</AMOUNT>
               </BILLALLOCATIONS.LIST>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>-187.85</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>-71.10</AMOUNT>
+              <AMOUNT>-207.60</AMOUNT>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>-187.85</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>-71.10</AMOUNT>
+              <AMOUNT>-207.60</AMOUNT>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>Round Off</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
+              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>-0.10</AMOUNT>
+              <AMOUNT>0.20</AMOUNT>
             </LEDGERENTRIES.LIST>
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Chakki Atta</STOCKITEMNAME>
@@ -424,7 +388,7 @@
                 <BILLEDQTY>100 Pkt</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Purchase @ 18%</LEDGERNAME>
+                <LEDGERNAME>Purchase @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>Yes</ISDEEMEDPOSITIVE>
                 <AMOUNT>-790.00</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
@@ -459,37 +423,13 @@
               <LEDGERNAME>CGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>10.34</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>CGST @ 6%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>3.00</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>CGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>9.16</AMOUNT>
+              <AMOUNT>14.53</AMOUNT>
             </LEDGERENTRIES.LIST>
             <LEDGERENTRIES.LIST>
               <LEDGERNAME>SGST @ 2.5%</LEDGERNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
               <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>10.34</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>SGST @ 6%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>3.00</AMOUNT>
-            </LEDGERENTRIES.LIST>
-            <LEDGERENTRIES.LIST>
-              <LEDGERNAME>SGST @ 9%</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <ISPARTYLEDGER>No</ISPARTYLEDGER>
-              <AMOUNT>9.16</AMOUNT>
+              <AMOUNT>14.53</AMOUNT>
             </LEDGERENTRIES.LIST>
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Loose Cheeni</STOCKITEMNAME>
@@ -514,21 +454,21 @@
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Parle-G Gold 100g</STOCKITEMNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <RATE>8.47/Pkt</RATE>
-              <AMOUNT>42.36</AMOUNT>
+              <RATE>9.52/Pkt</RATE>
+              <AMOUNT>47.62</AMOUNT>
               <ACTUALQTY>5 Pkt</ACTUALQTY>
               <BILLEDQTY>5 Pkt</BILLEDQTY>
               <BATCHALLOCATIONS.LIST>
                 <GODOWNNAME>Main Location</GODOWNNAME>
                 <BATCHNAME>Primary Batch</BATCHNAME>
-                <AMOUNT>42.36</AMOUNT>
+                <AMOUNT>47.62</AMOUNT>
                 <ACTUALQTY>5 Pkt</ACTUALQTY>
                 <BILLEDQTY>5 Pkt</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-                <AMOUNT>42.36</AMOUNT>
+                <AMOUNT>47.62</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
             </ALLINVENTORYENTRIES.LIST>
             <ALLINVENTORYENTRIES.LIST>
@@ -554,41 +494,41 @@
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Maggi 2-Min Masala 70g</STOCKITEMNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <RATE>12.50/Pkt</RATE>
-              <AMOUNT>50.00</AMOUNT>
+              <RATE>13.34/Pkt</RATE>
+              <AMOUNT>53.34</AMOUNT>
               <ACTUALQTY>4 Pkt</ACTUALQTY>
               <BILLEDQTY>4 Pkt</BILLEDQTY>
               <BATCHALLOCATIONS.LIST>
                 <GODOWNNAME>Main Location</GODOWNNAME>
                 <BATCHNAME>Primary Batch</BATCHNAME>
-                <AMOUNT>50.00</AMOUNT>
+                <AMOUNT>53.34</AMOUNT>
                 <ACTUALQTY>4 Pkt</ACTUALQTY>
                 <BILLEDQTY>4 Pkt</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 12%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-                <AMOUNT>50.00</AMOUNT>
+                <AMOUNT>53.34</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
             </ALLINVENTORYENTRIES.LIST>
             <ALLINVENTORYENTRIES.LIST>
               <STOCKITEMNAME>Lux Soap 100g</STOCKITEMNAME>
               <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-              <RATE>29.66/Pcs</RATE>
-              <AMOUNT>59.32</AMOUNT>
+              <RATE>33.33/Pcs</RATE>
+              <AMOUNT>66.66</AMOUNT>
               <ACTUALQTY>2 Pcs</ACTUALQTY>
               <BILLEDQTY>2 Pcs</BILLEDQTY>
               <BATCHALLOCATIONS.LIST>
                 <GODOWNNAME>Main Location</GODOWNNAME>
                 <BATCHNAME>Primary Batch</BATCHNAME>
-                <AMOUNT>59.32</AMOUNT>
+                <AMOUNT>66.66</AMOUNT>
                 <ACTUALQTY>2 Pcs</ACTUALQTY>
                 <BILLEDQTY>2 Pcs</BILLEDQTY>
               </BATCHALLOCATIONS.LIST>
               <ACCOUNTINGALLOCATIONS.LIST>
-                <LEDGERNAME>Sales @ 18%</LEDGERNAME>
+                <LEDGERNAME>Sales @ 5%</LEDGERNAME>
                 <ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
-                <AMOUNT>59.32</AMOUNT>
+                <AMOUNT>66.66</AMOUNT>
               </ACCOUNTINGALLOCATIONS.LIST>
             </ALLINVENTORYENTRIES.LIST>
           </VOUCHER>
