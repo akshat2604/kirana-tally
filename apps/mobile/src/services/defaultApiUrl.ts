@@ -23,3 +23,18 @@ export function apiUrlFromDevHost(hostUri: string | null | undefined): string {
   if (/\.(exp\.direct|ngrok\.io|ngrok-free\.app)$/i.test(host)) return FALLBACK_API_URL;
   return `http://${host}:${API_PORT}`;
 }
+
+const DEV_LAN_API_RE = new RegExp(
+  `^http://(localhost|127\\.0\\.0\\.1|10(\\.\\d{1,3}){3}|192\\.168(\\.\\d{1,3}){2}|172\\.(1[6-9]|2\\d|3[01])(\\.\\d{1,3}){2}):${API_PORT}/?$`,
+);
+
+/**
+ * A saved login keeps the server address it was made with. In development the Mac's Wi-Fi IP
+ * changes, so a saved local-network address is moved to wherever the Expo dev server is now.
+ * Anything else (a cloud URL, another port, a standalone build with no dev host) is left alone.
+ */
+export function refreshSavedApiUrl(saved: string, hostUri: string | null | undefined): string {
+  if (!hostUri || !DEV_LAN_API_RE.test(saved)) return saved;
+  const current = apiUrlFromDevHost(hostUri);
+  return current === FALLBACK_API_URL && !/^(localhost|127\.)/.test(hostUri) ? saved : current;
+}

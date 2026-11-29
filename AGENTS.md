@@ -85,7 +85,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 52 api (15 core + 9 ai-wa-pdf + 8 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 3 postgres) + 36 mobile (9 billingLogic + 4 billHistory + 4 defaultApiUrl + 6 draftCart + 5 sync + 3 translations + 5 voiceCart) = **175 tests** (172 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 52 api (15 core + 9 ai-wa-pdf + 8 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 3 postgres) + 38 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 5 sync + 3 translations + 5 voiceCart) = **177 tests** (174 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -161,7 +161,7 @@ There are **two different demo shops**. Do not confuse them.
 ## 6. Known issues & gaps (as of 2026-11-29)
 
 1. **Postgres tested only against PGlite**, not a real Postgres server. Fixed 2026-11-29: migrations now exist and run on startup.
-2. **API URL.** Fixed 2026-11-29: the login screen's default server URL is now the Expo dev server's host on port 4000 (`src/services/defaultApiUrl.ts`), so Simulator and same-Wi-Fi phones need no typing. With an Expo tunnel or a standalone build, enter the API URL by hand. A session saved before this fix keeps its old URL; log out and back in.
+2. **API URL.** Fixed 2026-11-29: the login screen's default server URL is now the Expo dev server's host on port 4000 (`src/services/defaultApiUrl.ts`), so Simulator and same-Wi-Fi phones need no typing. With an Expo tunnel or a standalone build, enter the API URL by hand. Since 2026-11-29 a saved local-network URL is also moved to the current dev host on app start (`refreshSavedApiUrl`; cloud URLs and standalone builds untouched).
 3. **Android not set up on the dev Mac:** no Android SDK/emulator installed. Use Expo Go (SDK 58) on a real Android phone, or install Android Studio. (Expo upgraded 52 → 58 on 2026-11-29; iOS Simulator verified.)
 4. **Voice orders need the server + `GEMINI_API_KEY`.** The phone sends the recording (m4a, base64) to `/ai/parse-voice`; items come back into the counter cart for review. Without a Gemini key the server cannot transcribe audio and the app says so; the offline demo shop can only parse typed text. (Before 2026-11-29 the recording was never sent at all.)
 5. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording on a device/simulator after the expo-audio port (live Gemini parsing of an m4a via the API *is* verified), real WhatsApp webhooks, camera/mic permissions on a device.

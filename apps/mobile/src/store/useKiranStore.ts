@@ -92,6 +92,8 @@ import {
   upsertCartLine,
 } from './billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
+import Constants from 'expo-constants';
+import { refreshSavedApiUrl } from '../services/defaultApiUrl';
 
 export interface KiranStoreValue {
   // Hydration & Navigation
@@ -264,6 +266,15 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       const loaded = await storageRef.current.loadSnapshot();
       if (!active) return;
       if (loaded.session) {
+        // The Mac's Wi-Fi IP may have changed since login (development only).
+        const apiBaseUrl = refreshSavedApiUrl(
+          loaded.session.apiBaseUrl,
+          Constants.expoConfig?.hostUri,
+        );
+        if (apiBaseUrl !== loaded.session.apiBaseUrl) {
+          loaded.session = { ...loaded.session, apiBaseUrl };
+          void storageRef.current.saveSnapshot(loaded);
+        }
         apiRef.current.setBaseUrl(loaded.session.apiBaseUrl);
         apiRef.current.setAuthToken(loaded.session.token);
       }
