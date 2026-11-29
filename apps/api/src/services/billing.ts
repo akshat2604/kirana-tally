@@ -29,7 +29,7 @@ import {
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
-import { recordInvoicePrices, recordKachaPrices } from './priceStats.js';
+import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -878,6 +878,14 @@ export class BillingServiceImpl implements BillingService {
       await recordInvoicePrices(this.repo, { id: shopId }, invoice);
     } catch (err) {
       console.error('[price-stats] failed to record prices for invoice', invoice.id, err);
+      return;
+    }
+    // Cross-shop benchmarks follow the observations. Runs after the bill's transaction has
+    // committed (never inside it) and is isolated so a benchmark failure cannot fail the bill.
+    try {
+      await refreshGlobalBenchmarks(this.repo);
+    } catch (err) {
+      console.error('[price-stats] failed to refresh global benchmarks after invoice', invoice.id, err);
     }
   }
 

@@ -1563,30 +1563,34 @@ class PostgresStoreOperations implements KiranStoreOperations {
   }
 
   async replaceShopKnowledge(shopId: string, rows: ItemKnowledge[]): Promise<void> {
-    await this.db.delete(shopItemKnowledge).where(eq(shopItemKnowledge.shopId, shopId));
-    const CHUNK = 500;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      await this.db.insert(shopItemKnowledge).values(
-        rows.slice(i, i + CHUNK).map((row) => ({
-          shopId,
-          itemKey: row.itemKey,
-          canonicalKey: row.canonicalKey,
-          itemName: row.itemName,
-          baseUnit: row.baseUnit,
-          tallyBillCount: row.tallyBillCount,
-          kiranBillCount: row.kiranBillCount,
-          lastSoldAt: row.lastSoldAt ?? null,
-          medianRatePaise: row.medianRatePaise ?? null,
-          p10RatePaise: row.p10RatePaise ?? null,
-          p90RatePaise: row.p90RatePaise ?? null,
-          usualGstSlab: row.usualGstSlab ?? null,
-          gstConsistency: row.gstConsistency ?? null,
-          onPakkaShare: row.onPakkaShare ?? null,
-          confidence: row.confidence,
-          updatedAt: row.updatedAt,
-        })),
-      );
-    }
+    // One transaction: readers never see the shop's knowledge base empty mid-replace, and a
+    // failed insert rolls the delete back so the old rows stay in place.
+    await this.db.transaction(async (tx) => {
+      await tx.delete(shopItemKnowledge).where(eq(shopItemKnowledge.shopId, shopId));
+      const CHUNK = 500;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        await tx.insert(shopItemKnowledge).values(
+          rows.slice(i, i + CHUNK).map((row) => ({
+            shopId,
+            itemKey: row.itemKey,
+            canonicalKey: row.canonicalKey,
+            itemName: row.itemName,
+            baseUnit: row.baseUnit,
+            tallyBillCount: row.tallyBillCount,
+            kiranBillCount: row.kiranBillCount,
+            lastSoldAt: row.lastSoldAt ?? null,
+            medianRatePaise: row.medianRatePaise ?? null,
+            p10RatePaise: row.p10RatePaise ?? null,
+            p90RatePaise: row.p90RatePaise ?? null,
+            usualGstSlab: row.usualGstSlab ?? null,
+            gstConsistency: row.gstConsistency ?? null,
+            onPakkaShare: row.onPakkaShare ?? null,
+            confidence: row.confidence,
+            updatedAt: row.updatedAt,
+          })),
+        );
+      }
+    });
   }
 
   async listGlobalKnowledge(canonicalKeys?: string[]): Promise<GlobalItemKnowledge[]> {
@@ -1600,26 +1604,29 @@ class PostgresStoreOperations implements KiranStoreOperations {
   }
 
   async replaceGlobalKnowledge(rows: GlobalItemKnowledge[]): Promise<void> {
-    await this.db.delete(globalItemKnowledge);
-    const CHUNK = 500;
-    for (let i = 0; i < rows.length; i += CHUNK) {
-      await this.db.insert(globalItemKnowledge).values(
-        rows.slice(i, i + CHUNK).map((row) => ({
-          canonicalKey: row.canonicalKey,
-          itemName: row.itemName,
-          baseUnit: row.baseUnit,
-          shopCount: row.shopCount,
-          sampleCount: row.sampleCount,
-          medianRatePaise: row.medianRatePaise ?? null,
-          p10RatePaise: row.p10RatePaise ?? null,
-          p90RatePaise: row.p90RatePaise ?? null,
-          usualGstSlab: row.usualGstSlab ?? null,
-          gstConsistency: row.gstConsistency ?? null,
-          confidence: row.confidence,
-          updatedAt: row.updatedAt,
-        })),
-      );
-    }
+    // Same as replaceShopKnowledge: delete and insert commit together or not at all.
+    await this.db.transaction(async (tx) => {
+      await tx.delete(globalItemKnowledge);
+      const CHUNK = 500;
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        await tx.insert(globalItemKnowledge).values(
+          rows.slice(i, i + CHUNK).map((row) => ({
+            canonicalKey: row.canonicalKey,
+            itemName: row.itemName,
+            baseUnit: row.baseUnit,
+            shopCount: row.shopCount,
+            sampleCount: row.sampleCount,
+            medianRatePaise: row.medianRatePaise ?? null,
+            p10RatePaise: row.p10RatePaise ?? null,
+            p90RatePaise: row.p90RatePaise ?? null,
+            usualGstSlab: row.usualGstSlab ?? null,
+            gstConsistency: row.gstConsistency ?? null,
+            confidence: row.confidence,
+            updatedAt: row.updatedAt,
+          })),
+        );
+      }
+    });
   }
 
   async insertMergeRecord(record: MergeRecord): Promise<MergeRecord> {

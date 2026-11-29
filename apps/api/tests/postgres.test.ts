@@ -169,4 +169,51 @@ describe('Postgres mode', () => {
     const parle = items.json().items.find((r: { itemName: string }) => r.itemName === 'Parle-G Biscuit 100g');
     expect(parle).toMatchObject({ tallyBillCount: 1, kiranBillCount: 0, usualGstSlab: 5 });
   });
+
+  it('replaces knowledge atomically: a failed insert leaves the old rows in place', async () => {
+    type ShopRow = Parameters<PostgresRepository['replaceShopKnowledge']>[1][number];
+    type GlobalRow = Parameters<PostgresRepository['replaceGlobalKnowledge']>[0][number];
+    const repo = new PostgresRepository(DATABASE_URL);
+    const now = new Date().toISOString();
+    const shopRow = (itemKey: string): ShopRow => ({
+      shopId: DEMO_SHOP_ID,
+      itemKey,
+      canonicalKey: `${itemKey}|pc`,
+      itemName: itemKey,
+      baseUnit: 'Pcs',
+      tallyBillCount: 1,
+      kiranBillCount: 0,
+      confidence: 'HIGH',
+      updatedAt: now,
+    }) as unknown as ShopRow;
+    const globalRow = (canonicalKey: string): GlobalRow =>
+      ({
+        canonicalKey,
+        itemName: canonicalKey,
+        baseUnit: 'Pcs',
+        shopCount: 3,
+        sampleCount: 3,
+        confidence: 'HIGH',
+        updatedAt: now,
+      }) as unknown as GlobalRow;
+
+    // Success: the replace swaps the whole set.
+    await repo.replaceShopKnowledge(DEMO_SHOP_ID, [shopRow('atomic-old-1'), shopRow('atomic-old-2')]);
+    await repo.replaceShopKnowledge(DEMO_SHOP_ID, [shopRow('atomic-new-1')]);
+    expect((await repo.listShopKnowledge(DEMO_SHOP_ID)).map((r) => r.itemKey)).toEqual(['atomic-new-1']);
+
+    await repo.replaceGlobalKnowledge([globalRow('atomic-old|pc')]);
+    await repo.replaceGlobalKnowledge([globalRow('atomic-new|pc')]);
+    expect((await repo.listGlobalKnowledge()).map((r) => r.canonicalKey)).toEqual(['atomic-new|pc']);
+
+    // Failure: a NULL item_key (NOT NULL column) makes the insert throw after the delete ran.
+    const bad = { ...shopRow('atomic-bad'), itemKey: null } as unknown as ShopRow;
+    await expect(repo.replaceShopKnowledge(DEMO_SHOP_ID, [shopRow('atomic-x'), bad])).rejects.toThrow();
+    expect((await repo.listShopKnowledge(DEMO_SHOP_ID)).map((r) => r.itemKey)).toEqual(['atomic-new-1']);
+
+    const badGlobal = { ...globalRow('atomic-bad|pc'), canonicalKey: null } as unknown as GlobalRow;
+    await expect(repo.replaceGlobalKnowledge([globalRow('atomic-y|pc'), badGlobal])).rejects.toThrow();
+    expect((await repo.listGlobalKnowledge()).map((r) => r.canonicalKey)).toEqual(['atomic-new|pc']);
+    await repo.close();
+  });
 });

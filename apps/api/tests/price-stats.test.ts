@@ -258,6 +258,45 @@ describe('global benchmark refresh', () => {
   });
 });
 
+describe('benchmarks refresh after billing', () => {
+  it('writes the cross-shop benchmark on finalize, with no manual refresh call', async () => {
+    // Two other shops already sold sugar; the demo shop's counter bill is the third.
+    await repo.addPriceObservations([obs('shop-b', 44), obs('shop-c', 46)]);
+    const hasSugarBenchmark = async () =>
+      (await repo.listGlobalPriceBenchmarks()).some((b) => b.canonicalKey === SUGAR_KEY);
+    expect(await hasSugarBenchmark()).toBe(false);
+
+    const billing = new BillingServiceImpl(repo);
+    const results = await billing.syncCounterInvoices(DEMO_SHOP_ID, [
+      {
+        clientEventId: 'evt-bench-1',
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        lines: [sugarLine(45)],
+      },
+    ]);
+    expect(results.syncedCount).toBe(1);
+
+    const bench = (await repo.listGlobalPriceBenchmarks()).find((b) => b.canonicalKey === SUGAR_KEY);
+    expect(bench).toMatchObject({ unit: 'kg', shopCount: 3, sampleCount: 3, avgSellingPrice: 45 });
+  });
+
+  it('never fails the bill when the benchmark refresh throws', async () => {
+    repo.listPriceObservations = async () => {
+      throw new Error('benchmark source unavailable');
+    };
+    const billing = new BillingServiceImpl(repo);
+    const results = await billing.syncCounterInvoices(DEMO_SHOP_ID, [
+      {
+        clientEventId: 'evt-bench-fail',
+        invoiceDate: new Date().toISOString().slice(0, 10),
+        lines: [sugarLine(44)],
+      },
+    ]);
+    expect(results.syncedCount).toBe(1);
+    expect(results.results[0]?.invoice?.invoiceNumber).toBeTruthy();
+  });
+});
+
 describe('GET /api/shops/:shopId/items/:itemId/price-stats', () => {
   let app: FastifyInstance;
   let serverRepo: KiranRepository;
