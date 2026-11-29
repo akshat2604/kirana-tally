@@ -50,6 +50,90 @@ function constantTimeEquals(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+/** Admin sessions last 12 hours (spec §4.3). */
+export const ADMIN_TOKEN_TTL_SECONDS = 12 * 60 * 60;
+
+export interface AdminTokenPayload {
+  role: 'ADMIN';
+  iat: number;
+  exp: number;
+}
+
+function signJwt(secret: string, payload: object): string {
+  const headerPart = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payloadPart = base64UrlEncode(JSON.stringify(payload));
+  const signingInput = `${headerPart}.${payloadPart}`;
+  return `${signingInput}.${signHmacSha256(secret, signingInput)}`;
+}
+
+/** Checks the shape, the signature and that the payload is a JSON object. Does not check claims or expiry. */
+function verifySignedJwt(secret: string, token: string): Record<string, unknown> {
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw new AppError(401, 'INVALID_TOKEN', 'Malformed JWT token');
+  }
+
+  const [headerPart, payloadPart, signaturePart] = parts;
+  if (!headerPart || !payloadPart || !signaturePart) {
+    throw new AppError(401, 'INVALID_TOKEN', 'Malformed JWT token');
+  }
+
+  const expectedSig = signHmacSha256(secret, `${headerPart}.${payloadPart}`);
+  if (!constantTimeEquals(signaturePart, expectedSig)) {
+    throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT signature');
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(base64UrlDecode(payloadPart));
+  } catch {
+    throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT payload encoding');
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT payload');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+export function signAdminToken(secret: string, nowMs: number = Date.now()): string {
+  const iat = Math.floor(nowMs / 1000);
+  return signJwt(secret, { role: 'ADMIN', iat, exp: iat + ADMIN_TOKEN_TTL_SECONDS });
+}
+
+/**
+ * Verifies an admin token. A valid shop token is refused with 403 ADMIN_ONLY (it proves who
+ * it is but is not an admin); anything else that is not an admin token is 401.
+ */
+export function verifyAdminToken(secret: string, token: string, nowMs: number = Date.now()): AdminTokenPayload {
+  const parsed = verifySignedJwt(secret, token);
+  if (parsed['role'] !== 'ADMIN') {
+    if (parsed['role'] === 'PRIMARY_COUNTER' || parsed['role'] === 'READ_ONLY_STAFF') {
+      throw new AppError(403, 'ADMIN_ONLY', 'Admin sign-in is required for this route');
+    }
+    throw new AppError(401, 'INVALID_TOKEN', 'Not an admin token');
+  }
+  if (typeof parsed['exp'] !== 'number' || parsed['exp'] <= Math.floor(nowMs / 1000)) {
+    throw new AppError(401, 'TOKEN_EXPIRED', 'Admin token has expired; please sign in again');
+  }
+  return parsed as unknown as AdminTokenPayload;
+}
+
+/** Preflight guard for /api/admin/* routes (everything except login). */
+export function createAdminGuard(secret: string) {
+  return async (request: FastifyRequest): Promise<void> => {
+    const header = request.headers.authorization;
+    if (!header || !header.startsWith('Bearer ')) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Missing Bearer authorization header');
+    }
+    const token = header.slice('Bearer '.length).trim();
+    if (!token) {
+      throw new AppError(401, 'UNAUTHORIZED', 'Empty Bearer token');
+    }
+    verifyAdminToken(secret, token);
+  };
+}
+
 export class AuthService implements AuthServiceInterface {
   constructor(
     private readonly config: AppConfig,
@@ -59,44 +143,11 @@ export class AuthService implements AuthServiceInterface {
   signToken(payload: Omit<AuthTokenPayload, 'iat' | 'exp'>): string {
     const iat = Math.floor(Date.now() / 1000);
     const exp = iat + this.config.jwtExpiresInSeconds;
-    const fullPayload: AuthTokenPayload = { ...payload, iat, exp };
-
-    const headerPart = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
-    const payloadPart = base64UrlEncode(JSON.stringify(fullPayload));
-    const signingInput = `${headerPart}.${payloadPart}`;
-    const signature = signHmacSha256(this.config.jwtSecret, signingInput);
-    return `${signingInput}.${signature}`;
+    return signJwt(this.config.jwtSecret, { ...payload, iat, exp });
   }
 
   verifyToken(token: string): AuthTokenPayload {
-    const parts = token.split('.');
-    if (parts.length !== 3) {
-      throw new AppError(401, 'INVALID_TOKEN', 'Malformed JWT token');
-    }
-
-    const [headerPart, payloadPart, signaturePart] = parts;
-    if (!headerPart || !payloadPart || !signaturePart) {
-      throw new AppError(401, 'INVALID_TOKEN', 'Malformed JWT token');
-    }
-
-    const expectedSig = signHmacSha256(
-      this.config.jwtSecret,
-      `${headerPart}.${payloadPart}`,
-    );
-    if (!constantTimeEquals(signaturePart, expectedSig)) {
-      throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT signature');
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(base64UrlDecode(payloadPart));
-    } catch {
-      throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT payload encoding');
-    }
-
-    if (!parsed || typeof parsed !== 'object') {
-      throw new AppError(401, 'INVALID_TOKEN', 'Invalid JWT payload');
-    }
+    const parsed = verifySignedJwt(this.config.jwtSecret, token);
 
     const p = parsed as Partial<AuthTokenPayload>;
     if (

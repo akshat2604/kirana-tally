@@ -36,6 +36,10 @@ export interface AppConfig {
    */
   voiceLogEnabled: boolean;
   voiceLogDir: string;
+  /**
+   * ADMIN_PASSWORD. When unset, every /api/admin/* route is off (404).
+   */
+  adminPassword?: string;
 }
 
 /** Default voice-log folder: `<repo>/data/voice-log` (git-ignored via `data/`). */
@@ -142,5 +146,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     geminiPricing: loadGeminiPricing(env),
     tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
     ...loadVoiceLogSettings(env, nodeEnv),
+    ...(cleanOptionalEnv(env['ADMIN_PASSWORD'])
+      ? { adminPassword: cleanOptionalEnv(env['ADMIN_PASSWORD']) }
+      : {}),
   };
 }

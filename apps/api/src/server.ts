@@ -6,6 +6,7 @@ import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
 import type { KiranRepository } from './db/repository.js';
+import { registerAdminRoutes } from './routes/admin.js';
 import { registerAiRoutes } from './routes/ai.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerPdfRoutes } from './routes/pdf.js';
@@ -130,6 +131,8 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   });
 
   registerCoreRoutes(app, ctx);
+  // Admin routes exist only when ADMIN_PASSWORD is set; otherwise /api/admin/* is 404.
+  if (config.adminPassword) registerAdminRoutes(app, ctx);
   registerTallyLiveRoutes(app, ctx);
   registerVoiceLogRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
