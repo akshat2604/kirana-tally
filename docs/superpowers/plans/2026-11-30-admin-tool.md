@@ -155,3 +155,31 @@
 ## Order and parallelism
 
 Task 1 first. Then Tasks 2, 3, 4 in sequence (all touch `server.ts`/routes); Task 5 may start after Task 4's interface is merged. Tasks 6 and 7 in parallel after Task 5. Task 8 after Tasks 1 and 4. Task 9 last.
+
+---
+
+## Queued after the admin tool (owner, 30 Nov 2026)
+
+Owner decision (30 Nov): real customer names are kept in this local environment for debugging. No name masking is required for now (privacy before real shops is in `docs/FUTURE_DISCUSSIONS.md`).
+
+### Task 8 change: `replay:pull` keeps names by default
+
+`pullReviews(..., options?: { maskNames?: boolean })`, default `false`; `npm run replay:pull -- --mask` turns masking on. The Task 8 test covers both.
+
+### Task 10: Loose goods never silently match a packet item
+
+**Files:** `apps/api/src/services/gemini.ts` (`postProcessRawLines`, item matching around `MIN_GUESS_SCORE`); Test: `apps/api/tests/voice-loose-vs-packet.test.ts` (new)
+
+Rule: when the spoken line has a weight or volume unit (Kg, gm, Ltr, ml, pao, chhatak) and the best candidate is **not** a loose item and matched **neither** its exact name **nor** an alias (it only shares a word or sounds alike), it is not auto-matched. A loose candidate with score ≥ 0.72 wins; otherwise the line becomes a new item (loose, unit as spoken) marked Check, with the packet item offered as a candidate.
+
+- [ ] Failing tests (demo seed): `{itemText:"aloo", qty:2, unit:"Kg", spokenAmount:520}` → new item "Aloo", 2 Kg, ₹520, `isNewItem`, Bikaji Aloo Bhujia in `itemCandidates`, not billed as packets; `{itemText:"bhujia", qty:2, unit:"Pkt"}` still matches Bikaji Aloo Bhujia (count unit, unaffected); `{itemText:"cheeni", qty:2, unit:"Kg"}` still auto-matches Sugar (Loose Cheeni); an item whose alias equals the spoken word still matches even if packed.
+- [ ] Commit `fix(api): spoken weight never silently matches a packet item`
+
+### Task 11: Replay scorer accepts catalog names; replay seed has the case customers
+
+**Files:** `apps/api/tests/voice-replay/score.ts`, `apps/api/tests/voice-replay.test.ts`, `apps/api/tests/voice-replay/cases/*.json` (expected `item` fields only if needed)
+
+- `sameItem(expected, got)` also passes when `expected` equals (normalised) the spoken `itemText` of that line or any alias of the matched catalog item ("Shakkar" vs "Sugar (Loose Cheeni)" when `shakkar` was spoken).
+- The replay seed adds one party per customer name or placeholder that appears in a confirmed case's `expected.party`, so party checks can pass.
+- [ ] Failing test: a scoring unit test for both rules; then the replay suite stays green (9 confirmed enforced).
+- [ ] Commit `test(api): replay scorer accepts catalog names; seed case customers`

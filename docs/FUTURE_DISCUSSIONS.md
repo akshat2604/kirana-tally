@@ -26,6 +26,7 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 - The text records (transcripts, names) have no deletion rule yet.
 
 ### Privacy
+- Owner (30 Nov 2026): real customer names stay unmasked in the local environment and the replay test files for debugging. Decide masking (and whether these files may sit in the GitHub repo) before real pilot shops' data arrives.
 - Removing the customer list and GSTINs from the AI request does not remove names spoken aloud: the audio still goes to Google. Decide whether that is acceptable for the pilot.
 - Photos of purchase bills show the supplier's name and GSTIN to the AI.
 
