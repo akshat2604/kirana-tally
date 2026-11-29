@@ -50,6 +50,7 @@ import type {
   PendingSyncReceipt,
   RecordReceiptPayload,
   StockItemWithLive,
+  UnreadNote,
 } from '../types';
 import type { VoiceCartContextLine, VoiceLineResult } from '../services/api';
 
@@ -549,6 +550,13 @@ export function cartLinesNeedingVerification(cart: readonly CartLine[]): CartLin
       (l.overrideLineTotal ?? l.qty * l.rate) <= 0 ||
       ((l.isNewItem || l.needsCheck) && !l.verified),
   );
+}
+
+/**
+ * "Make bill" is allowed only when no line needs a check and no "Not understood" note is open.
+ */
+export function canMakeBill(cart: readonly CartLine[], notes: readonly UnreadNote[]): boolean {
+  return cartLinesNeedingVerification(cart).length === 0 && notes.length === 0;
 }
 
 export type DraftCheck =

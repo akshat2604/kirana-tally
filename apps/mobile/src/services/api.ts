@@ -99,6 +99,8 @@ export interface ParseAiResponse {
   voiceLogId?: string;
   /** Voice only: every heard line with how it changes the bill (ADD / SET / REMOVE). */
   voiceLines?: VoiceLineResult[];
+  /** Voice only: heard words no line used ("Not understood"). Read from `parsed` or the top level. */
+  unreadText?: string[];
   /**
    * Voice only: customers the speaker may mean (max 2), when the server did not auto-set one.
    * Suggestions only: the customer is never set from these without the shopkeeper's tap.
@@ -647,11 +649,13 @@ export class KiranApiClient {
     const partyRawText = voicePartyRawText(data);
     const partySpokenName = voicePartySpokenName(data);
     const paymentMode = voicePaymentMode(data);
+    const unreadText = voiceUnreadText(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
       ...(typeof data.voiceLogId === 'string' ? { voiceLogId: data.voiceLogId } : {}),
       ...(voiceLines ? { voiceLines } : {}),
+      ...(unreadText.length > 0 ? { unreadText } : {}),
       ...(partySuggestions ? { partySuggestions } : {}),
       ...(partyRawText ? { partyRawText } : {}),
       ...(partySpokenName ? { partySpokenName } : {}),
@@ -720,6 +724,20 @@ export class KiranApiClient {
     );
     return data.items ?? [];
   }
+}
+
+/** Heard words no line used. Only non-empty strings count; anything else is ignored. */
+function voiceUnreadText(data: RawRecord): string[] {
+  const parsed = data.parsed as RawRecord | undefined;
+  const raw = Array.isArray(parsed?.unreadText)
+    ? parsed.unreadText
+    : Array.isArray(data.unreadText)
+      ? data.unreadText
+      : [];
+  return raw
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0);
 }
 
 /** parse-voice returns `{ parsed: { transcript }, draft }`; older builds put `transcript` at the top. */

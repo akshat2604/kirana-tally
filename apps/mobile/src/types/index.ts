@@ -42,6 +42,12 @@ export interface PartyWithLive extends Party {
   liveBalance: number;
 }
 
+/** Heard words that no bill line used (voice order). Blocks "Make bill" until fixed or dismissed. */
+export interface UnreadNote {
+  id: string;
+  text: string;
+}
+
 export interface CartLine {
   lineId: string;
   itemId: string;
@@ -239,6 +245,8 @@ export interface AppPersistedSnapshot {
   draftPaymentMode?: PaymentMode;
   /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */
   draftVoiceLogIds?: string[];
+  /** Words from a voice order that no line used, shown as "Not understood" until fixed or dismissed. */
+  draftUnreadNotes?: UnreadNote[];
   /** Cached per-shop item knowledge summaries & price recommendations. */
   knowledgeItems?: KnowledgeItemSummary[];
 }
