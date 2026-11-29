@@ -491,4 +491,34 @@ describe('voice bill: sizes, bottles and customer names said without a comma', (
     expect(JSON.stringify(res.lines)).not.toMatch(/suresh ke khate/i);
     expect(res.party?.decision).not.toBe('UNKNOWN');
   });
+
+  it('"500 ml oil 2 bottle" is 2 bottles of 500 ml oil, not 0.5 litre', async () => {
+    const res = await parseAll('500 ml oil 2 bottle');
+    expect(res.draftLines).toHaveLength(1);
+    expect(res.draftLines[0]).toMatchObject({ qty: 2 });
+    expect(res.draftLines[0]!.itemName).toMatch(/500 ml oil/i);
+    expect(res.lines[0]!.status).not.toBe('AUTO_MATCH');
+  });
+
+  it('a party name Gemini returns as an item line becomes a customer suggestion, not an item', async () => {
+    const lines = [
+      {
+        rawText: 'maggi 2 Maheshwari Wholesale Traders',
+        itemText: 'Maheshwari Wholesale Traders',
+        qty: 2,
+        unit: null,
+        spokenAmount: null,
+        unitRate: null,
+      },
+      { rawText: 'maggi 2', itemText: 'maggi', qty: 2, unit: null, spokenAmount: null, unitRate: null },
+    ];
+    const res = await geminiReturning({ transcript: 'maggi 2 Maheshwari Wholesale Traders', lines }).parseVoiceOrder(
+      { text: 'maggi 2 Maheshwari Wholesale Traders', fillUnresolvedLines: true },
+      await demoCtx(),
+    );
+    expect(res.draftLines).toHaveLength(1);
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'item-maggi-70g', qty: 2 });
+    expect(JSON.stringify(res.draftLines)).not.toMatch(/Maheshwari/i);
+    expect(res.party?.decision).not.toBe('UNKNOWN');
+  });
 });

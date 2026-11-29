@@ -25,6 +25,18 @@ describe('extractSpokenRate', () => {
     expect(extractSpokenRate('tel 290 rupaye litre')).toMatchObject({ rate: 290, perUnit: 'Ltr' });
   });
 
+  it('reads a rupee word before the amount, with the unit after it', () => {
+    expect(extractSpokenRate('rs 1000 kg kaju')).toMatchObject({
+      rate: 1000,
+      perUnit: 'Kg',
+      remainingText: 'kaju',
+    });
+    expect(extractSpokenRate('kaju rs 1000 kg')).toMatchObject({ rate: 1000, perUnit: 'Kg', remainingText: 'kaju' });
+    expect(extractSpokenRate('रु 1000 किलो काजू')).toMatchObject({ rate: 1000, perUnit: 'Kg', remainingText: 'काजू' });
+    expect(extractSpokenRate('₹ 60 per kg chawal')).toMatchObject({ rate: 60, perUnit: 'Kg', remainingText: 'chawal' });
+    expect(extractSpokenRate('rs 1,000 per kilo kaju')).toMatchObject({ rate: 1000, perUnit: 'Kg' });
+  });
+
   it('reads bhav / hisaab phrases without a unit', () => {
     expect(extractSpokenRate('do kilo cheeni 44 ke bhav se')).toMatchObject({
       rate: 44,

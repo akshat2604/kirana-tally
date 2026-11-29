@@ -40,6 +40,12 @@ const WEIGHT_SAID_RE = new RegExp(
   'iu',
 );
 
+/** "rs 1000 kg", "रु १००० किलो", "₹60 per kg": currency, amount, then the unit (optionally "per" or "/"). */
+const PREFIX_RATE_RE = new RegExp(
+  String.raw`${NOT_WORD_CHAR_BEFORE}(?:${CURRENCY_ALT})\s*(\d+(?:,\d{3})*(?:\.\d+)?|[०-९]+)\s*(?:(?:${PER_ALT})\s*|\/)?(${UNIT_ALT})${NOT_WORD_CHAR_AFTER}`,
+  'iu',
+);
+
 function perUnitOf(word: string): SpokenRateUnit | undefined {
   const w = word.trim();
   if (new RegExp(`^(?:${KILO_WORDS})$`, 'iu').test(w)) return 'Kg';
@@ -136,6 +142,25 @@ function numberBefore(
  */
 export function extractSpokenRate(text: string): SpokenRate | undefined {
   if (!text || !text.trim()) return undefined;
+  // Currency word first, then the amount, then the unit: "rs 1000 kg kaju", "₹ 60 per kg chawal".
+  const prefix = PREFIX_RATE_RE.exec(text);
+  if (prefix && prefix.index !== undefined) {
+    const amount = Number(
+      prefix[1]!.replace(/,/g, '').replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x0966)),
+    );
+    const unitWord = prefix[2]!;
+    const perUnit = perUnitOf(unitWord);
+    if (Number.isFinite(amount) && amount > 0 && perUnit) {
+      const before = text.slice(0, prefix.index);
+      const after = text.slice(prefix.index + prefix[0].length);
+      return {
+        rate: round2(amount),
+        perUnit,
+        remainingText: `${before} ${after}`.replace(/\s+/g, ' ').trim(),
+        matchedText: prefix[0].trim(),
+      };
+    }
+  }
   for (const cand of triggerCandidates(text)) {
     const num = numberBefore(text, cand.start);
     if (!num) continue;

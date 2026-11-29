@@ -612,6 +612,13 @@ export function detectSpokenCorrection(segment: string): {
 /** A length/size word after a number: 16 mm, 2 inch, 3 ft, 10 cm. */
 const DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
 
+/**
+ * A pack size, the item, then a count of packs: "500 ml oil 2 bottle" = 2 bottles of 500 ml oil.
+ * The size stays in the product name; the count is the quantity.
+ */
+const PACK_SIZE_THEN_COUNT_RE =
+  /^\s*(\d+(?:\.\d+)?\s*(?:kgs|kg|kilos|kilo|grams|gram|gms|gm|g|ltrs|ltr|litres|litre|liters|liter|ml|l)\b)\s+(.+?)\s+(\d+(?:\.\d+)?)\s+(?:bottles?|packets?|pkts?|packs?|pouch(?:es)?|tins?|dabba|dibba|boxes|box|bags?)\s*$/i;
+
 function parseSingleFallbackLine(
   rawSegment: string,
   items: readonly StockItem[],
@@ -635,6 +642,21 @@ function parseSingleFallbackLine(
 
   const normalized = normalizeMewariQuantityText(original);
   if (!normalized) return null;
+
+  const sizeThenCount = PACK_SIZE_THEN_COUNT_RE.exec(normalized);
+  if (sizeThenCount) {
+    const count = Number(sizeThenCount[3]);
+    if (count > 0) {
+      return {
+        rawText: original,
+        itemText: `${sizeThenCount[1]} ${sizeThenCount[2]}`.replace(/\s+/g, ' ').trim(),
+        qty: count,
+        unit: null,
+        spokenAmount: null,
+        unitRate: null,
+      };
+    }
+  }
 
   // Per-unit rate ("kaju 250 gram 1000 rupaye kilo", "chawal 3 kilo, 60 rupees per kg"): the number is
   // a rate, not an amount, and the rate words stay out of the name. The rest is parsed as usual.
@@ -1224,6 +1246,24 @@ function recoFieldsForResolution(
   };
 }
 
+/** True when the line text is a party name (score >= 0.85) and not an exact item name, alias or whole word. */
+function looksLikePartyNotItem(
+  text: string,
+  items: readonly StockItem[],
+  parties: readonly Party[],
+): boolean {
+  if (!parties.length) return false;
+  const clean = stripPartyLabels(text).name;
+  if (!clean) return false;
+  const partyTop = matchParty(clean, parties).candidates[0];
+  if (!partyTop || partyTop.score < 0.85) return false;
+  const itemTop = matchCatalogItem(text, items).candidates[0];
+  const exactItem =
+    itemTop !== undefined &&
+    (itemTop.matchedOn === 'exact' || itemTop.matchedOn === 'alias' || itemTop.matchedOn === 'identifier');
+  return !exactItem && !matchesItemByWords(text, items);
+}
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
@@ -1320,7 +1360,7 @@ function postProcessRawLines(
     // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
     // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
     // A size ("16 mm area") keeps its number: the number is part of the product name.
-    if (itemText && DIMENSION_RE.test(rawText)) {
+    if (itemText && (DIMENSION_RE.test(rawText) || PACK_SIZE_THEN_COUNT_RE.test(rawText))) {
       itemText = itemText.replace(/\s+/g, ' ').trim();
     } else if (itemText) {
       const cleaned = cleanSpokenItemName(itemText);
@@ -1362,6 +1402,15 @@ function postProcessRawLines(
         ...(spokenAmount !== undefined ? { spokenAmount } : {}),
       });
       if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      continue;
+    }
+
+    // Gemini sometimes returns a customer's name as an item line. A strong party match that is not an
+    // exact item name (name, alias or whole word) becomes a customer suggestion, never an item.
+    if (looksLikePartyNotItem(itemText, ctx.items, ctx.parties)) {
+      if (!options.partyText && !detectedPartyText) {
+        detectedPartyText = itemText;
+      }
       continue;
     }
 
