@@ -20,7 +20,8 @@
     "generate:sample-xml": "npm run build --workspace=@kirana/shared && npm run generate:sample --workspace=@kirana/tally-xml",
     "tally:mock": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run build --workspace=@kirana/knowledge && npm run tally:mock --workspace=@kirana/api",
     "generate:demo-tally": "tsx scripts/generate-demo-tally.ts",
-    "replay:live": "npm run replay:live --workspace=@kirana/api"
+    "replay:live": "npm run replay:live --workspace=@kirana/api",
+    "replay:pull": "npm run replay:pull --workspace=@kirana/api --"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

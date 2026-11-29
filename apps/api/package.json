@@ -11,6 +11,7 @@
     "dev": "tsx watch src/index.ts",
     "tally:mock": "tsx src/tally/mockTallyServer.ts",
     "replay:live": "tsx scripts/replay-live.ts",
+    "replay:pull": "tsx scripts/replay-pull.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
