@@ -1174,6 +1174,11 @@ function buildInvoiceLineInputFromItem(params: {
 
 /** Lowest match score (alias/phonetic level) at which the counter app bills its best guess. */
 const MIN_GUESS_SCORE = 0.8;
+/** Score at which a loose item beats a packet item for a spoken weight or volume. */
+const LOOSE_WINS_OVER_PACKET_SCORE = 0.72;
+/** Spoken measure units (weight or volume). A packet item never silently matches one of these. */
+const WEIGHT_VOLUME_UNIT_RE =
+  /^(?:kg|kgs|kilo|kilos|kilogram|kilograms|g|gm|gms|gram|grams|ltr|ltrs|l|lt|litre|litres|liter|liters|ml|pao|pav|paav|chhatak|chhatank|chatak)$/i;
 
 interface MeasureUnit {
   family: 'MASS' | 'VOLUME';
@@ -1590,7 +1595,37 @@ function postProcessRawLines(
       continue;
     }
 
-    const itemMatch = matchCatalogItem(itemText, ctx.items);
+    let itemMatch = matchCatalogItem(itemText, ctx.items);
+    // A spoken weight or volume ("2 Kg", "2 Ltr") is loose goods. A packet item that only shares
+    // a word or sounds alike is never matched for it: a loose candidate that scores well wins,
+    // otherwise the line becomes a new loose item with the packet offered as a candidate.
+    const spokenWeightOrVolume = [raw.unit, unit, rateUnit].some(
+      (u) => typeof u === 'string' && WEIGHT_VOLUME_UNIT_RE.test(u.trim()),
+    );
+    const topMatch = itemMatch.candidates[0];
+    const looseVsPacketGuard =
+      spokenWeightOrVolume &&
+      topMatch !== undefined &&
+      !topMatch.item.isLooseItem &&
+      // Only an exact name or alias ("doodh" taught for the packet) may match; a partial alias
+      // ("aloo" against "aloo bhujia") or a look-alike does not.
+      topMatch.matchedOn !== 'identifier' &&
+      topMatch.matchedText.trim().toLowerCase().replace(/\s+/g, ' ') !==
+        (itemText ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (looseVsPacketGuard) {
+      const looseWinner = itemMatch.candidates
+        .filter((c) => c.item.isLooseItem && c.score >= LOOSE_WINS_OVER_PACKET_SCORE)
+        .sort((a, b) => b.score - a.score)[0];
+      itemMatch = looseWinner
+        ? { decision: 'AUTO_MATCH', bestMatch: looseWinner.item, candidates: itemMatch.candidates }
+        : { decision: 'UNKNOWN', candidates: itemMatch.candidates };
+      if (!looseWinner) {
+        lineFlag = joinFlags(
+          lineFlag,
+          `Spoken weight "${itemText}" only resembles packet item "${topMatch.item.name}"`,
+        );
+      }
+    }
     const itemCandidates: ItemCandidateSummary[] = itemMatch.candidates.map((c) => ({
       itemId: c.item.id,
       itemName: c.item.name,
@@ -1695,7 +1730,7 @@ function postProcessRawLines(
         status: 'UNKNOWN',
         clarificationType: 'UNKNOWN_ITEM',
         reason: `Item "${itemText}" not found in shop catalog`,
-        itemCandidates: [],
+        itemCandidates: looseVsPacketGuard ? itemCandidates : [],
         ...(spokenAmount !== undefined ? { spokenAmount } : {}),
         ...(qty !== undefined ? { parsedQty: qty } : {}),
         ...(unit !== undefined ? { parsedUnit: unit } : {}),
