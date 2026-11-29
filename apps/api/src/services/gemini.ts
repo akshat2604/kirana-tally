@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import {
+  buildProvisionalInvoiceLine,
+  buildStockItemFromLine,
   fromPaise,
   inferPricingFromSpokenAmount,
+  provisionalItemIdFor,
   matchCatalogItem,
   matchParty,
   parseIndianQuantity,
@@ -54,7 +57,28 @@ export interface VoiceOrderInput {
   text?: string;
   voucherTypeHint?: InvoiceVoucherType;
   invoiceDate?: string;
+  /**
+   * What is already on the counter bill, so the shopkeeper can refer back to it in a later
+   * recording ("cheeni 3 kilo kar do", "maggi hata do").
+   */
+  currentCart?: CartContextLine[];
+  /**
+   * Counter app: never leave a heard item off the bill. Unknown names become new (provisional)
+   * items and ambiguous names take the best match, all for the shopkeeper to review in the cart.
+   * WhatsApp keeps this off and asks with buttons instead.
+   */
+  fillUnresolvedLines?: boolean;
 }
+
+export interface CartContextLine {
+  itemId: string;
+  itemName: string;
+  qty: number;
+  unit: string;
+}
+
+/** ADD = new line, SET = replace the qty/price of an item already said, REMOVE = drop it. */
+export type VoiceLineAction = 'ADD' | 'SET' | 'REMOVE';
 
 export interface BillImageInput {
   imageBase64?: string;
@@ -95,6 +119,12 @@ export interface ItemCandidateSummary {
 export interface ParsedLineResolution {
   lineIndex: number;
   rawText: string;
+  /** How this line changes the bill (corrections refer back to earlier lines or the cart). */
+  action: VoiceLineAction;
+  /** Item the action applies to (catalog id, or provisional `new_...` id). */
+  targetItemId?: string;
+  /** True when the item was not in the catalog and is billed as a new item. */
+  isNewItem?: boolean;
   itemText?: string;
   status: MatchDecision;
   clarificationType?: 'ITEM_AMBIGUOUS' | 'PRICING_AMBIGUOUS' | 'UNKNOWN_ITEM';
@@ -146,6 +176,14 @@ const RawExtractedLineSchema = z.object({
   unit: z.string().nullable().optional(),
   spokenAmount: z.number().positive().nullable().optional(),
   unitRate: z.number().nonnegative().nullable().optional(),
+  action: z
+    .preprocess(
+      (v) => (typeof v === 'string' ? v.toUpperCase() : v),
+      z.enum(['ADD', 'SET', 'REMOVE']),
+    )
+    .nullable()
+    .optional()
+    .catch(null),
   hsnCode: z.string().nullable().optional(),
   gstSlab: z.number().nullable().optional(),
 });
@@ -339,6 +377,49 @@ function extractPartyAndCleanUtterance(
   return { partyText, cleanedText: working };
 }
 
+const REMOVE_PHRASE_RE =
+  /\s*(?:\b(?:hata\s*(?:do|de|dena|diya|dijiye)|hatao|nikal\s*(?:do|de|dena)|nikalo|cancel(?:\s*karo?)?|remove|rehne\s*do|rahne\s*do|mat\s*(?:do|dena|dalo|daalo))\b|हटा\s*(?:दो|दे|दीजिए)|निकाल\s*(?:दो|दे)|रहने\s*दो|मत\s*(?:दो|डालो)|नहीं\s*चाहिए)\s*/giu;
+const TRAILING_NO_RE = /\s+(?:nahi|nahin|nhi|नहीं)\s*$/iu;
+const SET_SUFFIX_RE = /\s+(?:(?:kar|kr)\s*(?:do|de|dena|dijiye|dijie)|karo|कर\s*(?:दो|दे|दीजिए))\s*$/iu;
+const CORRECTION_PREFIX_RE =
+  /^(?:(?:nahi|nahin|nhi|na|galat|sorry|matlab|balki|nahi\s+nahi|नहीं|गलत|मतलब)[\s,.!।-]*)+/iu;
+const INSTEAD_OF_RE = /\b\d+(?:\.\d+)?\s*(?:[a-z]+\s+)?(?:ki|ke|की|के)\s+(?:jagah|jagha|जगह)\s+/iu;
+
+/**
+ * Spots spoken corrections in one comma/aur-separated segment and strips the correction words.
+ * REMOVE: "maggi hata do", "tel cancel", "sabun nahi". SET: "cheeni 3 kilo kar do",
+ * "atta 2 ki jagah 5", "nahi, 3 kilo".
+ */
+export function detectSpokenCorrection(segment: string): {
+  text: string;
+  action?: VoiceLineAction;
+  onlyCorrectionWords: boolean;
+} {
+  let text = segment.trim();
+  let action: VoiceLineAction | undefined;
+
+  if (REMOVE_PHRASE_RE.test(text) || TRAILING_NO_RE.test(text)) {
+    action = 'REMOVE';
+    text = text.replace(REMOVE_PHRASE_RE, ' ').replace(TRAILING_NO_RE, ' ');
+  }
+  REMOVE_PHRASE_RE.lastIndex = 0;
+
+  if (!action && CORRECTION_PREFIX_RE.test(text)) {
+    action = 'SET';
+    text = text.replace(CORRECTION_PREFIX_RE, '');
+  }
+  if (!action && INSTEAD_OF_RE.test(text)) {
+    action = 'SET';
+    text = text.replace(INSTEAD_OF_RE, ' ');
+  }
+  if (!action && SET_SUFFIX_RE.test(text)) {
+    action = 'SET';
+    text = text.replace(SET_SUFFIX_RE, ' ');
+  }
+  text = text.replace(/\s+/g, ' ').trim();
+  return { text, ...(action ? { action } : {}), onlyCorrectionWords: Boolean(action) && !text };
+}
+
 function parseSingleFallbackLine(
   rawSegment: string,
   items: readonly StockItem[],
@@ -472,8 +553,20 @@ function deterministicParseTextOrder(
 
   const lines: RawExtractedLine[] = [];
   let detectedParty = partyText;
+  let correctionPending = false;
 
-  for (const seg of rawSegments) {
+  for (const rawSeg of rawSegments) {
+    const correction = detectSpokenCorrection(rawSeg);
+    if (correction.onlyCorrectionWords) {
+      // "..., nahi nahi, 3 kilo" -> the next segment corrects the previous one
+      correctionPending = true;
+      continue;
+    }
+    const seg = correction.text;
+    const action: VoiceLineAction =
+      correction.action ?? (correctionPending ? 'SET' : 'ADD');
+    correctionPending = false;
+
     // If no party detected yet and segment has no digits/qty/units, check if it's purely a party reference
     if (
       !detectedParty &&
@@ -491,7 +584,11 @@ function deterministicParseTextOrder(
 
     const parsed = parseSingleFallbackLine(seg, ctx.items);
     if (parsed) {
-      lines.push(parsed);
+      // "nahi, 3 kilo" names no item: it corrects the line just before it
+      const itemText = parsed.itemText || (action !== 'ADD' ? lines.at(-1)?.itemText : null);
+      lines.push({ ...parsed, itemText: itemText ?? null, action });
+    } else if (action === 'REMOVE' && seg) {
+      lines.push({ rawText: rawSeg, itemText: seg, qty: null, unit: null, spokenAmount: null, unitRate: null, action });
     }
   }
 
@@ -649,10 +746,13 @@ function buildInvoiceLineInputFromItem(params: {
   };
 }
 
+/** Lowest match score (alias/phonetic level) at which the counter app bills its best guess. */
+const MIN_GUESS_SCORE = 0.8;
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
-  options: { voucherType?: InvoiceVoucherType } = {},
+  options: { voucherType?: InvoiceVoucherType; fillUnresolved?: boolean } = {},
 ): {
   lines: ParsedLineResolution[];
   draftLines: InvoiceLineInput[];
@@ -662,9 +762,22 @@ function postProcessRawLines(
   const resolutions: ParsedLineResolution[] = [];
   const draftLines: InvoiceLineInput[] = [];
   let totalPaise = 0;
+  let lineAction: VoiceLineAction = 'ADD';
+  let guessedFromAmbiguous: string | undefined;
+  const pushRes = (r: Omit<ParsedLineResolution, 'action'>): void => {
+    const resolved: ParsedLineResolution = { ...r, action: lineAction };
+    if (guessedFromAmbiguous && resolved.status === 'AUTO_MATCH') {
+      resolved.status = 'CLARIFY';
+      resolved.clarificationType = 'ITEM_AMBIGUOUS';
+      resolved.reason = `Best guess for "${guessedFromAmbiguous}": ${resolved.reason}`;
+    }
+    resolutions.push(resolved);
+  };
 
   for (let idx = 0; idx < rawLines.length; idx++) {
     const raw = rawLines[idx];
+    lineAction = raw.action ?? 'ADD';
+    guessedFromAmbiguous = undefined;
     const rawText = (raw.rawText || raw.itemText || '').trim();
     let itemText = raw.itemText?.trim() || undefined;
     let qty = raw.qty ?? undefined;
@@ -723,7 +836,7 @@ function postProcessRawLines(
     }
 
     if (!itemText) {
-      resolutions.push({
+      pushRes({
         lineIndex: idx,
         rawText,
         status: 'UNKNOWN',
@@ -748,9 +861,30 @@ function postProcessRawLines(
       baseUnit: c.item.baseUnit,
     }));
 
-    if (itemMatch.decision === 'UNKNOWN') {
+    // A weak fuzzy guess ("chocolate" ~ "Colgate") is worse than a new item the owner can rename.
+    const topScore = itemMatch.candidates[0]?.score ?? 0;
+    const decision: MatchDecision =
+      options.fillUnresolved && itemMatch.decision === 'CLARIFY' && topScore < MIN_GUESS_SCORE
+        ? 'UNKNOWN'
+        : itemMatch.decision;
+
+    if (decision === 'UNKNOWN') {
       const gstHint = suggestKiranaHsnGst(itemText);
-      resolutions.push({
+      const provisionalLine = options.fillUnresolved
+        ? buildProvisionalInvoiceLine({
+            spokenName: itemText,
+            ...(qty !== undefined ? { qty } : {}),
+            unit: unitWasExplicit ? unit : undefined,
+            ...(unitRate !== undefined ? { unitRate } : {}),
+            ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+            ...(extractedHsnCode ? { hsnCode: extractedHsnCode } : {}),
+            ...(extractedGstSlab !== undefined ? { gstSlab: extractedGstSlab } : {}),
+          })
+        : undefined;
+      pushRes({
+        ...(provisionalLine
+          ? { draftLine: provisionalLine, isNewItem: true, targetItemId: provisionalLine.itemId }
+          : {}),
         lineIndex: idx,
         rawText,
         itemText,
@@ -776,8 +910,10 @@ function postProcessRawLines(
       continue;
     }
 
-    if (itemMatch.decision === 'CLARIFY') {
-      resolutions.push({
+    if (decision === 'CLARIFY' && options.fillUnresolved && itemMatch.candidates[0]) {
+      guessedFromAmbiguous = itemText;
+    } else if (decision === 'CLARIFY') {
+      pushRes({
         lineIndex: idx,
         rawText,
         itemText,
@@ -799,7 +935,9 @@ function postProcessRawLines(
     }
 
     // itemMatch.decision === 'AUTO_MATCH'
-    const matchedItem = itemMatch.bestMatch!;
+    const matchedItem = guessedFromAmbiguous
+      ? itemMatch.candidates[0]!.item
+      : itemMatch.bestMatch!;
     const benchmark = findBenchmarkForItem(matchedItem, ctx.benchmarks);
 
     // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
@@ -830,7 +968,7 @@ function postProcessRawLines(
         draftLines.push(draftLine);
         totalPaise += toPaise(sel.total);
 
-        resolutions.push({
+        pushRes({
           lineIndex: idx,
           rawText,
           itemText,
@@ -846,10 +984,46 @@ function postProcessRawLines(
           ...(extractedHsnCode ? { extractedHsnCode } : {}),
           ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
         });
+      } else if (options.fillUnresolved) {
+        const best = pricing.candidates[0];
+        const draftLine = best
+          ? buildInvoiceLineInputFromItem({
+              item: matchedItem,
+              qty: best.qty,
+              unit: best.unit,
+              conversionFactor: best.conversionFactor,
+              baseQty: best.baseQty,
+              rate: best.effectiveRate,
+              ...(round2(best.qty * best.effectiveRate) !== round2(spokenAmount)
+                ? { overrideLineTotal: spokenAmount }
+                : {}),
+            })
+          : buildInvoiceLineInputFromItem({
+              item: matchedItem,
+              qty: 1,
+              unit: matchedItem.baseUnit,
+              conversionFactor: 1,
+              baseQty: 1,
+              rate: spokenAmount,
+            });
+        totalPaise += toPaise(spokenAmount);
+        pushRes({
+          lineIndex: idx,
+          rawText,
+          itemText,
+          status: 'CLARIFY',
+          clarificationType: 'PRICING_AMBIGUOUS',
+          reason: `Matched ${matchedItem.name}, guessed ${draftLine.qty} ${draftLine.unit} for ₹${spokenAmount}`,
+          matchedItem,
+          draftLine,
+          itemCandidates,
+          pricingInference: pricing,
+          spokenAmount,
+        });
       } else {
         // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
         totalPaise += toPaise(spokenAmount);
-        resolutions.push({
+        pushRes({
           lineIndex: idx,
           rawText,
           itemText,
@@ -924,7 +1098,7 @@ function postProcessRawLines(
     const lineAmount = overrideLineTotal ?? round2(convQty * rate);
     totalPaise += toPaise(lineAmount);
 
-    resolutions.push({
+    pushRes({
       lineIndex: idx,
       rawText,
       itemText,
@@ -941,11 +1115,94 @@ function postProcessRawLines(
     });
   }
 
-  return {
-    lines: resolutions,
-    draftLines,
-    estimatedTotal: fromPaise(totalPaise),
-  };
+  // draftLines/totalPaise above are rebuilt after corrections are applied.
+  return consolidateLineActions(resolutions);
+}
+
+function lineAmountPaise(r: ParsedLineResolution): number {
+  if (r.draftLine) {
+    const l = r.draftLine;
+    return toPaise(l.overrideLineTotal ?? round2(l.qty * l.rate));
+  }
+  return r.spokenAmount !== undefined ? toPaise(r.spokenAmount) : 0;
+}
+
+function resolutionItemKey(r: ParsedLineResolution): string | undefined {
+  return (
+    r.draftLine?.itemId ??
+    r.matchedItem?.id ??
+    (r.itemText ? provisionalItemIdFor(r.itemText) : undefined)
+  );
+}
+
+/**
+ * Applies spoken corrections inside one recording, in order:
+ * - SET replaces the earlier line for the same item ("2 kilo cheeni... nahi, 3 kilo");
+ * - REMOVE drops earlier lines for the item ("maggi rehne do").
+ * A SET/REMOVE with no earlier line in this recording is kept: it refers to the cart from an
+ * earlier recording, and the counter app applies it there (a draft just treats SET as a line).
+ */
+export function consolidateLineActions(input: readonly ParsedLineResolution[]): {
+  lines: ParsedLineResolution[];
+  draftLines: InvoiceLineInput[];
+  estimatedTotal: number;
+} {
+  const kept: ParsedLineResolution[] = [];
+  for (const r of input) {
+    const key = resolutionItemKey(r);
+    const withTarget: ParsedLineResolution = key ? { ...r, targetItemId: key } : r;
+    if (r.action === 'ADD' || !key) {
+      kept.push(r.action === 'ADD' ? withTarget : { ...withTarget, action: 'ADD' });
+      continue;
+    }
+    const earlier = kept.filter((k) => k.targetItemId === key);
+    for (const e of earlier) kept.splice(kept.indexOf(e), 1);
+    if (r.action === 'REMOVE') {
+      if (earlier.length === 0) {
+        // Refers to the cart; nothing to bill from this line.
+        const { draftLine: _drop, ...rest } = withTarget;
+        void _drop;
+        kept.push({ ...rest, status: 'AUTO_MATCH' });
+      }
+      continue;
+    }
+    // SET: corrected line replaces what was said earlier in this recording.
+    kept.push(earlier.length > 0 ? { ...withTarget, action: 'ADD' } : withTarget);
+  }
+
+  const lines = kept.map((r, i) => ({ ...r, lineIndex: r.lineIndex ?? i }));
+  const draftLines = lines
+    .filter((r) => r.action !== 'REMOVE' && r.draftLine)
+    .map((r) => r.draftLine!);
+  const totalPaise = lines
+    .filter((r) => r.action !== 'REMOVE')
+    .reduce((sum, r) => sum + lineAmountPaise(r), 0);
+  return { lines, draftLines, estimatedTotal: fromPaise(totalPaise) };
+}
+
+/**
+ * New items already on the cart are not in the catalog yet; add them for matching so a later
+ * "kurkure 3 kar do" lands on the same line.
+ */
+function withCartItemsForMatching(
+  ctx: ShopCatalogContext,
+  cart?: readonly CartContextLine[],
+): ShopCatalogContext {
+  const known = new Set(ctx.items.map((i) => i.id));
+  const extra: StockItem[] = (cart ?? [])
+    .filter((l) => !known.has(l.itemId))
+    .map((l) => ({
+      ...buildStockItemFromLine(ctx.shop?.id ?? 'cart', {
+        itemId: l.itemId,
+        itemName: l.itemName,
+        gstSlab: 0,
+        unit: l.unit,
+        rate: 0,
+        qty: l.qty,
+        isTaxInclusive: true,
+      }),
+    }));
+  return extra.length > 0 ? { ...ctx, items: [...ctx.items, ...extra] } : ctx;
 }
 
 function deriveDraftStatus(
@@ -995,8 +1252,10 @@ export class GeminiService {
   public buildVoicePrompt(
     ctx: ShopCatalogContext,
     voucherTypeHint?: InvoiceVoucherType,
+    currentCart?: readonly CartContextLine[],
   ): string {
     const dict = buildCompactCatalogSummary(ctx);
+    const cartSummary = (currentCart ?? []).map((l) => `${l.itemName}: ${l.qty} ${l.unit}`);
     return [
       'You are Kiran, an expert Indian kirana shop billing assistant fluent in Hindi, Mewari (Udaipur/Rajasthan dialect: ra/ri/re, mhane, khata mein, pao, chhatak, peti, dabba, bori, katta, rupiya), and Hinglish.',
       'Extract the spoken/written order into strict JSON ONLY. DO NOT calculate GST or multiply prices yourself — extract exact spoken/written phrases, quantities, units, and spoken rupee totals.',
@@ -1007,6 +1266,19 @@ export class GeminiService {
       '',
       'Shop Parties (Customers & Suppliers):',
       JSON.stringify(dict.parties),
+      '',
+      cartSummary.length > 0
+        ? `Items ALREADY on the bill from earlier recordings: ${JSON.stringify(cartSummary)}`
+        : 'The bill is empty so far.',
+      '',
+      'Items NOT in the dictionary are still sold: output them like any other line with the name as spoken (never drop a line because the item is unknown).',
+      '',
+      'Corrections — shopkeepers often change their mind while reciting a bill:',
+      '- Within this recording, output the FINAL state only. "2 kilo cheeni... nahi nahi 3 kilo" -> ONE cheeni line with qty 3. "maggi bhi... nahi maggi rehne do" -> no maggi line.',
+      '- action "ADD" (default) = new item for the bill.',
+      '- action "SET" = the speaker changes an item that is ALREADY on the bill (listed above): give the full new qty/unit/amount, not the difference. "cheeni 3 kilo kar do" -> SET cheeni qty 3 Kg. "atta 2 ki jagah 5" -> SET atta qty 5.',
+      '- action "REMOVE" = drop an item already on the bill: "maggi hata do", "tel cancel", "sabun nahi chahiye".',
+      '- "ek aur maggi" / "2 aur atta" adds more: use ADD with only the extra qty.',
       '',
       'Output JSON schema:',
       '{',
@@ -1019,6 +1291,7 @@ export class GeminiService {
       '  "lines": [',
       '    {',
       '      "rawText": "original phrase for this line",',
+      '      "action": "ADD" | "SET" | "REMOVE",',
       '      "itemText": "spoken item name/alias (keep phonetic spelling if uncertain)",',
       '      "qty": number_or_null,',
       '      "unit": "spoken unit e.g. Kg, gm, Ltr, Pcs, Pkt, Box, peti, pao, chhatak, darjan or null",',
@@ -1034,6 +1307,8 @@ export class GeminiService {
       '- "pachas rupiya ri cheeni" -> itemText: "cheeni", qty: null, unit: null, spokenAmount: 50',
       '- "item A 1950" -> itemText: "item A", qty: null, unit: null, spokenAmount: 1950',
       '- "shrma ji ra khata mein" -> paymentMode: "CREDIT", partyText: "shrma ji"',
+      '- "do kurkure bees ke" (not in dictionary) -> itemText: "kurkure", qty: 2, spokenAmount: 20, action: "ADD"',
+      '- "cheeni 3 kilo kar do" (cheeni already on bill) -> itemText: "cheeni", qty: 3, unit: "Kg", action: "SET"',
     ]
       .filter(Boolean)
       .join('\n');
@@ -1156,7 +1431,7 @@ export class GeminiService {
     let source: 'GEMINI' | 'FALLBACK';
 
     if (this.isConfigured && (hasAudio || plainText.length > 0)) {
-      const prompt = this.buildVoicePrompt(ctx, input.voucherTypeHint);
+      const prompt = this.buildVoicePrompt(ctx, input.voucherTypeHint, input.currentCart);
       const parts: Array<Record<string, unknown>> = [{ text: prompt }];
 
       if (hasAudio) {
@@ -1199,7 +1474,8 @@ export class GeminiService {
     const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties);
     const { lines, draftLines, estimatedTotal } = postProcessRawLines(
       rawExtraction.lines,
-      ctx,
+      withCartItemsForMatching(ctx, input.currentCart),
+      { fillUnresolved: Boolean(input.fillUnresolvedLines) },
     );
     const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 
@@ -1349,6 +1625,7 @@ export class GeminiService {
 
           lines.push({
             lineIndex: kl.lineIndex,
+            action: 'ADD',
             rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
             ...(kl.itemText ? { itemText: kl.itemText } : {}),
             status: 'AUTO_MATCH',
@@ -1389,6 +1666,7 @@ export class GeminiService {
 
           lines.push({
             lineIndex: kl.lineIndex,
+            action: 'ADD',
             rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
             ...(kl.itemText ? { itemText: kl.itemText } : {}),
             status,

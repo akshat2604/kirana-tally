@@ -21,6 +21,8 @@ Target users: the owner's father and 2–10 friendly pilot shops in Rajasthan. M
 | **Stock and udhaar are append-only ledgers** (deltas like `-12 Pcs`, `+₹500`), never overwritten totals. | Concurrent counter + WhatsApp writes stay safe. |
 | **WhatsApp/voice/photo input creates a Draft first.** Invoice number, stock deduction, and Tally outbox entry happen only when the draft is confirmed. | Lets the owner check AI guesses before anything is final. |
 | **Kacha (handwritten) bill price-only lines are never silently GST-billed.** They must be tagged to an item first. | Wrong GST is worse than a slow bill. |
+| **A voice order never drops a heard item.** A name not in the catalog is billed as a *new item* (`new_<slug>` id, `@kirana/shared` `provisional-item.ts`); it is saved to inventory with `gstPending: true` only when the bill is finalized, and the Tally preflight asks for its GST. Weak fuzzy matches (score < 0.8) become new items rather than wrong guesses. Shopkeepers are never asked to create items first. | The bill is a must; inventory can be corrected (rename/merge) later. |
+| **Spoken corrections:** each voice line has `action` `ADD`/`SET`/`REMOVE`. Inside one recording the server keeps only the final state; the phone sends `currentCart` so a later recording can change or remove earlier items. | Shopkeepers recite bills and change their mind mid-way. |
 | **Offline first on mobile.** Bills save to local SQLite and sync later with an idempotent `clientEventId`. | Shop Wi-Fi/data is unreliable. |
 | **Money is paise-exact**; grand total = taxable + CGST + SGST + IGST + round-off, exactly. | GST compliance and Tally import balance (`0.00` difference). |
 | Every finalized invoice/receipt/master writes a `tally_sync_outbox` row with a deterministic `GUID`/`REMOTEID`. | Phase 2 connector drains this queue; re-imports are idempotent. |
@@ -59,7 +61,7 @@ Key files:
 | AI / WhatsApp / PDF routes | `apps/api/src/routes/{ai,whatsapp,pdf}.ts` |
 | Service contracts & types | `apps/api/src/types.ts` |
 | Repository interface | `apps/api/src/db/repository.ts` (memory + postgres implementations) |
-| Demo seed (API) | `apps/api/src/db/seed.ts` |
+| Demo seed (API) | `apps/api/src/db/seed.ts` (+ mock Tally masters: `apps/api/src/services/tallyMasterSource.ts`) |
 | Mobile entry & navigation | `apps/mobile/App.tsx` (tab switch, no router library) |
 | Mobile screens | `apps/mobile/src/screens/*.tsx` (+ shared primitives in `ui.tsx`) |
 | Mobile state / actions | `apps/mobile/src/store/useKiranStore.ts` (React context) |
@@ -83,7 +85,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 58 shared + 26 tally-xml + 27 api (15 core + 9 ai-wa-pdf + 3 postgres) + 17 mobile (9 billingLogic + 5 sync + 3 translations) = **128 tests** (125 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 35 api (15 core + 9 ai-wa-pdf + 8 voice-bill + 3 postgres) + 26 mobile (9 billingLogic + 4 defaultApiUrl + 5 sync + 3 translations + 5 voiceCart) = **148 tests** (145 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -149,7 +151,7 @@ There are **two different demo shops**. Do not confuse them.
 | Used when | Logging in to a running API | Tapping **Try Offline Demo Shop** (no server) |
 | Shop | Shree Ganesh Kirana & General Store, Udaipur (`shop-demo-rajasthan`), GSTIN `08ABCDE1234F1Z5` | Shree Balaji Kirana Store (`shop_demo_rj_01`) |
 | Login | phone `9829012345` / `+919829012345`, OTP from `devOtp` | none |
-| Items | Aashirvaad Atta 10Kg, Sugar (Loose Cheeni), Fortune Oil 1L, Lux Soap, Maggi, Tata Salt, Saras Ghee | Loose Cheeni, Aashirvaad Atta, Fortune Oil 1L, Lux Soap, Maggi, Loose Moong Dal, Tata Salt, Parle-G |
+| Items | Aashirvaad Atta 10Kg, Sugar (Loose Cheeni), Fortune Oil 1L, Lux Soap, Maggi, Tata Salt, Saras Ghee, **plus 30 mock Tally items** (Parle-G, dals, rice, tea, Surf, spices, eggs…) imported through the real Tally XML importer by `MockTallyMasterSource` | Loose Cheeni, Aashirvaad Atta, Fortune Oil 1L, Lux Soap, Maggi, Loose Moong Dal, Tata Salt, Parle-G |
 | Parties | Ramesh Sharma, Suresh Sharma, Maheshwari Wholesale Traders | Ramesh Sharma, Suresh Sharma, Suresh Kirana, Shree Ganesh Wholesale |
 
 "Suresh Sharma" vs "Suresh Kirana" exists on purpose, to test the "which Suresh?" clarification.
@@ -165,6 +167,8 @@ There are **two different demo shops**. Do not confuse them.
 5. **Not verified by hand:** the six mobile screens beyond the login screen (app launches in the iOS Simulator), voice recording on a device/simulator after the expo-audio port (live Gemini parsing of an m4a via the API *is* verified), real WhatsApp webhooks, camera/mic permissions on a device.
 6. **Test coverage gaps:** closed for `apps/api/tests/ai-wa-pdf.test.ts` (9/9) and `apps/mobile/tests/{sync,translations}.test.ts` (7/7) on 2026-11-29; React Native UI component rendering tests remain manual/simulator-driven.
 7. `.env` is not auto-loaded (see §3).
+8. **Voice bills with unknown items** (fixed 2026-11-29): previously an item not in the catalog left the cart empty ("no shop item matched"). Now it is billed as a new item; the cart shows *New item* / *Check* badges and tap-to-edit price, and blocks billing while a line is ₹0. Not yet verified by hand in the Simulator. WhatsApp drafts still ask with buttons (fill mode is off there because `pick_item` appends lines).
+9. **Tally masters are mocked** (`MockTallyMasterSource`). Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
 
 When you fix one of these, update this list.
 

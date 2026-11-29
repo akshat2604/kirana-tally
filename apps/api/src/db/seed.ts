@@ -1,6 +1,11 @@
 import type { GlobalPriceBenchmark, Party, StockItem } from '@kirana/shared';
 import type { ShopRecord, UserRecord } from '../types.js';
 import type { KiranRepository } from './repository.js';
+import { TallyService } from '../services/tally.js';
+import {
+  MockTallyMasterSource,
+  type TallyMasterSource,
+} from '../services/tallyMasterSource.js';
 
 export const DEMO_SHOP_ID = 'shop-demo-rajasthan';
 export const DEMO_OWNER_PHONE = '+919829012345';
@@ -320,5 +325,27 @@ export async function seedDemoKiranaShop(repo: KiranRepository): Promise<ShopRec
     await repo.upsertGlobalPriceBenchmark(bench);
   }
 
+  await importTallyMasters(repo, shop, new MockTallyMasterSource());
+
   return shop;
+}
+
+/**
+ * Pulls the shop's Tally masters through the real XML importer. The demo uses a mock export;
+ * the Phase 2 connector passes a live TallyPrime source instead.
+ */
+export async function importTallyMasters(
+  repo: KiranRepository,
+  shop: ShopRecord,
+  source: TallyMasterSource,
+): Promise<void> {
+  const xml = await source.fetchMastersXml(shop);
+  await new TallyService(repo).importMastersXml(shop.id, xml);
+
+  // Tally has no "sold loose by rupee amount" flag; Kiran infers it from the name.
+  for (const item of await repo.listStockItems(shop.id)) {
+    if (!item.isLooseItem && /\bloose\b/i.test(item.name) && /^(kg|ltr)$/i.test(item.baseUnit)) {
+      await repo.upsertStockItem({ ...item, isLooseItem: true });
+    }
+  }
 }

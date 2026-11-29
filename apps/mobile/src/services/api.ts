@@ -89,6 +89,30 @@ export interface ParseAiResponse {
   draft?: MobileDraft;
   kachaBillResult?: KachaBillResult;
   transcript?: string;
+  /** Voice only: every heard line with how it changes the bill (ADD / SET / REMOVE). */
+  voiceLines?: VoiceLineResult[];
+}
+
+export type VoiceLineAction = 'ADD' | 'SET' | 'REMOVE';
+
+export interface VoiceLineResult {
+  action: VoiceLineAction;
+  /** Item the line applies to (catalog id or provisional `new_...` id). */
+  targetItemId?: string;
+  itemText?: string;
+  rawText?: string;
+  isNewItem: boolean;
+  /** The server picked the closest match for an unclear name. */
+  guessed: boolean;
+  line?: InvoiceLineInput;
+}
+
+/** Cart summary sent with a recording so the speaker can refer back to earlier items. */
+export interface VoiceCartContextLine {
+  itemId: string;
+  itemName: string;
+  qty: number;
+  unit: string;
 }
 
 export interface KiranApiClientConfig {
@@ -566,16 +590,23 @@ export class KiranApiClient {
   // --- AI Voice & Image Parsing ---
   async parseVoice(
     shopId: string,
-    payload: { text?: string; audioBase64?: string; mimeType?: string },
+    payload: {
+      text?: string;
+      audioBase64?: string;
+      mimeType?: string;
+      currentCart?: VoiceCartContextLine[];
+    },
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/ai/parse-voice`,
       payload,
     );
+    const voiceLines = normalizeVoiceLines(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
+      ...(voiceLines ? { voiceLines } : {}),
     };
   }
 
@@ -638,4 +669,24 @@ function voiceTranscript(data: RawRecord): string | undefined {
   if (typeof data.transcript === 'string') return data.transcript;
   const parsed = data.parsed as RawRecord | undefined;
   return parsed && typeof parsed.transcript === 'string' ? parsed.transcript : undefined;
+}
+
+function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
+  const parsed = data.parsed as RawRecord | undefined;
+  const lines = parsed?.lines;
+  if (!Array.isArray(lines)) return undefined;
+  return lines.map((raw) => {
+    const r = raw as RawRecord;
+    const action = r.action === 'SET' || r.action === 'REMOVE' ? r.action : 'ADD';
+    const line = r.draftLine as InvoiceLineInput | undefined;
+    return {
+      action,
+      ...(typeof r.targetItemId === 'string' ? { targetItemId: r.targetItemId } : {}),
+      ...(typeof r.itemText === 'string' ? { itemText: r.itemText } : {}),
+      ...(typeof r.rawText === 'string' ? { rawText: r.rawText } : {}),
+      isNewItem: r.isNewItem === true,
+      guessed: r.status === 'CLARIFY' && Boolean(line),
+      ...(line ? { line } : {}),
+    };
+  });
 }

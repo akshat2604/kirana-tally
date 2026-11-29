@@ -1,5 +1,8 @@
 import {
+  buildProvisionalInvoiceLine,
+  buildStockItemFromLine,
   calculateGstInvoice,
+  isProvisionalItemId,
   convertRupeeAmountToQty,
   getIndianFinancialYear,
   inferPricingFromSpokenAmount,
@@ -42,6 +45,7 @@ import type {
   RecordReceiptPayload,
   StockItemWithLive,
 } from '../types';
+import type { VoiceCartContextLine, VoiceLineResult } from '../services/api';
 
 // ---------------------------------------------------------------------------
 // Read-Only Staff Role Guard
@@ -216,6 +220,158 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
   return [...cart.slice(0, idx), updated, ...cart.slice(idx + 1)];
 }
 
+// ---------------------------------------------------------------------------
+// Voice results -> cart (new items, best guesses, spoken corrections)
+// ---------------------------------------------------------------------------
+
+export function invoiceLineToCartLine(
+  line: InvoiceLineInput,
+  flags: { isNewItem?: boolean; needsCheck?: boolean; lineId?: string } = {},
+): CartLine {
+  const factor = line.conversionFactor ?? 1;
+  const baseQty = line.baseQty ?? round3(line.qty * factor);
+  const baseUnit = line.baseUnit ?? line.unit;
+  return {
+    lineId: flags.lineId ?? makeClientId('line'),
+    itemId: line.itemId,
+    itemName: line.itemName,
+    tallyItemName: line.tallyItemName ?? line.itemName,
+    ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+    qty: line.qty,
+    unit: line.unit,
+    baseUnit,
+    conversionFactor: factor,
+    baseQty,
+    rate: line.rate,
+    isTaxInclusive: line.isTaxInclusive,
+    gstSlab: line.gstSlab,
+    ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
+    ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
+    ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
+    ...(flags.needsCheck ? { needsCheck: true } : {}),
+  };
+}
+
+export function cartToVoiceContext(cart: readonly CartLine[]): VoiceCartContextLine[] {
+  return cart.map((l) => ({ itemId: l.itemId, itemName: l.itemName, qty: l.qty, unit: l.unit }));
+}
+
+function normName(s: string): string {
+  return s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
+}
+
+/** Finds the cart lines a spoken correction refers to (by item id, else by name). */
+function cartLinesForTarget(cart: readonly CartLine[], v: VoiceLineResult): CartLine[] {
+  const id = v.targetItemId ?? v.line?.itemId;
+  const byId = id ? cart.filter((l) => l.itemId === id) : [];
+  if (byId.length > 0 || !v.itemText) return byId;
+  const spoken = normName(v.itemText);
+  if (!spoken) return [];
+  return cart.filter((l) => {
+    const name = normName(l.itemName);
+    return name.includes(spoken) || spoken.includes(name);
+  });
+}
+
+export interface VoiceCartChange {
+  cart: CartLine[];
+  added: number;
+  updated: number;
+  removed: number;
+  newItems: number;
+}
+
+/**
+ * Applies one recording's lines to the counter cart, in order:
+ * ADD appends (merging qty like a tap would), SET replaces the item's existing line(s) with the
+ * corrected one, REMOVE deletes the item's line(s).
+ */
+export function applyVoiceLinesToCart(
+  cart: readonly CartLine[],
+  voiceLines: readonly VoiceLineResult[],
+): VoiceCartChange {
+  let next = [...cart];
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  let newItems = 0;
+
+  for (const v of voiceLines) {
+    if (v.action === 'REMOVE') {
+      const targets = cartLinesForTarget(next, v);
+      if (targets.length > 0) {
+        next = next.filter((l) => !targets.includes(l));
+        removed += 1;
+      }
+      continue;
+    }
+    if (!v.line) continue;
+    const cartLine = invoiceLineToCartLine(v.line, {
+      isNewItem: v.isNewItem,
+      needsCheck: v.guessed,
+    });
+    if (cartLine.isNewItem) newItems += 1;
+
+    if (v.action === 'SET') {
+      const targets = cartLinesForTarget(next, v);
+      if (targets.length > 0) {
+        const at = next.indexOf(targets[0]!);
+        const keepFlags = targets[0]!;
+        const replacement: CartLine = {
+          ...cartLine,
+          // A corrected qty without a new price keeps the price already agreed for this line.
+          ...(cartLine.rate === 0 && keepFlags.rate > 0 ? { rate: keepFlags.rate } : {}),
+        };
+        next = next.filter((l) => !targets.includes(l));
+        next.splice(at, 0, replacement);
+        updated += 1;
+        continue;
+      }
+    }
+    next = upsertCartLine(next, cartLine);
+    added += 1;
+  }
+  return { cart: next, added, updated, removed, newItems };
+}
+
+/** Shopkeeper typed a price for a line (new items arrive at ₹0 if no price was spoken). */
+export function setCartLineRate(
+  cart: readonly CartLine[],
+  lineId: string,
+  rate: number,
+): CartLine[] {
+  if (!Number.isFinite(rate) || rate < 0) return [...cart];
+  return cart.map((l) =>
+    l.lineId === lineId
+      ? { ...l, rate: round2(rate), overrideLineTotal: undefined, needsCheck: false }
+      : l,
+  );
+}
+
+/** Lines that would print as ₹0 — the bill cannot be finalized until they have a price. */
+export function cartLinesMissingPrice(cart: readonly CartLine[]): CartLine[] {
+  return cart.filter((l) => (l.overrideLineTotal ?? l.qty * l.rate) <= 0);
+}
+
+/**
+ * Adds inventory records for new (provisional) items on a bill being finalized. They are saved
+ * with gstPending so the Tally screen asks for their GST rate before export.
+ */
+export function addMissingItemsForBill(
+  shopId: string,
+  cart: readonly CartLine[],
+  items: readonly StockItemWithLive[],
+): StockItemWithLive[] {
+  const known = new Set(items.map((i) => i.id));
+  const added: StockItemWithLive[] = [];
+  for (const line of cart) {
+    if (known.has(line.itemId) || !isProvisionalItemId(line.itemId)) continue;
+    known.add(line.itemId);
+    added.push({ ...buildStockItemFromLine(shopId, line), liveStock: 0 });
+  }
+  return added.length > 0 ? [...items, ...added] : [...items];
+}
+
 export function updateCartLineQty(
   cart: readonly CartLine[],
   lineId: string,
@@ -383,7 +539,21 @@ export function parseQuickOrderText(
     const itemMatch = matchCatalogItem(itemQuery, items);
 
     if (itemMatch.decision === 'UNKNOWN') {
-      unmatchedClauses.push(clause);
+      const spokenName = (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery).trim();
+      if (!/[\p{L}]/u.test(spokenName)) {
+        unmatchedClauses.push(clause);
+        continue;
+      }
+      // Never drop a heard item: bill it as a new item and let the owner fix it later.
+      const provisional = buildProvisionalInvoiceLine({
+        spokenName,
+        ...(parsedQty?.rupeeAmount
+          ? { spokenAmount: parsedQty.rupeeAmount }
+          : parsedQty && parsedQty.qty > 0
+            ? { qty: parsedQty.qty, unit: parsedQty.rawUnit ? parsedQty.unit : undefined }
+            : {}),
+      });
+      lines.push(invoiceLineToCartLine(provisional, { isNewItem: true }));
       continue;
     }
 
@@ -590,12 +760,13 @@ export function finalizeOfflineInvoice(params: {
     createdAt: now,
   };
 
+  const itemsWithNew = addMissingItemsForBill(params.shop.id, params.cart, params.items);
   const { updatedItems: deltaItems, updatedParties } = applyInvoiceStockAndPartyDeltas(
     invoice,
-    params.items,
+    itemsWithNew,
     params.parties,
   );
-  const updatedItems = params.options.skipStockDeduction ? [...params.items] : deltaItems;
+  const updatedItems = params.options.skipStockDeduction ? itemsWithNew : deltaItems;
 
   const nextCounterSequence: LocalCounterSequence = {
     financialYear: fy,

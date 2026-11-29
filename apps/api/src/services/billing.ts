@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
+  buildStockItemFromLine,
   calculateGstInvoice,
   formatInvoiceNumber,
   getIndianFinancialYear,
   getInvoiceSeriesForChannel,
+  isProvisionalItemId,
   isValidGstInvoiceNumber,
   parseInvoiceNumber,
   phoneticSkeleton,
@@ -79,6 +81,12 @@ export class BillingServiceImpl implements BillingService {
         if (fetched) {
           item = fetched;
           itemMap.set(line.itemId, fetched);
+        } else if (isProvisionalItemId(line.itemId)) {
+          // A new item heard in a voice order: save it to inventory now that it is being billed.
+          // gstPending makes the Tally preflight ask for its GST rate before export.
+          const created = await tx.upsertStockItem(buildStockItemFromLine(shopId, line));
+          item = created;
+          itemMap.set(line.itemId, created);
         }
       }
 

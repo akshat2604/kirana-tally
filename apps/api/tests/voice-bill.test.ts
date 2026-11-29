@@ -1,0 +1,218 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildServer } from '../src/server.js';
+import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
+import { MemoryRepository } from '../src/db/memory-repository.js';
+import { seedDemoKiranaShop } from '../src/db/seed.js';
+import { GeminiService, type ShopCatalogContext } from '../src/services/gemini.js';
+import { MOCK_TALLY_ITEMS } from '../src/services/tallyMasterSource.js';
+
+async function demoCtx(): Promise<ShopCatalogContext> {
+  const repo = new MemoryRepository();
+  const shop = await seedDemoKiranaShop(repo);
+  return {
+    shop,
+    items: await repo.listStockItems(shop.id),
+    parties: await repo.listParties(shop.id),
+    benchmarks: await repo.listGlobalPriceBenchmarks(),
+  };
+}
+
+function geminiReturning(body: unknown, onPrompt?: (prompt: string) => void): GeminiService {
+  const fetchFn = (async (_url: string, init?: RequestInit) => {
+    const req = JSON.parse(String(init?.body)) as {
+      contents: Array<{ parts: Array<{ text?: string }> }>;
+    };
+    onPrompt?.(req.contents[0]!.parts.map((p) => p.text ?? '').join('\n'));
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  }) as typeof fetch;
+  return new GeminiService({ apiKey: 'test-key', fetchFn });
+}
+
+describe('mock Tally masters', () => {
+  it('seeds the demo shop through the real Tally XML importer, keeping Tally aliases', async () => {
+    const ctx = await demoCtx();
+    expect(ctx.items.length).toBe(7 + MOCK_TALLY_ITEMS.length);
+    const parle = ctx.items.find((i) => i.tallyName === 'Parle-G Biscuit 100g');
+    expect(parle).toMatchObject({ gstSlab: 18, hsnCode: '1905', baseUnit: 'Pkt', sellingPrice: 10 });
+    expect(parle!.aliases).toContain('parle g');
+    expect(ctx.items.find((i) => i.name === 'Toor Dal Loose')?.isLooseItem).toBe(true);
+    expect(ctx.parties.some((p) => p.name === 'Rajasthan Dal Mill' && p.role === 'SUPPLIER')).toBe(true);
+  });
+});
+
+describe('voice bill: unknown items and spoken corrections', () => {
+  it('bills items not in the catalog as new items instead of dropping them', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'chocolate 50, 2 kilo cheeni', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.draftLines).toHaveLength(2);
+    // "chocolate" only fuzzily resembles "Colgate": it must not be guessed as Colgate.
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'new_chocolate', itemName: 'Chocolate', qty: 1, rate: 50 });
+    expect(res.lines[0]).toMatchObject({ isNewItem: true, action: 'ADD' });
+    expect(res.draftLines[1]).toMatchObject({ itemId: 'item-cheeni-loose', qty: 2 });
+    expect(res.estimatedTotal).toBe(138);
+  });
+
+  it('keeps the old behaviour (no guessed lines) when fill mode is off, as WhatsApp uses', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder({ text: 'chocolate 50' }, ctx);
+    expect(res.draftLines).toHaveLength(0);
+    expect(res.lines[0]?.status).toBe('CLARIFY');
+  });
+
+  it('applies corrections inside one recording (fallback parser)', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: '2 kilo cheeni, nahi nahi 3 kilo, 2 maggi, maggi hata do, ek parle g', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.draftLines.map((l) => [l.itemName, l.qty])).toEqual([
+      ['Sugar (Loose Cheeni)', 3],
+      ['Parle-G Biscuit 100g', 1],
+    ]);
+  });
+
+  it('returns SET / REMOVE actions that refer back to items already on the cart', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      {
+        text: 'atta 2 ki jagah 5, kurkure nahi chahiye',
+        fillUnresolvedLines: true,
+        currentCart: [
+          { itemId: 'item-atta-10kg', itemName: 'Aashirvaad Shudh Chakki Atta 10Kg', qty: 2, unit: 'Bag' },
+          { itemId: 'new_kurkure', itemName: 'Kurkure', qty: 1, unit: 'Pcs' },
+        ],
+      },
+      ctx,
+    );
+    expect(res.lines.map((l) => [l.action, l.targetItemId])).toEqual([
+      ['SET', 'item-atta-10kg'],
+      ['REMOVE', 'new_kurkure'],
+    ]);
+    expect(res.lines[0]?.draftLine).toMatchObject({ qty: 5, unit: 'Bag' });
+    expect(res.draftLines).toHaveLength(1);
+  });
+
+  it('sends the cart to Gemini and honours its actions, consolidating same-recording corrections', async () => {
+    const ctx = await demoCtx();
+    let prompt = '';
+    const gemini = geminiReturning(
+      {
+        transcript: 'cheeni 3 kilo kar do, do kurkure bees ke, lux ek... nahi do',
+        lines: [
+          { rawText: 'cheeni 3 kilo kar do', itemText: 'cheeni', qty: 3, unit: 'Kg', action: 'SET' },
+          { rawText: 'do kurkure bees ke', itemText: 'kurkure', qty: 2, spokenAmount: 20, action: 'add' },
+          { rawText: 'lux ek', itemText: 'lux sabun', qty: 1, action: 'ADD' },
+          { rawText: 'nahi do', itemText: 'lux sabun', qty: 2, action: 'SET' },
+        ],
+      },
+      (p) => (prompt = p),
+    );
+    const res = await gemini.parseVoiceOrder(
+      {
+        audioBase64: Buffer.from('fake').toString('base64'),
+        mimeType: 'audio/m4a',
+        fillUnresolvedLines: true,
+        currentCart: [{ itemId: 'item-cheeni-loose', itemName: 'Sugar (Loose Cheeni)', qty: 1, unit: 'Kg' }],
+      },
+      ctx,
+    );
+    expect(prompt).toContain('ALREADY on the bill');
+    expect(prompt).toContain('Sugar (Loose Cheeni): 1 Kg');
+    expect(res.lines.map((l) => [l.action, l.draftLine?.itemName, l.draftLine?.qty])).toEqual([
+      ['SET', 'Sugar (Loose Cheeni)', 3],
+      ['ADD', 'Kurkure', 2],
+      ['ADD', 'Lux International Soap 100g', 2],
+    ]);
+    expect(res.lines[1]?.draftLine).toMatchObject({ itemId: 'new_kurkure', rate: 10 });
+  });
+});
+
+describe('voice bill over HTTP: new items are saved to inventory when billed', () => {
+  let app: FastifyInstance;
+  let token = '';
+  const base = `/api/shops/${DEMO_SHOP_ID}`;
+  const auth = () => ({ authorization: `Bearer ${token}` });
+
+  beforeAll(async () => {
+    ({ app } = await buildServer({
+      config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined },
+      logger: false,
+    }));
+    await app.ready();
+    const otp = await app.inject({ method: 'POST', url: '/api/auth/request-otp', payload: { phone: DEMO_OWNER_PHONE } });
+    const verify = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-otp',
+      payload: { phone: DEMO_OWNER_PHONE, otp: otp.json().devOtp, deviceId: 'counter-v', role: 'PRIMARY_COUNTER', shopId: DEMO_SHOP_ID },
+    });
+    token = verify.json().token;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('parse-voice fills unknown items on counter bills and accepts the current cart', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `${base}/ai/parse-voice`,
+      headers: auth(),
+      payload: {
+        text: 'kaju 200, maggi hata do',
+        currentCart: [{ itemId: 'item-maggi-70g', itemName: 'Maggi 2-Minute Noodles 70g', qty: 2, unit: 'Pkt' }],
+      },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const lines = res.json().parsed.lines as Array<{ action: string; targetItemId?: string; isNewItem?: boolean }>;
+    expect(lines).toEqual([
+      expect.objectContaining({ action: 'ADD', targetItemId: 'new_kaju', isNewItem: true }),
+      expect.objectContaining({ action: 'REMOVE', targetItemId: 'item-maggi-70g' }),
+    ]);
+    expect(res.json().draft.lines).toHaveLength(1);
+  });
+
+  it('finalizing a bill with a new item creates it (gstPending) and Tally preflight asks for its GST', async () => {
+    const sync = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(),
+      payload: {
+        invoices: [
+          {
+            clientEventId: '22222222-2222-4222-8222-222222222222',
+            invoiceDate: '2026-11-29',
+            paymentMode: 'CASH',
+            lines: [
+              {
+                itemId: 'new_kaju',
+                itemName: 'Kaju',
+                qty: 1,
+                unit: 'Pcs',
+                rate: 200,
+                isTaxInclusive: true,
+                gstSlab: 5,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(sync.statusCode, sync.body).toBe(200);
+    expect(sync.json().results[0].invoice.grandTotal).toBe(200);
+
+    const item = await app.inject({ method: 'GET', url: `${base}/items/new_kaju`, headers: auth() });
+    expect(item.statusCode, item.body).toBe(200);
+    expect(item.json().item ?? item.json()).toMatchObject({ name: 'Kaju', gstPending: true, sellingPrice: 200 });
+
+    const preflight = await app.inject({ method: 'GET', url: `${base}/tally/preflight`, headers: auth() });
+    const pending = preflight.json().pendingGstItems as Array<{ id?: string; itemId?: string }>;
+    expect(pending.some((p) => (p.id ?? p.itemId) === 'new_kaju')).toBe(true);
+  });
+});

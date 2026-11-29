@@ -60,6 +60,10 @@ export interface CartLine {
   overrideLineTotal?: number;
   /** Optional display hint (e.g. "1 Box = 12 Pcs" or "₹50 loose"). */
   note?: string;
+  /** Item heard in a voice order but not in inventory yet; saved to inventory when billed. */
+  isNewItem?: boolean;
+  /** The AI picked the closest item from an unclear name: the shopkeeper should glance at it. */
+  needsCheck?: boolean;
 }
 
 export interface MobileDraft extends DraftBill {

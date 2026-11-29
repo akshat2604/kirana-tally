@@ -9,7 +9,15 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 - **Tests:** **125 tests passing** in sandbox (`58` shared + `26` tally-xml + `24` api [`15` core + `9` ai-wa-pdf] + `17` mobile [`9` billingLogic + `5` sync + `3` translations]); `apps/api/tests/postgres.test.ts` (3 PGlite tests → **128 total**) requires loopback socket outside sandbox (`npm test --workspace=@kirana/api` in a regular terminal verifies migration `0001_wise_power_man.sql` too).
 - **`.env`:** Present at repo root with `GEMINI_API_KEY` (git-ignored; never commit or print).
 
-## Completed Checkpoints (This Session)
+## Checkpoint 5 — Voice bills never drop items, spoken corrections, mock Tally masters (Claude Code)
+
+- **Bug fixed:** a voice order naming an item not in the catalog produced an empty cart and "no shop item matched". The counter voice route now runs `parseVoiceOrder` with `fillUnresolvedLines: true`: unknown names become new-item lines (`new_<slug>`, GST from the HSN table, `gstPending`), ambiguous names with a strong (≥ 0.8) top match take that match (flagged *Check*), weak ones become new items. On finalize (server `enrichLines`, phone `finalizeOfflineInvoice`) missing `new_` items are saved to inventory.
+- **Corrections:** Gemini prompt + offline fallback parser emit `action: ADD | SET | REMOVE` ("nahi nahi 3 kilo", "2 ki jagah 5", "kar do", "hata do", "rehne do", "nahi chahiye"). `consolidateLineActions` applies same-recording corrections; the phone sends `currentCart` and `applyVoiceLinesToCart` applies cross-recording SET/REMOVE.
+- **Mock Tally data:** `MockTallyMasterSource` renders 30 kirana items + 2 ledgers as Tally XML (with Tally alias lists) and the seed imports them through `TallyService.importMastersXml`.
+- **Cart UI:** *New item* / *Check* badges, tap price to edit, finalize blocked for ₹0 lines (strings in `en` + `hi`).
+- Verified: 148 tests, typecheck, and a live Gemini call (two recordings with corrections). **Not** verified: the cart UI in the Simulator.
+
+## Completed Checkpoints (Earlier)
 
 1. **Checkpoint 1 (`44e8308`):**
    - `@kirana/shared`: `gstPending`, `DocumentKind` (`PAKKA` | `KACHA_SLIP`), `deductStockOnKacha`, `suggestedGstSlab`/`suggestedHsnCode`, `KIRANA_HSN_GST_TABLE` (25 categories) + `suggestKiranaHsnGst` (`58/58` tests).

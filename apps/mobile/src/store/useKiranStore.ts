@@ -64,10 +64,13 @@ import {
   applyMergePartiesLocally,
   applyReceiptLocally,
   applyStockInLocally,
+  applyVoiceLinesToCart,
   assertCanWrite,
   buildCartLineFromItem,
   buildLocalKachaDraftFromText,
   canWrite,
+  cartLinesMissingPrice,
+  cartToVoiceContext,
   computeCartTotals,
   confirmDraftLocally,
   createItemLocally,
@@ -84,6 +87,7 @@ import {
   resolveItemGstLocally,
   reverseKachaStockLocally,
   saveCartAsKachaSlipLocally,
+  setCartLineRate,
   updateCartLineQty,
   upsertCartLine,
 } from './billingLogic';
@@ -143,6 +147,8 @@ export interface KiranStoreValue {
     options?: { audioUri?: string; queueOffline?: boolean },
   ) => Promise<{ addedCount: number; queuedOffline: boolean }>;
   updateCartQty: (lineId: string, delta: number) => void;
+  /** Sets the price of a cart line (new items arrive at ₹0 when no price was spoken). */
+  updateCartRate: (lineId: string, rate: number) => void;
   removeCartItem: (lineId: string) => void;
   clearCart: () => void;
   finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
@@ -468,6 +474,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         }
         if (parsed.clarifications.length > 0) setActiveClarification(parsed.clarifications[0]);
         addedCount = parsed.lines.length;
+        const newCount = parsed.lines.filter((l) => l.isNewItem).length;
+        if (newCount > 0) showToast(t('voiceNewItemsAdded', { count: String(newCount) }));
       }
 
       // Offline demo shop: there is no server to turn speech into items.
@@ -512,8 +520,31 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           audioBase64,
           mimeType: audioMimeTypeForUri(audioUri!),
           ...(text.trim() ? { text: text.trim() } : {}),
+          // Lets the speaker refer back to items from earlier recordings ("cheeni 3 kilo kar do").
+          ...(cart.length > 0 ? { currentCart: cartToVoiceContext(cart) } : {}),
         });
         const draft = res.draft;
+        if (res.voiceLines && res.voiceLines.length > 0) {
+          // The server-side draft was only the vehicle for the parse; drop it so it can't be
+          // confirmed a second time from the Drafts screen. The cart is the review step.
+          if (draft) void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
+          const change = applyVoiceLinesToCart(cart, res.voiceLines);
+          const touched = change.added + change.updated + change.removed;
+          if (touched > 0) {
+            setCart(change.cart);
+            if (draft?.partyId) {
+              setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
+            }
+            showToast(
+              t('voiceCartChanged', {
+                added: String(change.added),
+                updated: String(change.updated),
+                removed: String(change.removed),
+              }) + (change.newItems > 0 ? ` ${t('voiceNewItemsAdded', { count: String(change.newItems) })}` : ''),
+            );
+            return { addedCount: addedCount + change.added + change.updated, queuedOffline: false };
+          }
+        }
         const lines = draft ? draftToCartLines(draft) : [];
         if (draft && lines.length > 0) {
           // The counter cart is the review step: the owner checks the AI's items before billing.
@@ -544,13 +575,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         return { addedCount, queuedOffline: true };
       }
     },
-    [guardWrite, isOnline, persistSnapshot, showToast, snapshot, t],
+    [cart, guardWrite, isOnline, persistSnapshot, showToast, snapshot, t],
   );
 
   const updateCartQty = useCallback(
     (lineId: string, delta: number) => {
       if (!guardWrite()) return;
       setCart((prev) => updateCartLineQty(prev, lineId, delta));
+    },
+    [guardWrite],
+  );
+
+  const updateCartRate = useCallback(
+    (lineId: string, rate: number) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineRate(prev, lineId, rate));
     },
     [guardWrite],
   );
@@ -572,6 +611,11 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const finalizeBill = useCallback(
     async (narration?: string): Promise<FinalizedInvoice | null> => {
       if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
+      const unpriced = cartLinesMissingPrice(cart);
+      if (unpriced.length > 0) {
+        showToast(t('cartNeedsPrice', { items: unpriced.map((l) => l.itemName).join(', ') }));
+        return null;
+      }
 
       const result = finalizeOfflineInvoice({
         role,
@@ -1283,6 +1327,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     scanBarcodeToCart,
     applyVoiceOrQuickText,
     updateCartQty,
+    updateCartRate,
     removeCartItem,
     clearCart,
     finalizeBill,

@@ -26,6 +26,18 @@ const ParseVoiceBodySchema = z
     text: z.string().min(1).optional(),
     voucherType: InvoiceVoucherTypeSchema.optional(),
     invoiceDate: IsoDateSchema.optional(),
+    /** Lines already on the counter bill, so a recording can correct them. */
+    currentCart: z
+      .array(
+        z.object({
+          itemId: z.string().min(1),
+          itemName: z.string().min(1),
+          qty: z.number().positive(),
+          unit: z.string().min(1),
+        }),
+      )
+      .max(300)
+      .optional(),
   })
   .refine(
     (data) => Boolean(data.audioBase64 || data.transcript || data.text),
@@ -90,6 +102,14 @@ async function extractMultipartPayload(request: FastifyRequest): Promise<{
   return { fileBase64, mimeType, fields };
 }
 
+function safeJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
   const createGemini = () =>
     new GeminiService({
@@ -116,6 +136,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
           ...(mp.fields['text'] ? { text: mp.fields['text'] } : {}),
           ...(mp.fields['voucherType'] ? { voucherType: mp.fields['voucherType'] } : {}),
           ...(mp.fields['invoiceDate'] ? { invoiceDate: mp.fields['invoiceDate'] } : {}),
+          ...(mp.fields['currentCart'] ? { currentCart: safeJson(mp.fields['currentCart']) } : {}),
         };
       } else {
         rawBody = (request.body as Record<string, unknown>) ?? {};
@@ -141,6 +162,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
           text: parsedInput.data.text,
           voucherTypeHint: parsedInput.data.voucherType,
           invoiceDate: parsedInput.data.invoiceDate,
+          ...(parsedInput.data.currentCart ? { currentCart: parsedInput.data.currentCart } : {}),
+          // Counter bills never drop a heard item: new names become new items for review.
+          fillUnresolvedLines: true,
         },
         shopCtx,
       );

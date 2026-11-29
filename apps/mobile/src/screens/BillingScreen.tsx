@@ -36,6 +36,7 @@ export function BillingScreen() {
     setPaymentMode,
     addItemToCart,
     updateCartQty,
+    updateCartRate,
     removeCartItem,
     clearCart,
     finalizeBill,
@@ -56,6 +57,22 @@ export function BillingScreen() {
   const [finalizing, setFinalizing] = useState(false);
   const [savingKacha, setSavingKacha] = useState(false);
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
+  const [rateEditLineId, setRateEditLineId] = useState<string | null>(null);
+  const [rateDraft, setRateDraft] = useState('');
+
+  const startRateEdit = (lineId: string, rate: number) => {
+    if (!isWritable) return;
+    setRateEditLineId(lineId);
+    setRateDraft(rate > 0 ? String(rate) : '');
+  };
+  const commitRateEdit = () => {
+    if (rateEditLineId) {
+      const value = Number(rateDraft.replace(/[^0-9.]/g, ''));
+      if (Number.isFinite(value) && value > 0) updateCartRate(rateEditLineId, value);
+    }
+    setRateEditLineId(null);
+    setRateDraft('');
+  };
 
   const quickItems = useMemo(
     () => items.filter((i) => i.isQuickItem || i.isLooseItem).slice(0, 12),
@@ -224,11 +241,44 @@ export function BillingScreen() {
                     {formatRupees(line.overrideLineTotal ?? line.qty * line.rate)}
                   </Text>
                 </View>
+                {(line.isNewItem || line.needsCheck) && (
+                  <Row>
+                    {line.isNewItem ? <Badge label={t('newItemBadge')} tone="info" /> : null}
+                    {line.needsCheck ? <Badge label={t('checkItemBadge')} tone="warning" /> : null}
+                  </Row>
+                )}
+                {rateEditLineId === line.lineId ? (
+                  <Row>
+                    <Field
+                      label={t('priceLabel')}
+                      value={rateDraft}
+                      onChangeText={setRateDraft}
+                      keyboardType="decimal-pad"
+                      autoFocus
+                      onSubmitEditing={commitRateEdit}
+                      style={{ minWidth: 100 }}
+                    />
+                    <Button small label={t('save')} onPress={commitRateEdit} />
+                  </Row>
+                ) : null}
                 <View style={ui.spread}>
-                  <Text style={ui.muted}>
-                    {line.qty} {line.unit} × {formatRupees(line.rate)}
-                    {line.note ? `  ·  ${line.note}` : ''}
-                  </Text>
+                  <Pressable onPress={() => startRateEdit(line.lineId, line.rate)} style={{ flex: 1 }}>
+                    <Text
+                      style={[
+                        ui.muted,
+                        (line.overrideLineTotal ?? line.qty * line.rate) <= 0
+                          ? { color: colors.danger }
+                          : null,
+                      ]}
+                    >
+                      {line.qty} {line.unit} × {formatRupees(line.rate)}
+                      {(line.overrideLineTotal ?? line.qty * line.rate) <= 0
+                        ? `  ·  ${t('tapToSetPrice')}`
+                        : line.note
+                          ? `  ·  ${line.note}`
+                          : ''}
+                    </Text>
+                  </Pressable>
                   <Row>
                     <Button small variant="outline" label="−" onPress={() => updateCartQty(line.lineId, -1)} />
                     <Button small variant="outline" label="+" onPress={() => updateCartQty(line.lineId, 1)} />
