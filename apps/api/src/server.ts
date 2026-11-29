@@ -1,6 +1,10 @@
+import { existsSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import multipart from '@fastify/multipart';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
@@ -29,6 +33,43 @@ export interface BuildServerOptions {
   fetchImpl?: typeof fetch;
   whatsappTransport?: unknown;
   logger?: boolean;
+  /** Built admin web app folder served at /admin (tests point this at a temp dir). */
+  adminDistDir?: string;
+}
+
+/** apps/admin/dist, the output of `npm run build:admin` (same depth as apps/api/src). */
+const DEFAULT_ADMIN_DIST = fileURLToPath(new URL('../../admin/dist', import.meta.url));
+
+/**
+ * Serves the owner-only admin web app at /admin, with a fallback to index.html so hash
+ * routes work on reload. Only called when ADMIN_PASSWORD is set.
+ */
+async function registerAdminApp(app: FastifyInstance, distDir: string): Promise<void> {
+  const root = path.resolve(distDir);
+  const indexFile = path.join(root, 'index.html');
+  if (existsSync(indexFile)) {
+    await app.register(fastifyStatic, { root, prefix: '/admin/', wildcard: false });
+  }
+
+  const send = (reply: FastifyReply, rel: string) => {
+    if (!existsSync(indexFile)) {
+      return reply.code(404).send({
+        error: 'ADMIN_NOT_BUILT',
+        code: 'ADMIN_NOT_BUILT',
+        message: 'The admin app is not built. Run npm run build:admin.',
+      });
+    }
+    const target = path.resolve(root, rel);
+    const isAsset =
+      rel !== '' &&
+      target.startsWith(root + path.sep) &&
+      existsSync(target) &&
+      statSync(target).isFile();
+    return reply.sendFile(isAsset ? rel : 'index.html');
+  };
+
+  app.get('/admin', (_request, reply) => send(reply, ''));
+  app.get('/admin/*', (request, reply) => send(reply, (request.params as { '*': string })['*']));
 }
 
 export interface BuiltServer {
@@ -132,7 +173,10 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
 
   registerCoreRoutes(app, ctx);
   // Admin routes exist only when ADMIN_PASSWORD is set; otherwise /api/admin/* is 404.
-  if (config.adminPassword) registerAdminRoutes(app, ctx);
+  if (config.adminPassword) {
+    registerAdminRoutes(app, ctx);
+    await registerAdminApp(app, options.adminDistDir ?? DEFAULT_ADMIN_DIST);
+  }
   registerTallyLiveRoutes(app, ctx);
   registerVoiceLogRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
