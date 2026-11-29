@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 113 shared + 31 tally-xml + 35 knowledge + 181 api + 158 mobile = **518 tests** (514 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 113 shared + 31 tally-xml + 35 knowledge + 181 api + 168 mobile = **528 tests** (524 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -200,6 +200,8 @@ There are **two different demo shops**. Do not confuse them.
 25. **Round of 2026-11-29 evening (owner answers Q1–Q10, all merged):** Pakka/Kacha class per item from Tally (on Tally ≥ 3 bills in 180 days → PAKKA; ≥ 3 sales with < 20% on Tally → KACHA; else unchanged; owner choice never overwritten; Postgres migration 0006); qty × rate = total reconciled (qty and rate win, mismatch → Check); new items flagged when > 3× or < ⅓ of the cross-shop price (no flag without a benchmark); customer cues ("<name> customer name", "party name", "naam se") and `party.spokenName` always returned; "+ New customer" chip next to candidates (weak < 0.6 dropped); "rs N kg" is a rate only with "per" or N ≥ 10; cart line shows "qty × rate = total" with tap-to-edit; one-tap mic on the Bill screen (tap to start, tap to stop and send); "Heard" text under every voice line; today's Pakka/Kacha totals in Past Bills. Gaps: offline parser shows no New-customer chip; kacha section lines do not show the maths line; sariya-type items get no price check until 3 shops sell them.
 
 26. **Minimal Bill tab + GST approval in drafts** (2026-11-29, not verified on a device): Bill tab is one row per item (tap opens `BillItemEditor`), customer on one line, collapsed kacha line, single mic + ⌨, payment asked once in `PaymentSheet` (keeps the current mode, so a spoken udhaar is not lost), past bills via a link; search/scan/photo moved into a "+ सामान खोजें या स्कैन करें" sheet; text sizes 13/16/18/24 (`theme/typography.ts`), phone font scaling respected. Nothing-understood voice result shows a card (Speak again / Dismiss). Draft lines carry `gstSource` (ITEM/KNOWLEDGE/SUGGESTED/UNKNOWN) and `gstApproved`; confirm is blocked until non-ITEM GST is approved (`POST /drafts/:id/lines/:index/approve-gst`). Gaps: the make-bill button uses the navy secondary colour, not the accent; the post-bill success sheet (`PostBillShareModal`) was not restyled; check-row tint is hard-coded; offline approval does not clear local `gstPending`.
+
+27. **Item editor** (2026-11-29, not verified on a device): "Close keyboard" button, sheet moves above the keyboard, price and total fill each other, typed total kept exact, price chips (usual / other shops / shop price), GST chips for new items only (catalog items show their GST read-only). New items are still saved with `gstPending`, so the Tally preflight asks once more even if GST was picked in the editor.
 
 When you fix one of these, update this list.
 

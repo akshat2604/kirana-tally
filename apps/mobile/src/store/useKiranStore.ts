@@ -97,6 +97,7 @@ import {
   setCartLineRate,
   setCartLineQty,
   setCartLineTotal,
+  setCartLineGst,
   updateCartLineQty,
   upsertCartLine,
   newCustomerChipName,
@@ -183,6 +184,7 @@ export interface KiranStoreValue {
   updateCartRate: (lineId: string, rate: number) => void;
   updateCartQtyTo: (lineId: string, qty: number) => void;
   updateCartTotal: (lineId: string, total: number) => void;
+  updateCartGst: (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
   /** Moves a cart line to the GST (pakka) bill (true) or to the not-on-bill section (false). */
@@ -947,6 +949,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     (lineId: string, total: number) => {
       if (!guardWrite()) return;
       setCart((prev) => setCartLineTotal(prev, lineId, total));
+    },
+    [guardWrite],
+  );
+
+  const updateCartGst = useCallback(
+    (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineGst(prev, lineId, gstSlab, hsnCode));
     },
     [guardWrite],
   );
@@ -1835,6 +1845,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     updateCartRate,
     updateCartQtyTo,
     updateCartTotal,
+    updateCartGst,
     verifyCartItem,
     setLineOnPakkaBill,
     removeCartItem,

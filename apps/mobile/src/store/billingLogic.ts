@@ -415,7 +415,8 @@ export function setCartLineQty(
   const nextQty = round3(qty);
   if (nextQty <= 0) return [...cart];
   return cart.map((line) => {
-    if (line.lineId !== lineId) return line;
+    // Same quantity: leave the line alone, so a typed total is not thrown away.
+    if (line.lineId !== lineId || line.qty === nextQty) return line;
     const nextBaseQty = round3(nextQty * line.conversionFactor);
     return {
       ...line,
@@ -432,7 +433,7 @@ export function setCartLineQty(
 
 /**
  * Shopkeeper typed the total for a line. The quantity is kept and the rate becomes total / qty
- * (rounded to paise, so the printed amount can differ from the typed total by a paisa or two).
+ * rounded to paise; when that rounding would change the amount, the typed total is kept as is.
  */
 export function setCartLineTotal(
   cart: readonly CartLine[],
@@ -444,7 +445,22 @@ export function setCartLineTotal(
   if (!line || line.qty <= 0) return [...cart];
   const rate = round2(total / line.qty);
   if (rate <= 0) return [...cart];
-  return setCartLineRate(cart, lineId, rate);
+  const exact = round2(total);
+  return setCartLineRate(cart, lineId, rate).map((l) =>
+    l.lineId === lineId && round2(l.qty * l.rate) !== exact ? { ...l, overrideLineTotal: exact } : l,
+  );
+}
+
+/** Shopkeeper picked a GST rate for one line. Does not count as verifying the line. */
+export function setCartLineGst(
+  cart: readonly CartLine[],
+  lineId: string,
+  gstSlab: CartLine['gstSlab'],
+  hsnCode?: string,
+): CartLine[] {
+  return cart.map((l) =>
+    l.lineId === lineId ? { ...l, gstSlab, ...(hsnCode ? { hsnCode } : {}) } : l,
+  );
 }
 
 /** Indian digit grouping for whole rupees: 1000 -> 1,000; 100000 -> 1,00,000. */
