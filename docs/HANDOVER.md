@@ -9,6 +9,22 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 - **Tests:** **125 tests passing** in sandbox (`58` shared + `26` tally-xml + `24` api [`15` core + `9` ai-wa-pdf] + `17` mobile [`9` billingLogic + `5` sync + `3` translations]); `apps/api/tests/postgres.test.ts` (3 PGlite tests → **128 total**) requires loopback socket outside sandbox (`npm test --workspace=@kirana/api` in a regular terminal verifies migration `0001_wise_power_man.sql` too).
 - **`.env`:** Present at repo root with `GEMINI_API_KEY` (git-ignored; never commit or print).
 
+## Checkpoint 7 — Tally first, knowledge service, voice training log, cart learns (Claude Code + Haiku agents, 2026-11-29)
+
+- **Checks:** `npm run typecheck && npm test` pass from the repo root. **394 tests** (104 shared, 31 tally-xml, 26 knowledge, 141 api, 92 mobile); `postgres.test.ts` runs on PGlite and points its Tally URL at a closed port so it passes with or without a mock running.
+- **Commits on main:** through `3aec388` (see `git log`). Working tree clean at handover.
+- **Built:**
+  - Demo Tally bridge: `npm run tally:mock` (fake TallyPrime on :9000), `TallyConnector` push/pull, `POST /tally/sync`, `GET /tally/status`; 104-item Rajasthan demo company; 200 demo sales over 60 days (Voucher Register).
+  - `services/knowledge` (`@kirana/knowledge`, own workspace, depends only on `@kirana/shared`): voice training log, shop and global knowledge base, recommendations. Plan to move it to its own repo later.
+  - Knowledge → cart: kacha-slip lines recorded as source `KACHA`; each refresh sets items' `onPakkaBillByDefault` from the shop's own habit (migration `0005`).
+  - Cart: "Not on pakka bill" section with an "Include in bill" tick; finalize splits into a GST invoice and a kacha slip (no Tally entry yet).
+  - Phone PDF (expo-print, 58mm or A4) and Print button; softer radius/spacing/shadow tokens.
+  - Voice: Apply lock + no double send; same item under two names dropped; customer auto-set only with a cue word, otherwise "Customer?" chips; "maggi 2, Suresh" no longer becomes Saras ghee; "kaju 250 gram 1000 rupaye kilo" → Kaju 0.25 Kg @ ₹1000; spoken carton/box/bag uses the alternate unit; "5 kilo atta" never bills as 5 bags; Verify saves the spoken word as an alias.
+- **Decided this round:** WhatsApp integration moved after Tally (user, 2026-11-29). Knowledge work kept in `services/knowledge` and labelled as movable. Recordings are kept in `data/` (git-ignored); retention still open.
+- **Not verified:** nothing on a phone or Simulator since checkpoint 6; no real TallyPrime; Postgres migrations only on PGlite; the SQLite upgrade path for older carts and snapshots.
+- **Open decisions for the owner / CA:** GST 2.0 rates on every demo item (AGENTS.md §6 item 17); whether kacha-slip sales go to Tally (e.g. daily cash summary); real pack sizes and prices; recording retention period; where the saree/untagged-stock identity work belongs.
+- **Next:** device tap-through of the list in STATUS.md; use knowledge recommendations while billing; the demo Tally company as the "pilot day" dry run.
+
 ## Checkpoint 6 — Pilot plan locked, wave 1 merged (Claude Code + Haiku agents)
 
 - Plan and decisions: `docs/PILOT_PLAN.md`. Claude Code is the single owner; helper agents run on Haiku in git worktrees and are reviewed/merged by Claude Code.

@@ -8,6 +8,12 @@ Decided with the owner in a grilling session. Read with [`../AGENTS.md`](../AGEN
 - Done when he bills a full day (~50 bills) without help and that day's Tally import matches to the rupee. Old method runs in parallel the first week. Owner on-site day one.
 - Free for pilot shops; pricing discussed after a month of use.
 
+## Changes since the lock (2026-11-29)
+
+- **Order changed:** Tally first, WhatsApp later (owner's call). The Voice row below still says WhatsApp-first; read it as "later".
+- **Live Tally:** the demo bridge (fake TallyPrime, push/pull, sales pull, knowledge) is built ahead of the real connector. Real TallyPrime is still unverified.
+- **Kacha slips:** "not on pakka bill" sales are kept in Kiran; their Tally treatment is open with the CA.
+
 ## Decisions
 
 | Area | Decision |
