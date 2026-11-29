@@ -223,47 +223,140 @@ export interface AiParseResult {
   kachaBillResult?: KachaBillResult;
   /** The model's JSON after schema validation, for the voice training log. Never sent to clients. */
   rawModelOutput?: unknown;
+  /** Heard words no line used; the phone shows them as blocking "Not understood" rows. */
+  unreadText: string[];
 }
 
 // ---------------------------------------------------------------------------
 // Raw Gemini JSON Extraction Schema
 // ---------------------------------------------------------------------------
 
-const RawExtractedLineSchema = z.object({
-  rawText: z.string().optional().default(''),
-  itemText: z.string().nullable().optional(),
-  qty: z.number().positive().nullable().optional(),
-  unit: z.string().nullable().optional(),
-  spokenAmount: z.number().positive().nullable().optional(),
-  unitRate: z.number().nonnegative().nullable().optional(),
-  action: z
-    .preprocess(
-      (v) => (typeof v === 'string' ? v.toUpperCase() : v),
-      z.enum(['ADD', 'SET', 'REMOVE']),
-    )
-    .nullable()
-    .optional()
-    .catch(null),
-  hsnCode: z.string().nullable().optional(),
-  gstSlab: z.number().nullable().optional(),
-});
+/**
+ * The AI's reply is read one field at a time (spec 4.2). A bad value becomes
+ * empty; it never throws away the whole recording. A line with nothing usable
+ * (no item, qty, rate or total) goes to `unreadText` with its `rawText`.
+ */
+export interface RawExtractedLine {
+  rawText: string;
+  itemText?: string | null;
+  qty?: number | null;
+  unit?: string | null;
+  spokenAmount?: number | null;
+  unitRate?: number | null;
+  action?: VoiceLineAction | null;
+  hsnCode?: string | null;
+  gstSlab?: number | null;
+}
 
-const RawGeminiExtractionSchema = z.object({
-  transcript: z.string().optional().default(''),
-  voucherType: z.enum(['SALES', 'PURCHASE']).optional(),
-  paymentMode: z.enum(['CASH', 'UPI', 'CREDIT', 'MIXED']).optional(),
-  partyText: z.string().nullable().optional(),
-  partyGstin: z.string().nullable().optional(),
-  invoiceDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable()
-    .optional(),
-  lines: z.array(RawExtractedLineSchema).default([]),
-});
+export interface RawGeminiExtraction {
+  transcript: string;
+  voucherType?: InvoiceVoucherType;
+  paymentMode?: PaymentMode;
+  partyText?: string | null;
+  partyGstin?: string | null;
+  invoiceDate?: string | null;
+  lines: RawExtractedLine[];
+  /** Parts the AI heard but could not turn into a line ("Not understood" rows). */
+  unreadText?: string[];
+  /** The model's reply exactly as received (for the voice training log). */
+  rawReply?: unknown;
+}
 
-type RawExtractedLine = z.infer<typeof RawExtractedLineSchema>;
-type RawGeminiExtraction = z.infer<typeof RawGeminiExtractionSchema>;
+const RAW_PAYMENT_MODES = ['CASH', 'UPI', 'CREDIT', 'MIXED'] as const;
+const RAW_VOUCHER_TYPES = ['SALES', 'PURCHASE'] as const;
+const RAW_LINE_ACTIONS = ['ADD', 'SET', 'REMOVE'] as const;
+
+function readText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+}
+
+/** Numbers, or numeric strings such as "2". Anything else is null. */
+function readNumber(value: unknown, min: 'positive' | 'nonnegative'): number | null {
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : Number.NaN;
+  if (!Number.isFinite(n)) return null;
+  if (min === 'positive' ? n <= 0 : n < 0) return null;
+  return n;
+}
+
+function readIsoDate(value: unknown): string | null {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
+
+function readEnum<const T extends readonly string[]>(
+  value: unknown,
+  allowed: T,
+): T[number] | null {
+  if (typeof value !== 'string') return null;
+  const upper = value.trim().toUpperCase();
+  return (allowed as readonly string[]).includes(upper) ? (upper as T[number]) : null;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readRawLine(raw: unknown, unreadText: string[]): RawExtractedLine | null {
+  if (!isPlainObject(raw)) return null;
+  const rawText = readText(raw.rawText) ?? '';
+  const line: RawExtractedLine = {
+    rawText,
+    itemText: readText(raw.itemText),
+    qty: readNumber(raw.qty, 'positive'),
+    unit: readText(raw.unit),
+    spokenAmount: readNumber(raw.spokenAmount, 'positive'),
+    unitRate: readNumber(raw.unitRate, 'nonnegative'),
+    action: readEnum(raw.action, RAW_LINE_ACTIONS),
+    hsnCode: readText(raw.hsnCode),
+    gstSlab: readNumber(raw.gstSlab, 'nonnegative'),
+  };
+  if (
+    line.itemText === null &&
+    line.qty === null &&
+    line.spokenAmount === null &&
+    line.unitRate === null
+  ) {
+    if (rawText) unreadText.push(rawText);
+    return null;
+  }
+  return line;
+}
+
+/**
+ * Reads the model's JSON reply field by field. Never throws for an object input;
+ * a non-object input gives an empty extraction.
+ */
+export function readGeminiExtraction(json: unknown): RawGeminiExtraction {
+  const source = isPlainObject(json) ? json : {};
+  const unreadText: string[] = [];
+  const lines: RawExtractedLine[] = [];
+  if (Array.isArray(source.lines)) {
+    for (const raw of source.lines) {
+      const line = readRawLine(raw, unreadText);
+      if (line) lines.push(line);
+    }
+  }
+  if (Array.isArray(source.unreadText)) {
+    for (const value of source.unreadText) {
+      const text = readText(value);
+      if (text) unreadText.push(text);
+    }
+  }
+  return {
+    transcript: readText(source.transcript) ?? '',
+    voucherType: readEnum(source.voucherType, RAW_VOUCHER_TYPES) ?? undefined,
+    paymentMode: readEnum(source.paymentMode, RAW_PAYMENT_MODES) ?? undefined,
+    partyText: readText(source.partyText),
+    partyGstin: readText(source.partyGstin),
+    invoiceDate: readIsoDate(source.invoiceDate),
+    lines,
+    unreadText,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Internal Helpers: Benchmarks, Mewari Normalization, Fallback Parsing
@@ -2350,8 +2443,17 @@ export class GeminiService {
     }
 
     const cleaned = stripCodeFences(rawText);
-    const parsedJson: unknown = JSON.parse(cleaned);
-    return RawGeminiExtractionSchema.parse(parsedJson);
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(cleaned);
+    } catch {
+      // Not JSON: keep the whole reply as one "Not understood" entry (spec 4.2).
+      return { transcript: '', lines: [], unreadText: [cleaned], rawReply: cleaned };
+    }
+    if (!isPlainObject(parsedJson)) {
+      return { transcript: '', lines: [], unreadText: [cleaned], rawReply: parsedJson };
+    }
+    return { ...readGeminiExtraction(parsedJson), rawReply: parsedJson };
   }
 
   /**
@@ -2434,7 +2536,8 @@ export class GeminiService {
     return {
       mode: 'VOICE',
       source,
-      rawModelOutput: rawExtraction,
+      rawModelOutput: rawExtraction.rawReply ?? rawExtraction,
+      unreadText: rawExtraction.unreadText ?? [],
       transcript: rawExtraction.transcript || plainText,
       voucherType:
         rawExtraction.voucherType ?? input.voucherTypeHint ?? 'SALES',
@@ -2653,7 +2756,8 @@ export class GeminiService {
       return {
         mode: 'KACHA_BILL',
         source,
-        rawModelOutput: rawExtraction,
+        rawModelOutput: rawExtraction.rawReply ?? rawExtraction,
+      unreadText: rawExtraction.unreadText ?? [],
         transcript: rawExtraction.transcript || fallbackText,
         voucherType,
         paymentMode,
@@ -2679,7 +2783,8 @@ export class GeminiService {
     return {
       mode: input.mode,
       source,
-      rawModelOutput: rawExtraction,
+      rawModelOutput: rawExtraction.rawReply ?? rawExtraction,
+      unreadText: rawExtraction.unreadText ?? [],
       transcript: rawExtraction.transcript || fallbackText,
       voucherType,
       paymentMode,
