@@ -67,6 +67,8 @@ export interface GeminiServiceOptions {
 
 /** Token usage reported by Gemini for one generateContent call. */
 export interface GeminiUsage {
+  /** Shop whose parse made the call, when the caller passed a shop context. */
+  shopId?: string;
   model: string;
   promptTokens: number;
   outputTokens: number;
@@ -2428,7 +2430,10 @@ export class GeminiService {
     return response.status >= 500 ? send() : response;
   }
 
-  private async callGeminiJson(parts: Array<Record<string, unknown>>): Promise<RawGeminiExtraction> {
+  private async callGeminiJson(
+    parts: Array<Record<string, unknown>>,
+    shopId?: string,
+  ): Promise<RawGeminiExtraction> {
     const url = `${this.apiBaseUrl}/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
     const body = JSON.stringify({
       contents: [{ role: 'user', parts }],
@@ -2469,6 +2474,7 @@ export class GeminiService {
         Number(usageMeta.totalTokenCount ?? promptTokens + outputTokens) || 0;
       try {
         this.onUsage({
+          ...(shopId ? { shopId } : {}),
           model: this.model,
           promptTokens,
           outputTokens,
@@ -2535,7 +2541,7 @@ export class GeminiService {
         parts.push({ text: `Utterance: ${plainText}` });
       }
 
-      rawExtraction = await this.callGeminiJson(parts);
+      rawExtraction = await this.callGeminiJson(parts, ctx.shop?.id);
       source = 'GEMINI';
     } else if (plainText.length > 0) {
       rawExtraction = deterministicParseTextOrder(
@@ -2639,7 +2645,7 @@ export class GeminiService {
           },
         },
       ];
-      rawExtraction = await this.callGeminiJson(parts);
+      rawExtraction = await this.callGeminiJson(parts, ctx.shop?.id);
       source = 'GEMINI';
     } else {
       source = 'FALLBACK';

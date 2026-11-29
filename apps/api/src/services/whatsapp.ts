@@ -17,6 +17,7 @@ import type {
 } from '../types.js';
 import { AppError } from '../types.js';
 import { formatDraftShortRef } from './billing.js';
+import { recordGeminiUsage } from './adminMetrics.js';
 import {
   GeminiService,
   type AiParseResult,
@@ -606,6 +607,14 @@ export class WhatsappBotService {
         apiKey: ctx.config.geminiApiKey,
         model: ctx.config.geminiModel,
         fetchFn: ctx.fetchImpl,
+        // Each bot parse reports its usage with the shop it was made for.
+        onUsage: (usage) => {
+          if (!usage.shopId) return;
+          void recordGeminiUsage(ctx.adminStore, [usage], {
+            shopId: usage.shopId,
+            channel: 'WHATSAPP',
+          });
+        },
       });
     this.transport =
       deps?.transport ??

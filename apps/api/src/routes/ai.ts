@@ -9,6 +9,7 @@ import {
 import { AppError, type AppContext } from '../types.js';
 import {
   GeminiService,
+  type GeminiUsage,
   type AiParseResult,
   type BillImageMode,
   type ParsedLineResolution,
@@ -17,6 +18,7 @@ import {
 import { buildClarificationMetaFromParseResult } from '../services/whatsapp.js';
 import { flagUnusualPrices } from '../services/priceStats.js';
 import { captureVoiceLog, type VoiceLogCapture } from '../services/voiceLogStore.js';
+import { recordGeminiUsage } from '../services/adminMetrics.js';
 import type { VoiceLogCartLine, VoiceLogParsedLine } from '@kirana/knowledge';
 
 /** Maps the parser's line results to the voice-log shape (what the model heard, before edits). */
@@ -172,11 +174,16 @@ function safeJson(raw: string): unknown {
 }
 
 export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
-  const createGemini = () =>
+  // Usage of every Gemini call in one request is collected, then written once the
+  // voice-log record and draft exist (so each row can point at them).
+  const createGemini = (usages: GeminiUsage[]) =>
     new GeminiService({
       apiKey: ctx.config.geminiApiKey,
       model: ctx.config.geminiModel,
       fetchFn: ctx.fetchImpl,
+      onUsage: (usage) => {
+        usages.push(usage);
+      },
     });
 
   // POST /api/shops/:shopId/ai/parse-voice
@@ -213,7 +220,8 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
       }
 
       const shopCtx = await loadShopCatalogContext(ctx, shopId);
-      const gemini = createGemini();
+      const usages: GeminiUsage[] = [];
+      const gemini = createGemini(usages);
 
       const parsed = await gemini.parseVoiceOrder(
         {
@@ -269,6 +277,12 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         status: parsed.draftStatus,
         ...(clarificationMeta ? { clarificationMeta } : {}),
       });
+      await recordGeminiUsage(ctx.adminStore, usages, {
+        shopId,
+        channel: 'COUNTER_APP',
+        voiceLogId,
+        draftId: draft.id,
+      });
 
       // A price far from this shop's (or nearby shops') usual price is billed but marked for checking.
       const lines = await flagUnusualPrices(ctx.repo, shopId, parsed.lines);
@@ -322,7 +336,8 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
       }
 
       const shopCtx = await loadShopCatalogContext(ctx, shopId);
-      const gemini = createGemini();
+      const usages: GeminiUsage[] = [];
+      const gemini = createGemini(usages);
 
       const parsed = await gemini.parseBillImage(
         {
@@ -378,6 +393,12 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         status: parsed.draftStatus,
         ...(parsed.kachaBillResult ? { kachaBillResult: parsed.kachaBillResult } : {}),
         ...(clarificationMeta ? { clarificationMeta } : {}),
+      });
+      await recordGeminiUsage(ctx.adminStore, usages, {
+        shopId,
+        channel: 'PHOTO',
+        voiceLogId,
+        draftId: draft.id,
       });
 
       return reply.code(201).send({
