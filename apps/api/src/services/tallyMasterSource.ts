@@ -100,7 +100,7 @@ export const MOCK_TALLY_ITEMS: readonly MockTallyItem[] = [
   { key: 'rusk', tallyName: 'Britannia Toast Rusk 300g', aliases: ['rusk', 'toast', 'टोस्ट'], baseUnit: 'Pkt', hsnCode: '1905', gstSlab: 5, mrp: 60, openingStock: 18, openingRate: 49 },
 
   // ---- Tea, coffee, dairy, bakery ----
-  { key: 'tata-tea', tallyName: 'Tata Tea Premium 250g', aliases: ['chai patti', 'tata chai', 'चाय पत्ती'], baseUnit: 'Pkt', hsnCode: '0902', gstSlab: 5, mrp: 145, openingStock: 30, openingRate: 128 },
+  { key: 'tata-tea', tallyName: 'Tata Tea Premium 250g', aliases: ['tata chai', 'चाय पत्ती'], baseUnit: 'Pkt', hsnCode: '0902', gstSlab: 5, mrp: 145, openingStock: 30, openingRate: 128 },
   { key: 'red-label', tallyName: 'Brooke Bond Red Label 250g', aliases: ['red label'], baseUnit: 'Pkt', hsnCode: '0902', gstSlab: 5, mrp: 150, openingStock: 20, openingRate: 132 },
   { key: 'wagh-bakri', tallyName: 'Wagh Bakri Premium Tea 250g', aliases: ['bakri chai', 'wagh bakri'], baseUnit: 'Pkt', hsnCode: '0902', gstSlab: 5, mrp: 165, openingStock: 24, openingRate: 146 },
   { key: 'taj-mahal', tallyName: 'Taj Mahal Tea 250g', aliases: ['taj mahal'], baseUnit: 'Pkt', hsnCode: '0902', gstSlab: 5, mrp: 165, openingStock: 18, openingRate: 146 },

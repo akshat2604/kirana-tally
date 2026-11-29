@@ -349,3 +349,48 @@ describe('mergeParties & mergeStockItems', () => {
     ).toThrow();
   });
 });
+
+describe('phonetic shortcut needs spelling evidence for a lone word', () => {
+  const mk = (id: string, name: string, aliases: string[] = []): StockItem =>
+    ({
+      id,
+      shopId: 'shop_1',
+      name,
+      tallyName: name,
+      hsnCode: '1507',
+      gstSlab: 5,
+      baseUnit: 'Pkt',
+      sellingPrice: 100,
+      isTaxInclusive: true,
+      aliases,
+    }) as StockItem;
+  const ghee = mk('item_ghee', 'Saras Desi Ghee 500ml');
+  const maggi = mk('item_maggi', 'Maggi 2-Minute Noodles 70g');
+
+  it('"suresh" does not match the first word of "Saras Desi Ghee" by sound alone', () => {
+    const res = matchCatalogItem('suresh', [ghee]);
+    expect(res.decision).not.toBe('AUTO_MATCH');
+    expect(res.candidates.every((c) => c.score < 0.7)).toBe(true);
+  });
+
+  it('keeps the phonetic match of a lone Hindi/Mewari word against a one-word item', () => {
+    expect(matchCatalogItem('forchun', [mk('item_oil', 'Fortune Oil 1L')]).bestMatch?.id).toBe('item_oil');
+  });
+
+  it('keeps a multi-word Devanagari spelling matching its item', () => {
+    const fortune = mk('item_oil', 'Fortune Refined Soyabean Oil 1L');
+    expect(matchCatalogItem('फॉर्च्यून ऑयल', [fortune, maggi]).bestMatch?.id).toBe('item_oil');
+  });
+
+  it('"chai patti" is a generic phrase: Tata Tea is a checked best guess, not AUTO_MATCH', () => {
+    const tea = mk('item_tea', 'Tata Tea Premium 250g', ['tata chai']);
+    const res = matchCatalogItem('chai patti', [tea, maggi]);
+    expect(res.decision).toBe('CLARIFY');
+    expect(res.bestMatch?.id).toBe('item_tea');
+  });
+
+  it('a phrase the shop taught as an alias still wins outright', () => {
+    const tea = mk('item_tea', 'Tata Tea Premium 250g', ['chai patti']);
+    expect(matchCatalogItem('chai patti', [tea, maggi]).decision).toBe('AUTO_MATCH');
+  });
+});

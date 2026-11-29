@@ -25,6 +25,16 @@ const GENERIC_ITEM_WORDS: ReadonlySet<string> = new Set([
   'toothpaste', 'maida', 'besan', 'poha', 'sooji', 'rava',
 ]);
 
+/**
+ * Short generic phrases ("chai patti" = loose tea leaves, "khane ka tel" = cooking oil). Kept
+ * small and conservative: a phrase that names a brand or a size is never generic.
+ */
+const GENERIC_ITEM_PHRASES: ReadonlySet<string> = new Set([
+  'chai patti', 'chai ki patti', 'chaipatti', 'tea leaf', 'tea leaves',
+  'khane ka tel', 'refined', 'refined oil',
+  'sabun ki tikki', 'washing powder', 'kapde dhone ka powder',
+]);
+
 /** Sugar words: generic only when the shop has no loose sugar item to bill them against. */
 const LOOSE_SUGAR_WORDS: ReadonlySet<string> = new Set(['sugar', 'cheeni', 'चीनी']);
 
@@ -39,10 +49,14 @@ function normalizeWord(text: string): string {
     .trim();
 }
 
-/** True when the whole spoken item is one bare generic word ("tea", "तेल", "Atta"). */
+/**
+ * True when the whole spoken item is one bare generic word ("tea", "तेल", "Atta") or one of
+ * the short generic phrases ("chai patti", "khane ka tel").
+ */
 export function isGenericItemWord(text: string): boolean {
   const norm = normalizeWord(text);
-  return norm.length > 0 && !norm.includes(' ') && GENERIC_ITEM_WORDS.has(norm);
+  if (norm.length === 0) return false;
+  return GENERIC_ITEM_PHRASES.has(norm) || (!norm.includes(' ') && GENERIC_ITEM_WORDS.has(norm));
 }
 
 /** True for sugar words, which are generic only when no loose sugar item exists. */

@@ -403,6 +403,38 @@ interface TextScore {
   kind: 'exact' | 'phonetic' | 'fuzzy';
 }
 
+/**
+ * Minimum raw (unskeletonized) similarity for a skeleton-only match when the spoken item is ONE
+ * word. "forchun"/"fortune" (about 0.57) passes; "suresh"/"saras" (0.5) does not, so a lone
+ * word cannot match the first word of "Saras Desi Ghee" by sound alone. Multi-word spoken items
+ * are not gated: their words corroborate each other, and Devanagari spellings ("फॉर्च्यून ऑयल")
+ * can be far from the Latin spelling.
+ */
+const LONE_WORD_RAW_MIN_SIMILARITY = 0.55;
+
+/**
+ * A skeleton-only match ("suresh" vs "saras", both "srs") is weak evidence: the spellings differ
+ * too much. It counts as phonetic only when some raw query word and raw target word with that
+ * skeleton are similar enough or are the same kirana synonym ("chai"/"tea").
+ */
+function hasPhoneticEvidence(
+  qt: string,
+  tt: string,
+  qRaw: readonly string[],
+  tRaw: readonly string[],
+  minSimilarity: number,
+): boolean {
+  for (const rq of qRaw) {
+    if (skeletonizeToken(rq) !== qt) continue;
+    for (const rt of tRaw) {
+      if (skeletonizeToken(rt) !== tt) continue;
+      const sameSynonym = (KIRANA_SYNONYMS[rq] ?? rq) === (KIRANA_SYNONYMS[rt] ?? rt);
+      if (sameSynonym || stringSimilarity(rq, rt) >= minSimilarity) return true;
+    }
+  }
+  return false;
+}
+
 function scorePair(
   queryNorm: string,
   targetNorm: string,
@@ -417,15 +449,23 @@ function scorePair(
   const qSkel = phoneticSkeleton(qClean);
   const tSkel = phoneticSkeleton(tClean);
 
-  if (qSkel && qSkel === tSkel) {
-    return { score: 0.95, kind: 'phonetic' };
-  }
-
   const qTokens = qSkel.split(' ').filter(Boolean);
   const tTokens = tSkel.split(' ').filter(Boolean);
 
   if (qTokens.length === 0 || tTokens.length === 0) {
     return { score: 0, kind: 'fuzzy' };
+  }
+
+  const qRaw = qClean.split(' ').filter(Boolean);
+  const tRaw = tClean.split(' ').filter(Boolean);
+  // Whole-string phonetic equality only counts when every word pair is backed by raw evidence.
+  const minSimilarity = qTokens.length > 1 ? 0 : LONE_WORD_RAW_MIN_SIMILARITY;
+  const wholeSkeletonBacked =
+    qTokens.length === tTokens.length &&
+    qTokens.every((qt, i) => hasPhoneticEvidence(qt, tTokens[i]!, qRaw, tRaw, minSimilarity));
+
+  if (qSkel && qSkel === tSkel && wholeSkeletonBacked) {
+    return { score: 0.95, kind: 'phonetic' };
   }
 
   let qSum = 0;
@@ -438,7 +478,8 @@ function scorePair(
       const tt = tTokens[j];
       let sim: number;
       if (qt === tt) {
-        sim = 1.0;
+        // Skeleton-only equality needs raw evidence; identical raw words always pass.
+        sim = hasPhoneticEvidence(qt, tt, qRaw, tRaw, minSimilarity) ? 1.0 : 0.45;
       } else if (
         Math.min(qt.length, tt.length) >= 3 &&
         (tt.startsWith(qt) || qt.startsWith(tt))
@@ -470,7 +511,9 @@ function scorePair(
   const rawJoinedSim = stringSimilarity(qJoined, tJoined);
   const joinedSim =
     qJoined === tJoined
-      ? 0.94
+      ? wholeSkeletonBacked
+        ? 0.94
+        : 0
       : rawJoinedSim >= 0.78
         ? rawJoinedSim * 0.9
         : 0;
@@ -658,11 +701,14 @@ function guardGenericItemWord<T extends StockItem>(
 
 /** True when the item's name, Tally name or an alias contains the word (sound-alike tokens count). */
 function itemHasWord(item: StockItem, word: string): boolean {
-  const skel = phoneticSkeleton(word);
-  if (!skel) return false;
-  return [item.name, item.tallyName, ...item.aliases].some(
-    (label) => label !== undefined && phoneticSkeleton(label).split(' ').includes(skel),
-  );
+  const skels = phoneticSkeleton(word).split(' ').filter(Boolean);
+  if (skels.length === 0) return false;
+  return [item.name, item.tallyName, ...item.aliases].some((label) => {
+    if (label === undefined) return false;
+    const labelSkels = phoneticSkeleton(label).split(' ');
+    // Every word of a multi-word phrase ("chai patti") must appear in the label.
+    return skels.every((skel) => labelSkels.includes(skel));
+  });
 }
 
 function normalizePhoneDigits(value: string): string {

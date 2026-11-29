@@ -2210,7 +2210,7 @@
         </TALLYMESSAGE>
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
           <STOCKITEM NAME="Tata Tea Premium 250g" ACTION="Create">
-            <LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>Tata Tea Premium 250g</NAME><NAME>chai patti</NAME><NAME>tata chai</NAME><NAME>चाय पत्ती</NAME></NAME.LIST><LANGUAGEID> 1033</LANGUAGEID></LANGUAGENAME.LIST>
+            <LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>Tata Tea Premium 250g</NAME><NAME>tata chai</NAME><NAME>चाय पत्ती</NAME></NAME.LIST><LANGUAGEID> 1033</LANGUAGEID></LANGUAGENAME.LIST>
             <GUID>ff06e44a-9594-593d-aff6-d824f5fcf578</GUID>
             <NAME>Tata Tea Premium 250g</NAME>
             <PARENT>Primary</PARENT>

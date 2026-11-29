@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildServer } from '../src/server.js';
+import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
 import { MemoryRepository } from '../src/db/memory-repository.js';
 import { seedDemoKiranaShop } from '../src/db/seed.js';
 import { GeminiService, type ShopCatalogContext } from '../src/services/gemini.js';
@@ -125,5 +128,103 @@ describe('voice bill: the customer is set only with a cue word or an exact name'
     const res = await parseVoice('cheeni ji 2 kilo', 'cheeni', [cheeni]);
     expect(res.party).toBeNull();
     expect(res.draftLines).toEqual([expect.objectContaining({ itemId: 'item-cheeni-loose', qty: 2 })]);
+  });
+});
+
+describe('voice bill: a customer name that only sounds like an item is not a line', () => {
+  it('"maggi 2, Suresh" is one maggi line and Suresh Sharma as a suggestion, never Saras Desi Ghee', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'maggi 2, Suresh', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0]).toMatchObject({ status: 'AUTO_MATCH' });
+    expect(res.draftLines).toHaveLength(1);
+    expect(res.draftLines[0]).toMatchObject({ qty: 2 });
+    expect(res.draftLines.some((l) => /ghee/i.test(l.itemName))).toBe(false);
+    expect(res.party?.decision).toBe('CLARIFY');
+    expect(res.party?.party).toBeUndefined();
+    expect(res.party?.candidates.map((c) => c.partyName)).toContain('Suresh Sharma');
+  });
+});
+
+describe('voice bill: explicit customer labels', () => {
+  it('"atta 1, customer Ramesh Sharma" auto-sets Ramesh Sharma with the label as the cue', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'atta 1, customer Ramesh Sharma', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.party).toMatchObject({ decision: 'AUTO_MATCH', party: expect.objectContaining({ name: 'Ramesh Sharma' }) });
+    expect(res.lines.map((l) => l.itemText)).toEqual(['atta']);
+  });
+
+  it('an ambiguous name with a label stays a suggestion whose candidates carry id and name for the app', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'atta 1, grahak Sharma', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.party?.decision).toBe('CLARIFY');
+    expect(res.party?.party).toBeUndefined();
+    expect(res.party?.candidates.length).toBeGreaterThanOrEqual(2);
+    expect(res.party?.candidates[0]).toMatchObject({ partyName: expect.any(String), partyId: expect.any(String) });
+  });
+});
+
+describe('voice bill: "chai patti" is a generic phrase', () => {
+  it('"chai patti 1" is a checked best guess for Tata Tea, not AUTO_MATCH', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'chai patti 1', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines[0]).toMatchObject({ status: 'CLARIFY', clarificationType: 'ITEM_AMBIGUOUS' });
+    expect(res.draftLines[0]).toMatchObject({ itemName: 'Tata Tea Premium 250g', qty: 1 });
+  });
+});
+
+describe('POST /ai/parse-voice: party suggestions for the app', () => {
+  let app: FastifyInstance;
+  let token = '';
+  const base = `/api/shops/${DEMO_SHOP_ID}`;
+
+  beforeAll(async () => {
+    ({ app } = await buildServer({
+      config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined },
+      logger: false,
+    }));
+    await app.ready();
+    const otp = await app.inject({ method: 'POST', url: '/api/auth/request-otp', payload: { phone: DEMO_OWNER_PHONE } });
+    const verify = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-otp',
+      payload: { phone: DEMO_OWNER_PHONE, otp: otp.json().devOtp, deviceId: 'counter-v', role: 'PRIMARY_COUNTER', shopId: DEMO_SHOP_ID },
+    });
+    token = verify.json().token;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('"maggi 2, Suresh" returns Suresh Sharma as a candidate with id and name, and one maggi line', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `${base}/ai/parse-voice`,
+      headers: { authorization: `Bearer ${token}` },
+      payload: { text: 'maggi 2, Suresh' },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const parsed = res.json().parsed as {
+      party: { decision: string; candidates: Array<{ partyId: string; partyName: string }> } | null;
+      lines: Array<{ itemText?: string }>;
+    };
+    expect(parsed.lines).toHaveLength(1);
+    expect(parsed.party?.decision).toBe('CLARIFY');
+    expect(parsed.party?.candidates).toEqual(
+      expect.arrayContaining([expect.objectContaining({ partyName: 'Suresh Sharma', partyId: expect.any(String) })]),
+    );
   });
 });
