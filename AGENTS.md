@@ -22,6 +22,7 @@ Target users: the owner's father and 2–10 friendly pilot shops in Rajasthan. M
 | **WhatsApp/voice/photo input creates a Draft first.** Invoice number, stock deduction, and Tally outbox entry happen only when the draft is confirmed. | Lets the owner check AI guesses before anything is final. |
 | **Kacha (handwritten) bill price-only lines are never silently GST-billed.** They must be tagged to an item first. | Wrong GST is worse than a slow bill. |
 | **A voice order never drops a heard item.** A name not in the catalog is billed as a *new item* (`new_<slug>` id, `@kirana/shared` `provisional-item.ts`); it is saved to inventory with `gstPending: true` only when the bill is finalized, and the Tally preflight asks for its GST. Weak fuzzy matches (score < 0.8) become new items rather than wrong guesses. Shopkeepers are never asked to create items first. | The bill is a must; inventory can be corrected (rename/merge) later. |
+| **No bill is finalized while any line is unverified**: new items, AI guesses (`needsCheck`), ₹0 lines, unanswered item/customer questions. Cart: Verify button; drafts: `draftVerificationChecks` (server `409 DRAFT_NEEDS_VERIFICATION`, mobile mirror in `billingLogic.ts`). New items in a draft are verified via Edit in Cart. | The owner asked that nothing guessed reaches a pakka bill. |
 | **Spoken corrections:** each voice line has `action` `ADD`/`SET`/`REMOVE`. Inside one recording the server keeps only the final state; the phone sends `currentCart` so a later recording can change or remove earlier items. | Shopkeepers recite bills and change their mind mid-way. |
 | **Offline first on mobile.** Bills save to local SQLite and sync later with an idempotent `clientEventId`. | Shop Wi-Fi/data is unreliable. |
 | **Money is paise-exact**; grand total = taxable + CGST + SGST + IGST + round-off, exactly. | GST compliance and Tally import balance (`0.00` difference). |
@@ -85,7 +86,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 53 api (15 core + 9 ai-wa-pdf + 9 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 3 postgres) + 41 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 5 voiceCart) = **181 tests** (178 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 54 api (15 core + 9 ai-wa-pdf + 10 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 3 postgres) + 43 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **184 tests** (181 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 

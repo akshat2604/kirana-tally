@@ -6,6 +6,7 @@ import {
   getIndianFinancialYear,
   getInvoiceSeriesForChannel,
   isProvisionalItemId,
+  linesNeedingVerification,
   isValidGstInvoiceNumber,
   parseInvoiceNumber,
   phoneticSkeleton,
@@ -54,6 +55,23 @@ function round3(value: number): number {
   const rounded =
     Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
   return rounded === 0 ? 0 : rounded;
+}
+
+/** Human-readable list of what still needs a person's check on a draft (empty = ready). */
+export function draftVerificationChecks(
+  draft: Pick<DraftBillRecord, 'lines' | 'clarificationMeta' | 'partyId'>,
+): string[] {
+  const checks: string[] = [];
+  const meta = draft.clarificationMeta;
+  const unclear = meta?.lineClarifications?.length ?? 0;
+  if (unclear > 0) checks.push(`${unclear} unclear item${unclear === 1 ? '' : 's'} to pick`);
+  if (meta?.rawPartyText && !draft.partyId) checks.push(`customer "${meta.rawPartyText}" to confirm`);
+  for (const issue of linesNeedingVerification(draft.lines)) {
+    checks.push(
+      issue.reason === 'NEW_ITEM' ? `${issue.itemName} (new item)` : `${issue.itemName} (no price)`,
+    );
+  }
+  return checks;
 }
 
 function todayIsoDate(): string {
@@ -763,6 +781,18 @@ export class BillingServiceImpl implements BillingService {
           400,
           'DRAFT_NOT_GST_READY',
           'Draft has no resolved line items ready for GST invoice finalization',
+        );
+      }
+
+      // Every line must be verified before a bill is made: unanswered questions would silently
+      // drop items, new items need a person to accept them, and ₹0 lines are never billed.
+      const checks = draftVerificationChecks(draft);
+      if (checks.length > 0) {
+        throw new AppError(
+          409,
+          'DRAFT_NEEDS_VERIFICATION',
+          `Check before billing: ${checks.join('; ')}`,
+          { checks },
         );
       }
 

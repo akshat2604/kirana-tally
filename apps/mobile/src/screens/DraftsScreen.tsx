@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Linking, ScrollView, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
+import { draftVerificationChecks } from '../store/billingLogic';
 import { formatRupees } from '../i18n';
 import { colors, spacing } from '../theme/colors';
 import type { MobileDraft } from '../types';
@@ -56,7 +57,19 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
     (sum, l) => sum + (l.overrideLineTotal ?? l.qty * l.rate),
     0,
   );
-  const canConfirm = isWritable && draft.lines.length > 0 && (!kacha || kacha.isGstReady);
+  const checks = draftVerificationChecks(draft);
+  const checkTexts = checks.map((c) =>
+    c.kind === 'KACHA_UNTAGGED'
+      ? t('draftCheckKacha', { count: String(c.count) })
+      : c.kind === 'UNCLEAR_ITEMS'
+        ? t('draftCheckUnclear', { count: String(c.count) })
+        : c.kind === 'CUSTOMER'
+          ? t('draftCheckCustomer')
+          : c.kind === 'NEW_ITEM'
+            ? t('draftCheckNewItem', { name: c.name })
+            : t('draftCheckNoPrice', { name: c.name }),
+  );
+  const canConfirm = isWritable && draft.lines.length > 0 && checks.length === 0;
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -167,6 +180,15 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
       )}
 
       <Row style={{ marginTop: spacing.sm }}>
+        {checkTexts.length > 0 && draft.status !== 'FINALIZED' && (
+          <View style={{ gap: 2 }}>
+            {checkTexts.map((text) => (
+              <Text key={text} style={[ui.muted, { color: colors.warning, fontWeight: '700' }]}>
+                • {text}
+              </Text>
+            ))}
+          </View>
+        )}
         <Button
           small
           variant="secondary"

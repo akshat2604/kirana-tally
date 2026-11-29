@@ -167,3 +167,31 @@ export function buildStockItemFromLine(
     openingStock: 0,
   };
 }
+
+export type LineVerificationReason = 'NEW_ITEM' | 'NO_PRICE';
+
+export interface LineVerificationIssue {
+  index: number;
+  itemName: string;
+  reason: LineVerificationReason;
+}
+
+/**
+ * Bill lines a person must look at before the bill can be finalized: items not yet in the
+ * catalog (provisional `new_` ids) and lines that would print as ₹0. Kiran never finalizes a
+ * bill with an unverified line, whether it comes from the counter cart, a draft or WhatsApp.
+ */
+export function linesNeedingVerification(
+  lines: ReadonlyArray<Pick<InvoiceLineInput, 'itemId' | 'itemName' | 'qty' | 'rate' | 'overrideLineTotal'>>,
+): LineVerificationIssue[] {
+  const issues: LineVerificationIssue[] = [];
+  lines.forEach((line, index) => {
+    const amount = line.overrideLineTotal ?? line.qty * line.rate;
+    if (isProvisionalItemId(line.itemId)) {
+      issues.push({ index, itemName: line.itemName, reason: 'NEW_ITEM' });
+    } else if (!(amount > 0)) {
+      issues.push({ index, itemName: line.itemName, reason: 'NO_PRICE' });
+    }
+  });
+  return issues;
+}

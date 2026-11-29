@@ -231,3 +231,19 @@ describe('loose goods: "one <item> ₹amount" from Gemini', () => {
     expect(byWeight).toMatchObject({ qty: 1, rate: 500 });
   });
 });
+
+describe('server refuses to bill an unverified draft', () => {
+  it('lists unclear items, the unconfirmed customer and new items', async () => {
+    const { draftVerificationChecks } = await import('../src/services/billing.js');
+    expect(
+      draftVerificationChecks({
+        partyId: undefined,
+        clarificationMeta: { rawPartyText: 'shrma ji', lineClarifications: [{ lineIndex: 1, candidateItemIds: [], status: 'CLARIFY' }] },
+        lines: [
+          { itemId: 'new_kurkure', itemName: 'Kurkure', qty: 2, unit: 'Pcs', rate: 10, isTaxInclusive: true, gstSlab: 12 },
+          { itemId: 'item-maggi-70g', itemName: 'Maggi', qty: 1, unit: 'Pkt', rate: 0, isTaxInclusive: true, gstSlab: 12 },
+        ],
+      } as never),
+    ).toEqual(['1 unclear item to pick', 'customer "shrma ji" to confirm', 'Kurkure (new item)', 'Maggi (no price)']);
+  });
+});

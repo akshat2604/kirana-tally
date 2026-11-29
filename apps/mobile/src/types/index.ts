@@ -64,6 +64,8 @@ export interface CartLine {
   isNewItem?: boolean;
   /** The AI picked the closest item from an unclear name: the shopkeeper should glance at it. */
   needsCheck?: boolean;
+  /** The shopkeeper confirmed a new / checked line (tapped Verify or set its price). */
+  verified?: boolean;
 }
 
 export interface MobileDraft extends DraftBill {

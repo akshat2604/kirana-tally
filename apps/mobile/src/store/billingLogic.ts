@@ -4,6 +4,7 @@ import {
   buildStockItemFromLine,
   calculateGstInvoice,
   isProvisionalItemId,
+  linesNeedingVerification,
   convertRupeeAmountToQty,
   getIndianFinancialYear,
   inferPricingFromSpokenAmount,
@@ -344,9 +345,57 @@ export function setCartLineRate(
   if (!Number.isFinite(rate) || rate < 0) return [...cart];
   return cart.map((l) =>
     l.lineId === lineId
-      ? { ...l, rate: round2(rate), overrideLineTotal: undefined, needsCheck: false }
+      ? { ...l, rate: round2(rate), overrideLineTotal: undefined, needsCheck: false, verified: true }
       : l,
   );
+}
+
+/** Shopkeeper looked at a New / Check line and accepts it as it is. */
+export function verifyCartLine(cart: readonly CartLine[], lineId: string): CartLine[] {
+  return cart.map((l) => (l.lineId === lineId ? { ...l, needsCheck: false, verified: true } : l));
+}
+
+/**
+ * Lines that block "Make bill": new items and AI guesses nobody has verified yet, and any line
+ * that would print as ₹0 (verified or not).
+ */
+export function cartLinesNeedingVerification(cart: readonly CartLine[]): CartLine[] {
+  return cart.filter(
+    (l) =>
+      (l.overrideLineTotal ?? l.qty * l.rate) <= 0 ||
+      ((l.isNewItem || l.needsCheck) && !l.verified),
+  );
+}
+
+export type DraftCheck =
+  | { kind: 'KACHA_UNTAGGED'; count: number }
+  | { kind: 'UNCLEAR_ITEMS'; count: number }
+  | { kind: 'CUSTOMER' }
+  | { kind: 'NEW_ITEM'; name: string }
+  | { kind: 'NO_PRICE'; name: string };
+
+/**
+ * What still needs a person's check before a draft can become a bill (same rule as the server's
+ * `draftVerificationChecks`). New items in a draft are verified by "Edit in Cart".
+ */
+export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
+  const checks: DraftCheck[] = [];
+  const kacha = draft.kachaBillResult;
+  if (kacha && !kacha.isGstReady) {
+    const count = kacha.lines.filter((l) => l.status !== 'AUTO_RESOLVED').length;
+    checks.push({ kind: 'KACHA_UNTAGGED', count });
+  } else if (!kacha && draft.lineClarifications?.length) {
+    checks.push({ kind: 'UNCLEAR_ITEMS', count: draft.lineClarifications.length });
+  }
+  if (draft.partyCandidateIds?.length) checks.push({ kind: 'CUSTOMER' });
+  for (const issue of linesNeedingVerification(draft.lines)) {
+    checks.push(
+      issue.reason === 'NEW_ITEM'
+        ? { kind: 'NEW_ITEM', name: issue.itemName }
+        : { kind: 'NO_PRICE', name: issue.itemName },
+    );
+  }
+  return checks;
 }
 
 /** Lines that would print as ₹0 — the bill cannot be finalized until they have a price. */
@@ -844,6 +893,7 @@ export function draftToCartLines(draft: MobileDraft): CartLine[] {
     const baseUnit = line.baseUnit ?? line.unit;
     return {
       lineId: `draft_${draft.id}_${idx}`,
+      ...(isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
       itemId: line.itemId,
       itemName: line.itemName,
       tallyItemName: line.tallyItemName ?? line.itemName,
@@ -993,6 +1043,9 @@ export function confirmDraftLocally(params: {
   }
   if (params.draft.lines.length === 0) {
     throw new Error('Draft has no billable lines');
+  }
+  if (draftVerificationChecks(params.draft).length > 0) {
+    throw new Error('Draft has lines to verify before billing');
   }
 
   const cart = draftToCartLines(params.draft);

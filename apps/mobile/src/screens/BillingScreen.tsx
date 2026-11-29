@@ -11,6 +11,7 @@ import { VoiceOrderModal } from '../components/VoiceOrderModal';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
 import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
+import { cartLinesNeedingVerification } from '../store/billingLogic';
 import { Button, EmptyState, ui } from './ui';
 
 function matchesSearch(item: StockItemWithLive, q: string): boolean {
@@ -75,6 +76,7 @@ export function BillingScreen() {
     addItemToCart,
     updateCartQty,
     updateCartRate,
+    verifyCartItem,
     removeCartItem,
     clearCart,
     finalizeBill,
@@ -100,6 +102,7 @@ export function BillingScreen() {
   const [rateEditLineId, setRateEditLineId] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState('');
 
+  const unverifiedCount = useMemo(() => cartLinesNeedingVerification(cart).length, [cart]);
   const results = useMemo(
     () => (search.trim() ? items.filter((i) => matchesSearch(i, search)).slice(0, 8) : []),
     [items, search],
@@ -287,6 +290,7 @@ export function BillingScreen() {
                   {cart.map((line, idx) => {
                     const amount = lineAmount(line);
                     const unpriced = amount <= 0;
+                    const awaitingVerify = !unpriced && (line.isNewItem || line.needsCheck) && !line.verified;
                     return (
                       <View key={line.lineId} style={[styles.line, idx < cart.length - 1 && styles.divider]}>
                         <Pressable
@@ -331,6 +335,17 @@ export function BillingScreen() {
                         <Text style={[styles.lineAmount, unpriced && { color: colors.danger }]}>
                           {formatRupees(amount)}
                         </Text>
+                        {awaitingVerify && rateEditLineId !== line.lineId && (
+                          <View style={styles.verifyRow}>
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => verifyCartItem(line.lineId)}
+                              style={({ pressed }) => [styles.verifyBtn, pressed && { opacity: 0.8 }]}
+                            >
+                              <Text style={styles.verifyText}>✓ {t('verifyBtn')}</Text>
+                            </Pressable>
+                          </View>
+                        )}
                         {rateEditLineId === line.lineId && (
                           <View style={styles.rateEdit}>
                             <Text style={styles.meta}>{t('priceLabel')}</Text>
@@ -461,8 +476,12 @@ export function BillingScreen() {
                 <Text style={styles.footerTotal}>{formatRupees(cartTotals?.grandTotal ?? 0)}</Text>
               </View>
               <Button
-                variant="secondary"
-                label={`${t('makeBillBtn')} →`}
+                variant={unverifiedCount > 0 ? 'primary' : 'secondary'}
+                label={
+                  unverifiedCount > 0
+                    ? t('verifyItemsBtn', { count: String(unverifiedCount) })
+                    : `${t('makeBillBtn')} →`
+                }
                 onPress={() => void onFinalize()}
                 loading={finalizing}
                 disabled={!isWritable || (paymentMode === 'CREDIT' && !selectedParty)}
@@ -608,6 +627,16 @@ const styles = StyleSheet.create({
   stepText: { fontSize: 18, fontWeight: '800', color: colors.primaryDark },
   stepQty: { minWidth: 26, textAlign: 'center', fontSize: 14, fontWeight: '700', color: colors.textPrimary },
 
+  verifyRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end' },
+  verifyBtn: {
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: colors.secondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verifyText: { color: colors.textOnPrimary, fontSize: 14, fontWeight: '800' },
   rateEdit: {
     width: '100%',
     flexDirection: 'row',

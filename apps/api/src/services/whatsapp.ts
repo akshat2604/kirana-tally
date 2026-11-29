@@ -423,6 +423,7 @@ export interface WhatsappHandledEvent {
     | 'PICK_ITEM'
     | 'CONFIRM_DRAFT'
     | 'ALREADY_FINALIZED'
+    | 'NEEDS_VERIFICATION'
     | 'CANCEL_DRAFT'
     | 'CHANGE_HINT'
     | 'DRAFT_UPDATED_FROM_REPLY'
@@ -1202,6 +1203,20 @@ export class WhatsappBotService {
         invoiceNumber: invoice.invoiceNumber,
       };
     } catch (err) {
+      if (err instanceof AppError && err.code === 'DRAFT_NEEDS_VERIFICATION') {
+        const checks = Array.isArray(err.details?.['checks'])
+          ? (err.details['checks'] as string[])
+          : [];
+        await this.transport.sendText(
+          from,
+          [
+            'Not billed yet. Please check first:',
+            ...checks.map((c) => `• ${c}`),
+            'Answer the questions above, or open Kiran → Orders → Edit in Cart to verify.',
+          ].join('\n'),
+        );
+        return { messageId, from, shopId: shop.id, action: 'NEEDS_VERIFICATION', draftId };
+      }
       if (err instanceof AppError && err.statusCode === 409) {
         const existingInvoice = err.details?.['invoice'] as
           | { id?: string; invoiceNumber?: string; grandTotal?: number }

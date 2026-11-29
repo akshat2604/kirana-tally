@@ -69,7 +69,9 @@ import {
   buildCartLineFromItem,
   buildLocalKachaDraftFromText,
   canWrite,
-  cartLinesMissingPrice,
+  cartLinesNeedingVerification,
+  draftVerificationChecks,
+  verifyCartLine,
   cartToVoiceContext,
   computeCartTotals,
   confirmDraftLocally,
@@ -152,6 +154,8 @@ export interface KiranStoreValue {
   updateCartQty: (lineId: string, delta: number) => void;
   /** Sets the price of a cart line (new items arrive at ₹0 when no price was spoken). */
   updateCartRate: (lineId: string, rate: number) => void;
+  /** Shopkeeper accepts a New / Check line as it is. */
+  verifyCartItem: (lineId: string) => void;
   removeCartItem: (lineId: string) => void;
   clearCart: () => void;
   finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
@@ -654,6 +658,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite],
   );
 
+  const verifyCartItem = useCallback(
+    (lineId: string) => {
+      if (!guardWrite()) return;
+      setCart((prev) => verifyCartLine(prev, lineId));
+    },
+    [guardWrite],
+  );
+
   const removeCartItem = useCallback(
     (lineId: string) => {
       if (!guardWrite()) return;
@@ -671,9 +683,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const finalizeBill = useCallback(
     async (narration?: string): Promise<FinalizedInvoice | null> => {
       if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
-      const unpriced = cartLinesMissingPrice(cart);
-      if (unpriced.length > 0) {
-        showToast(t('cartNeedsPrice', { items: unpriced.map((l) => l.itemName).join(', ') }));
+      // Nothing is billed until every new / guessed / ₹0 line has been verified by a person.
+      const unverified = cartLinesNeedingVerification(cart);
+      if (unverified.length > 0) {
+        showToast(
+          t('cartNeedsVerification', { items: unverified.map((l) => l.itemName).join(', ') }),
+        );
         return null;
       }
 
@@ -836,9 +851,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       if (!guardWrite() || !snapshot.shop) return null;
       const draft = snapshot.drafts.find((d) => d.id === draftId);
       if (!draft) return null;
+      if (draftVerificationChecks(draft).length > 0) {
+        showToast(t('draftNeedsVerificationToast'));
+        return null;
+      }
 
       try {
         if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+          // Kacha tags and the chosen customer live on this phone; send them up first so the
+          // server bills exactly what was checked here (not its older copy of the draft).
+          await apiRef.current.updateDraft(snapshot.session.shopId, draftId, {
+            lines: draft.lines,
+            ...(draft.partyId ? { partyId: draft.partyId, partyName: draft.partyName } : {}),
+            status: 'READY',
+            clarificationMeta: {},
+          } as Partial<MobileDraft>);
           const remote = await apiRef.current.confirmDraft(snapshot.session.shopId, draftId);
           const updatedDrafts = snapshot.drafts.map((d) =>
             d.id === draftId ? remote.draft : d,
@@ -1416,6 +1443,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     applyVoiceOrQuickText,
     updateCartQty,
     updateCartRate,
+    verifyCartItem,
     removeCartItem,
     clearCart,
     finalizeBill,
