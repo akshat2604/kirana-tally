@@ -15,6 +15,7 @@ export function createEmptySnapshot(): AppPersistedSnapshot {
     pendingInvoices: [],
     pendingReceipts: [],
     pendingAiQueue: [],
+    pendingParties: [],
     counterSequence: {
       financialYear: getIndianFinancialYear(today),
       lastSequence: 0,

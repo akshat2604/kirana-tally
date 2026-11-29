@@ -247,6 +247,8 @@ export interface UpdateStockItemInput {
 }
 
 export interface CreatePartyInput {
+  /** Id the phone already gave this party (`party_…`). */
+  id?: string;
   name: string;
   tallyName?: string;
   tallyGuid?: string;
@@ -312,14 +314,18 @@ export interface CounterSyncInvoiceInput {
 
 export interface CounterSyncItemResult {
   clientEventId: string;
-  status: 'CREATED' | 'DUPLICATE';
+  status: 'CREATED' | 'DUPLICATE' | 'FAILED';
   /** Absent when the whole bill was kacha (no GST invoice is created). */
   invoice?: FinalizedInvoice;
+  /** FAILED only: error code and message. The phone keeps the bill queued. */
+  error?: string;
+  message?: string;
 }
 
 export interface CounterSyncBatchResult {
   syncedCount: number;
   duplicateCount: number;
+  failedCount: number;
   results: CounterSyncItemResult[];
 }
 
@@ -386,6 +392,8 @@ export interface CreateReceiptInput {
   voucherDate: string;
   voucherType: ReceiptVoucherType;
   partyId: string;
+  /** Lets the server create a party the phone has not uploaded yet. */
+  partyName?: string;
   amount: number;
   paymentMode: ReceiptPaymentMode;
   bankLedgerName?: string;

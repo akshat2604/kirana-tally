@@ -22,8 +22,8 @@ Anti-goals: a typo or abandoned bill creating a customer; udhaar landing on the 
 - A name heard by voice still shows suggestion chips under the box. "+ New customer: X" sets the NEW state instead of saving at once.
 - Search matches name, phone and aliases, as today. Suppliers are left out. All strings in `en` and `hi`.
 
-## Existing bug this must fix
-The phone gives a new customer its own ID; the server creates a different one. Syncing a bill with the phone's ID returns `404 PARTY_NOT_FOUND` (reproduced with a temporary test on 2026-11-29), and the batch stops there, so later bills do not sync either.
+## Sync bug found on the way (fixed 2026-11-30)
+A bill for a customer added on the phone used to return `404 PARTY_NOT_FOUND`. The server now books it against the single customer with that name, or creates one under the phone's ID, and the create-customer API accepts that ID.
 
 ## Approaches
 - **A. Save on tap (today).** Simple, leaves junk customers. Owner rejected it.
@@ -32,8 +32,6 @@ The phone gives a new customer its own ID; the server creates a different one. S
 ## How it works
 - The not-yet-saved customer is part of the saved draft cart, so it survives an app restart.
 - Finalize (GST bill or kacha slip) adds the customer locally in the same step as the bill.
-- Counter sync: when `partyId` is unknown and `partyName` is given, the server reuses the single customer with that exact name (ignoring case), else creates one with the phone's ID. Retries create nothing new. This also releases bills already stuck.
-- The create-customer API accepts the phone's ID, so Khata-screen customers stop diverging.
 - Clearing or cancelling the bill discards the unsaved customer.
 
 ## Left to the builder

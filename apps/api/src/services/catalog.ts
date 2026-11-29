@@ -12,7 +12,7 @@ import {
   type Party,
   type StockItem,
 } from '@kirana/shared';
-import type { KiranRepository } from '../db/repository.js';
+import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import {
   AppError,
   type CatalogServiceInterface,
@@ -25,6 +25,50 @@ import {
   type UpdateShopInput,
   type UpdateStockItemInput,
 } from '../types.js';
+
+export function isPhonePartyId(id: unknown): id is string {
+  return typeof id === 'string' && /^party_[A-Za-z0-9_-]{1,64}$/.test(id);
+}
+
+export function buildParty(shop: ShopRecord, id: string, input: CreatePartyInput): Party {
+  const name = input.name.trim();
+  const tallyName = (input.tallyName ?? input.name).trim();
+  if (!name || !tallyName) {
+    throw new AppError(400, 'INVALID_PARTY', 'Party name is required');
+  }
+
+  const gstin = validateOptionalGstin(input.gstin);
+  const stateCode =
+    input.stateCode?.trim() ??
+    (gstin ? getStateCodeFromGstin(gstin) : undefined) ??
+    shop.stateCode;
+  const stateName = input.stateName?.trim() ?? getStateNameFromCode(stateCode) ?? shop.stateName;
+
+  return {
+    id,
+    shopId: shop.id,
+    name,
+    tallyName,
+    ...(input.tallyGuid ? { tallyGuid: input.tallyGuid.trim() } : {}),
+    role: input.role ?? 'CUSTOMER',
+    ...(input.phone ? { phone: input.phone.trim() } : {}),
+    ...(gstin ? { gstin } : {}),
+    stateCode,
+    stateName,
+    aliases: dedupeStrings(input.aliases ?? [], [name, tallyName]),
+    openingBalance: round2(input.openingBalance ?? 0),
+  };
+}
+
+/** Saves a new party and fails if the id is already taken by another shop (ids are global in Postgres). */
+export async function insertParty(store: KiranStoreOperations, party: Party): Promise<Party> {
+  await store.upsertParty(party);
+  const saved = await store.getParty(party.shopId, party.id);
+  if (!saved) {
+    throw new AppError(409, 'PARTY_ID_TAKEN', `Party id "${party.id}" is already in use`);
+  }
+  return saved;
+}
 
 function round3(value: number): number {
   const rounded =
@@ -428,38 +472,20 @@ export class CatalogService implements CatalogServiceInterface {
     return this.attachBalance(party, deltaMap);
   }
 
+  /** `input.id` is the id the phone already uses; sending it again returns the same party. */
   async createParty(shopId: string, input: CreatePartyInput): Promise<PartyWithBalance> {
     const shop = await this.ensureShopExists(shopId);
-    const name = input.name.trim();
-    const tallyName = (input.tallyName ?? input.name).trim();
-    if (!name || !tallyName) {
-      throw new AppError(400, 'INVALID_PARTY', 'Party name is required');
+    if (input.id !== undefined && !isPhonePartyId(input.id)) {
+      throw new AppError(400, 'INVALID_PARTY', 'Party id must look like party_<letters and digits>');
+    }
+    if (input.id) {
+      const existing = await this.repo.getParty(shopId, input.id);
+      if (existing) {
+        return this.attachBalance(existing, await this.repo.getPartyDeltaMap(shopId));
+      }
     }
 
-    const gstin = validateOptionalGstin(input.gstin);
-    const stateCode =
-      input.stateCode?.trim() ??
-      (gstin ? getStateCodeFromGstin(gstin) : undefined) ??
-      shop.stateCode;
-    const stateName =
-      input.stateName?.trim() ?? getStateNameFromCode(stateCode) ?? shop.stateName;
-
-    const party: Party = {
-      id: `party_${randomUUID()}`,
-      shopId,
-      name,
-      tallyName,
-      ...(input.tallyGuid ? { tallyGuid: input.tallyGuid.trim() } : {}),
-      role: input.role ?? 'CUSTOMER',
-      ...(input.phone ? { phone: input.phone.trim() } : {}),
-      ...(gstin ? { gstin } : {}),
-      stateCode,
-      stateName,
-      aliases: dedupeStrings(input.aliases ?? [], [name, tallyName]),
-      openingBalance: round2(input.openingBalance ?? 0),
-    };
-
-    const saved = await this.repo.upsertParty(party);
+    const saved = await insertParty(this.repo, buildParty(shop, input.id ?? `party_${randomUUID()}`, input));
     return {
       ...saved,
       currentBalance: saved.openingBalance,
