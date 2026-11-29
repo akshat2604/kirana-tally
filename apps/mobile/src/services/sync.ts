@@ -225,7 +225,7 @@ export async function runOfflineSync(params: {
             queued.fileUri && params.readFileBase64
               ? await params.readFileBase64(queued.fileUri)
               : undefined;
-          await apiClient.parseVoice(
+          const voiceResult = await apiClient.parseVoice(
             shopId,
             {
               ...(queued.transcriptText ? { text: queued.transcriptText } : {}),
@@ -234,6 +234,10 @@ export async function runOfflineSync(params: {
             },
             { timeoutMs: VOICE_TIMEOUT_MS },
           );
+          report.aiResults = [
+            ...(report.aiResults ?? []),
+            { queuedId: queued.id, result: voiceResult },
+          ];
         } else {
           const imageBase64 =
             queued.fileUri && params.readFileBase64

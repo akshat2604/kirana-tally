@@ -68,6 +68,7 @@ import {
   applyMergePartiesLocally,
   applyReceiptLocally,
   applyStockInLocally,
+  applyLateVoiceResult,
   applyVoiceLinesToCart,
   assertCanWrite,
   buildCartLineFromItem,
@@ -275,6 +276,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const [snapshot, setSnapshot] = useState<AppPersistedSnapshot>(createEmptySnapshot);
   const [activeTab, setActiveTab] = useState<AppTab>('billing');
   const [cart, setCart] = useState<CartLine[]>([]);
+  // Identifies the bill being built. A recording queued now carries it; a late result joins only while this bill is still open.
+  const billSessionRef = useRef<string>(makeClientId('bill'));
   const [voiceLogIds, setVoiceLogIds] = useState<string[]>([]);
   // Heard words no bill line used; they block "Make bill" until fixed or dismissed.
   const [unreadNotes, setUnreadNotes] = useState<UnreadNote[]>([]);
@@ -443,6 +446,20 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       });
       setSnapshot(res.snapshot);
       setIsOnline(res.isOnline);
+      // Replayed recordings from the bill that is still open join it as checks; other late results stay in Orders.
+      const openSession = billSessionRef.current;
+      const joining = (res.report.aiResults ?? []).filter(
+        (entry) =>
+          snapshot.pendingAiQueue.find((q) => q.id === entry.queuedId)?.cartSessionId ===
+          openSession,
+      );
+      if (joining.length > 0) {
+        for (const entry of joining) {
+          setCart((prev) => applyLateVoiceResult(prev, [], entry.result).cart);
+          setUnreadNotes((prev) => applyLateVoiceResult([], prev, entry.result).notes);
+        }
+        showToast(t('lateVoiceJoinedToast'));
+      }
       if (res.report.errors.length > 0) {
         setLastSyncError(res.report.errors[0]);
       }
@@ -730,6 +747,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           transcriptText: text,
           fileUri: audioUri,
           ...(audioUri ? { mimeType: audioMimeTypeForUri(audioUri) } : {}),
+          cartSessionId: billSessionRef.current,
           createdAt: new Date().toISOString(),
           attempts: 0,
         };
@@ -1062,6 +1080,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   );
 
   const clearCart = useCallback(() => {
+    billSessionRef.current = makeClientId('bill');
     setCart([]);
     setVoiceLogIds([]);
     setUnreadNotes([]);
@@ -1123,6 +1142,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       };
 
       persistSnapshot(next);
+      billSessionRef.current = makeClientId('bill');
       setCart([]);
       setVoiceLogIds([]);
       setUnreadNotes([]);
@@ -1426,6 +1446,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         draftVoiceLogIds: [],
         draftUnreadNotes: [],
       });
+      billSessionRef.current = makeClientId('bill');
       setCart([]);
       setVoiceLogIds([]);
       setUnreadNotes([]);

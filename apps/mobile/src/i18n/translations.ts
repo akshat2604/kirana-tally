@@ -95,6 +95,7 @@ export const en = {
   lowStockLabel: 'Low Stock',
   billCreatedToast: 'Bill {invoiceNo} saved!',
   offlineVoiceQueuedToast: 'Voice/Photo queued offline for AI parsing & parsed locally',
+  lateVoiceJoinedToast: 'An earlier voice order joined this bill. Check the new lines.',
   aiInputFailed: 'Could not read this recording',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
@@ -479,6 +480,7 @@ export const hi: Record<TranslationKey, string> = {
   lowStockLabel: 'कम स्टॉक',
   billCreatedToast: 'बिल {invoiceNo} सेव हो गया!',
   offlineVoiceQueuedToast: 'आवाज़/फोटो ऑफ़लाइन कतार में सेव और लोकल पार्स किया गया',
+  lateVoiceJoinedToast: 'पहले की आवाज़ वाला ऑर्डर इस बिल में जुड़ गया। नई लाइनें जाँच लें।',
   aiInputFailed: 'यह रिकॉर्डिंग पढ़ी नहीं जा सकी',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)

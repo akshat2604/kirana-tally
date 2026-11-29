@@ -54,7 +54,7 @@ import type {
   StockItemWithLive,
   UnreadNote,
 } from '../types';
-import type { VoiceCartContextLine, VoiceLineResult } from '../services/api';
+import type { ParseAiResponse, VoiceCartContextLine, VoiceLineResult } from '../services/api';
 
 // ---------------------------------------------------------------------------
 // Read-Only Staff Role Guard
@@ -398,6 +398,37 @@ export function applyVoiceLinesToCart(
     added += 1;
   }
   return { cart: next, added, updated, removed, newItems };
+}
+
+/**
+ * A queued recording that was replayed after its bill had moved on can still join the open bill.
+ * Added lines arrive as checks (`needsCheck`). Corrections (SET / REMOVE) and unused words are not
+ * applied; they become "Not understood" notes so the shopkeeper decides.
+ */
+export function applyLateVoiceResult(
+  cart: readonly CartLine[],
+  notes: readonly UnreadNote[],
+  result: ParseAiResponse,
+  items: readonly StockItem[] = [],
+): { cart: CartLine[]; notes: UnreadNote[] } {
+  const voiceLines = result.voiceLines ?? [];
+  const adds = voiceLines.filter((v) => v.action === 'ADD');
+  const applied = applyVoiceLinesToCart(cart, adds, items).cart;
+  const nextCart = applied.map((line) => {
+    const prev = cart.find((c) => c.lineId === line.lineId);
+    return prev === line ? line : { ...line, needsCheck: true };
+  });
+
+  const correctionTexts = voiceLines
+    .filter((v) => v.action !== 'ADD')
+    .map((v) => v.rawText ?? v.itemText)
+    .filter((text): text is string => typeof text === 'string' && text.trim() !== '');
+  const unusedTexts = (result.unreadText ?? []).filter((text) => text.trim() !== '');
+  const newNotes: UnreadNote[] = [...correctionTexts, ...unusedTexts].map((text) => ({
+    id: makeClientId('unread'),
+    text,
+  }));
+  return { cart: nextCart, notes: [...notes, ...newNotes] };
 }
 
 /** Shopkeeper typed a price for a line (new items arrive at ₹0 if no price was spoken). */

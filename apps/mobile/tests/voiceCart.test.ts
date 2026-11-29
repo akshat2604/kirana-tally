@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildProvisionalInvoiceLine } from '@kirana/shared';
 import {
+  applyLateVoiceResult,
   applyVoiceLinesToCart,
   buildCartLineFromItem,
   cartLinesMissingPrice,
@@ -9,7 +10,7 @@ import {
   setCartLineRate,
 } from '../src/store/billingLogic';
 import { createDemoSnapshot } from '../src/data/demoShop';
-import type { VoiceLineResult } from '../src/services/api';
+import type { ParseAiResponse, VoiceLineResult } from '../src/services/api';
 
 function demo() {
   const snap = createDemoSnapshot('PRIMARY_COUNTER');
@@ -97,5 +98,29 @@ describe('voice results -> counter cart', () => {
       ['Kaju', true],
     ]);
     expect(parsed.unmatchedClauses).toHaveLength(0);
+  });
+});
+
+describe('late voice results (queued recording replayed after sync)', () => {
+  it('adds late ADD lines as checks and shows late corrections as notes instead of applying them', () => {
+    const { items } = demo();
+    const cheeni = items.find((i) => i.isLooseItem)!;
+    const maggi = items.find((i) => /maggi/i.test(i.name))!;
+    const cart = [buildCartLineFromItem(cheeni, { qty: 1, unit: cheeni.baseUnit })];
+    const maggiLine = { ...buildCartLineFromItem(maggi, { qty: 2 }) };
+    const result: ParseAiResponse = {
+      voiceLines: [
+        { action: 'REMOVE', targetItemId: cheeni.id, rawText: 'cheeni hata do', isNewItem: false, guessed: false },
+        { action: 'ADD', targetItemId: maggi.id, isNewItem: false, guessed: false, line: maggiLine },
+      ],
+      unreadText: ['bhai'],
+    };
+    const out = applyLateVoiceResult(cart, [], result);
+    expect(out.cart.map((l) => [l.itemName, l.qty])).toEqual([
+      [cheeni.name, 1],
+      [maggi.name, 2],
+    ]);
+    expect(out.cart[1]).toMatchObject({ needsCheck: true });
+    expect(out.notes.map((n) => n.text)).toEqual(['cheeni hata do', 'bhai']);
   });
 });

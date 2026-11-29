@@ -1,3 +1,4 @@
+import type { ParseAiResponse } from '../services/api';
 import type {
   DraftBill,
   FinalizedInvoice,
@@ -178,6 +179,8 @@ export interface PendingAiInput {
   fileUri?: string;
   mimeType?: string;
   mode?: 'KACHA_BILL' | 'PURCHASE_BILL' | 'ORDER';
+  /** The open bill when this was recorded. A late result joins that bill only if it is still open. */
+  cartSessionId?: string;
   createdAt: string;
   attempts: number;
   lastError?: string;
@@ -205,6 +208,8 @@ export interface SyncFlushReport {
   failedInvoiceIds: string[];
   syncedReceiptIds: string[];
   processedAiIds: string[];
+  /** Parse results of replayed voice recordings, so the open bill can take a late result. */
+  aiResults?: Array<{ queuedId: string; result: ParseAiResponse }>;
   pulledDraftsCount: number;
   pulledItemsCount: number;
   pulledPartiesCount: number;
