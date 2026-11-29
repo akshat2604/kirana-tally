@@ -4,7 +4,7 @@ Billing + inventory app for kirana shops that sits between the shopkeeper and Ta
 Deep context: `AGENTS.md` · plan: `docs/PILOT_PLAN.md` · handover: `docs/HANDOVER.md`.
 
 ## Status
-2026-11-29 — Pilot plan locked; wave 1 merged (Bahi-khata look + new tabs, cart survives restart, deploy files, WhatsApp D-refs + swipe-reply). 175 tests pass. Not yet tried on a phone.
+2026-11-29 — Wave 1 merged; no bill until every line is verified; demo Tally bridge (fake TallyPrime + connector) merged. 191 tests pass. In progress: realistic Rajasthan demo company data, voice duplicate/generic-word fix, price history. Not yet tried on a phone.
 
 ## Run
 ```bash
@@ -18,6 +18,9 @@ npm run dev:api
 
 # Mobile: terminal 2, then press i for the iOS Simulator (or scan the QR in Expo Go on the S24)
 npm run dev:mobile                # add -- --clear if icons/colours look stale
+
+# Fake TallyPrime for the demo (terminal 3), then Sync from the API: see docs/TALLY_DEMO.md
+npm run tally:mock
 
 # Checks before calling anything done
 npm run typecheck && npm test

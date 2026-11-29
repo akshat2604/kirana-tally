@@ -86,7 +86,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 54 api (15 core + 9 ai-wa-pdf + 10 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 3 postgres) + 43 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **184 tests** (181 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 61 shared + 26 tally-xml + 61 api (15 core + 9 ai-wa-pdf + 10 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 7 tally-live + 3 postgres) + 43 mobile (9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **191 tests** (188 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -137,6 +137,7 @@ All shop routes need `Authorization: Bearer <token>` from `verify-otp`. Read rou
 | GET | `/api/shops/:shopId/tally/preflight` (`{ready, pendingGstItems, pendingOutboxCount}`) | read |
 | GET | `/api/shops/:shopId/tally/export-masters`, `/tally/export-vouchers` (`?markExported=true` needs write) | read |
 | GET | `/api/shops/:shopId/tally/outbox` | read |
+| POST / GET | `/api/shops/:shopId/tally/sync` (push then pull) / `/tally/status` (`TALLY_URL`, default `http://localhost:9000`) | write / read |
 | GET / POST | `/webhooks/whatsapp` (Meta verify + signed inbound messages) | Meta signature |
 
 Invoice line shape (`InvoiceLineInputSchema` in `packages/shared/src/schemas.ts`): `itemId, itemName, qty, unit, rate, isTaxInclusive, gstSlab` required; `conversionFactor, baseUnit, baseQty, overrideLineTotal, hsnCode, tallyItemName` optional.
@@ -169,7 +170,7 @@ There are **two different demo shops**. Do not confuse them.
 6. **Test coverage gaps:** closed for `apps/api/tests/ai-wa-pdf.test.ts` (9/9) and `apps/mobile/tests/{sync,translations}.test.ts` (7/7) on 2026-11-29; React Native UI component rendering tests remain manual/simulator-driven.
 7. `.env` is not auto-loaded (see §3).
 8. **Voice bills with unknown items** (fixed 2026-11-29): previously an item not in the catalog left the cart empty ("no shop item matched"). Now it is billed as a new item; the cart shows *New item* / *Check* badges and tap-to-edit price, and blocks billing while a line is ₹0. Not yet verified by hand in the Simulator. WhatsApp drafts still ask with buttons (fill mode is off there because `pick_item` appends lines).
-9. **Tally masters are mocked** (`MockTallyMasterSource`). Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
+9. **Tally masters are mocked** (`MockTallyMasterSource`). Since 2026-11-29 a demo live bridge exists: `npm run tally:mock` (fake TallyPrime on :9000, `apps/api/src/tally/mockTallyServer.ts`), `TallyConnector` (`apps/api/src/tally/connector.ts`), `POST /tally/sync`, `GET /tally/status`; see `docs/TALLY_DEMO.md`. Gaps: never run against a real TallyPrime; mock state is in memory; `DAILY_CASH_SUMMARY` events are not pushed (they stay PENDING and block the pull); a failed batch stays PENDING as a whole. Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
 10. **Wave 1 of the pilot plan (2026-11-29), not yet verified by hand:** Bahi-khata look + new tabs/More screen; cart surviving an app restart (SQLite path untested, only memory storage in tests); Dockerfile and `.do/app.yaml` never built/validated (no Docker on the dev Mac; spec written from memory); Gemini prices in `config.ts` are placeholders.
 11. **WhatsApp reply-linking gaps:** a swipe-reply does not re-ask clarifications left from the first message; reply lookup scans all drafts in memory (fine for pilot, needs an index later); the app's Orders screen does not show `D-<n>` refs yet; the compact draft message prints `₹` while older bot messages print `Rs.`; Postgres columns `short_ref`/`bot_message_ids` are not exercised by `postgres.test.ts`.
 12. **Every cart tap re-saves the whole snapshot** to SQLite (draft-cart persistence). Fine at pilot size; save only the draft section if it gets slow.

@@ -35,6 +35,15 @@
       "presentation": { "panel": "dedicated", "group": "kiran" }
     },
     {
+      "label": "Kiran: fake TallyPrime (port 9000)",
+      "type": "shell",
+      "command": "npm run tally:mock",
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "group": "kiran" }
+    },
+    {
       "label": "Kiran: typecheck + tests",
       "type": "shell",
       "command": "npm run typecheck && npm test",
