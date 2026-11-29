@@ -331,3 +331,53 @@ describe('server refuses to bill an unverified draft', () => {
     ).toEqual(['1 unclear item to pick', 'customer "shrma ji" to confirm', 'Kurkure (new item)', 'Maggi (no price)']);
   });
 });
+
+describe('voice bill: spoken weight vs pack items and alternate units', () => {
+  async function parseOne(text: string) {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text, fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines).toHaveLength(1);
+    return { line: res.lines[0]!, draft: res.draftLines[0]! };
+  }
+
+  it('never bills "5 kilo" as 5 Bag of a 10Kg atta bag', async () => {
+    const { line, draft } = await parseOne('atta 5 kilo');
+    expect(draft).toMatchObject({ itemName: 'Aashirvaad Shudh Chakki Atta 10Kg', qty: 0.5, unit: 'Bag', baseQty: 0.5 });
+    expect(line.status).toBe('AUTO_MATCH');
+  });
+
+  it('bills "20 kilo" of a 10Kg bag as 2 Bag', async () => {
+    const { line, draft } = await parseOne('atta 20 kilo');
+    expect(draft).toMatchObject({ qty: 2, unit: 'Bag', baseQty: 2, rate: 420 });
+    expect(line.status).toBe('AUTO_MATCH');
+  });
+
+  it('flags a non-whole pack result (3 kilo of a 10Kg bag) as a best guess naming the pack size', async () => {
+    const { line, draft } = await parseOne('atta 3 kilo');
+    expect(draft.unit).toBe('Bag');
+    expect(draft.qty).toBeCloseTo(0.3);
+    expect(line.status).toBe('CLARIFY');
+    expect(line.reason).toContain('10Kg');
+  });
+
+  it('bills "2 kilo" of a 1Kg pack as 2 Pkt', async () => {
+    const { line, draft } = await parseOne('surf 2 kilo');
+    expect(draft).toMatchObject({ itemName: 'Surf Excel Easy Wash 1Kg', qty: 2, unit: 'Pkt', baseQty: 2 });
+    expect(line.status).toBe('AUTO_MATCH');
+  });
+
+  it('uses the item\'s Carton alternate (1 Carton = 48 Pkt) for "ek parle g carton"', async () => {
+    const { line, draft } = await parseOne('ek parle g carton');
+    expect(draft).toMatchObject({ itemName: 'Parle-G Biscuit 100g', qty: 1, unit: 'Carton', conversionFactor: 48, baseQty: 48, baseUnit: 'Pkt' });
+    expect(draft.rate).toBe(480);
+    expect(line.status).toBe('AUTO_MATCH');
+  });
+
+  it('strips a Hindi linker before the pack word: "ek parle g ka carton"', async () => {
+    const { draft } = await parseOne('ek parle g ka carton');
+    expect(draft).toMatchObject({ itemName: 'Parle-G Biscuit 100g', unit: 'Carton', conversionFactor: 48 });
+  });
+});

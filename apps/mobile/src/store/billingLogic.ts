@@ -228,7 +228,7 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
 
 export function invoiceLineToCartLine(
   line: InvoiceLineInput,
-  flags: { isNewItem?: boolean; needsCheck?: boolean; lineId?: string } = {},
+  flags: { isNewItem?: boolean; needsCheck?: boolean; lineId?: string; spokenText?: string } = {},
 ): CartLine {
   const factor = line.conversionFactor ?? 1;
   const baseQty = line.baseQty ?? round3(line.qty * factor);
@@ -251,6 +251,7 @@ export function invoiceLineToCartLine(
     ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
+    ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
   };
 }
 
@@ -311,6 +312,7 @@ export function applyVoiceLinesToCart(
     const cartLine = invoiceLineToCartLine(v.line, {
       isNewItem: v.isNewItem,
       needsCheck: v.guessed,
+      spokenText: v.itemText,
     });
     if (cartLine.isNewItem) newItems += 1;
 
@@ -353,6 +355,25 @@ export function setCartLineRate(
 /** Shopkeeper looked at a New / Check line and accepts it as it is. */
 export function verifyCartLine(cart: readonly CartLine[], lineId: string): CartLine[] {
   return cart.map((l) => (l.lineId === lineId ? { ...l, needsCheck: false, verified: true } : l));
+}
+
+/**
+ * The word the shopkeeper spoke, to save as an alias of the catalog item a best guess was
+ * verified as, so the next "tea" matches directly. Undefined when nothing should be taught:
+ * no spoken name, a provisional (new) item, a different item, more than 3 words, a pure number,
+ * or a word the item already answers to.
+ */
+export function aliasToTeach(line: CartLine, item: StockItem | undefined): string | undefined {
+  if (!line.spokenText || !item) return undefined;
+  if (line.itemId !== item.id || isProvisionalItemId(item.id)) return undefined;
+  const spoken = normName(line.spokenText);
+  const words = spoken.split(' ').filter(Boolean);
+  if (words.length === 0 || words.length > 3) return undefined;
+  if (!/\p{L}/u.test(spoken)) return undefined;
+  if (words.every((w) => /^\d+$/.test(w))) return undefined;
+  const known = [item.name, item.tallyName ?? '', ...item.aliases].map(normName);
+  if (known.includes(spoken)) return undefined;
+  return spoken;
 }
 
 /**

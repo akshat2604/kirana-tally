@@ -66,6 +66,8 @@ export interface CartLine {
   needsCheck?: boolean;
   /** The shopkeeper confirmed a new / checked line (tapped Verify or set its price). */
   verified?: boolean;
+  /** The item name as spoken (voice order). Verifying a best guess teaches it as an alias. */
+  spokenText?: string;
 }
 
 export interface MobileDraft extends DraftBill {

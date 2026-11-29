@@ -31,6 +31,7 @@ import {
   type PricingInferenceResult,
   type Shop,
   type StockItem,
+  type AlternateUnit,
 } from '@kirana/shared';
 
 // ---------------------------------------------------------------------------
@@ -624,7 +625,7 @@ function deterministicParseTextOrder(
     if (parsed) {
       // "nahi, 3 kilo" names no item: it corrects the line just before it
       const itemText = parsed.itemText || (action !== 'ADD' ? lines.at(-1)?.itemText : null);
-      lines.push({ ...parsed, itemText: itemText ?? null, action });
+      lines.push({ ...parsed, itemText: stripTrailingPackPhrase(itemText ?? null), action });
     } else if (action === 'REMOVE' && seg) {
       lines.push({ rawText: rawSeg, itemText: seg, qty: null, unit: null, spokenAmount: null, unitRate: null, action });
     }
@@ -786,6 +787,126 @@ function buildInvoiceLineInputFromItem(params: {
 
 /** Lowest match score (alias/phonetic level) at which the counter app bills its best guess. */
 const MIN_GUESS_SCORE = 0.8;
+
+interface MeasureUnit {
+  family: 'MASS' | 'VOLUME';
+  /** Multiplier to the family base (Kg for MASS, Ltr for VOLUME). */
+  toBase: number;
+}
+
+const MEASURE_UNITS: Readonly<Record<string, MeasureUnit | undefined>> = {
+  kg: { family: 'MASS', toBase: 1 },
+  kgs: { family: 'MASS', toBase: 1 },
+  kilo: { family: 'MASS', toBase: 1 },
+  kilos: { family: 'MASS', toBase: 1 },
+  kilogram: { family: 'MASS', toBase: 1 },
+  kilograms: { family: 'MASS', toBase: 1 },
+  g: { family: 'MASS', toBase: 0.001 },
+  gm: { family: 'MASS', toBase: 0.001 },
+  gms: { family: 'MASS', toBase: 0.001 },
+  gram: { family: 'MASS', toBase: 0.001 },
+  grams: { family: 'MASS', toBase: 0.001 },
+  ltr: { family: 'VOLUME', toBase: 1 },
+  ltrs: { family: 'VOLUME', toBase: 1 },
+  l: { family: 'VOLUME', toBase: 1 },
+  lt: { family: 'VOLUME', toBase: 1 },
+  litre: { family: 'VOLUME', toBase: 1 },
+  litres: { family: 'VOLUME', toBase: 1 },
+  liter: { family: 'VOLUME', toBase: 1 },
+  liters: { family: 'VOLUME', toBase: 1 },
+  ml: { family: 'VOLUME', toBase: 0.001 },
+  millilitre: { family: 'VOLUME', toBase: 0.001 },
+  milliliter: { family: 'VOLUME', toBase: 0.001 },
+};
+
+/** Size printed in a product name, e.g. "10Kg" -> 10 Kg, "250 ml" -> 0.25 Ltr. */
+const PRODUCT_SIZE_RE =
+  /(\d+(?:\.\d+)?)\s*(kgs?|kilos?|g|gms?|grams?|ltrs?|litres?|liters?|lt|l|ml|millilitre|milliliter)(?![a-z])/i;
+
+function packSizeFromName(name: string | undefined): { family: MeasureUnit['family']; base: number; label: string } | undefined {
+  if (!name) return undefined;
+  const m = PRODUCT_SIZE_RE.exec(name);
+  if (!m) return undefined;
+  const measure = MEASURE_UNITS[m[2]!.toLowerCase()];
+  const n = Number(m[1]);
+  if (!measure || !(n > 0)) return undefined;
+  return { family: measure.family, base: n * measure.toBase, label: `${m[1]}${m[2]}` };
+}
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** Pack words that name a box-like or bag-like alternate unit (carton, peti, bori...). */
+const PACK_WORD_GROUPS: Readonly<Record<'BOX' | 'BAG', readonly string[]>> = {
+  BOX: ['box', 'boxes', 'dabba', 'carton', 'cartons', 'peti', 'पेटी', 'डब्बा', 'बॉक्स'],
+  BAG: ['bag', 'bags', 'bori', 'bora', 'katta', 'katte', 'बोरी', 'बोरा', 'कट्टा', 'बैग'],
+};
+
+function spokenTokens(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{M}]+/u)
+    .filter(Boolean);
+}
+
+function packGroupOf(word: string): 'BOX' | 'BAG' | undefined {
+  const w = word.toLowerCase();
+  if (PACK_WORD_GROUPS.BOX.includes(w)) return 'BOX';
+  if (PACK_WORD_GROUPS.BAG.includes(w)) return 'BAG';
+  return undefined;
+}
+
+/** The first box/bag-type pack word spoken in the text ("carton", "bori"), with its group. */
+function spokenPackWord(text: string): { word: string; group: 'BOX' | 'BAG' } | undefined {
+  for (const word of spokenTokens(text)) {
+    const group = packGroupOf(word);
+    if (group) return { word, group };
+  }
+  return undefined;
+}
+
+/**
+ * An alternate unit the speaker asked for ("ek parle g carton" -> the "Carton" alternate of
+ * Parle-G): matched by the unit name, an alias, or the same box/bag family as a spoken pack word.
+ */
+function findSpokenPackAlternate(item: StockItem, text: string): AlternateUnit | undefined {
+  const alts = item.alternateUnits ?? [];
+  if (alts.length === 0) return undefined;
+  const words = spokenTokens(text);
+  const spokenGroups = new Set(words.map(packGroupOf).filter((g): g is 'BOX' | 'BAG' => g !== undefined));
+  for (const alt of alts) {
+    const names = [alt.unit, ...alt.aliases].map((n) => n.toLowerCase());
+    if (words.some((w) => names.includes(w))) return alt;
+  }
+  for (const alt of alts) {
+    const group = packGroupOf(alt.unit);
+    if (group && spokenGroups.has(group)) return alt;
+  }
+  return undefined;
+}
+
+/** A shop loose item (sold by weight/volume) for the same product word, e.g. "Atta Loose". */
+function findLooseItemForWord(itemText: string, items: readonly StockItem[], excludeId: string): StockItem | undefined {
+  const word = spokenTokens(itemText)[0];
+  if (!word || word.length < 3) return undefined;
+  return items.find(
+    (i) =>
+      i.isLooseItem &&
+      i.id !== excludeId &&
+      [i.name, ...i.aliases].some((label) => spokenTokens(label).includes(word)),
+  );
+}
+
+/** Pack-word linkers Hindi speakers put before a pack word: "parle g ka carton" -> "parle g". */
+const TRAILING_PACK_PHRASE_RE =
+  /\s+(?:(?:ka|ki|ke|ra|ri|re|का|की|के|री|रा|रे)\s+)?(?:carton|cartons|box|boxes|peti|dabba|bag|bags|bori|bora|katta|पेटी|डब्बा|बोरी|बोरा|कट्टा)$/iu;
+
+function stripTrailingPackPhrase(itemText: string | null): string | null {
+  if (!itemText) return itemText;
+  const stripped = itemText.replace(TRAILING_PACK_PHRASE_RE, '').trim();
+  return stripped || itemText;
+}
 
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
@@ -973,7 +1094,7 @@ function postProcessRawLines(
     }
 
     // itemMatch.decision === 'AUTO_MATCH'
-    const matchedItem = guessedFromAmbiguous
+    let matchedItem = guessedFromAmbiguous
       ? itemMatch.candidates[0]!.item
       : itemMatch.bestMatch!;
     const benchmark = findBenchmarkForItem(matchedItem, ctx.benchmarks);
@@ -981,12 +1102,11 @@ function postProcessRawLines(
     // "one sugar ₹500": for loose goods, "one" with a rupee amount is just an article, so the
     // quantity comes from the amount. A spoken measure ("1 kilo sugar 500") is respected.
     const pack = analyzeSpokenPack(`${rawText} ${raw.unit ?? ''}`);
-    const hasOwnPack = Boolean(
-      pack.packUnit &&
-        matchedItem.alternateUnits?.some((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase()),
-    );
-    if (hasOwnPack) {
-      unit = pack.packUnit;
+    const spokenPackText = `${rawText} ${raw.unit ?? ''}`;
+    const ownAlt = findSpokenPackAlternate(matchedItem, spokenPackText);
+    if (ownAlt) {
+      // "ek parle g carton": bill the item's own Carton (1 Carton = 48 Pkt) at its alternate rate.
+      unit = ownAlt.unit;
       unitWasExplicit = true;
     } else if (
       matchedItem.isLooseItem &&
@@ -1102,8 +1222,46 @@ function postProcessRawLines(
     }
 
     // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
-    const finalQty = qty !== undefined && qty > 0 ? qty : 1;
-    const requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
+    let finalQty = qty !== undefined && qty > 0 ? qty : 1;
+    let requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
+
+    // A metric measure ("5 kilo atta") on a pack item ("Atta 10Kg", base Bag) cannot be billed as
+    // that many packs. Loose item first, then the pack size; a non-whole result is a flagged guess.
+    const spokenMeasure = unitWasExplicit && unit ? MEASURE_UNITS[unit.toLowerCase()] : undefined;
+    if (!ownAlt && spokenMeasure && !MEASURE_UNITS[matchedItem.baseUnit.toLowerCase()]) {
+      const loose = findLooseItemForWord(itemText ?? '', ctx.items, matchedItem.id);
+      const looseMeasure = loose ? MEASURE_UNITS[loose.baseUnit.toLowerCase()] : undefined;
+      const size = packSizeFromName(matchedItem.name) ?? packSizeFromName(matchedItem.tallyName);
+      if (loose && looseMeasure && looseMeasure.family === spokenMeasure.family) {
+        matchedItem = loose;
+        finalQty = round3((finalQty * spokenMeasure.toBase) / looseMeasure.toBase);
+        requestedUnit = loose.baseUnit;
+      } else if (!size || size.family !== spokenMeasure.family) {
+        guessedFromAmbiguous = `${itemText} (${matchedItem.baseUnit} size not set)`;
+        finalQty = 1;
+        requestedUnit = matchedItem.baseUnit;
+      } else {
+        const packs = (finalQty * spokenMeasure.toBase) / size.base;
+        const twice = packs * 2;
+        const isWholeOrHalf = Math.abs(twice - Math.round(twice)) < 1e-9;
+        finalQty = isWholeOrHalf ? Math.round(twice) / 2 : round3(packs);
+        requestedUnit = matchedItem.baseUnit;
+        if (!isWholeOrHalf) {
+          guessedFromAmbiguous = `${itemText} (${size.label} pack)`;
+        }
+      }
+    }
+
+    // Spoken pack word the item has no alternate for ("2 carton" of a Kg item): flag, do not drop.
+    const spokenWord = spokenPackWord(spokenPackText);
+    if (
+      spokenWord &&
+      !ownAlt &&
+      !guessedFromAmbiguous &&
+      packGroupOf(matchedItem.baseUnit) !== spokenWord.group
+    ) {
+      guessedFromAmbiguous = `${itemText} (${spokenWord.word} size not set)`;
+    }
 
     let convQty = finalQty;
     let convUnit = matchedItem.baseUnit;
@@ -1137,7 +1295,11 @@ function postProcessRawLines(
       }
     } else {
       try {
-        const resolved = resolveUnitPrice(matchedItem, convUnit, benchmark);
+        const resolved = resolveUnitPrice(
+          matchedItem,
+          convUnit,
+          matchedItem === itemMatch.bestMatch ? benchmark : findBenchmarkForItem(matchedItem, ctx.benchmarks),
+        );
         rate =
           resolved.catalogPrice > 0 ? resolved.catalogPrice : resolved.referencePrice;
       } catch {

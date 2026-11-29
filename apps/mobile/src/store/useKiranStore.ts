@@ -72,6 +72,7 @@ import {
   cartLinesNeedingVerification,
   draftVerificationChecks,
   verifyCartLine,
+  aliasToTeach,
   cartToVoiceContext,
   computeCartTotals,
   confirmDraftLocally,
@@ -661,9 +662,29 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const verifyCartItem = useCallback(
     (lineId: string) => {
       if (!guardWrite()) return;
+      const line = cart.find((l) => l.lineId === lineId);
       setCart((prev) => verifyCartLine(prev, lineId));
+
+      // Verifying a voice best guess teaches the shop's word as an alias of the item, so the next
+      // "tea" matches directly. Never blocks billing: failures are only logged.
+      const alias = line
+        ? aliasToTeach(line, snapshot.items.find((i) => i.id === line.itemId))
+        : undefined;
+      if (line && alias) {
+        try {
+          const updatedItems = addItemAliasLocally(role, snapshot.items, line.itemId, alias);
+          persistSnapshot({ ...snapshot, items: updatedItems });
+        } catch (error) {
+          console.warn('Could not save spoken alias locally', error);
+        }
+        if (snapshot.session && !snapshot.session.isDemoMode) {
+          apiRef.current
+            .addItemAlias(snapshot.session.shopId, line.itemId, alias)
+            .catch((error: unknown) => console.warn('Could not save spoken alias', error));
+        }
+      }
     },
-    [guardWrite],
+    [cart, guardWrite, persistSnapshot, role, snapshot],
   );
 
   const removeCartItem = useCallback(
