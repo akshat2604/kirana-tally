@@ -168,10 +168,10 @@ There are **two different demo shops**. Do not confuse them.
 6. **Test coverage gaps:** closed for `apps/api/tests/ai-wa-pdf.test.ts` (9/9) and `apps/mobile/tests/{sync,translations}.test.ts` (7/7) on 2026-11-29; React Native UI component rendering tests remain manual/simulator-driven.
 7. `.env` is not auto-loaded (see §3).
 8. **Voice bills with unknown items** (fixed 2026-11-29): previously an item not in the catalog left the cart empty ("no shop item matched"). Now it is billed as a new item; the cart shows *New item* / *Check* badges and tap-to-edit price, and blocks billing while a line is ₹0. Not yet verified by hand in the Simulator. WhatsApp drafts still ask with buttons (fill mode is off there because `pick_item` appends lines).
+9. **Tally masters are mocked** (`MockTallyMasterSource`). Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
 10. **Wave 1 of the pilot plan (2026-11-29), not yet verified by hand:** Bahi-khata look + new tabs/More screen; cart surviving an app restart (SQLite path untested, only memory storage in tests); Dockerfile and `.do/app.yaml` never built/validated (no Docker on the dev Mac; spec written from memory); Gemini prices in `config.ts` are placeholders.
 11. **WhatsApp reply-linking gaps:** a swipe-reply does not re-ask clarifications left from the first message; reply lookup scans all drafts in memory (fine for pilot, needs an index later); the app's Orders screen does not show `D-<n>` refs yet; the compact draft message prints `₹` while older bot messages print `Rs.`; Postgres columns `short_ref`/`bot_message_ids` are not exercised by `postgres.test.ts`.
 12. **Every cart tap re-saves the whole snapshot** to SQLite (draft-cart persistence). Fine at pilot size; save only the draft section if it gets slow.
-9. **Tally masters are mocked** (`MockTallyMasterSource`). Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
 
 When you fix one of these, update this list.
 
