@@ -64,7 +64,7 @@ export const en = {
   invalidOtpError: 'Please enter the 6-digit OTP',
 
   // Billing Screen
-  billingSearchPlaceholder: 'Search item, Hindi/Mewari name, or barcode...',
+  billingSearchPlaceholder: 'Search item or Hindi/Mewari name...',
   scanBarcodeBtn: 'Scan',
   voiceOrderBtn: 'Voice',
   kachaPhotoBtn: 'Kacha Photo',
@@ -321,7 +321,8 @@ export const en = {
   billChangeLink: 'change',
   billEmptyHint: 'Tap and speak',
   billEmptyOr: 'or type ⌨',
-  billAddItemLink: '+ Search or scan item',
+  billAddItemLink: '+ Search item',
+  billNoItemFound: 'No matching item',
   removeItemBtn: 'Remove item',
   billDoneBtn: 'Done',
   billPayTitle: 'How to pay?',
@@ -435,7 +436,7 @@ export const hi: Record<TranslationKey, string> = {
   invalidOtpError: 'कृपया 6 अंकों का OTP दर्ज करें',
 
   // Billing Screen
-  billingSearchPlaceholder: 'सामान, हिंदी/मेवाड़ी नाम या बारकोड खोजें...',
+  billingSearchPlaceholder: 'सामान या हिंदी/मेवाड़ी नाम खोजें...',
   scanBarcodeBtn: 'स्कैन',
   voiceOrderBtn: 'बोलकर',
   kachaPhotoBtn: 'कच्चा फोटो',
@@ -692,7 +693,8 @@ export const hi: Record<TranslationKey, string> = {
   billChangeLink: 'बदलें',
   billEmptyHint: 'दबाकर बोलें',
   billEmptyOr: 'या ⌨ लिखें',
-  billAddItemLink: '+ सामान खोजें या स्कैन करें',
+  billAddItemLink: '+ सामान खोजें',
+  billNoItemFound: 'ऐसा कोई सामान नहीं मिला',
   removeItemBtn: 'सामान हटाएं',
   billDoneBtn: 'हो गया',
   billPayTitle: 'पैसे कैसे?',

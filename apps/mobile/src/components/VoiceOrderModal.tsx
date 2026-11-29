@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   StyleSheet,
@@ -44,6 +45,17 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
     if (result !== 'started') {
       setFeedback(result === 'denied' ? t('micPermissionDenied') : t('micStartError'));
     }
+  };
+
+  const close = async () => {
+    // Closing must not leave the microphone running behind a hidden pane.
+    if (isRecording) await stop();
+    onClose();
+  };
+  // A stray tap outside must not throw away a recording in progress or interrupt a send.
+  const onTapOutside = () => {
+    if (isRecording || busyRef.current) return;
+    onClose();
   };
 
   const handleApply = async (queueOffline = false) => {
@@ -90,12 +102,19 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={() => void close()}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
+        {/* Behind the card, so only taps outside the pane reach it. */}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onTapOutside}
+          accessibilityRole="button"
+          accessibilityLabel={t('close')}
+        />
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>{t('voiceModalTitle')}</Text>
-            <Pressable onPress={onClose}>
+            <Pressable onPress={() => void close()}>
               <Text style={styles.closeText}>{t('close')}</Text>
             </Pressable>
           </View>
@@ -166,7 +185,7 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
             </Pressable>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
