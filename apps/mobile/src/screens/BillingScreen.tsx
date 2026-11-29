@@ -11,7 +11,12 @@ import { VoiceOrderModal } from '../components/VoiceOrderModal';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
 import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
-import { cartLinesNeedingVerification } from '../store/billingLogic';
+import {
+  cartKachaLines,
+  cartKachaTotal,
+  cartLinesNeedingVerification,
+  cartPakkaLines,
+} from '../store/billingLogic';
 import { Button, EmptyState, ui } from './ui';
 
 function matchesSearch(item: StockItemWithLive, q: string): boolean {
@@ -78,6 +83,7 @@ export function BillingScreen() {
     updateCartQty,
     updateCartRate,
     verifyCartItem,
+    setLineOnPakkaBill,
     removeCartItem,
     clearCart,
     finalizeBill,
@@ -104,6 +110,12 @@ export function BillingScreen() {
   const [rateDraft, setRateDraft] = useState('');
 
   const unverifiedCount = useMemo(() => cartLinesNeedingVerification(cart).length, [cart]);
+  // Lines on the GST bill vs. lines the shop keeps off it (kacha). Both are billed and recorded.
+  const pakkaLines = useMemo(() => cartPakkaLines(cart), [cart]);
+  const kachaLines = useMemo(() => cartKachaLines(cart), [cart]);
+  const kachaTotal = useMemo(() => cartKachaTotal(cart), [cart]);
+  const pakkaTotal = cartTotals?.grandTotal ?? 0;
+  const amountToCollect = pakkaTotal + kachaTotal;
   const results = useMemo(
     () => (search.trim() ? items.filter((i) => matchesSearch(i, search)).slice(0, 8) : []),
     [items, search],
@@ -288,12 +300,12 @@ export function BillingScreen() {
                       <Text style={styles.clearText}>{t('cancel')}</Text>
                     </Pressable>
                   </View>
-                  {cart.map((line, idx) => {
+                  {pakkaLines.map((line, idx) => {
                     const amount = lineAmount(line);
                     const unpriced = amount <= 0;
                     const awaitingVerify = !unpriced && (line.isNewItem || line.needsCheck) && !line.verified;
                     return (
-                      <View key={line.lineId} style={[styles.line, idx < cart.length - 1 && styles.divider]}>
+                      <View key={line.lineId} style={[styles.line, idx < pakkaLines.length - 1 && styles.divider]}>
                         <Pressable
                           style={{ flex: 1, gap: 2 }}
                           onPress={() => startRateEdit(line)}
@@ -365,6 +377,42 @@ export function BillingScreen() {
                       </View>
                     );
                   })}
+
+                  {kachaLines.length > 0 && (
+                    <View style={styles.kachaSection}>
+                      <Text style={styles.kachaHead}>{t('notOnPakkaBillTitle')}</Text>
+                      <Text style={styles.meta}>{t('notOnPakkaBillHint')}</Text>
+                      {kachaLines.map((line, idx) => (
+                        <View
+                          key={line.lineId}
+                          style={[styles.offBillRow, idx < kachaLines.length - 1 && styles.divider]}
+                        >
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text style={styles.lineName} numberOfLines={1}>
+                              {line.itemName}
+                            </Text>
+                            <Text style={styles.meta} numberOfLines={1}>
+                              {`${line.qty} ${line.unit} · ${formatRupees(lineAmount(line))}`}
+                            </Text>
+                          </View>
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: false }}
+                            accessibilityLabel={t('includeInBillBtn')}
+                            onPress={() => setLineOnPakkaBill(line.lineId, true)}
+                            style={({ pressed }) => [styles.bigCheckRow, pressed && { opacity: 0.8 }]}
+                          >
+                            <View style={styles.bigCheckBox} />
+                            <Text style={styles.bigCheckLabel}>{t('includeInBillBtn')}</Text>
+                          </Pressable>
+                        </View>
+                      ))}
+                      <View style={styles.kachaTotals}>
+                        <TotalRow label={t('pakkaBillTotalLabel')} value={pakkaTotal} />
+                        <TotalRow label={t('kachaTotalLabel')} value={kachaTotal} />
+                      </View>
+                    </View>
+                  )}
                 </>
               )}
             </View>
@@ -490,8 +538,12 @@ export function BillingScreen() {
           {cart.length > 0 && (
             <View style={styles.footer}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.footerLabel}>{t('grandTotalLabel')}</Text>
-                <Text style={styles.footerTotal}>{formatRupees(cartTotals?.grandTotal ?? 0)}</Text>
+                <Text style={styles.footerLabel}>
+                  {kachaLines.length > 0 ? t('amountToCollectLabel') : t('grandTotalLabel')}
+                </Text>
+                <Text style={styles.footerTotal}>
+                  {formatRupees(kachaLines.length > 0 ? amountToCollect : pakkaTotal)}
+                </Text>
               </View>
               <Button
                 variant={unverifiedCount > 0 ? 'primary' : 'secondary'}
@@ -622,6 +674,38 @@ const styles = StyleSheet.create({
   lineName: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
   lineMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lineAmount: { minWidth: 64, textAlign: 'right', fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+  // Not-on-pakka-bill section (kacha lines at the bottom of the bill)
+  kachaSection: {
+    marginTop: spacing.md,
+    paddingTop: spacing.sm,
+    borderTopWidth: 2,
+    borderTopColor: colors.border,
+    gap: spacing.xs,
+  },
+  kachaHead: { fontSize: 15, fontWeight: '800', color: colors.warning },
+  offBillRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  bigCheckRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+  },
+  bigCheckBox: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.sm,
+    borderWidth: 2.5,
+    borderColor: colors.primary,
+    backgroundColor: colors.surface,
+  },
+  bigCheckLabel: { fontSize: 15, fontWeight: '700', color: colors.primaryDark },
+  kachaTotals: { gap: 2, marginTop: spacing.xs },
   meta: { fontSize: 12, color: colors.textMuted, flexShrink: 1 },
   metaSmall: { fontSize: 11, color: colors.textMuted, flexShrink: 1 },
   tag: {

@@ -164,6 +164,11 @@ export const StockItemSchema = z.object({
   gstPending: z.boolean().optional(),
   /** True for loose/bulk weight or volume items billed continuously by rupee amount (e.g. loose cheeni/atta). */
   isLooseItem: z.boolean().optional(),
+  /**
+   * Whether this item normally goes on the GST (pakka) bill. Undefined = use `defaultOnPakkaBill`
+   * (loose goods with 0% GST or no HSN default to the kacha, not-on-pakka side).
+   */
+  onPakkaBillByDefault: z.boolean().optional(),
   /** Alternate selling packs/cartons (e.g. 1 Box = 12 Pcs at wholesale pack price). */
   alternateUnits: z.array(AlternateUnitSchema).optional(),
   /** Rolling shop & global cross-shop price statistics for spoken price-to-qty inference. */

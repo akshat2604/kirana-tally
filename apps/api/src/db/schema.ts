@@ -123,6 +123,7 @@ export const stockItems = pgTable(
     isTaxInclusive: boolean('is_tax_inclusive').notNull().default(true),
     isQuickItem: boolean('is_quick_item').notNull().default(false),
     isLooseItem: boolean('is_loose_item'),
+    onPakkaBillByDefault: boolean('on_pakka_bill_by_default'),
     gstPending: boolean('gst_pending').notNull().default(false),
     alternateUnits: jsonb('alternate_units').$type<AlternateUnit[]>(),
     priceStats: jsonb('price_stats').$type<PriceStats>(),

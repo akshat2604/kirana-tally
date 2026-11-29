@@ -40,7 +40,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
     const snapshot: AppPersistedSnapshot = {
       ...base,
       items: fin.updatedItems,
-      invoices: [fin.invoice],
+      invoices: [fin.invoice!],
       pendingInvoices: [fin.pendingSync],
       counterSequence: fin.nextCounterSequence,
     };
@@ -52,7 +52,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
         {
           clientEventId: fin.pendingSync.clientEventId,
           status: 'CREATED',
-          invoice: fin.invoice,
+          invoice: fin.invoice!,
         },
       ],
     });
@@ -86,7 +86,7 @@ describe('mobile offline sync engine (S8 & S9)', () => {
           {
             clientEventId: fin.pendingSync.clientEventId,
             status: 'DUPLICATE',
-            invoice: fin.invoice,
+            invoice: fin.invoice!,
           },
         ],
       }),

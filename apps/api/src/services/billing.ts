@@ -97,6 +97,11 @@ export function draftVerificationChecks(
   return checks;
 }
 
+/** Stock/party ledger clientEventId for a kacha part of a counter sync item (distinct from the invoice id). */
+export function kachaLedgerEventId(clientEventId: string): string {
+  return `kacha:${clientEventId}`;
+}
+
 function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -492,6 +497,8 @@ export class BillingServiceImpl implements BillingService {
     let duplicateCount = 0;
 
     for (const input of invoicesInput) {
+      const pakkaLines = input.lines ?? [];
+      const kachaLines = input.kachaLines ?? [];
       const outcome = await this.repo.withShopTransaction(shopId, async (tx) => {
         const shop = await this.ensureShop(tx, shopId);
         const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
@@ -502,38 +509,64 @@ export class BillingServiceImpl implements BillingService {
             invoice: existing,
           };
         }
+        if (pakkaLines.length === 0) {
+          // All-kacha bill: no invoice row exists, so dedupe on the kacha stock movements.
+          if (kachaLines.length === 0) {
+            throw new AppError(400, 'EMPTY_LINES', 'Bill must contain at least one line item');
+          }
+          if (await tx.hasStockLedgerClientEventId(shopId, kachaLedgerEventId(input.clientEventId))) {
+            return { clientEventId: input.clientEventId, status: 'DUPLICATE' as const };
+          }
+        }
 
-        const created = await this.finalizeInvoiceInTx(tx, {
-          shop,
-          channel: 'COUNTER_APP',
-          voucherType: input.voucherType ?? 'SALES',
-          invoiceDate: input.invoiceDate,
-          ...(input.invoiceNumber ? { requestedInvoiceNumber: input.invoiceNumber } : {}),
-          ...(input.partyId ? { partyId: input.partyId } : {}),
-          ...(input.partyName ? { partyName: input.partyName } : {}),
-          ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
-          ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
-          paymentMode: input.paymentMode ?? 'CASH',
-          ...(input.creditAmount !== undefined ? { creditAmount: input.creditAmount } : {}),
-          lines: input.lines,
-          ...(input.narration ? { narration: input.narration } : {}),
-          ...(input.enableRoundOff !== undefined
-            ? { enableRoundOff: input.enableRoundOff }
-            : {}),
-          clientEventId: input.clientEventId,
-        });
+        let created: FinalizedInvoice | undefined;
+        if (pakkaLines.length > 0) {
+          created = await this.finalizeInvoiceInTx(tx, {
+            shop,
+            channel: 'COUNTER_APP',
+            voucherType: input.voucherType ?? 'SALES',
+            invoiceDate: input.invoiceDate,
+            ...(input.invoiceNumber ? { requestedInvoiceNumber: input.invoiceNumber } : {}),
+            ...(input.partyId ? { partyId: input.partyId } : {}),
+            ...(input.partyName ? { partyName: input.partyName } : {}),
+            ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
+            ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
+            paymentMode: input.paymentMode ?? 'CASH',
+            ...(input.creditAmount !== undefined ? { creditAmount: input.creditAmount } : {}),
+            lines: pakkaLines,
+            ...(input.narration ? { narration: input.narration } : {}),
+            ...(input.enableRoundOff !== undefined
+              ? { enableRoundOff: input.enableRoundOff }
+              : {}),
+            clientEventId: input.clientEventId,
+          });
+        }
+
+        if (kachaLines.length > 0) {
+          await this.recordKachaSlipInTx(tx, {
+            shop,
+            clientEventId: input.clientEventId,
+            voucherType: input.voucherType ?? 'SALES',
+            invoiceDate: input.invoiceDate,
+            ...(input.partyId ? { partyId: input.partyId } : {}),
+            paymentMode: input.paymentMode ?? 'CASH',
+            lines: kachaLines,
+          });
+        }
 
         return {
           clientEventId: input.clientEventId,
           status: 'CREATED' as const,
-          invoice: created,
+          ...(created ? { invoice: created } : {}),
         };
       });
 
       if (outcome.status === 'CREATED') {
         syncedCount += 1;
-        await this.recordPricesSafely(shopId, outcome.invoice);
-        await this.labelVoiceLogsSafely(shopId, input.voiceLogIds, outcome.invoice);
+        if (outcome.invoice) {
+          await this.recordPricesSafely(shopId, outcome.invoice);
+          await this.labelVoiceLogsSafely(shopId, input.voiceLogIds, outcome.invoice);
+        }
       } else {
         duplicateCount += 1;
       }
@@ -541,6 +574,78 @@ export class BillingServiceImpl implements BillingService {
     }
 
     return { syncedCount, duplicateCount, results };
+  }
+
+  /**
+   * Kacha lines (sold but not on the GST bill): deduct stock in base units and record udhaar
+   * for a CREDIT sale with a party. No invoice number is allocated and NO Tally outbox row is
+   * written. Whether kacha sales are exported to Tally (e.g. as a daily cash summary) is an open
+   * CA decision (AGENTS.md section 6), so turnover must still be reported some other way.
+   * Cash is not a separate ledger in Kiran; it is implicit, as for invoices.
+   */
+  private async recordKachaSlipInTx(
+    tx: KiranStoreOperations,
+    params: {
+      shop: ShopRecord;
+      clientEventId: string;
+      voucherType: InvoiceVoucherType;
+      invoiceDate: string;
+      partyId?: string;
+      paymentMode: PaymentMode;
+      lines: readonly InvoiceLineInput[];
+    },
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    const slipId = `kacha_${randomUUID()}`;
+    const ledgerEventId = kachaLedgerEventId(params.clientEventId);
+    let party: Party | null = null;
+    if (params.partyId) {
+      party = await tx.getParty(params.shop.id, params.partyId);
+      if (!party) {
+        throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${params.partyId}" not found`);
+      }
+    }
+
+    const { enriched, itemMap } = await this.enrichLines(tx, params.shop.id, params.lines);
+    let total = 0;
+    for (const line of enriched) {
+      const catalogItem = itemMap.get(line.itemId);
+      const cf = line.conversionFactor ?? 1;
+      const baseQty = line.baseQty ?? round3(line.qty * cf);
+      const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
+      const qtyDelta = params.voucherType === 'SALES' ? -baseQty : baseQty;
+      await tx.appendStockLedgerEntry({
+        id: `sle_${randomUUID()}`,
+        shopId: params.shop.id,
+        itemId: line.itemId,
+        channel: 'COUNTER_APP',
+        sourceType: params.voucherType,
+        sourceId: slipId,
+        qtyDelta: round3(qtyDelta),
+        unit: baseUnit,
+        rate: line.rate,
+        clientEventId: ledgerEventId,
+        createdAt: now,
+      });
+      total += line.overrideLineTotal ?? round2(line.qty * line.rate);
+    }
+
+    if (party && params.paymentMode === 'CREDIT') {
+      const amount = round2(total);
+      if (amount > 0) {
+        await tx.appendPartyLedgerEntry({
+          id: `ple_${randomUUID()}`,
+          shopId: params.shop.id,
+          partyId: party.id,
+          channel: 'COUNTER_APP',
+          sourceType: params.voucherType,
+          sourceId: slipId,
+          amountDelta: params.voucherType === 'SALES' ? amount : -amount,
+          clientEventId: ledgerEventId,
+          createdAt: now,
+        });
+      }
+    }
   }
 
   // -------------------------------------------------------------------------

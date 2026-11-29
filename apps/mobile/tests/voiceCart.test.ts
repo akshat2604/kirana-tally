@@ -84,7 +84,7 @@ describe('voice results -> counter cart', () => {
       counterSequence: snap.counterSequence,
       options: { paymentMode: 'CASH' },
     });
-    expect(result.invoice.grandTotal).toBe(20);
+    expect(result.invoice!.grandTotal).toBe(20);
     const saved = result.updatedItems.find((i) => i.id === 'new_kurkure');
     expect(saved).toMatchObject({ name: 'Kurkure', gstPending: true, sellingPrice: 20, liveStock: -1 });
   });

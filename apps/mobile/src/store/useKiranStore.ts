@@ -90,6 +90,7 @@ import {
   resolveItemGstLocally,
   reverseKachaStockLocally,
   saveCartAsKachaSlipLocally,
+  setCartLineOnPakkaBill,
   setCartLineRate,
   updateCartLineQty,
   upsertCartLine,
@@ -160,6 +161,8 @@ export interface KiranStoreValue {
   updateCartRate: (lineId: string, rate: number) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
+  /** Moves a cart line to the GST (pakka) bill (true) or to the not-on-bill section (false). */
+  setLineOnPakkaBill: (lineId: string, onPakkaBill: boolean) => void;
   removeCartItem: (lineId: string) => void;
   clearCart: () => void;
   finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
@@ -629,10 +632,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           // The request waited on the network: apply the voice lines to the cart as it is now,
           // so taps made meanwhile are kept. Counts for the toast use the latest committed cart.
           const voiceLines = res.voiceLines;
-          const change = applyVoiceLinesToCart(cartRef.current, voiceLines);
+          const change = applyVoiceLinesToCart(cartRef.current, voiceLines, snapshot.items);
           const touched = change.added + change.updated + change.removed;
           if (touched > 0) {
-            setCart((prev) => applyVoiceLinesToCart(prev, voiceLines).cart);
+            setCart((prev) => applyVoiceLinesToCart(prev, voiceLines, snapshot.items).cart);
             if (res.voiceLogId) {
               const voiceLogId = res.voiceLogId;
               setVoiceLogIds((prev) => (prev.includes(voiceLogId) ? prev : [...prev, voiceLogId]));
@@ -728,6 +731,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite],
   );
 
+  const setLineOnPakkaBill = useCallback(
+    (lineId: string, onPakkaBill: boolean) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineOnPakkaBill(prev, lineId, onPakkaBill));
+    },
+    [guardWrite],
+  );
+
   const verifyCartItem = useCallback(
     (lineId: string) => {
       if (!guardWrite()) return;
@@ -803,10 +814,15 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         ...snapshot,
         items: result.updatedItems,
         parties: result.updatedParties,
-        invoices: [result.invoice, ...snapshot.invoices],
+        invoices: result.invoice ? [result.invoice, ...snapshot.invoices] : snapshot.invoices,
         pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
         counterSequence: result.nextCounterSequence,
-        tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
+        tallyOutbox: result.outboxEvent
+          ? [result.outboxEvent, ...snapshot.tallyOutbox]
+          : snapshot.tallyOutbox,
+        kachaSlips: result.kachaSlip
+          ? [result.kachaSlip, ...(snapshot.kachaSlips ?? [])]
+          : snapshot.kachaSlips,
         // The bill is final: it must not come back as a draft after a restart.
         draftCart: [],
         draftPartyId: undefined,
@@ -819,8 +835,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setVoiceLogIds([]);
       setSelectedParty(null);
       setPaymentMode('CASH');
-      setLastFinalizedInvoice(result.invoice);
-      showToast(t('billCreatedToast', { invoiceNo: result.invoice.invoiceNumber }));
+      if (result.invoice) {
+        setLastFinalizedInvoice(result.invoice);
+        showToast(t('billCreatedToast', { invoiceNo: result.invoice.invoiceNumber }));
+      } else {
+        // Every line was kacha: stock and udhaar are recorded, no GST bill number is used.
+        showToast(t('kachaOnlyBillToast'));
+      }
 
       // Trigger opportunistic background sync when connected to real backend
       if (snapshot.session && !snapshot.session.isDemoMode) {
@@ -835,7 +856,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         });
       }
 
-      return result.invoice;
+      return result.invoice ?? null;
     },
     [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t, voiceLogIds],
   );
@@ -985,21 +1006,26 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           counterSequence: snapshot.counterSequence,
         });
 
+        // Drafts are always GST bills (draftToCartLines marks every line pakka).
+        const confirmed = result.invoice;
+        if (!confirmed || !result.outboxEvent) {
+          throw new Error('Draft did not produce a GST invoice');
+        }
         const next: AppPersistedSnapshot = {
           ...snapshot,
           drafts: result.updatedDrafts,
           items: result.updatedItems,
           parties: result.updatedParties,
-          invoices: [result.invoice, ...snapshot.invoices],
+          invoices: [confirmed, ...snapshot.invoices],
           pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
           counterSequence: result.nextCounterSequence,
           tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
         };
 
         persistSnapshot(next);
-        setLastFinalizedInvoice(result.invoice);
-        showToast(t('draftConfirmedToast', { invoiceNo: result.invoice.invoiceNumber }));
-        return result.invoice;
+        setLastFinalizedInvoice(confirmed);
+        showToast(t('draftConfirmedToast', { invoiceNo: confirmed.invoiceNumber }));
+        return confirmed;
       } catch (err) {
         showToast(err instanceof Error ? err.message : t('errorGeneric'));
         return null;
@@ -1542,6 +1568,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     updateCartQty,
     updateCartRate,
     verifyCartItem,
+    setLineOnPakkaBill,
     removeCartItem,
     clearCart,
     finalizeBill,

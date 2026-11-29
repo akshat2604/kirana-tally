@@ -151,6 +151,9 @@ function mapStockItemRow(row: typeof stockItems.$inferSelect): StockItem {
     ...(row.isLooseItem !== null && row.isLooseItem !== undefined
       ? { isLooseItem: row.isLooseItem }
       : {}),
+    ...(row.onPakkaBillByDefault !== null && row.onPakkaBillByDefault !== undefined
+      ? { onPakkaBillByDefault: row.onPakkaBillByDefault }
+      : {}),
     ...(row.gstPending ? { gstPending: true } : {}),
     ...(row.alternateUnits ? { alternateUnits: row.alternateUnits } : {}),
     ...(row.priceStats ? { priceStats: row.priceStats } : {}),
@@ -753,6 +756,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
         isTaxInclusive: item.isTaxInclusive,
         isQuickItem: item.isQuickItem,
         isLooseItem: item.isLooseItem ?? null,
+        onPakkaBillByDefault: item.onPakkaBillByDefault ?? null,
         gstPending: item.gstPending ?? false,
         alternateUnits: item.alternateUnits ?? null,
         priceStats: item.priceStats ?? null,
@@ -778,6 +782,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
           isTaxInclusive: item.isTaxInclusive,
           isQuickItem: item.isQuickItem,
           isLooseItem: item.isLooseItem ?? null,
+          onPakkaBillByDefault: item.onPakkaBillByDefault ?? null,
           gstPending: item.gstPending ?? false,
           alternateUnits: item.alternateUnits ?? null,
           priceStats: item.priceStats ?? null,
@@ -813,6 +818,20 @@ class PostgresStoreOperations implements KiranStoreOperations {
       createdAt: entry.createdAt,
     });
     return entry;
+  }
+
+  async hasStockLedgerClientEventId(shopId: string, clientEventId: string): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: stockLedgerEntries.id })
+      .from(stockLedgerEntries)
+      .where(
+        and(
+          eq(stockLedgerEntries.shopId, shopId),
+          eq(stockLedgerEntries.clientEventId, clientEventId),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async listStockLedgerEntries(

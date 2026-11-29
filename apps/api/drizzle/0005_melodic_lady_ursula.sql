@@ -1,0 +1,1 @@
+ALTER TABLE "stock_items" ADD COLUMN "on_pakka_bill_by_default" boolean;

@@ -63,7 +63,10 @@ export interface CounterSyncInvoicePayload {
   partyGstin?: string;
   partyStateCode?: string;
   paymentMode: PaymentMode;
+  /** GST lines (empty when the whole bill is kacha). */
   lines: InvoiceLineInput[];
+  /** Kacha lines: stock and udhaar only, no GST invoice or Tally outbox row. */
+  kachaLines?: InvoiceLineInput[];
   narration?: string;
   voiceLogIds?: string[];
 }
@@ -74,7 +77,8 @@ export interface CounterSyncBatchResponse {
   results: Array<{
     clientEventId: string;
     status: 'CREATED' | 'DUPLICATE';
-    invoice: FinalizedInvoice;
+    /** Absent when the bill had no GST lines. */
+    invoice?: FinalizedInvoice;
   }>;
 }
 

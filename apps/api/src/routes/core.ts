@@ -47,10 +47,17 @@ const CounterInvoiceSchema = z
   .object({
     clientEventId: z.string().min(1),
     invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'invoiceDate must be YYYY-MM-DD'),
-    lines: z.array(InvoiceLineInputSchema).min(1),
+    /** GST (pakka) lines; may be empty when every line is kacha. */
+    lines: z.array(InvoiceLineInputSchema).default([]),
+    /** Kacha lines: stock and udhaar only, no GST invoice (see billing.ts recordKachaSlipInTx). */
+    kachaLines: z.array(InvoiceLineInputSchema).optional(),
     voiceLogIds: z.array(z.string().min(1)).max(50).optional(),
   })
-  .passthrough();
+  .passthrough()
+  .refine(
+    (v) => v.lines.length + (v.kachaLines?.length ?? 0) > 0,
+    'Bill must contain at least one line item',
+  );
 const SyncCounterBody = z.object({ invoices: z.array(CounterInvoiceSchema).min(1).max(500) });
 const DraftLinesBody = z
   .object({ lines: z.array(InvoiceLineInputSchema).optional() })

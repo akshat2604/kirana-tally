@@ -4,6 +4,7 @@ import {
   buildStockItemFromLine,
   calculateGstInvoice,
   cleanSpokenItemName,
+  defaultOnPakkaBill,
   extractSpokenRate,
   isProvisionalItemId,
   linesNeedingVerification,
@@ -40,6 +41,7 @@ import type {
   CreateItemPayload,
   CreatePartyPayload,
   DeviceRole,
+  KachaSlip,
   Language,
   LocalCounterSequence,
   MobileDraft,
@@ -150,6 +152,7 @@ export function buildCartLineFromItem(
       gstSlab: item.gstSlab,
       overrideLineTotal: rupeeCalc.lineTotal,
       note: `₹${rupeeCalc.lineTotal} (${rupeeCalc.displayQty})`,
+      onPakkaBill: defaultOnPakkaBill(item),
     };
   }
 
@@ -185,6 +188,7 @@ export function buildCartLineFromItem(
     isTaxInclusive: item.isTaxInclusive,
     gstSlab: item.gstSlab,
     ...(packNote ? { note: packNote } : {}),
+    onPakkaBill: defaultOnPakkaBill(item),
   };
 }
 
@@ -230,7 +234,14 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
 
 export function invoiceLineToCartLine(
   line: InvoiceLineInput,
-  flags: { isNewItem?: boolean; needsCheck?: boolean; lineId?: string; spokenText?: string } = {},
+  flags: {
+    isNewItem?: boolean;
+    needsCheck?: boolean;
+    lineId?: string;
+    spokenText?: string;
+    /** Defaults to true (pakka); pass `defaultOnPakkaBill(item)` for catalog items. */
+    onPakkaBill?: boolean;
+  } = {},
 ): CartLine {
   const factor = line.conversionFactor ?? 1;
   const baseQty = line.baseQty ?? round3(line.qty * factor);
@@ -254,6 +265,7 @@ export function invoiceLineToCartLine(
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
     ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
+    onPakkaBill: flags.onPakkaBill ?? true,
   };
 }
 
@@ -294,6 +306,7 @@ export interface VoiceCartChange {
 export function applyVoiceLinesToCart(
   cart: readonly CartLine[],
   voiceLines: readonly VoiceLineResult[],
+  items: readonly StockItem[] = [],
 ): VoiceCartChange {
   let next = [...cart];
   let added = 0;
@@ -311,10 +324,12 @@ export function applyVoiceLinesToCart(
       continue;
     }
     if (!v.line) continue;
+    const catalogItem = items.find((i) => i.id === v.line?.itemId);
     const cartLine = invoiceLineToCartLine(v.line, {
       isNewItem: v.isNewItem,
       needsCheck: v.guessed,
       spokenText: v.itemText,
+      ...(catalogItem ? { onPakkaBill: defaultOnPakkaBill(catalogItem) } : {}),
     });
     if (cartLine.isNewItem) newItems += 1;
 
@@ -476,6 +491,36 @@ export function removeCartLine(cart: readonly CartLine[], lineId: string): CartL
   return cart.filter((line) => line.lineId !== lineId);
 }
 
+/** Moves one cart line to the pakka (GST) side or to the kacha side. */
+export function setCartLineOnPakkaBill(
+  cart: readonly CartLine[],
+  lineId: string,
+  onPakkaBill: boolean,
+): CartLine[] {
+  return cart.map((line) => (line.lineId === lineId ? { ...line, onPakkaBill } : line));
+}
+
+/** Amount the shopkeeper charges for a line before any GST (what kacha lines are billed at). */
+export function cartLineAmount(line: CartLine): number {
+  return line.overrideLineTotal !== undefined
+    ? line.overrideLineTotal
+    : round2(line.qty * line.rate);
+}
+
+// A cart line saved before the flag existed has no `onPakkaBill`: treat it as pakka (the old behaviour).
+export function cartPakkaLines(cart: readonly CartLine[]): CartLine[] {
+  return cart.filter((line) => line.onPakkaBill !== false);
+}
+
+export function cartKachaLines(cart: readonly CartLine[]): CartLine[] {
+  return cart.filter((line) => line.onPakkaBill === false);
+}
+
+/** Total of the kacha (not on GST bill) lines. */
+export function cartKachaTotal(cart: readonly CartLine[]): number {
+  return round2(cartKachaLines(cart).reduce((sum, line) => sum + cartLineAmount(line), 0));
+}
+
 export function cartLinesToInvoiceInputs(cart: readonly CartLine[]): InvoiceLineInput[] {
   return cart.map((line) => ({
     itemId: line.itemId,
@@ -505,7 +550,8 @@ export function computeCartTotals(
   shop: Shop,
   party?: Pick<Party, 'stateCode' | 'gstin'> | null,
 ): GstInvoiceCalculationResult {
-  return calculateGstInvoice(cartLinesToInvoiceInputs(cart), {
+  // Only the pakka (GST) lines are on the GST bill; kacha lines are totalled separately.
+  return calculateGstInvoice(cartLinesToInvoiceInputs(cartPakkaLines(cart)), {
     gstMode: shop.gstMode,
     shopStateCode: shop.stateCode,
     partyStateCode: party?.stateCode,
@@ -844,12 +890,16 @@ export function parseQuickOrderText(
 // ---------------------------------------------------------------------------
 
 export interface FinalizeInvoiceResult {
-  invoice: FinalizedInvoice;
+  /** The GST invoice. Absent when every cart line is kacha (no GST bill is created). */
+  invoice?: FinalizedInvoice;
+  /** The kacha lines of the bill (not on the GST bill). Absent when every line is pakka. */
+  kachaSlip?: KachaSlip;
   nextCounterSequence: LocalCounterSequence;
   updatedItems: StockItemWithLive[];
   updatedParties: PartyWithLive[];
   pendingSync: PendingSyncInvoice;
-  outboxEvent: TallySyncEvent;
+  /** Tally outbox event for the GST invoice. Kacha slips get none (Tally treatment is a CA decision). */
+  outboxEvent?: TallySyncEvent;
 }
 
 export function applyInvoiceStockAndPartyDeltas(
@@ -891,13 +941,49 @@ export function applyInvoiceStockAndPartyDeltas(
   return { updatedItems, updatedParties };
 }
 
+/** Local mirror of the server's kacha handling: stock in base units, udhaar on CREDIT. */
+export function applyKachaSlipDeltas(
+  slip: KachaSlip,
+  items: readonly StockItemWithLive[],
+  parties: readonly PartyWithLive[],
+  voucherType: 'SALES' | 'PURCHASE' = 'SALES',
+): { updatedItems: StockItemWithLive[]; updatedParties: PartyWithLive[] } {
+  const sign = voucherType === 'SALES' ? -1 : 1;
+  const stockDeltaByItem = new Map<string, number>();
+  for (const line of slip.lines) {
+    const baseDelta = line.baseQty ?? round3(line.qty * (line.conversionFactor ?? 1));
+    stockDeltaByItem.set(
+      line.itemId,
+      round3((stockDeltaByItem.get(line.itemId) ?? 0) + sign * baseDelta),
+    );
+  }
+  const updatedItems = items.map((item) => {
+    const delta = stockDeltaByItem.get(item.id);
+    return delta ? { ...item, liveStock: round3(item.liveStock + delta) } : item;
+  });
+
+  let updatedParties = [...parties];
+  if (slip.partyId && slip.paymentMode === 'CREDIT') {
+    const balanceDelta = voucherType === 'SALES' ? slip.total : -slip.total;
+    updatedParties = parties.map((p) =>
+      p.id === slip.partyId ? { ...p, liveBalance: round2(p.liveBalance + balanceDelta) } : p,
+    );
+  }
+  return { updatedItems, updatedParties };
+}
+
 /**
  * Finalizes a bill completely on-device (offline-first!):
  * - Guards against Read-Only Staff writes (`assertCanWrite`).
- * - Allocates GST Rule 46 channel-isolated counter invoice number (`FY/C-XXXX`).
- * - Deducts exact `baseQty` from `liveStock` (e.g. 1 Box Lux = -12 Pcs!).
- * - Updates party Udhaar balance if `paymentMode === 'CREDIT'`.
- * - Enqueues an idempotent `PendingSyncInvoice` & `TallySyncEvent`.
+ * - Pakka lines (`onPakkaBill`) go on a GST invoice with a GST Rule 46 counter number (`FY/C-XXXX`).
+ * - Kacha lines (not on the GST bill) become a `KachaSlip`: no invoice number, no Tally outbox row.
+ *   If every line is kacha, no GST invoice is created at all.
+ * - Deducts exact `baseQty` from `liveStock` for both kinds (e.g. 1 Box Lux = -12 Pcs!).
+ * - Updates party Udhaar balance on CREDIT for both kinds.
+ * - Enqueues an idempotent `PendingSyncInvoice` (carrying the invoice and/or kacha lines).
+ *
+ * Open CA decision (AGENTS.md section 6): whether kacha sales are exported to Tally, e.g. as a
+ * daily cash summary. Until then turnover from kacha sales is not in the Tally export.
  */
 export function finalizeOfflineInvoice(params: {
   role: DeviceRole;
@@ -919,98 +1005,127 @@ export function finalizeOfflineInvoice(params: {
   const invoiceDate = params.options.invoiceDate ?? getTodayIso();
   const voucherType = params.options.voucherType ?? 'SALES';
   const channel: InvoiceChannel = params.options.channel ?? 'COUNTER_APP';
-  const fy = getIndianFinancialYear(invoiceDate);
-
-  const currentLastSeq =
-    params.counterSequence.financialYear === fy ? params.counterSequence.lastSequence : 0;
-
-  const seqInfo = nextInvoiceNumber({
-    date: invoiceDate,
-    channel,
-    lastSequence: currentLastSeq,
-  });
-
-  const gstCalc = computeCartTotals(params.cart, params.shop, params.options.party);
-  const invoiceId = makeClientId('inv');
-  const clientEventId = makeClientId('evt_counter');
-  const tallyGuid = `kiran-inv-${invoiceId}`;
   const party = params.options.party;
+  const clientEventId = makeClientId('evt_counter');
 
-  const invoice: FinalizedInvoice = {
-    id: invoiceId,
-    shopId: params.shop.id,
-    channel,
-    invoiceSeries: seqInfo.invoiceSeries,
-    invoiceNumber: seqInfo.invoiceNumber,
-    financialYear: seqInfo.financialYear,
-    voucherType,
-    invoiceDate,
-    ...(party ? { partyId: party.id } : {}),
-    partyName: party?.name ?? 'Cash Walk-in Customer',
-    tallyPartyName: party?.tallyName ?? 'Cash',
-    ...(party?.gstin ? { partyGstin: party.gstin } : {}),
-    ...(party?.stateCode ? { partyStateCode: party.stateCode } : {}),
-    paymentMode: params.options.paymentMode,
-    lines: gstCalc.lines,
-    gstSummary: gstCalc.gstSummary,
-    hsnSummary: gstCalc.hsnSummary,
-    totalTaxableValue: gstCalc.totalTaxableValue,
-    totalCgst: gstCalc.totalCgst,
-    totalSgst: gstCalc.totalSgst,
-    totalIgst: gstCalc.totalIgst,
-    roundOff: gstCalc.roundOff,
-    grandTotal: gstCalc.grandTotal,
-    ...(params.options.narration ? { narration: params.options.narration } : {}),
-    clientEventId,
-    tallyGuid,
-    createdAt: now,
-  };
+  const pakkaCart = cartPakkaLines(params.cart);
+  const kachaCart = cartKachaLines(params.cart);
 
   const itemsWithNew = addMissingItemsForBill(params.shop.id, params.cart, params.items);
-  const { updatedItems: deltaItems, updatedParties } = applyInvoiceStockAndPartyDeltas(
-    invoice,
-    itemsWithNew,
-    params.parties,
-  );
-  const updatedItems = params.options.skipStockDeduction ? itemsWithNew : deltaItems;
+  let stockItems: StockItemWithLive[] = itemsWithNew;
+  let updatedParties: PartyWithLive[] = [...params.parties];
 
-  const nextCounterSequence: LocalCounterSequence = {
-    financialYear: fy,
-    lastSequence: seqInfo.sequence,
-  };
+  let invoice: FinalizedInvoice | undefined;
+  let nextCounterSequence = params.counterSequence;
+  let outboxEvent: TallySyncEvent | undefined;
+
+  if (pakkaCart.length > 0) {
+    const fy = getIndianFinancialYear(invoiceDate);
+    const currentLastSeq =
+      params.counterSequence.financialYear === fy ? params.counterSequence.lastSequence : 0;
+    const seqInfo = nextInvoiceNumber({
+      date: invoiceDate,
+      channel,
+      lastSequence: currentLastSeq,
+    });
+    const gstCalc = computeCartTotals(pakkaCart, params.shop, party);
+    const invoiceId = makeClientId('inv');
+    const tallyGuid = `kiran-inv-${invoiceId}`;
+
+    invoice = {
+      id: invoiceId,
+      shopId: params.shop.id,
+      channel,
+      invoiceSeries: seqInfo.invoiceSeries,
+      invoiceNumber: seqInfo.invoiceNumber,
+      financialYear: seqInfo.financialYear,
+      voucherType,
+      invoiceDate,
+      ...(party ? { partyId: party.id } : {}),
+      partyName: party?.name ?? 'Cash Walk-in Customer',
+      tallyPartyName: party?.tallyName ?? 'Cash',
+      ...(party?.gstin ? { partyGstin: party.gstin } : {}),
+      ...(party?.stateCode ? { partyStateCode: party.stateCode } : {}),
+      paymentMode: params.options.paymentMode,
+      lines: gstCalc.lines,
+      gstSummary: gstCalc.gstSummary,
+      hsnSummary: gstCalc.hsnSummary,
+      totalTaxableValue: gstCalc.totalTaxableValue,
+      totalCgst: gstCalc.totalCgst,
+      totalSgst: gstCalc.totalSgst,
+      totalIgst: gstCalc.totalIgst,
+      roundOff: gstCalc.roundOff,
+      grandTotal: gstCalc.grandTotal,
+      ...(params.options.narration ? { narration: params.options.narration } : {}),
+      clientEventId,
+      tallyGuid,
+      createdAt: now,
+    };
+
+    const invoiceDeltas = applyInvoiceStockAndPartyDeltas(invoice, stockItems, updatedParties);
+    stockItems = invoiceDeltas.updatedItems;
+    updatedParties = invoiceDeltas.updatedParties;
+
+    nextCounterSequence = {
+      financialYear: fy,
+      lastSequence: seqInfo.sequence,
+    };
+
+    outboxEvent = {
+      eventId: makeClientId('outbox'),
+      shopId: params.shop.id,
+      entityType: 'INVOICE',
+      entityId: invoice.id,
+      tallyGuid,
+      status: 'PENDING',
+      payload: {
+        invoiceNumber: invoice.invoiceNumber,
+        grandTotal: invoice.grandTotal,
+        partyName: invoice.partyName,
+      },
+      attemptCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
+  let kachaSlip: KachaSlip | undefined;
+  if (kachaCart.length > 0) {
+    kachaSlip = {
+      id: makeClientId('kacha'),
+      clientEventId,
+      date: invoiceDate,
+      lines: cartLinesToInvoiceInputs(kachaCart),
+      total: cartKachaTotal(kachaCart),
+      ...(party ? { partyId: party.id, partyName: party.name } : {}),
+      paymentMode: params.options.paymentMode,
+      createdAt: now,
+    };
+    const kachaDeltas = applyKachaSlipDeltas(kachaSlip, stockItems, updatedParties, voucherType);
+    stockItems = kachaDeltas.updatedItems;
+    updatedParties = kachaDeltas.updatedParties;
+  }
+
+  // Skipping stock deduction means a kacha draft already took its stock (see saveCartAsKachaSlipLocally).
+  const updatedItems = params.options.skipStockDeduction ? itemsWithNew : stockItems;
 
   const pendingSync: PendingSyncInvoice = {
     clientEventId,
-    invoice,
+    ...(invoice ? { invoice } : {}),
+    ...(kachaSlip ? { kachaSlip } : {}),
     queuedAt: now,
     attempts: 0,
     ...(params.options.voiceLogIds?.length ? { voiceLogIds: [...params.options.voiceLogIds] } : {}),
   };
 
-  const outboxEvent: TallySyncEvent = {
-    eventId: makeClientId('outbox'),
-    shopId: params.shop.id,
-    entityType: 'INVOICE',
-    entityId: invoice.id,
-    tallyGuid,
-    status: 'PENDING',
-    payload: {
-      invoiceNumber: invoice.invoiceNumber,
-      grandTotal: invoice.grandTotal,
-      partyName: invoice.partyName,
-    },
-    attemptCount: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
-
   return {
-    invoice,
+    ...(invoice ? { invoice } : {}),
+    ...(kachaSlip ? { kachaSlip } : {}),
     nextCounterSequence,
     updatedItems,
     updatedParties,
     pendingSync,
-    outboxEvent,
+    ...(outboxEvent ? { outboxEvent } : {}),
   };
 }
 
@@ -1042,6 +1157,8 @@ export function draftToCartLines(draft: MobileDraft): CartLine[] {
         ? { overrideLineTotal: line.overrideLineTotal }
         : {}),
       ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
+      // Drafts are GST bills already; the kacha split only applies to the counter cart.
+      onPakkaBill: true,
     };
   });
 }

@@ -216,6 +216,7 @@ export interface CreateStockItemInput {
   isTaxInclusive?: boolean;
   isQuickItem?: boolean;
   isLooseItem?: boolean;
+  onPakkaBillByDefault?: boolean;
   gstPending?: boolean;
   alternateUnits?: StockItem['alternateUnits'];
   aliases?: string[];
@@ -237,6 +238,7 @@ export interface UpdateStockItemInput {
   isTaxInclusive?: boolean;
   isQuickItem?: boolean;
   isLooseItem?: boolean;
+  onPakkaBillByDefault?: boolean;
   gstPending?: boolean;
   alternateUnits?: StockItem['alternateUnits'];
   aliases?: string[];
@@ -295,7 +297,13 @@ export interface CounterSyncInvoiceInput {
   partyStateCode?: string;
   paymentMode?: PaymentMode;
   creditAmount?: number;
+  /** GST (pakka) lines. Empty when the whole bill is kacha (not on the GST bill). */
   lines: InvoiceLineInput[];
+  /**
+   * Kacha lines: sold but not on the GST bill. They deduct stock and record cash/udhaar,
+   * but get no invoice number and no Tally outbox row (see AGENTS.md section 6).
+   */
+  kachaLines?: InvoiceLineInput[];
   narration?: string;
   enableRoundOff?: boolean;
   /** Voice-log records that produced this bill; each gets labeled with the final lines. */
@@ -305,7 +313,8 @@ export interface CounterSyncInvoiceInput {
 export interface CounterSyncItemResult {
   clientEventId: string;
   status: 'CREATED' | 'DUPLICATE';
-  invoice: FinalizedInvoice;
+  /** Absent when the whole bill was kacha (no GST invoice is created). */
+  invoice?: FinalizedInvoice;
 }
 
 export interface CounterSyncBatchResult {

@@ -346,6 +346,12 @@ class MemoryStoreOperations implements KiranStoreOperations {
     return structuredClone(copy);
   }
 
+  async hasStockLedgerClientEventId(shopId: string, clientEventId: string): Promise<boolean> {
+    return this.s.stockLedger.some(
+      (e) => e.shopId === shopId && e.clientEventId === clientEventId,
+    );
+  }
+
   async listStockLedgerEntries(
     shopId: string,
     itemId?: string,

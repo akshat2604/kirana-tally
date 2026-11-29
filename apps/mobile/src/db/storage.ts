@@ -196,7 +196,8 @@ export class SqliteKiranStorage implements KiranStorage {
          (client_event_id, invoice_number, payload_json, attempts, queued_at)
          VALUES (?, ?, ?, ?, ?)`,
         pending.clientEventId,
-        pending.invoice.invoiceNumber,
+        // Kacha-only bills have no invoice number; the column is NOT NULL, so mirror a marker.
+        pending.invoice?.invoiceNumber ?? 'KACHA',
         JSON.stringify(pending),
         pending.attempts,
         pending.queuedAt,

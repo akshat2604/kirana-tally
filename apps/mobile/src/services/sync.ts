@@ -1,4 +1,4 @@
-import type { FinalizedInvoice } from '@kirana/shared';
+import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
 import type { KiranStorage } from '../db/storage';
 import { canWrite } from '../store/billingLogic';
 import type {
@@ -18,34 +18,58 @@ export interface SyncRunResult {
 
 function toCounterSyncPayload(pending: PendingSyncInvoice): CounterSyncInvoicePayload {
   const inv = pending.invoice;
+  const slip = pending.kachaSlip;
+  const kachaLines = slip?.lines.map(toSyncLine);
+  const kachaPart = kachaLines && kachaLines.length > 0 ? { kachaLines } : {};
+
+  if (inv) {
+    return {
+      clientEventId: pending.clientEventId,
+      voucherType: inv.voucherType,
+      invoiceDate: inv.invoiceDate,
+      invoiceNumber: inv.invoiceNumber,
+      ...(inv.partyId ? { partyId: inv.partyId } : {}),
+      partyName: inv.partyName,
+      ...(inv.partyGstin ? { partyGstin: inv.partyGstin } : {}),
+      ...(inv.partyStateCode ? { partyStateCode: inv.partyStateCode } : {}),
+      paymentMode: inv.paymentMode,
+      ...(pending.voiceLogIds?.length ? { voiceLogIds: pending.voiceLogIds } : {}),
+      lines: inv.lines.map(toSyncLine),
+      ...kachaPart,
+      ...(inv.narration ? { narration: inv.narration } : {}),
+    };
+  }
+
+  // Kacha-only bill: no GST lines and no invoice number; the server records stock and udhaar only.
+  if (!slip) {
+    throw new Error(`Pending bill ${pending.clientEventId} has neither invoice nor kacha lines`);
+  }
   return {
     clientEventId: pending.clientEventId,
-    voucherType: inv.voucherType,
-    invoiceDate: inv.invoiceDate,
-    invoiceNumber: inv.invoiceNumber,
-    ...(inv.partyId ? { partyId: inv.partyId } : {}),
-    partyName: inv.partyName,
-    ...(inv.partyGstin ? { partyGstin: inv.partyGstin } : {}),
-    ...(inv.partyStateCode ? { partyStateCode: inv.partyStateCode } : {}),
-    paymentMode: inv.paymentMode,
-    ...(pending.voiceLogIds?.length ? { voiceLogIds: pending.voiceLogIds } : {}),
-    lines: inv.lines.map((line) => ({
-      itemId: line.itemId,
-      itemName: line.itemName,
-      tallyItemName: line.tallyItemName,
-      ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
-      qty: line.qty,
-      unit: line.unit,
-      ...(line.conversionFactor !== undefined
-        ? { conversionFactor: line.conversionFactor }
-        : {}),
-      ...(line.baseUnit ? { baseUnit: line.baseUnit } : {}),
-      ...(line.baseQty !== undefined ? { baseQty: line.baseQty } : {}),
-      rate: line.rate,
-      isTaxInclusive: line.isTaxInclusive,
-      gstSlab: line.gstSlab,
-    })),
-    ...(inv.narration ? { narration: inv.narration } : {}),
+    voucherType: 'SALES',
+    invoiceDate: slip.date,
+    ...(slip.partyId ? { partyId: slip.partyId } : {}),
+    ...(slip.partyName ? { partyName: slip.partyName } : {}),
+    paymentMode: slip.paymentMode,
+    lines: [],
+    kachaLines: kachaLines ?? [],
+  };
+}
+
+function toSyncLine(line: InvoiceLineInput): InvoiceLineInput {
+  return {
+    itemId: line.itemId,
+    itemName: line.itemName,
+    tallyItemName: line.tallyItemName,
+    ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+    qty: line.qty,
+    unit: line.unit,
+    ...(line.conversionFactor !== undefined ? { conversionFactor: line.conversionFactor } : {}),
+    ...(line.baseUnit ? { baseUnit: line.baseUnit } : {}),
+    ...(line.baseQty !== undefined ? { baseQty: line.baseQty } : {}),
+    rate: line.rate,
+    isTaxInclusive: line.isTaxInclusive,
+    gstSlab: line.gstSlab,
   };
 }
 

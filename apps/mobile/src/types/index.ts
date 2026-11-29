@@ -68,6 +68,30 @@ export interface CartLine {
   verified?: boolean;
   /** The item name as spoken (voice order). Verifying a best guess teaches it as an alias. */
   spokenText?: string;
+  /**
+   * true = on the GST (pakka) invoice. false = kacha: sold, stock and cash/udhaar recorded,
+   * but not on the GST bill (shown in the "Not on pakka bill" section of the cart).
+   */
+  onPakkaBill: boolean;
+}
+
+/**
+ * A kacha sale: the cart lines the shop does not put on the GST bill. Stock is deducted and
+ * cash/udhaar recorded, but it gets no GST invoice number and no Tally outbox row.
+ * (Not the same as a KACHA_SLIP *draft*, which is an unbilled rough estimate.)
+ */
+export interface KachaSlip {
+  id: string;
+  clientEventId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  lines: InvoiceLineInput[];
+  /** Sum of the kacha line amounts (no GST added). */
+  total: number;
+  partyId?: string;
+  partyName?: string;
+  paymentMode: PaymentMode;
+  createdAt: string;
 }
 
 export interface MobileDraft extends DraftBill {
@@ -90,7 +114,10 @@ export interface MobileDraft extends DraftBill {
 
 export interface PendingSyncInvoice {
   clientEventId: string;
-  invoice: FinalizedInvoice;
+  /** The GST invoice. Absent when every line of the bill was kacha. */
+  invoice?: FinalizedInvoice;
+  /** Kacha lines sold in the same bill (or the whole bill when `invoice` is absent). */
+  kachaSlip?: KachaSlip;
   /** Voice-log records that produced this bill; the server labels them with the final lines. */
   voiceLogIds?: string[];
   queuedAt: string;
@@ -173,6 +200,8 @@ export interface AppPersistedSnapshot {
   pendingInvoices: PendingSyncInvoice[];
   pendingReceipts: PendingSyncReceipt[];
   pendingAiQueue: PendingAiInput[];
+  /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
+  kachaSlips?: KachaSlip[];
   counterSequence: LocalCounterSequence;
   tallyOutbox: TallySyncEvent[];
   lastSyncedAt?: string;

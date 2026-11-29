@@ -79,6 +79,8 @@ export interface KiranStoreOperations {
   deleteStockItem(shopId: string, itemId: string): Promise<boolean>;
   appendStockLedgerEntry(entry: StockLedgerEntry): Promise<StockLedgerEntry>;
   listStockLedgerEntries(shopId: string, itemId?: string): Promise<StockLedgerEntry[]>;
+  /** True when a stock ledger row with this clientEventId exists (used for kacha-slip idempotency). */
+  hasStockLedgerClientEventId(shopId: string, clientEventId: string): Promise<boolean>;
   getStockDeltaMap(shopId: string): Promise<Map<string, number>>;
   repointStockLedgerItem(
     shopId: string,

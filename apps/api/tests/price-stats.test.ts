@@ -119,7 +119,7 @@ describe('recording prices on finalize', () => {
       },
     ]);
     expect(results.syncedCount).toBe(1);
-    expect(results.results[0]?.invoice.invoiceNumber).toBeTruthy();
+    expect(results.results[0]?.invoice?.invoiceNumber).toBeTruthy();
   });
 });
 

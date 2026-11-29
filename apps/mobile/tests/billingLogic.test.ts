@@ -82,11 +82,11 @@ describe('mobile offline billing logic', () => {
       counterSequence,
       options: { paymentMode: 'CASH' },
     });
-    expect(res.invoice.invoiceNumber).toMatch(/C-0*1$/);
+    expect(res.invoice!.invoiceNumber).toMatch(/C-0*1$/);
     expect(res.nextCounterSequence.lastSequence).toBe(counterSequence.lastSequence + 1);
     const updated = res.updatedItems.find((i) => i.id === item.id)!;
     expect(updated.liveStock).toBe(item.liveStock - cart[0]!.baseQty);
-    expect(res.outboxEvent.status).toBe('PENDING');
+    expect(res.outboxEvent!.status).toBe('PENDING');
     expect(res.pendingSync.clientEventId).toBeTruthy();
   });
 
@@ -138,7 +138,7 @@ describe('mobile offline billing logic', () => {
       parties,
       counterSequence,
     });
-    expect(converted.invoice.invoiceNumber).toMatch(/C-0*1$/);
+    expect(converted.invoice!.invoiceNumber).toMatch(/C-0*1$/);
     expect(converted.updatedItems.find((i) => i.id === cheeni.id)!.liveStock).toBeCloseTo(
       cheeni.liveStock - 2,
       3,
