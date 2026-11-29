@@ -20,6 +20,22 @@ export function audioMimeTypeForUri(uri: string): string {
   }
 }
 
+/** Mime type for a captured kacha/purchase bill photo, from its file extension. */
+export function imageMimeTypeForUri(uri: string): string {
+  const ext = uri.split('?')[0]!.split('.').pop()?.toLowerCase();
+  switch (ext) {
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    case 'heic':
+    case 'heif':
+      return 'image/heic';
+    default:
+      return 'image/jpeg';
+  }
+}
+
 /** Reads a local recording as base64 so it can be sent to the AI parser. */
 export async function readFileBase64(uri: string): Promise<string | undefined> {
   try {

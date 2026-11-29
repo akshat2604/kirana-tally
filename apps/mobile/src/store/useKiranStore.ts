@@ -1,4 +1,8 @@
-import { audioMimeTypeForUri, readFileBase64 } from '../services/audioFile';
+import {
+  audioMimeTypeForUri,
+  imageMimeTypeForUri,
+  readFileBase64,
+} from '../services/audioFile';
 import React, {
   createContext,
   useCallback,
@@ -872,6 +876,32 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     async (params: { fileUri?: string; rawText?: string }): Promise<MobileDraft | null> => {
       if (!guardWrite() || !snapshot.shop) return null;
 
+      // When connected to a live Kiran server, send the captured photo directly to Gemini /ai/parse-image
+      if (snapshot.session && !snapshot.session.isDemoMode && params.fileUri) {
+        const imageBase64 = await readFileBase64(params.fileUri);
+        const mimeType = imageMimeTypeForUri(params.fileUri);
+        if (imageBase64 && isOnline) {
+          try {
+            const remote = await apiRef.current.parseImage(snapshot.session.shopId, {
+              imageBase64,
+              mimeType,
+              mode: 'KACHA_BILL',
+              ...(params.rawText?.trim() ? { fallbackText: params.rawText.trim() } : {}),
+            });
+            if (remote.draft) {
+              persistSnapshot({
+                ...snapshot,
+                drafts: [remote.draft, ...snapshot.drafts],
+              });
+              setActiveTab('drafts');
+              return remote.draft;
+            }
+          } catch {
+            // Fall through to offline queue + local draft preview when server is unreachable
+          }
+        }
+      }
+
       const textToParse =
         params.rawText?.trim() || 'forchun tel 290\n220\ncheeni 50';
       const localDraft = buildLocalKachaDraftFromText(
@@ -890,6 +920,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
             kind: 'IMAGE',
             fileUri: params.fileUri,
             transcriptText: params.rawText,
+            mimeType: imageMimeTypeForUri(params.fileUri),
             mode: 'KACHA_BILL',
             createdAt: new Date().toISOString(),
             attempts: 0,
@@ -905,7 +936,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setActiveTab('drafts');
       return localDraft;
     },
-    [guardWrite, persistSnapshot, snapshot],
+    [guardWrite, isOnline, persistSnapshot, snapshot],
   );
 
   const addDemoKachaSlip = useCallback(() => {

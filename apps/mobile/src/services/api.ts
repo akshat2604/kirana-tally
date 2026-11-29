@@ -584,8 +584,9 @@ export class KiranApiClient {
     payload: {
       imageBase64?: string;
       mimeType?: string;
-      mode?: 'KACHA_BILL' | 'PURCHASE_BILL' | 'ORDER';
-      rawText?: string;
+      mode?: 'KACHA_BILL' | 'PURCHASE' | 'ORDER';
+      fallbackText?: string;
+      caption?: string;
     },
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(

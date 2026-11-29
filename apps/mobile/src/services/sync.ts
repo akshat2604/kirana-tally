@@ -197,10 +197,17 @@ export async function runOfflineSync(params: {
             ...(queued.mimeType ? { mimeType: queued.mimeType } : {}),
           });
         } else {
+          const imageBase64 =
+            queued.fileUri && params.readFileBase64
+              ? await params.readFileBase64(queued.fileUri)
+              : undefined;
+          const mode =
+            queued.mode === 'PURCHASE_BILL' ? 'PURCHASE' : (queued.mode ?? 'KACHA_BILL');
           await apiClient.parseImage(shopId, {
-            mode: queued.mode ?? 'KACHA_BILL',
-            rawText: queued.transcriptText,
-            mimeType: queued.mimeType,
+            mode,
+            ...(imageBase64 ? { imageBase64 } : {}),
+            ...(queued.transcriptText ? { fallbackText: queued.transcriptText } : {}),
+            ...(queued.mimeType ? { mimeType: queued.mimeType } : {}),
           });
         }
         reachedServer = true;

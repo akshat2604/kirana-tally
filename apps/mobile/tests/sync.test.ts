@@ -146,6 +146,58 @@ describe('mobile offline sync engine (S8 & S9)', () => {
     expect(res.snapshot.pendingAiQueue).toHaveLength(0);
   });
 
+  it('uploads offline-queued Kacha/Purchase bill photos via readFileBase64 with correct API payload', async () => {
+    const storage = new MemoryKiranStorage();
+    await storage.init();
+
+    const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+    const snapshot: AppPersistedSnapshot = {
+      ...base,
+      pendingAiQueue: [
+        {
+          id: 'ai_img_1',
+          shopId: base.shop!.id,
+          kind: 'IMAGE',
+          fileUri: 'file:///tmp/kacha-1.jpg',
+          mimeType: 'image/jpeg',
+          mode: 'PURCHASE_BILL',
+          createdAt: new Date().toISOString(),
+          attempts: 0,
+        },
+      ],
+    };
+
+    const readFileBase64 = vi.fn().mockResolvedValue('SU1BR0VCQVNFNjQ=');
+    const parseImage = vi.fn().mockResolvedValue({});
+    const apiClient = {
+      syncCounterInvoices: vi.fn(),
+      createReceipt: vi.fn(),
+      parseVoice: vi.fn(),
+      parseImage,
+      getShop: vi.fn().mockResolvedValue(base.shop!),
+      listItems: vi.fn().mockResolvedValue(base.items),
+      listParties: vi.fn().mockResolvedValue(base.parties),
+      listDrafts: vi.fn().mockResolvedValue(base.drafts),
+      listTallyOutbox: vi.fn().mockResolvedValue([]),
+    } as unknown as KiranApiClient;
+
+    const res = await runOfflineSync({
+      snapshot,
+      apiClient,
+      storage,
+      readFileBase64,
+    });
+
+    expect(readFileBase64).toHaveBeenCalledWith('file:///tmp/kacha-1.jpg');
+    expect(parseImage).toHaveBeenCalledWith(base.shop!.id, {
+      mode: 'PURCHASE',
+      imageBase64: 'SU1BR0VCQVNFNjQ=',
+      mimeType: 'image/jpeg',
+    });
+    expect(res.report.processedAiIds).toEqual(['ai_img_1']);
+    expect(res.snapshot.pendingAiQueue).toHaveLength(0);
+  });
+
   it('skips write pushes for READ_ONLY_STAFF while still pulling fresh server data (S8)', async () => {
     const storage = new MemoryKiranStorage();
     await storage.init();
