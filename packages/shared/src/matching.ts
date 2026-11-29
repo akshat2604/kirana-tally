@@ -621,20 +621,30 @@ function guardGenericItemWord<T extends StockItem>(
   result: MatchResult<T>,
   options: MatchOptions,
 ): MatchResult<T> {
-  if (result.decision !== 'AUTO_MATCH' || !result.bestMatch) return result;
   if (!isGenericItemWord(query)) return result;
+  const queryNorm = normalizeText(query);
+  // A word the shop taught (alias) or an item named exactly that wins outright: the shop's habit.
+  const taught = scored.filter(
+    (c) =>
+      normalizeText(c.item.name) === queryNorm ||
+      (c.item.tallyName !== undefined && normalizeText(c.item.tallyName) === queryNorm) ||
+      c.item.aliases.some((alias) => normalizeText(alias) === queryNorm),
+  );
+  if (taught.length === 1) {
+    const only = taught[0]!;
+    return {
+      decision: 'AUTO_MATCH',
+      bestMatch: only.item,
+      candidates: [only, ...result.candidates.filter((c) => c.item.id !== only.item.id)],
+    };
+  }
+  if (result.decision !== 'AUTO_MATCH' || !result.bestMatch) return result;
   // Loose sugar is a real item in its own right when the shop stocks it ("Sugar (Loose Cheeni)").
   if (isLooseSugarWord(query) && items.some((i) => i.isLooseItem && itemHasWord(i, query))) {
     return result;
   }
 
-  const queryNorm = normalizeText(query);
   const top = result.bestMatch;
-  const taughtOrNamed =
-    normalizeText(top.name) === queryNorm ||
-    (top.tallyName !== undefined && normalizeText(top.tallyName) === queryNorm) ||
-    top.aliases.some((alias) => normalizeText(alias) === queryNorm);
-  if (taughtOrNamed) return result;
 
   const containing = scored
     .filter((c) => itemHasWord(c.item, query))
