@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 104 shared + 31 tally-xml + 26 knowledge + 154 api + 97 mobile = **412 tests** (408 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 105 shared + 31 tally-xml + 26 knowledge + 159 api + 106 mobile = **427 tests** (423 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -194,6 +194,8 @@ There are **two different demo shops**. Do not confuse them.
 22. **Knowledge base** (`services/knowledge/src/kb`, `reco`; `apps/api/src/services/knowledge.ts`; Tally pull via Voucher Register in `apps/api/src/tally/`): every finalized Kiran invoice counts as pakka; kacha-slip lines (price source `KACHA`) are the "not on pakka bill" signal. After each refresh an item's `onPakkaBillByDefault` is set from its own sales (unset -> filled at MEDIUM confidence, changed only at HIGH), so the cart learns which items go in "Not on pakka bill". This can overwrite an owner's manual PATCH of that flag at HIGH confidence. Recommendations (rate/GST) are served by `GET /knowledge/items` but not yet used in voice parsing or shown in the app; nothing schedules `refresh` except a Tally sync. Voucher Register parsing is not checked against a real TallyPrime.
 
 23. **Sizes, bottles and customer tails in voice** (2026-11-29, not verified on a device): "16 mm area" keeps the size in the product name as a line with qty 1 flagged for check; "bottle/botal/बोतल" is a count word; "<name> ke khate mein" at the end of a clause (no comma) is read as the customer. Open: a combined phrase like "500 ml oil 2 bottle" still loses the 2; the quantity meaning of a size ("16 mm area" = 16 pieces? or 1 piece of 16 mm?) needs the owner's confirmation; Gemini-path sizes are not covered by these tests.
+
+24. **Fixed 2026-11-29 (by agent, not verified on a device):** "500 ml oil 2 bottle" = 2 bottles of 500 ml oil; "rs 1000 kg kaju" = rate ₹1000 per kg; a party name Gemini returns as an item becomes a customer suggestion; offline "kaju 200" with no catalog match is a ₹200 total (was 200 pieces at ₹0); offline "ek fortune tel 2 peti" keeps the 2; sizes keep their number offline; offline typed lines carry the spoken word so Verify can teach it. **Watch:** "rs 2 kg atta" now reads as ₹2 per kg, not 2 kg; a bare number after a known non-loose item ("maggi 200") is still a quantity.
 
 When you fix one of these, update this list.
 
