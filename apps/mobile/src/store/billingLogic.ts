@@ -2129,3 +2129,38 @@ export function newCustomerChipName(
   const key = name.toLowerCase();
   return candidateNames.some((c) => c.trim().toLowerCase() === key) ? null : name;
 }
+
+/** "0:07" style timer for the recording banner. */
+export function formatRecordingTime(totalSec: number): string {
+  const s = Math.max(0, Math.floor(totalSec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export interface TodayTotals {
+  /** Sum of today's finalized GST invoices (pakka). */
+  pakka: number;
+  /** Sum of today's kacha slips (not on the GST bill, not in Tally). */
+  kacha: number;
+  pakkaCount: number;
+  kachaCount: number;
+}
+
+/**
+ * Today's turnover split into pakka (invoices) and kacha (kacha slips). Rupee sums are rounded to
+ * paise so float noise never shows up on the screen.
+ */
+export function todayTotals(
+  invoices: readonly { invoiceDate: string; grandTotal: number }[],
+  kachaSlips: readonly { date: string; total: number }[] | undefined,
+  todayIso: string,
+): TodayTotals {
+  const todayInvoices = invoices.filter((inv) => inv.invoiceDate === todayIso);
+  const todaySlips = (kachaSlips ?? []).filter((slip) => slip.date === todayIso);
+  const sum = (values: number[]) => Math.round(values.reduce((a, b) => a + b, 0) * 100) / 100;
+  return {
+    pakka: sum(todayInvoices.map((inv) => inv.grandTotal)),
+    kacha: sum(todaySlips.map((slip) => slip.total)),
+    pakkaCount: todayInvoices.length,
+    kachaCount: todaySlips.length,
+  };
+}

@@ -8,14 +8,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  RecordingPresets,
-  requestRecordingPermissionsAsync,
-  setAudioModeAsync,
-  useAudioRecorder,
-} from 'expo-audio';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, shadow, spacing } from '../theme';
+import { useVoiceRecorder } from './useVoiceRecorder';
 
 interface VoiceOrderModalProps {
   visible: boolean;
@@ -31,43 +26,23 @@ const SAMPLE_VOICE_PHRASES = [
 export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
   const { t, applyVoiceOrQuickText } = useKiranStore();
   const [spokenText, setSpokenText] = useState('');
-  const [isRecording, setIsRecording] = useState(false);
+  const { isRecording, start, stop } = useVoiceRecorder();
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState<string | null>(null);
   // Set while an Apply is in flight. The ref stops a second tap before the state re-renders.
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const toggleRecording = async () => {
     setFeedback(null);
     if (isRecording) {
-      try {
-        await recorder.stop();
-        setRecordedUri(recorder.uri ?? undefined);
-      } catch {
-        // Ignore cleanup errors
-      }
-      setIsRecording(false);
+      setRecordedUri(await stop());
       return;
     }
 
-    try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        setFeedback(t('voiceQuickInputPlaceholder'));
-        return;
-      }
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setIsRecording(true);
-    } catch {
-      setIsRecording(false);
-      setFeedback(t('voiceQuickInputPlaceholder'));
+    const result = await start();
+    if (result !== 'started') {
+      setFeedback(result === 'denied' ? t('micPermissionDenied') : t('micStartError'));
     }
   };
 

@@ -8,6 +8,7 @@ import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, StockItemWithLive } from '../types';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { VoiceOrderModal } from '../components/VoiceOrderModal';
+import { VoiceMicButton } from '../components/VoiceMicButton';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
 import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
@@ -315,7 +316,7 @@ export function BillingScreen() {
                 disabled={!isWritable}
                 onPress={() => setVoiceOpen(true)}
               >
-                <Text style={styles.voiceBtnText}>🎙 {t('voiceOrderBtn')}</Text>
+                <Text style={styles.voiceBtnText}>⌨ {t('typeOrderBtn')}</Text>
               </Pressable>
               <Pressable
                 style={[styles.inputBtn, !isWritable && styles.disabled]}
@@ -694,6 +695,9 @@ export function BillingScreen() {
               </View>
             )}
           </ScrollView>
+
+          {/* Tap-to-speak mic, thumb zone above the sticky total */}
+          <VoiceMicButton disabled={!isWritable} />
 
           {/* Sticky total + one big action */}
           {cart.length > 0 && (

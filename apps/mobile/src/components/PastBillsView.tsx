@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { FinalizedInvoice } from '@kirana/shared';
 import { formatRupees } from '../i18n';
+import { todayTotals } from '../store/billingLogic';
 import {
   dayLabel,
   filterInvoices,
@@ -17,7 +18,7 @@ import { Chip, EmptyState } from '../screens/ui';
 import { BillDetailModal } from './BillDetailModal';
 
 export function PastBillsView() {
-  const { t, language, invoices, unsyncedInvoiceIds, refreshInvoices } = useKiranStore();
+  const { t, language, invoices, kachaSlips, unsyncedInvoiceIds, refreshInvoices } = useKiranStore();
   const [query, setQuery] = useState('');
   const [payment, setPayment] = useState<BillPaymentFilter>('ALL');
   const [openBill, setOpenBill] = useState<FinalizedInvoice | null>(null);
@@ -33,6 +34,10 @@ export function PastBillsView() {
   const today = useMemo(
     () => summarizeInvoices(invoices.filter((i) => i.invoiceDate === localIsoDate(new Date()))),
     [invoices],
+  );
+  const todayKacha = useMemo(
+    () => todayTotals(invoices, kachaSlips, localIsoDate(new Date())),
+    [invoices, kachaSlips],
   );
   const sections = useMemo(
     () =>
@@ -61,6 +66,12 @@ export function PastBillsView() {
 
   const header = (
     <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+      <Text style={styles.todayLine}>
+        {t('todayPakkaKachaLine', {
+          pakka: formatRupees(todayKacha.pakka),
+          kacha: formatRupees(todayKacha.kacha),
+        })}
+      </Text>
       <View style={styles.summary}>
         <View style={styles.summaryTop}>
           <View>
@@ -176,6 +187,17 @@ function Split({ label, value, warn }: { label: string; value: number; warn?: bo
 
 const styles = StyleSheet.create({
   list: { padding: spacing.lg, paddingBottom: spacing.xl * 2 },
+  todayLine: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.textPrimary,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
   summary: {
     backgroundColor: colors.secondaryDark,
     borderRadius: radius.lg,

@@ -53,6 +53,7 @@ import type {
   PartyWithLive,
   PendingAiInput,
   RecordReceiptPayload,
+  KachaSlip,
   StockItemWithLive,
   SyncStatus,
   UpdateShopSettingsPayload,
@@ -136,6 +137,7 @@ export interface KiranStoreValue {
   parties: PartyWithLive[];
   drafts: MobileDraft[];
   invoices: FinalizedInvoice[];
+  kachaSlips: KachaSlip[];
   receipts: ReceiptVoucher[];
   tallyOutbox: TallySyncEvent[];
   knowledgeItems: KnowledgeItemSummary[];
@@ -1769,6 +1771,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     parties: snapshot.parties,
     drafts: snapshot.drafts,
     invoices: snapshot.invoices,
+    kachaSlips: snapshot.kachaSlips ?? [],
     receipts: snapshot.receipts,
     tallyOutbox: snapshot.tallyOutbox,
     knowledgeItems,
