@@ -38,8 +38,8 @@ describe('offline parser: per-unit rate spoken with the item', () => {
 
   it('"kaju 200" (a plain amount) is unchanged', () => {
     const [line] = parseQuickOrderText('kaju 200', items).lines;
-    // Same as before this change: a plain number on an unknown item is kept as its quantity, no rate guessed.
-    expect(line).toMatchObject({ itemName: 'Kaju', isNewItem: true, qty: 200 });
+    // A bare trailing amount on an unknown item is a rupee total (as the server reads it): Kaju at Rs 200.
+    expect(line).toMatchObject({ itemName: 'Kaju', isNewItem: true, qty: 1, rate: 200 });
     expect(line!.itemName).not.toMatch(/\d/);
   });
 });

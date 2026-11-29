@@ -741,6 +741,24 @@ export function resolveQuickOrderParty(
   };
 }
 
+/** A size such as "16 mm area" keeps its number in the name. Mirrors DIMENSION_RE in apps/api gemini.ts. */
+const OFFLINE_DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
+/** Weight or pack words: a number next to one of these is a quantity, not a size. Mirrors the server. */
+const OFFLINE_WEIGHT_OR_PACK_RE =
+  /\b(?:kg|kilo|gram|gm|g|ml|ltr|l|litre|liter|pcs|pc|packet|pkt|box|bag|bottle|dozen|darjan)\b/i;
+/** "fortune tel 2 peti": a count right after a pack word at the end of the clause. */
+const TRAILING_PACK_COUNT_RE =
+  /^(?:(?:ek|ik|एक)\s+)?(.*\S)\s+(\d+(?:\.\d+)?)\s+(peti|pet|box|dabba|pkt|packet|pack|bag|bori|carton|dozen|darjan|bottle)\s*$/i;
+
+/**
+ * Moves a count after a pack word to the front, dropping a leading "ek" (one), which the count replaces:
+ * "ek fortune tel 2 peti" -> "2 peti fortune tel".
+ */
+function movePackCountFirst(clause: string): string {
+  const m = TRAILING_PACK_COUNT_RE.exec(clause);
+  return m ? `${m[2]} ${m[3]} ${m[1]}` : clause;
+}
+
 export function parseQuickOrderText(
   text: string,
   items: readonly StockItemWithLive[],
@@ -774,7 +792,16 @@ export function parseQuickOrderText(
     }
   }
 
-  for (const clause of clauses) {
+  // The spoken item words of the clause being parsed. Saved on each line as spokenText so that
+  // Verify can teach the shop's word as an alias (aliasToTeach), as it does for voice lines.
+  let spokenItem: string | undefined;
+  const pushLine = (line: CartLine) => {
+    lines.push(spokenItem && !line.spokenText ? { ...line, spokenText: spokenItem } : line);
+  };
+
+  for (const rawClause of clauses) {
+    const clause = movePackCountFirst(rawClause);
+    spokenItem = undefined;
     const hasDigitsOrQty =
       /\d/.test(clause) ||
       Boolean(parseIndianQuantity(clause)) ||
@@ -845,24 +872,36 @@ export function parseQuickOrderText(
     if (amountMatch && !pack.hasMeasure) {
       const amount = Number(amountMatch[1] ?? amountMatch[2] ?? amountMatch[3]);
       const name = analyzeSpokenPack(clause.replace(amountMatch[0], ' ')).withoutPack;
+      spokenItem = name;
       const found = name && amount > 0 ? matchCatalogItem(name, items) : undefined;
       const item = found?.decision === 'AUTO_MATCH' ? (found.bestMatch as StockItemWithLive) : undefined;
       const ownPack = pack.packUnit
         ? item?.alternateUnits?.find((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase())
         : undefined;
       if (item && ownPack) {
-        lines.push(buildCartLineFromItem(item, { qty: 1, unit: ownPack.unit, rateOverride: amount }));
+        pushLine(buildCartLineFromItem(item, { qty: 1, unit: ownPack.unit, rateOverride: amount }));
         continue;
       }
       if (item?.isLooseItem) {
         const line = buildCartLineFromItem(item, { rupeeAmount: amount });
-        lines.push(pack.packUnit ? { ...line, needsCheck: true } : line);
+        pushLine(pack.packUnit ? { ...line, needsCheck: true } : line);
         continue;
       }
     }
 
+    // A size ("16 mm area"): the number is part of the name. The quantity is not known, so the line
+    // is billed as one and flagged to check.
+    if (!amountMatch && !rate && OFFLINE_DIMENSION_RE.test(clause) && !OFFLINE_WEIGHT_OR_PACK_RE.test(clause)) {
+      const sizeText = clause.replace(/\s+/g, ' ').trim();
+      spokenItem = sizeText;
+      const sized = buildProvisionalInvoiceLine({ spokenName: sizeText, qty: 1 });
+      pushLine({ ...invoiceLineToCartLine(sized, { isNewItem: true }), needsCheck: true });
+      continue;
+    }
+
     const parsedQty = parseIndianQuantity(workClause);
     const itemQuery = parsedQty?.remainingText?.trim() || workClause;
+    spokenItem = itemQuery;
     // Match the name as said first ("7 up"); only strip numbers/units/rate words if that fails.
     const asSaid = matchCatalogItem(itemQuery, items);
     const itemMatch =
@@ -872,18 +911,24 @@ export function parseQuickOrderText(
     const rateNeedsCheck = Boolean(rate) && !(parsedQty && parsedQty.qty > 0);
 
     if (itemMatch.decision === 'UNKNOWN') {
+      // A bare trailing amount ("kaju 200") is a rupee total, as the server reads a spoken amount.
+      const bareAmount =
+        amountMatch && !pack.hasMeasure && amountMatch[3] ? Number(amountMatch[3]) : undefined;
+      const amountOnly = bareAmount ? clause.replace(amountMatch![0], ' ') : undefined;
       const spokenName = cleanSpokenItemName(
-        (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery).trim(),
+        (amountOnly ?? (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery)).trim(),
       );
       if (!/[\p{L}]/u.test(spokenName)) {
         unmatchedClauses.push(clause);
         continue;
       }
+      spokenItem = spokenName;
+      const spokenAmount = bareAmount ?? parsedQty?.rupeeAmount;
       // Never drop a heard item: bill it as a new item and let the owner fix it later.
       const provisional = buildProvisionalInvoiceLine({
         spokenName,
-        ...(parsedQty?.rupeeAmount
-          ? { spokenAmount: parsedQty.rupeeAmount }
+        ...(spokenAmount
+          ? { spokenAmount }
           : parsedQty && parsedQty.qty > 0
             ? { qty: parsedQty.qty, unit: parsedQty.rawUnit ? parsedQty.unit : undefined }
             : {}),
@@ -891,7 +936,7 @@ export function parseQuickOrderText(
           ? { unitRate: rateOverride, unit: rate?.perUnit ?? (parsedQty?.rawUnit ? parsedQty.unit : undefined) }
           : {}),
       });
-      lines.push(invoiceLineToCartLine(provisional, { isNewItem: true }));
+      pushLine(invoiceLineToCartLine(provisional, { isNewItem: true }));
       continue;
     }
 
@@ -913,7 +958,7 @@ export function parseQuickOrderText(
     // Rupee-based order ("₹50 ki cheeni", "220 rs lux")
     if (parsedQty?.rupeeAmount && parsedQty.rupeeAmount > 0) {
       if (matchedItem.isLooseItem) {
-        lines.push(
+        pushLine(
           buildCartLineFromItem(matchedItem, { rupeeAmount: parsedQty.rupeeAmount }),
         );
       } else {
@@ -922,7 +967,7 @@ export function parseQuickOrderText(
           spokenAmount: parsedQty.rupeeAmount,
         });
         if (inferred.selected) {
-          lines.push(
+          pushLine(
             buildCartLineFromItem(matchedItem, {
               qty: inferred.selected.qty,
               unit: inferred.selected.unit,
@@ -930,7 +975,7 @@ export function parseQuickOrderText(
             }),
           );
         } else {
-          lines.push(
+          pushLine(
             buildCartLineFromItem(matchedItem, {
               qty: 1,
               unit: matchedItem.baseUnit,
@@ -953,7 +998,7 @@ export function parseQuickOrderText(
           unit: candidateUnit,
           ...(rateOverride !== undefined ? { rateOverride } : {}),
         });
-        lines.push(rateNeedsCheck ? { ...line, needsCheck: true } : line);
+        pushLine(rateNeedsCheck ? { ...line, needsCheck: true } : line);
         continue;
       } catch {
         // Fallback to item's base unit with canonical converted qty
@@ -965,7 +1010,7 @@ export function parseQuickOrderText(
       unit: matchedItem.baseUnit,
       ...(rateOverride !== undefined ? { rateOverride } : {}),
     });
-    lines.push(rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
+    pushLine(rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
   }
 
   return {
