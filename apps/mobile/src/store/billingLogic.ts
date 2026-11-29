@@ -731,7 +731,10 @@ export function parseQuickOrderText(
 
     const parsedQty = parseIndianQuantity(workClause);
     const itemQuery = parsedQty?.remainingText?.trim() || workClause;
-    const itemMatch = matchCatalogItem(cleanSpokenItemName(itemQuery), items);
+    // Match the name as said first ("7 up"); only strip numbers/units/rate words if that fails.
+    const asSaid = matchCatalogItem(itemQuery, items);
+    const itemMatch =
+      asSaid.decision === 'AUTO_MATCH' ? asSaid : matchCatalogItem(cleanSpokenItemName(itemQuery), items);
     const rateOverride = rate?.rate;
     // A rate with no quantity: one unit at that rate, flagged for the owner to check.
     const rateNeedsCheck = Boolean(rate) && !(parsedQty && parsedQty.qty > 0);

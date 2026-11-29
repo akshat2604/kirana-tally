@@ -1094,7 +1094,13 @@ function postProcessRawLines(
       }
     }
     // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
-    if (itemText) itemText = cleanSpokenItemName(itemText);
+    // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
+    if (itemText) {
+      const cleaned = cleanSpokenItemName(itemText);
+      if (cleaned !== itemText && matchCatalogItem(itemText, ctx.items).decision !== 'AUTO_MATCH') {
+        itemText = cleaned;
+      }
+    }
     // A rate with no quantity and no amount: one unit at that rate, flagged for the owner to check.
     const rateOnlyGuess = Boolean(spokenRate) && qty === undefined && spokenAmount === undefined;
 
