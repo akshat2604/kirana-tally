@@ -258,7 +258,7 @@ function EditorSheet({
 
       {line.onPakkaBill === false ? null : gstEditable ? (
         <View style={styles.field}>
-          <Text style={styles.small}>
+          <Text style={[styles.small, line.gstNeedsPick && styles.warn]}>
             {t('editorGstLabel')}
             {gstSuggestion ? ` · ${t('editorGstSuggested', { slab: String(gstSuggestion.gstSlab) })}` : ''}
           </Text>
@@ -379,7 +379,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   qtyInput: { flex: 1, textAlign: 'center' },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     minWidth: 56,
     minHeight: 44,
