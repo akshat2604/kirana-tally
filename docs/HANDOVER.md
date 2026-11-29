@@ -11,7 +11,7 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 
 ## Checkpoint 8 — Accuracy round, Pakka/Kacha from Tally, orchestrator setup (2026-11-29, late evening)
 
-- **Checks:** `npm run typecheck && npm test` pass on main. **481 tests** (113 shared, 31 tally-xml, 35 knowledge, 172 api, 130 mobile). Postgres tests run on PGlite only.
+- **Checks:** `npm run typecheck && npm test` pass on main. **486 tests** (113 shared, 31 tally-xml, 35 knowledge, 172 api, 135 mobile). Postgres tests run on PGlite only.
 - **How work is done now:** the main session (Opus 5.5) plans and merges; Haiku agents do the code in worktrees with capped briefs (AGENTS.md §7 rule 8). An `orchestrator` agent (Opus) is defined in `~/.claude/agents/orchestrator.md`; the default session model in `~/.claude/settings.json` is still `haiku` (owner has not approved changing it).
 - **Usage (owner's `/usage`, 2026-11-29):** 85% from long sessions, 69% from switching tasks without `/clear`, 19% general-purpose subagents (already Haiku), tokens 79% Opus. Start a fresh session per task; keep briefs capped.
 - **Merged this round (owner answered Q1–Q10 "yes" to all recommendations):**
@@ -19,11 +19,11 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
   - Voice: qty × rate = total reconciled (qty and rate win, mismatch marked Check); new items flagged when far from the cross-shop price; sizes kept in names ("16 mm sariya"); "500 ml oil 2 bottle"; "rs N kg" is a rate only with "per" or N ≥ 10; customer cues incl. "<name> customer name"; the spoken name is never lost ("Amni Jain"); weak look-alike customers (< 0.6) dropped.
   - App: line shows "2 kg × ₹5,000/kg = ₹10,000" with tap-to-edit qty/rate/total; "+ नया ग्राहक: <name>" chip; offline parser fixes (kaju 200, fortune tel 2 peti, sizes, alias teaching).
   - Data: knowledge replace is one transaction in Postgres; cross-shop price benchmarks refresh after each sale.
-- **In flight at handover (NOT merged):** a Haiku agent in worktree `.claude/worktrees/agent-aa0fd081102566b37` is building: one-tap mic on the Bill screen (tap to start, tap to stop and send, no pop-up; Q10), "सुना: …" under every voice line (Q9), and "Today: Pakka ₹X · Kacha ₹Y" in Past Bills (Q4). **Next session:** check that worktree (`git -C .claude/worktrees/agent-aa0fd081102566b37 status`); if its changes are complete, commit there, cherry-pick to main, run `npm run typecheck && npm test`, then `git worktree remove` it. If it is incomplete, finish or redo it with a capped Haiku brief.
+- **Also merged at handover:** one-tap mic on the Bill screen (`VoiceMicButton`, `useVoiceRecorder`; tap to start, tap to stop and send, no pop-up; the old pop-up is the "⌨ Type" button), "सुना: …" under every voice line, and "Today: Pakka ₹X · Kacha ₹Y" in Past Bills. Not verified on a device (mic permission, timer banner, 76pt button, Hindi wording). No worktrees are open.
 - **Real recordings to replay** (voice log `data/voice-log/records/shop-demo-rajasthan/2026-11.jsonl`, ids `7aee3e78`, `6884a7b8`, `28851b11`): sariya lines, Mahendra ji Jain, Amni Jain. Replay by feeding each record's `rawModelOutput` to `GeminiService` with a fake fetch (see `geminiReturning` in `apps/api/tests/voice-bill.test.ts`). After this round all lines read correctly; ₹5000/kg sariya is still not flagged (no benchmark yet).
 - **Open owner / CA decisions:** GST 2.0 rates (AGENTS.md §6 item 17); kacha sales in Tally (decided: out of Tally for now, daily kacha total shown); real pack sizes and prices; voice recording retention; meaning of "16 mm area" quantity; making Opus the default session model.
 - **Not verified:** nothing from checkpoints 7–8 on a phone or Simulator; no real TallyPrime; no real Postgres server.
-- **Next:** merge the in-flight worktree; device tap-through on the S24 (`npm run dev:mobile -- --clear`, restart the API); use knowledge recommendations (usual rate/GST) while billing.
+- **Next:** device tap-through on the S24 (`npm run dev:mobile -- --clear`, restart the API); use knowledge recommendations (usual rate/GST) while billing.
 
 ## Checkpoint 7 — Tally first, knowledge service, voice training log, cart learns (Claude Code + Haiku agents, 2026-11-29)
 

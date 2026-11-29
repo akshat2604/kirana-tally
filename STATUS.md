@@ -4,7 +4,7 @@ Billing + inventory app for kirana shops that sits between the shopkeeper and Ta
 Deep context: `AGENTS.md` · plan: `docs/PILOT_PLAN.md` · handover: `docs/HANDOVER.md`.
 
 ## Status
-2026-11-29 (late) — Accuracy round merged: Pakka/Kacha per item from Tally, qty × rate = total checks, customer names from speech (never lost; New-customer chip), cart line maths with tap-to-edit, many voice fixes. 481 tests pass. **Tap-to-speak still in a worktree, not merged** (see docs/HANDOVER.md checkpoint 8). Not yet tried on a phone or real TallyPrime.
+2026-11-29 (late) — Accuracy round merged: Pakka/Kacha per item from Tally, qty × rate = total checks, customer names from speech (never lost; New-customer chip), cart line maths with tap-to-edit, many voice fixes. Tap to speak on the Bill screen. 486 tests pass. Not yet tried on a phone or real TallyPrime.
 
 ## Run
 ```bash
@@ -33,7 +33,7 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 - [ ] You: ask the CA for the Tally "All Masters" export, and to confirm GST 2.0 rates (AGENTS.md §6 item 17)
 - [ ] You: real pack sizes and prices (sugar bag, atta bags, cartons)
 - [ ] You: CA decision — should kacha-slip (not on pakka bill) sales go to Tally, e.g. as a daily cash summary?
-- [ ] Merge the tap-to-speak worktree (HANDOVER checkpoint 8)
+- [ ] Device check: tap-to-speak mic, line maths and tap-to-edit, New-customer chip, today's Pakka/Kacha line
 - [ ] Use knowledge recommendations in voice parsing and show them in the app (rate/GST fill, "usual ₹44" hint)
 - [ ] Device check: voice Apply lock, Customer? chips, Not-on-pakka section, Share PDF, Print, rounder UI (`npm run dev:mobile -- --clear`)
 - [ ] Decide retention for voice recordings (suggested 6 months)
