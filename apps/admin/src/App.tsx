@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { clearToken, getToken, onUnauthorized } from './api';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
+import { Knowledge } from './pages/Knowledge';
 import { Shops, ShopDetail } from './pages/Shops';
 import { Placeholder } from './pages/Placeholder';
 import { Recordings } from './pages/Recordings';
@@ -86,7 +87,7 @@ export function App() {
       content = <RecordingDetail id={route.id} />;
       break;
     case 'knowledge':
-      content = <Placeholder title="Knowledge" note="Knowledge review arrives in the next release." />;
+      content = <Knowledge />;
       break;
   }
 

@@ -177,3 +177,11 @@ audio { width: 100%; max-width: 480px; margin-bottom: 8px; }
 .editor-head label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .editor-head input, .editor input, .editor select { font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; min-width: 80px; }
 .editor input.num { width: 90px; text-align: right; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.filters select, .filters input { font: inherit; padding: 4px 6px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 4px; }
+.evidence { margin: 0; font-size: 13px; }
+.evidence div { display: flex; gap: 6px; }
+.evidence dt { color: var(--muted); }
+.evidence dd { margin: 0; }
+td code { font-size: 13px; white-space: normal; word-break: break-word; }
