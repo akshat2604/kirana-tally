@@ -54,7 +54,7 @@ export function createAppContext(
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
-    billingService: new BillingServiceImpl(repo, voiceLog),
+    billingService: new BillingServiceImpl(repo, voiceLog, adminStore),
     tallyService: new TallyService(repo),
     ...(voiceLog ? { voiceLog } : {}),
     fetchImpl: extras.fetchImpl ?? globalThis.fetch.bind(globalThis),

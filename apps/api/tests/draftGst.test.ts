@@ -5,9 +5,11 @@ import type { GlobalItemKnowledge } from '@kirana/knowledge';
 import { buildServer } from '../src/server.js';
 import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
 import { draftVerificationChecks, resolveDraftLineGst } from '../src/services/billing.js';
+import { decideChange, proposeChange } from '../src/services/knowledgeChanges.js';
 
 let app: FastifyInstance;
 let repo: Awaited<ReturnType<typeof buildServer>>['ctx']['repo'];
+let adminStore: Awaited<ReturnType<typeof buildServer>>['ctx']['adminStore'];
 let token: string;
 
 const base = `/api/shops/${DEMO_SHOP_ID}`;
@@ -69,6 +71,7 @@ beforeAll(async () => {
   });
   app = built.app;
   repo = built.ctx.repo;
+  adminStore = built.ctx.adminStore;
   await app.ready();
   token = await login('draft-gst-1');
 });
@@ -120,6 +123,14 @@ describe('draft line GST source and approval', () => {
       updatedAt: new Date().toISOString(),
     };
     await repo.replaceGlobalKnowledge([seeded]);
+    // The cross-shop usual GST is only served once the owner has approved it.
+    const unapproved = await createDraft([line('new_glorp_snack', 'Glorp Snack', 'Pcs', 5)]);
+    expect(unapproved.lines[0]!.gstSource).not.toBe('KNOWLEDGE');
+    const proposal = await proposeChange(
+      { repo, adminStore },
+      { shopId: null, kind: 'USUAL_GST', itemId: seeded.canonicalKey, before: null, after: { slab: 12 }, evidence: {} },
+    );
+    expect(await decideChange({ repo, adminStore }, proposal.id, 'APPROVE')).toEqual({ ok: true });
     const draft = await createDraft([line('new_glorp_snack', 'Glorp Snack', 'Pcs', 5)]);
     const got = draft.lines[0]!;
     expect(got.gstSource).toBe('KNOWLEDGE');

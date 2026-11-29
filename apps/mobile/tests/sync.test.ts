@@ -337,6 +337,30 @@ describe('mobile offline sync engine (S8 & S9)', () => {
     expect(res2.snapshot.knowledgeItems).toEqual(sampleKnowledge);
   });
 
+  it('a pull replaces each item word list: a word the server undid is dropped on the phone', async () => {
+    const storage = new MemoryKiranStorage();
+    await storage.init();
+
+    const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+    const local = { ...base, items: base.items.map((i, idx) => (idx === 0 ? { ...i, aliases: ['tea', 'chai'] } : i)) };
+    const serverItems = base.items.map((i, idx) => (idx === 0 ? { ...i, aliases: ['tea'] } : i));
+    const apiClient = {
+      syncCounterInvoices: vi.fn(),
+      createReceipt: vi.fn(),
+      parseVoice: vi.fn(),
+      parseImage: vi.fn(),
+      getShop: vi.fn().mockResolvedValue(base.shop!),
+      listItems: vi.fn().mockResolvedValue(serverItems),
+      listParties: vi.fn().mockResolvedValue(base.parties),
+      listDrafts: vi.fn().mockResolvedValue(base.drafts),
+      listTallyOutbox: vi.fn().mockResolvedValue([]),
+      getKnowledgeItems: vi.fn().mockResolvedValue([]),
+    } as unknown as KiranApiClient;
+
+    const res = await runOfflineSync({ snapshot: local, apiClient, storage });
+    expect(res.snapshot.items[0]!.aliases).toEqual(['tea']);
+  });
+
   describe('queued AI input retries (spec 4.5)', () => {
     function queuedVoice(attempts: number) {
       return {

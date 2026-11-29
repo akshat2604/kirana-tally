@@ -183,7 +183,8 @@ describe('knowledge base after a Tally sync (mock)', () => {
     const row = (await kbItems()).find((r) => r.itemKey === poha.id);
     expect(row!.onPakkaShare).toBe(0);
     expect(row!.recommendation.usuallyOnPakkaBill).toBe(false);
-    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBe(false);
+    // The change waits for the owner's approval (knowledge-changes.test.ts); nothing is written here.
+    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBeUndefined();
   });
 
   it('re-pulling is idempotent', async () => {
@@ -288,7 +289,8 @@ describe('pakka category sets the default pakka flag', () => {
 
     const row = (await kbItems()).find((r) => r.itemKey === parle.id) as KbRow & { pakkaCategory?: string };
     expect(row.pakkaCategory).toBe('PAKKA');
-    expect((await repo.getStockItem(DEMO_SHOP_ID, parle.id))!.onPakkaBillByDefault).toBe(true);
+    // Proposed, not applied: the flag stays unset until the owner approves the PAKKA_FLAG change.
+    expect((await repo.getStockItem(DEMO_SHOP_ID, parle.id))!.onPakkaBillByDefault).toBeUndefined();
   });
 
   it('an item sold 3+ times only as kacha lines is KACHA and its flag is off', async () => {
@@ -297,7 +299,8 @@ describe('pakka category sets the default pakka flag', () => {
     const row = (await kbItems()).find((r) => r.itemKey === poha.id) as KbRow & { pakkaCategory?: string };
     expect(row.kiranBillCount).toBeGreaterThanOrEqual(3);
     expect(row.pakkaCategory).toBe('KACHA');
-    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBe(false);
+    // Proposed, not applied: the owner approves the change before the flag moves.
+    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBeUndefined();
   });
 
   it('an item with a single sale gets no category and its flag is left as the owner set it', async () => {

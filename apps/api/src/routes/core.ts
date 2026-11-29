@@ -8,6 +8,7 @@ import {
 } from '@kirana/shared';
 import { z } from 'zod';
 import { approveDraftLineGst, draftWithGst } from '../services/billing.js';
+import { proposeChange } from '../services/knowledgeChanges.js';
 import { crossShopPriceStats, shopPriceStats } from '../services/priceStats.js';
 import {
   AppError,
@@ -35,7 +36,8 @@ const DraftParams = ShopParams.extend({ draftId: z.string().min(1) });
 const InvoiceParams = ShopParams.extend({ invoiceId: z.string().min(1) });
 
 const SearchQuery = z.object({ search: z.string().optional(), q: z.string().optional() });
-const AliasBody = z.object({ alias: z.string().trim().min(1) });
+/** `source: 'VERIFY'` marks a word the owner taught by verifying a voice line (a knowledge change). */
+const AliasBody = z.object({ alias: z.string().trim().min(1), source: z.literal('VERIFY').optional() });
 const MergeBody = z.object({
   primaryId: z.string().min(1),
   duplicateId: z.string().min(1),
@@ -204,8 +206,16 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.post('/api/shops/:shopId/items/:itemId/aliases', write, async (request) => {
     const { shopId, itemId } = ItemParams.parse(request.params);
-    const { alias } = AliasBody.parse(request.body ?? {});
-    return { item: await catalogService.addItemAlias(shopId, itemId, alias) };
+    const { alias, source } = AliasBody.parse(request.body ?? {});
+    const before = (await ctx.repo.getStockItem(shopId, itemId))?.aliases ?? [];
+    const item = await catalogService.addItemAlias(shopId, itemId, alias);
+    if (source === 'VERIFY' && JSON.stringify(before) !== JSON.stringify(item.aliases)) {
+      await proposeChange(
+        { repo: ctx.repo, adminStore: ctx.adminStore },
+        { shopId, kind: 'ALIAS', itemId, before, after: item.aliases, evidence: { spoken: alias } },
+      );
+    }
+    return { item };
   });
 
   // ---------------- Parties ----------------
@@ -290,21 +300,21 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       ...(q['channel'] ? { channel: q['channel'] } : {}),
     } as Parameters<typeof billingService.listDrafts>[1];
     const drafts = await billingService.listDrafts(shopId, filter);
-    return { drafts: await Promise.all(drafts.map((d) => draftWithGst(ctx.repo, shopId, d))) };
+    return { drafts: await Promise.all(drafts.map((d) => draftWithGst(ctx.repo, shopId, d, ctx.adminStore))) };
   });
 
   app.get('/api/shops/:shopId/drafts/:draftId', read, async (request) => {
     const { shopId, draftId } = DraftParams.parse(request.params);
     const draft = await billingService.getDraft(shopId, draftId);
     if (!draft) throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft ${draftId} not found`);
-    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
+    return { draft: await draftWithGst(ctx.repo, shopId, draft, ctx.adminStore) };
   });
 
   app.post('/api/shops/:shopId/drafts', write, async (request, reply) => {
     const { shopId } = ShopParams.parse(request.params);
     DraftLinesBody.parse(request.body ?? {});
     const draft = await billingService.createDraft(shopId, body<CreateDraftInput>(request.body));
-    return reply.code(201).send({ draft: await draftWithGst(ctx.repo, shopId, draft) });
+    return reply.code(201).send({ draft: await draftWithGst(ctx.repo, shopId, draft, ctx.adminStore) });
   });
 
   app.patch('/api/shops/:shopId/drafts/:draftId', write, async (request) => {
@@ -314,7 +324,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       draftId,
       body<UpdateDraftInput>(DraftLinesBody.parse(request.body ?? {})),
     );
-    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
+    return { draft: await draftWithGst(ctx.repo, shopId, draft, ctx.adminStore) };
   });
 
   // Owner approves the GST rate of one draft line (index into draft.lines).
@@ -323,7 +333,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
     const index = z.coerce.number().int().min(0).parse((request.params as { index: string }).index);
     const { gstSlab } = z.object({ gstSlab: GstSlabSchema }).parse(request.body ?? {});
     const draft = await approveDraftLineGst(ctx.repo, shopId, draftId, index, gstSlab);
-    return { draft: await draftWithGst(ctx.repo, shopId, draft) };
+    return { draft: await draftWithGst(ctx.repo, shopId, draft, ctx.adminStore) };
   });
 
   app.delete('/api/shops/:shopId/drafts/:draftId', write, async (request) => {

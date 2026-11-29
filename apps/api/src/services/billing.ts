@@ -30,6 +30,7 @@ import {
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
+import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
 import { readUsualGst, type UsualGstReading } from './knowledge.js';
 import { resolvePhoneParty } from './phoneParty.js';
@@ -141,6 +142,7 @@ export async function resolveDraftGst(
   ops: GstReadOps,
   shopId: string,
   lines: readonly DraftStoredLine[],
+  adminStore: AdminStore,
 ): Promise<DraftLineWithGst[]> {
   const stockById = new Map((await ops.listStockItems(shopId)).map((i) => [i.id, i]));
   const out: DraftLineWithGst[] = [];
@@ -150,11 +152,12 @@ export async function resolveDraftGst(
       out.push(resolveDraftLineGst(line, stock, null));
       continue;
     }
-    const usual = await readUsualGst(ops, shopId, {
-      itemId: line.itemId,
-      itemName: line.itemName,
-      unit: line.unit,
-    });
+    const usual = await readUsualGst(
+      ops,
+      shopId,
+      { itemId: line.itemId, itemName: line.itemName, unit: line.unit },
+      adminStore,
+    );
     out.push(resolveDraftLineGst(line, stock, usual));
   }
   return out;
@@ -165,8 +168,9 @@ export async function draftWithGst(
   repo: KiranRepository,
   shopId: string,
   draft: DraftBillRecord,
+  adminStore: AdminStore,
 ): Promise<Omit<DraftBillRecord, 'lines'> & { lines: DraftLineWithGst[] }> {
-  return { ...draft, lines: await resolveDraftGst(repo, shopId, draft.lines) };
+  return { ...draft, lines: await resolveDraftGst(repo, shopId, draft.lines, adminStore) };
 }
 
 /**
@@ -239,6 +243,7 @@ export class BillingServiceImpl implements BillingService {
   constructor(
     private readonly repo: KiranRepository,
     private readonly voiceLog?: VoiceLogStore,
+    private readonly adminStore: AdminStore = new MemoryAdminStore(),
   ) {}
 
   private async ensureShop(
@@ -1140,7 +1145,7 @@ export class BillingServiceImpl implements BillingService {
 
       // Every line must be verified before a bill is made: unanswered questions would silently
       // drop items, new items need a person to accept them, and ₹0 lines are never billed.
-      const gstLines = await resolveDraftGst(tx, shopId, draft.lines);
+      const gstLines = await resolveDraftGst(tx, shopId, draft.lines, this.adminStore);
       const checks = draftVerificationChecks({ ...draft, lines: gstLines });
       if (checks.length > 0) {
         throw new AppError(

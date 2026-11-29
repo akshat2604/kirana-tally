@@ -436,11 +436,13 @@ export class KiranApiClient {
     shopId: string,
     itemId: string,
     alias: string,
+    // 'VERIFY' marks a word taught by verifying a voice line; the server records it as a knowledge change.
+    source?: 'VERIFY',
   ): Promise<StockItemWithLive> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/items/${itemId}/aliases`,
-      { alias },
+      source ? { alias, source } : { alias },
     );
     const raw = (data.item as RawRecord | undefined) ?? data;
     return normalizeStockItem(raw);

@@ -18,7 +18,9 @@ import {
   type TallyVoucherLine,
 } from '@kirana/knowledge';
 import type { KiranRepository } from '../db/repository.js';
+import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { canonicalPriceKey, type StockItem } from '@kirana/shared';
+import { approvedUsualGst, proposeChange } from './knowledgeChanges.js';
 
 /** How far back the knowledge base looks at sales. */
 export const KB_WINDOW_DAYS = 180;
@@ -39,11 +41,11 @@ export interface KnowledgeRefreshResult {
   tallyLines: number;
   kiranLines: number;
   globalItems: number;
-  /** Items whose default section (pakka / not on pakka bill) was set from the knowledge base. */
+  /** Pakka/kacha default changes proposed by this refresh; they wait for the owner's approval. */
   itemsUpdated: number;
-  /** Items set to on-pakka-bill by default (category PAKKA). */
+  /** Proposals to set an item on-pakka-bill by default (category PAKKA). */
   setPakka: number;
-  /** Items set to not-on-pakka-bill by default (category KACHA). */
+  /** Proposals to set an item not-on-pakka-bill by default (category KACHA). */
   setKacha: number;
   refreshedAt: string;
 }
@@ -60,6 +62,8 @@ export interface KnowledgeService {
 
 export interface KnowledgeServiceOptions {
   repo: KiranRepository;
+  /** Holds the knowledge_changes rows. Defaults to an in-memory store (tests, demo mode). */
+  adminStore?: AdminStore;
   /** Pulls Tally sales vouchers. Omit to rebuild from stored data only. Throws when Tally is unreachable. */
   pullVouchers?: (shopId: string, range: TallyPullRange) => Promise<TallyVoucherLine[]>;
   now?: () => Date;
@@ -123,43 +127,65 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
   const { repo } = opts;
   const store = createKnowledgeStore(repo);
   const now = opts.now ?? (() => new Date());
+  const adminStore = opts.adminStore ?? new MemoryAdminStore();
+  const deps = { repo, adminStore, now };
 
   /**
-   * Sets each item's `onPakkaBillByDefault` from its pakka category. An item the owner set by hand is
-   * never overwritten: the knowledge base only changes a flag that is unset, or that still holds the
-   * value the knowledge base last wrote (`pakkaSetByKnowledge` on the previous row). Mutates
-   * `shopRows` to record the value written, so the next refresh can tell owner from knowledge.
+   * Proposes each item's `onPakkaBillByDefault` from its pakka category. Nothing is written here: a
+   * proposal that differs from the item's current flag is recorded as PENDING_APPROVAL and waits for the
+   * owner (a changed-by-hand flag is caught when the owner decides).
    */
-  async function applyPakkaDefaults(
+  async function proposePakkaDefaults(
     shopId: string,
     shopRows: ItemKnowledge[],
-    previousByKey: Map<string, ItemKnowledge>,
   ): Promise<{ setPakka: number; setKacha: number }> {
     const counts = { setPakka: 0, setKacha: 0 };
     const items: StockItem[] = await repo.listStockItems(shopId);
     const byId = new Map(items.map((i) => [i.id, i]));
     for (const row of shopRows) {
       const item = byId.get(row.itemKey);
-      if (!item) continue;
-      const previouslySet = previousByKey.get(row.itemKey)?.pakkaSetByKnowledge;
-      const current = item.onPakkaBillByDefault;
-      const kbOwns = current === undefined || (previouslySet !== undefined && current === previouslySet);
-      // The owner's own choice: leave it alone and stop treating the item as knowledge-set.
-      if (!kbOwns) continue;
       const desired = desiredPakkaFlag(row.pakkaCategory);
-      if (desired === undefined) {
-        // No opinion this time: keep the value the knowledge base set earlier, if it still holds.
-        if (current !== undefined) row.pakkaSetByKnowledge = previouslySet;
-        continue;
-      }
-      if (current !== desired) {
-        await repo.upsertStockItem({ ...item, onPakkaBillByDefault: desired });
-        if (desired) counts.setPakka += 1;
-        else counts.setKacha += 1;
-      }
-      row.pakkaSetByKnowledge = desired;
+      if (!item || desired === undefined || item.onPakkaBillByDefault === desired) continue;
+      await proposeChange(deps, {
+        shopId,
+        kind: 'PAKKA_FLAG',
+        itemId: item.id,
+        before: item.onPakkaBillByDefault ?? null,
+        after: desired,
+        evidence: {
+          pakkaCategory: row.pakkaCategory,
+          tallyBillCount: row.tallyBillCount,
+          kiranBillCount: row.kiranBillCount,
+          onPakkaShare: row.onPakkaShare,
+        },
+      });
+      if (desired) counts.setPakka += 1;
+      else counts.setKacha += 1;
     }
     return counts;
+  }
+
+  /**
+   * Proposes a usual GST for each item whose knowledge slab differs from the owner-approved one. The shop
+   * keeps serving the approved slab until the proposal is approved (see `readUsualGst`).
+   */
+  async function proposeUsualGst(
+    shopId: string | null,
+    rows: Array<{ key: string; slab: number | undefined; confidence: ItemKnowledge['confidence']; evidence: Record<string, unknown> }>,
+  ): Promise<void> {
+    for (const row of rows) {
+      if (row.slab === undefined) continue;
+      const approved = await approvedUsualGst(adminStore, shopId, row.key);
+      if (approved?.slab === row.slab) continue;
+      await proposeChange(deps, {
+        shopId,
+        kind: 'USUAL_GST',
+        itemId: row.key,
+        before: approved,
+        after: { slab: row.slab },
+        evidence: { ...row.evidence, confidence: row.confidence },
+      });
+    }
   }
 
   async function pullTally(shopId: string, today: Date): Promise<KnowledgeRefreshResult['tally']> {
@@ -192,11 +218,18 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
         store.listKiranSaleLines(shopId, since.toISOString()),
       ]);
 
-      // Teach the cart: an item the shop usually puts on (or keeps off) a pakka bill gets that default.
-      // Read the previous rows first, so the "set by knowledge" record survives the replace below.
-      const previousByKey = new Map((await store.getShopKnowledge(shopId)).map((r) => [r.itemKey, r]));
+      // Teach the cart: an item the shop usually puts on (or keeps off) a pakka bill is proposed that default.
       const shopRows = buildShopKnowledge({ shopId, items, tallyVoucherLines, kiranSaleLines, now: today });
-      const { setPakka, setKacha } = await applyPakkaDefaults(shopId, shopRows, previousByKey);
+      const { setPakka, setKacha } = await proposePakkaDefaults(shopId, shopRows);
+      await proposeUsualGst(
+        shopId,
+        shopRows.map((r) => ({
+          key: r.itemKey,
+          slab: r.usualGstSlab,
+          confidence: r.confidence,
+          evidence: { tallyBillCount: r.tallyBillCount, kiranBillCount: r.kiranBillCount },
+        })),
+      );
       await store.saveShopKnowledge(shopId, shopRows);
 
       // Global knowledge is built from every shop's own rows; no shop identity is kept in the output.
@@ -204,6 +237,10 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
       const allShopRows: ItemKnowledge[] = [];
       for (const shop of shops) allShopRows.push(...(await store.getShopKnowledge(shop.id)));
       const globalRows: GlobalItemKnowledge[] = buildGlobalKnowledge(allShopRows, { minShops: 3, now: today });
+      await proposeUsualGst(
+        null,
+        globalRows.map((g) => ({ key: g.canonicalKey, slab: g.usualGstSlab, confidence: g.confidence, evidence: {} })),
+      );
       await store.saveGlobalKnowledge(globalRows);
 
       return {
@@ -252,12 +289,14 @@ export interface UsualGstReading {
 
 /**
  * Read helper: the GST this shop (or, failing that, the cross-shop knowledge) usually bills an item
- * at. Only MEDIUM or HIGH confidence counts. Pure reads, no writes.
+ * at. Only MEDIUM or HIGH confidence counts, and only a slab the owner has approved (an APPLIED
+ * USUAL_GST change); a proposed slab is not served. Reads only, no writes.
  */
 export async function readUsualGst(
   ops: Pick<KiranRepository, 'listShopKnowledge' | 'listGlobalKnowledge'>,
   shopId: string,
   input: { itemId?: string; itemName: string; unit: string },
+  adminStore: AdminStore,
 ): Promise<UsualGstReading | null> {
   const canonical = canonicalPriceKey(input.itemName, input.unit);
   const shopRows = await ops.listShopKnowledge(shopId);
@@ -265,13 +304,15 @@ export async function readUsualGst(
     (input.itemId ? shopRows.find((r) => r.itemKey === input.itemId) : undefined) ??
     shopRows.find((r) => r.canonicalKey === canonical);
   if (shopRow && shopRow.usualGstSlab !== undefined && GST_TRUST_LEVELS.has(shopRow.confidence)) {
-    return { slab: shopRow.usualGstSlab, source: 'SHOP', confidence: shopRow.confidence };
+    const approved = await approvedUsualGst(adminStore, shopId, shopRow.itemKey);
+    if (approved) return { slab: approved.slab, source: 'SHOP', confidence: shopRow.confidence };
   }
   const [global] = (await ops.listGlobalKnowledge([canonical])).filter(
     (g) => g.canonicalKey === canonical,
   );
   if (global && global.usualGstSlab !== undefined && GST_TRUST_LEVELS.has(global.confidence)) {
-    return { slab: global.usualGstSlab, source: 'GLOBAL', confidence: global.confidence };
+    const approved = await approvedUsualGst(adminStore, null, global.canonicalKey);
+    if (approved) return { slab: approved.slab, source: 'GLOBAL', confidence: global.confidence };
   }
   return null;
 }

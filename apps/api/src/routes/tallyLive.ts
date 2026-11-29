@@ -19,6 +19,7 @@ export function registerTallyLiveRoutes(app: FastifyInstance, ctx: AppContext): 
   // The knowledge base pulls Tally sales through the connector; the connector refreshes it after each sync.
   const knowledge = createKnowledgeService({
     repo,
+    adminStore: ctx.adminStore,
     pullVouchers: (shopId, range) => connector.pullVouchers(shopId, range),
   });
   const connector = new TallyConnector({

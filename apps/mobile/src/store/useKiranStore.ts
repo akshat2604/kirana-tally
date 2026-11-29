@@ -1042,7 +1042,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         }
         if (snapshot.session && !snapshot.session.isDemoMode) {
           apiRef.current
-            .addItemAlias(snapshot.session.shopId, line.itemId, alias)
+            .addItemAlias(snapshot.session.shopId, line.itemId, alias, 'VERIFY')
             .catch((error: unknown) => console.warn('Could not save spoken alias', error));
         }
       }
