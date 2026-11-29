@@ -17,7 +17,7 @@ export function BillDetailModal({
   onClose: () => void;
 }) {
   const { t, language, shop, unsyncedInvoiceIds } = useKiranStore();
-  const { busy, sharePdf, shareText, a4Label } = useBillShare();
+  const { busy, sharePdf, printBill, shareText, a4Label } = useBillShare();
   if (!invoice) return null;
 
   const locale = language === 'hi' ? 'hi-IN' : 'en-IN';
@@ -102,6 +102,13 @@ export function BillDetailModal({
               <Text style={styles.primaryBtnText}>🧾 {t('shareThermalBtn')}</Text>
             </Pressable>
             <View style={styles.actionRow}>
+              <Pressable
+                style={[styles.outlineBtn, busy && styles.disabled]}
+                disabled={busy}
+                onPress={() => void printBill(invoice, 'thermal')}
+              >
+                <Text style={styles.outlineBtnText} numberOfLines={1}>🖨 {t('printBtn')}</Text>
+              </Pressable>
               <Pressable
                 style={[styles.outlineBtn, busy && styles.disabled]}
                 disabled={busy}

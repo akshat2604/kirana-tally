@@ -1,17 +1,20 @@
 import { useState } from 'react';
 import { Share } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { FinalizedInvoice } from '@kirana/shared';
+import { billHtml, printPageSize, type BillPrintFormat } from '../print/billHtml';
 import { formatWhatsAppBillText } from '../store/billingLogic';
 import { useKiranStore } from '../store/useKiranStore';
 
 /**
- * Share a finalized bill as a thermal/A4 PDF (server) or as WhatsApp text (always works,
- * including the offline demo shop). Used by the post-bill sheet and Past Bills.
+ * Share a finalized bill as a PDF, or print it, rendered on the phone with expo-print.
+ * The PDF is built from the invoice already stored on the phone, so it works offline and for
+ * counter bills that are not yet synced. If PDF creation fails, WhatsApp text is shared instead.
  */
 export function useBillShare() {
-  const { shop, language, getInvoicePdfUrl, getAuthHeaders, showToast, t } = useKiranStore();
+  const { shop, language, showToast, t } = useKiranStore();
   const [busy, setBusy] = useState(false);
 
   const shareText = async (invoice: FinalizedInvoice) => {
@@ -19,42 +22,48 @@ export function useBillShare() {
     await Share.share({ message: formatWhatsAppBillText(shop, invoice, language) }).catch(() => {});
   };
 
-  const sharePdf = async (invoice: FinalizedInvoice, format: 'thermal' | 'a4') => {
+  const sharePdf = async (invoice: FinalizedInvoice, format: BillPrintFormat) => {
     if (!shop) return;
     setBusy(true);
     try {
+      const html = billHtml(shop, invoice, { format, language });
+      const { uri } = await Print.printToFileAsync({ html, ...printPageSize(format) });
+
       const safeName = invoice.invoiceNumber.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const pdfUrl = getInvoicePdfUrl(invoice.id, format);
-
-      if (pdfUrl && FileSystem.cacheDirectory) {
-        const localUri = `${FileSystem.cacheDirectory}Kiran_${safeName}_${format}.pdf`;
-        const download = await FileSystem.downloadAsync(pdfUrl, localUri, {
-          headers: getAuthHeaders(),
-        });
-        if (download.status < 400 && (await Sharing.isAvailableAsync())) {
-          await Sharing.shareAsync(download.uri, {
-            mimeType: 'application/pdf',
-            dialogTitle: `${shop.name} - ${invoice.invoiceNumber}`,
-          });
-          return;
-        }
+      let shareUri = uri;
+      if (FileSystem.cacheDirectory) {
+        const named = `${FileSystem.cacheDirectory}Kiran_${safeName}_${format}.pdf`;
+        await FileSystem.deleteAsync(named, { idempotent: true });
+        await FileSystem.copyAsync({ from: uri, to: named });
+        shareUri = named;
       }
 
-      // Offline demo / not yet synced: share the bill as a text file or message.
-      const summaryText = formatWhatsAppBillText(shop, invoice, language);
-      if (FileSystem.cacheDirectory && (await Sharing.isAvailableAsync())) {
-        const txtUri = `${FileSystem.cacheDirectory}Kiran_${safeName}_${format}.txt`;
-        await FileSystem.writeAsStringAsync(txtUri, summaryText);
-        await Sharing.shareAsync(txtUri, {
-          mimeType: 'text/plain',
-          dialogTitle: `${shop.name} - ${invoice.invoiceNumber}`,
-        });
-      } else {
-        await Share.share({ message: summaryText });
+      if (!(await Sharing.isAvailableAsync())) {
+        await shareText(invoice);
+        return;
       }
+      await Sharing.shareAsync(shareUri, {
+        mimeType: 'application/pdf',
+        UTI: 'com.adobe.pdf',
+        dialogTitle: `${shop.name} - ${invoice.invoiceNumber}`,
+      });
     } catch {
+      showToast(t('printFailedToast'));
       await shareText(invoice);
-      showToast(t('shareWhatsAppTextBtn'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Opens the system print dialog (Wi-Fi / Bluetooth printers the OS supports). */
+  const printBill = async (invoice: FinalizedInvoice, format: BillPrintFormat) => {
+    if (!shop) return;
+    setBusy(true);
+    try {
+      const html = billHtml(shop, invoice, { format, language });
+      await Print.printAsync({ html, ...printPageSize(format) });
+    } catch {
+      showToast(t('printFailedToast'));
     } finally {
       setBusy(false);
     }
@@ -62,5 +71,5 @@ export function useBillShare() {
 
   const a4Label = shop?.gstMode === 'REGULAR' ? t('shareA4GstBtn') : t('shareBillOfSupplyBtn');
 
-  return { busy, sharePdf, shareText, a4Label };
+  return { busy, sharePdf, printBill, shareText, a4Label };
 }

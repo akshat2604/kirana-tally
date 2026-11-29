@@ -6,11 +6,12 @@ import { useBillShare } from './useBillShare';
 
 export function PostBillShareModal() {
   const { shop, lastFinalizedInvoice, clearLastFinalizedInvoice, t } = useKiranStore();
-  const { busy, sharePdf: shareInvoicePdf, shareText, a4Label } = useBillShare();
+  const { busy, sharePdf: shareInvoicePdf, printBill, shareText, a4Label } = useBillShare();
 
   if (!lastFinalizedInvoice || !shop) return null;
 
   const sharePdf = (format: 'thermal' | 'a4') => shareInvoicePdf(lastFinalizedInvoice, format);
+  const printThermal = () => printBill(lastFinalizedInvoice, 'thermal');
   const shareWhatsAppText = () => shareText(lastFinalizedInvoice);
 
   return (
@@ -59,6 +60,14 @@ export function PostBillShareModal() {
             onPress={() => void sharePdf('a4')}
           >
             <Text style={styles.a4BtnText}>📄 {a4Label}</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.outlineBtn, busy && styles.disabled]}
+            disabled={busy}
+            onPress={() => void printThermal()}
+          >
+            <Text style={styles.outlineBtnText}>🖨 {t('printBtn')}</Text>
           </Pressable>
 
           <Pressable
