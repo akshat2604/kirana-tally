@@ -162,9 +162,17 @@ export async function runOfflineSync(params: {
     next = { ...next, pendingParties: remaining };
   }
 
+  // A bill or receipt waits until its party is on the server. Sent earlier, the server would match
+  // it by name and could book the udhaar to a different person of the same name.
+  const unsentIds = new Set((next.pendingParties ?? []).map((p) => p.id));
+  const waitsForParty = (partyId?: string) => partyId !== undefined && unsentIds.has(partyId);
+
   // 1. Push pending offline counter invoices (idempotent by clientEventId!)
-  if (writable && next.pendingInvoices.length > 0) {
-    const payloads = next.pendingInvoices.map(toCounterSyncPayload);
+  const sendable = next.pendingInvoices.filter(
+    (p) => !waitsForParty(p.invoice?.partyId ?? p.kachaSlip?.partyId),
+  );
+  if (writable && sendable.length > 0) {
+    const payloads = sendable.map(toCounterSyncPayload);
     try {
       const batchRes = await apiClient.syncCounterInvoices(shopId, payloads);
       reachedServer = true;
@@ -204,6 +212,7 @@ export async function runOfflineSync(params: {
       next = {
         ...next,
         pendingInvoices: next.pendingInvoices.map((p) => {
+          if (!sendable.includes(p)) return p;
           report.failedInvoiceIds.push(p.clientEventId);
           return {
             ...p,
@@ -219,6 +228,10 @@ export async function runOfflineSync(params: {
   if (writable && next.pendingReceipts.length > 0) {
     const remainingReceipts: PendingSyncReceipt[] = [];
     for (const pending of next.pendingReceipts) {
+      if (waitsForParty(pending.receipt.partyId)) {
+        remainingReceipts.push(pending);
+        continue;
+      }
       try {
         await apiClient.createReceipt(shopId, {
           clientEventId: pending.clientEventId,

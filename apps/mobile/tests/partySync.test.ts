@@ -123,4 +123,35 @@ describe('syncing customers added on the phone', () => {
       expect.objectContaining({ partyId: mohan.id, partyName: 'Mohan Lal' }),
     );
   });
+
+  it('holds back bills and receipts of a customer that has not uploaded, and sends the others', async () => {
+    const held = udhaarBill().pendingSync;
+    const other = finalizeOfflineInvoice({
+      role: 'PRIMARY_COUNTER',
+      shop: base.shop!,
+      cart: [buildCartLineFromItem(base.items.find((i) => !i.isLooseItem)!, { qty: 1 })],
+      items: base.items,
+      parties: base.parties,
+      counterSequence: base.counterSequence,
+      options: { paymentMode: 'CASH' },
+    }).pendingSync;
+    const receipt = applyReceiptLocally({
+      role: 'PRIMARY_COUNTER',
+      shop: base.shop!,
+      parties: withMohan.parties,
+      existingReceiptsCount: 0,
+      payload: { partyId: mohan.id, voucherType: 'RECEIPT', amount: 50, paymentMode: 'CASH' },
+    }).pendingReceipt;
+    const api = client({ createParty: vi.fn().mockRejectedValue(new Error('offline')) });
+    const res = await run(
+      { ...withMohan, pendingInvoices: [held, other], pendingReceipts: [receipt] },
+      api,
+    );
+
+    const sent = api.syncCounterInvoices.mock.calls[0]![1] as Array<{ clientEventId: string }>;
+    expect(sent.map((b) => b.clientEventId)).toEqual([other.clientEventId]);
+    expect(api.createReceipt).not.toHaveBeenCalled();
+    expect(res.snapshot.pendingInvoices.map((p) => p.clientEventId)).toContain(held.clientEventId);
+    expect(res.snapshot.pendingReceipts).toHaveLength(1);
+  });
 });
