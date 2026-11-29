@@ -142,7 +142,8 @@ export function BillingScreen() {
       setEditLineId(first.lineId);
       return;
     }
-    setPaymentMode('CASH');
+    // Keep the current mode: the store resets to CASH after each bill, and a spoken
+    // "khate mein" has already set CREDIT, which must not be lost here.
     setPayOpen(true);
   };
 

@@ -9,6 +9,14 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 - **Tests:** **125 tests passing** in sandbox (`58` shared + `26` tally-xml + `24` api [`15` core + `9` ai-wa-pdf] + `17` mobile [`9` billingLogic + `5` sync + `3` translations]); `apps/api/tests/postgres.test.ts` (3 PGlite tests → **128 total**) requires loopback socket outside sandbox (`npm test --workspace=@kirana/api` in a regular terminal verifies migration `0001_wise_power_man.sql` too).
 - **`.env`:** Present at repo root with `GEMINI_API_KEY` (git-ignored; never commit or print).
 
+## Checkpoint 9 — Minimal Bill tab, GST approval in drafts (2026-11-29, night)
+
+- **Checks:** `npm run typecheck && npm test` pass on main, **518 tests** (113 shared, 31 tally-xml, 35 knowledge, 181 api, 158 mobile). No open worktrees.
+- **Owner decisions:** Bill tab per the approved mock (one row per item, single mic, total + बिल बनाओ at the bottom); standard text sizes with the phone's font setting respected; bottom tabs unchanged; payment asked once after बिल बनाओ (cash pre-selected unless voice set udhaar). Draft bills show GST with source and need approval when not certain (knowledge base first, then the HSN suggestion table).
+- **Merged:** see AGENTS.md §6 item 26; "didn't catch that" card for empty voice results.
+- **Not verified on a device:** the whole new Bill tab, payment sheet, item editor, mic card, draft GST chips.
+- **Next:** device tap-through on the S24 (`npm run dev:mobile -- --clear`); restyle the post-bill success sheet; accent colour on बिल बनाओ.
+
 ## Checkpoint 8 — Accuracy round, Pakka/Kacha from Tally, orchestrator setup (2026-11-29, late evening)
 
 - **Checks:** `npm run typecheck && npm test` pass on main. **486 tests** (113 shared, 31 tally-xml, 35 knowledge, 172 api, 135 mobile). Postgres tests run on PGlite only.

@@ -4,7 +4,7 @@ Billing + inventory app for kirana shops that sits between the shopkeeper and Ta
 Deep context: `AGENTS.md` · plan: `docs/PILOT_PLAN.md` · handover: `docs/HANDOVER.md`.
 
 ## Status
-2026-11-29 (late) — Accuracy round merged: Pakka/Kacha per item from Tally, qty × rate = total checks, customer names from speech (never lost; New-customer chip), cart line maths with tap-to-edit, many voice fixes. Tap to speak on the Bill screen. 486 tests pass. Not yet tried on a phone or real TallyPrime.
+2026-11-29 (night) — Minimal Bill tab (one row per item, single mic, payment at the end, standard text size), GST shown and approved in draft bills, "didn't catch that" card. 518 tests pass. Not yet tried on a phone or real TallyPrime. See docs/HANDOVER.md checkpoint 9.
 
 ## Run
 ```bash
