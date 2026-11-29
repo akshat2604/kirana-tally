@@ -1,0 +1,24 @@
+{
+  "name": "@kirana/knowledge",
+  "version": "0.1.0",
+  "description": "Kiran knowledge service: voice training log, shop + global knowledge base (prices, GST, frequency) from Kiran sales and Tally, recommendations. Kept free of API/mobile code so it can move to its own repo.",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@kirana/shared": "*"
+  }
+}
