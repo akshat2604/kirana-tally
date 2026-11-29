@@ -16,6 +16,7 @@ import {
   cartKachaTotal,
   cartLinesNeedingVerification,
   cartPakkaLines,
+  lineMathText,
 } from '../store/billingLogic';
 import { Button, EmptyState, ui } from './ui';
 
@@ -68,6 +69,7 @@ function Segmented<T extends string>({
 export function BillingScreen() {
   const {
     t,
+    language,
     shop,
     items,
     parties,
@@ -86,6 +88,8 @@ export function BillingScreen() {
     addItemToCart,
     updateCartQty,
     updateCartRate,
+    updateCartQtyTo,
+    updateCartTotal,
     verifyCartItem,
     setLineOnPakkaBill,
     removeCartItem,
@@ -112,6 +116,8 @@ export function BillingScreen() {
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
   const [rateEditLineId, setRateEditLineId] = useState<string | null>(null);
   const [rateDraft, setRateDraft] = useState('');
+  // Which number the inline editor changes: the rate (default), the quantity, or the line total.
+  const [rateEditField, setRateEditField] = useState<'rate' | 'qty' | 'total'>('rate');
 
   const unverifiedCount = useMemo(() => cartLinesNeedingVerification(cart).length, [cart]);
   // Lines on the GST bill vs. lines the shop keeps off it (kacha). Both are billed and recorded.
@@ -186,16 +192,19 @@ export function BillingScreen() {
     }
   };
 
-  const startRateEdit = (line: CartLine) => {
+  const startRateEdit = (line: CartLine, field: 'rate' | 'qty' | 'total' = 'rate') => {
     if (!isWritable) return;
     setRateEditLineId(line.lineId);
-    setRateDraft(
-      line.rate > 0
-        ? String(line.rate)
-        : line.suggestedRate
-          ? String(line.suggestedRate)
-          : '',
-    );
+    setRateEditField(field);
+    const current =
+      field === 'qty'
+        ? line.qty
+        : field === 'total'
+          ? lineAmount(line)
+          : line.rate > 0
+            ? line.rate
+            : line.suggestedRate ?? 0;
+    setRateDraft(current > 0 ? String(current) : '');
   };
 
   const handlePaymentModeChange = (nextMode: PaymentMode) => {
@@ -207,7 +216,11 @@ export function BillingScreen() {
   const commitRateEdit = () => {
     if (rateEditLineId) {
       const value = Number(rateDraft.replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(value) && value > 0) updateCartRate(rateEditLineId, value);
+      if (Number.isFinite(value) && value > 0) {
+        if (rateEditField === 'qty') updateCartQtyTo(rateEditLineId, value);
+        else if (rateEditField === 'total') updateCartTotal(rateEditLineId, value);
+        else updateCartRate(rateEditLineId, value);
+      }
     }
     setRateEditLineId(null);
     setRateDraft('');
@@ -376,7 +389,7 @@ export function BillingScreen() {
                     onPress={() => void quickAddCustomer(suggestedCustomerName)}
                   >
                     <Text style={styles.addCustomerChipText} numberOfLines={1}>
-                      {t('addCustomerChip', { name: suggestedCustomerName })}
+                      {t('newCustomerChip', { name: suggestedCustomerName })}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -480,9 +493,17 @@ export function BillingScreen() {
                             <Text style={[styles.meta, unpriced && { color: colors.danger, fontWeight: '700' }]} numberOfLines={1}>
                               {unpriced
                                 ? t('tapToSetPrice')
-                                : `${line.unit} × ${formatRupees(line.rate)}${line.note ? ` · ${line.note}` : ''}`}
+                                : `${lineMathText(line, language)}${line.note ? ` · ${line.note}` : ''}`}
                             </Text>
                           </View>
+                          {line.heardText ? (
+                            <Text style={styles.heardText} numberOfLines={1}>
+                              {t('heardLabel', { text: line.heardText })}
+                            </Text>
+                          ) : null}
+                          {line.needsCheck && line.checkReason ? (
+                            <Text style={[styles.tag, styles.tagCheck, styles.checkReason]}>{line.checkReason}</Text>
+                          ) : null}
                         </Pressable>
                         <View style={styles.stepper}>
                           <Pressable
@@ -493,9 +514,16 @@ export function BillingScreen() {
                           >
                             <Text style={styles.stepText}>−</Text>
                           </Pressable>
-                          <Text style={styles.stepQty} numberOfLines={1}>
-                            {line.qty}
-                          </Text>
+                          <Pressable
+                            hitSlop={6}
+                            onPress={() => startRateEdit(line, 'qty')}
+                            accessibilityRole="button"
+                            accessibilityLabel={t('qtyLabel')}
+                          >
+                            <Text style={styles.stepQty} numberOfLines={1}>
+                              {line.qty}
+                            </Text>
+                          </Pressable>
                           <Pressable
                             hitSlop={6}
                             style={styles.stepBtn}
@@ -505,9 +533,15 @@ export function BillingScreen() {
                             <Text style={styles.stepText}>+</Text>
                           </Pressable>
                         </View>
-                        <Text style={[styles.lineAmount, unpriced && { color: colors.danger }]}>
-                          {formatRupees(amount)}
-                        </Text>
+                        <Pressable
+                          onPress={() => startRateEdit(line, 'total')}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('totalLabel')}
+                        >
+                          <Text style={[styles.lineAmount, unpriced && { color: colors.danger }]}>
+                            {formatRupees(amount)}
+                          </Text>
+                        </Pressable>
                         {(awaitingVerify || showUsualPill) && rateEditLineId !== line.lineId && (
                           <View style={styles.verifyRow}>
                             {showUsualPill && (
@@ -535,7 +569,13 @@ export function BillingScreen() {
                         )}
                         {rateEditLineId === line.lineId && (
                           <View style={styles.rateEdit}>
-                            <Text style={styles.meta}>{t('priceLabel')}</Text>
+                            <Text style={styles.meta}>
+                              {rateEditField === 'qty'
+                                ? t('qtyLabel')
+                                : rateEditField === 'total'
+                                  ? t('totalLabel')
+                                  : t('priceLabel')}
+                            </Text>
                             <TextInput
                               style={styles.rateInput}
                               value={rateDraft}
@@ -840,6 +880,8 @@ const styles = StyleSheet.create({
   },
   tagNew: { backgroundColor: colors.infoLight, color: colors.info },
   tagCheck: { backgroundColor: colors.warningLight, color: colors.warning },
+  checkReason: { alignSelf: 'flex-start', fontSize: 12, marginTop: 2 },
+  heardText: { fontSize: 12, color: colors.textMuted, fontStyle: 'italic' },
 
   stepper: {
     flexDirection: 'row',

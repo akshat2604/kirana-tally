@@ -106,6 +106,8 @@ export interface ParseAiResponse {
   partySuggestions?: Array<{ partyId: string; partyName: string }>;
   /** Voice only: raw spoken customer name when not auto-matched (useful for 1-tap customer add). */
   partyRawText?: string;
+  /** Voice only: the customer's name as heard, also when no party matched (for "+ New customer"). */
+  partySpokenName?: string;
   /** Payment mode recognized from the utterance / draft. */
   paymentMode?: PaymentMode;
 }
@@ -122,6 +124,8 @@ export interface VoiceLineResult {
   /** The server picked the closest match for an unclear name. */
   guessed: boolean;
   line?: InvoiceLineInput;
+  /** Why the server flagged this line (shown with the Check badge). */
+  reason?: string;
   /** Advisory usual rate (in rupees) from knowledge recommendations. */
   suggestedRate?: number;
   recommendationSource?: 'SHOP' | 'GLOBAL';
@@ -626,6 +630,7 @@ export class KiranApiClient {
     const voiceLines = normalizeVoiceLines(data);
     const partySuggestions = voicePartySuggestions(data);
     const partyRawText = voicePartyRawText(data);
+    const partySpokenName = voicePartySpokenName(data);
     const paymentMode = voicePaymentMode(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
@@ -634,6 +639,7 @@ export class KiranApiClient {
       ...(voiceLines ? { voiceLines } : {}),
       ...(partySuggestions ? { partySuggestions } : {}),
       ...(partyRawText ? { partyRawText } : {}),
+      ...(partySpokenName ? { partySpokenName } : {}),
       ...(paymentMode ? { paymentMode } : {}),
     };
   }
@@ -717,6 +723,18 @@ function voicePartyRawText(data: RawRecord): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+/**
+ * The customer's name as the speaker said it. Sent even when no party matched; the store only
+ * offers it as a "+ New customer" chip when no customer was set and no candidates were suggested.
+ */
+export function voicePartySpokenName(data: RawRecord): string | undefined {
+  const parsed = data.parsed as RawRecord | undefined;
+  const party = parsed?.party as RawRecord | null | undefined;
+  if (!party || typeof party.spokenName !== 'string') return undefined;
+  const trimmed = party.spokenName.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function voicePaymentMode(data: RawRecord): PaymentMode | undefined {
   const parsed = data.parsed as RawRecord | undefined;
   const draft = data.draft as RawRecord | undefined;
@@ -747,7 +765,7 @@ export function voicePartySuggestions(
   return top.length > 0 ? top : undefined;
 }
 
-function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
+export function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
   const parsed = data.parsed as RawRecord | undefined;
   const lines = parsed?.lines;
   if (!Array.isArray(lines)) return undefined;
@@ -775,6 +793,7 @@ function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
       isNewItem: r.isNewItem === true,
       guessed: r.status === 'CLARIFY' && Boolean(line),
       ...(line ? { line } : {}),
+      ...(typeof r.reason === 'string' && r.reason.trim().length > 0 ? { reason: r.reason.trim() } : {}),
       ...(suggestedRate !== undefined ? { suggestedRate } : {}),
       ...(recommendationSource ? { recommendationSource } : {}),
       ...(recommendationReason ? { recommendationReason } : {}),

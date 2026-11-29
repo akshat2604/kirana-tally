@@ -68,6 +68,10 @@ export interface CartLine {
   verified?: boolean;
   /** The item name as spoken (voice order). Verifying a best guess teaches it as an alias. */
   spokenText?: string;
+  /** The phrase as heard in a voice order (shown in grey under the line). */
+  heardText?: string;
+  /** Why a voice line is flagged for a check (shown with the Check badge). */
+  checkReason?: string;
   /** Advisory rate (in rupees) from shop/global knowledge recommendations. */
   suggestedRate?: number;
   /** Source of the advisory rate recommendation. */

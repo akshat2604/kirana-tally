@@ -93,6 +93,8 @@ import {
   saveCartAsKachaSlipLocally,
   setCartLineOnPakkaBill,
   setCartLineRate,
+  setCartLineQty,
+  setCartLineTotal,
   updateCartLineQty,
   upsertCartLine,
 } from './billingLogic';
@@ -171,6 +173,8 @@ export interface KiranStoreValue {
   updateCartQty: (lineId: string, delta: number) => void;
   /** Sets the price of a cart line (new items arrive at ₹0 when no price was spoken). */
   updateCartRate: (lineId: string, rate: number) => void;
+  updateCartQtyTo: (lineId: string, qty: number) => void;
+  updateCartTotal: (lineId: string, total: number) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
   /** Moves a cart line to the GST (pakka) bill (true) or to the not-on-bill section (false). */
@@ -740,11 +744,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
               name: res.partySuggestions.map((p) => p.partyName).join(', '),
             });
           }
-        } else if (res.partyRawText && !selectedPartyRef.current) {
-          setSuggestedCustomerName(res.partyRawText);
+        } else if ((res.partySpokenName ?? res.partyRawText) && !selectedPartyRef.current) {
+          // "+ New customer" chip: the name as heard. One tap adds it and selects it.
+          const heardName = (res.partySpokenName ?? res.partyRawText)!;
+          setSuggestedCustomerName(heardName);
           setSuggestedParties([]);
           onlineCustomerOrPayment = true;
-          onlineStatusToast = t('customerSuggestToast', { name: res.partyRawText });
+          onlineStatusToast = t('customerSuggestToast', { name: heardName });
         }
 
         const resolvedPayMode = res.paymentMode ?? draft?.paymentMode;
@@ -895,6 +901,22 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     (lineId: string, rate: number) => {
       if (!guardWrite()) return;
       setCart((prev) => setCartLineRate(prev, lineId, rate));
+    },
+    [guardWrite],
+  );
+
+  const updateCartQtyTo = useCallback(
+    (lineId: string, qty: number) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineQty(prev, lineId, qty));
+    },
+    [guardWrite],
+  );
+
+  const updateCartTotal = useCallback(
+    (lineId: string, total: number) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineTotal(prev, lineId, total));
     },
     [guardWrite],
   );
@@ -1764,6 +1786,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     applyVoiceOrQuickText,
     updateCartQty,
     updateCartRate,
+    updateCartQtyTo,
+    updateCartTotal,
     verifyCartItem,
     setLineOnPakkaBill,
     removeCartItem,

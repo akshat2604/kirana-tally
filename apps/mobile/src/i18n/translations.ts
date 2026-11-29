@@ -327,7 +327,10 @@ export const en = {
   // Knowledge hints & Customer UI
   usualRateHint: 'Usual {rate}',
   addNewCustomerOption: '+ Add "{name}"',
-  addCustomerChip: '+ Add {name}',
+  newCustomerChip: '+ New customer: {name}',
+  heardLabel: 'Heard: {text}',
+  qtyLabel: 'Qty',
+  totalLabel: 'Total ₹',
   selectCustomerForUdhaar: 'Select a customer above to make an Udhaar bill',
   customerAddedToast: '{name} added as customer',
   customerSetToast: 'Customer: {name}',
@@ -666,7 +669,10 @@ export const hi: Record<TranslationKey, string> = {
   // Knowledge hints & Customer UI
   usualRateHint: 'आम भाव {rate}',
   addNewCustomerOption: '+ "{name}" जोड़ें',
-  addCustomerChip: '+ {name} जोड़ें',
+  newCustomerChip: '+ नया ग्राहक: {name}',
+  heardLabel: 'सुना: {text}',
+  qtyLabel: 'मात्रा',
+  totalLabel: 'कुल ₹',
   selectCustomerForUdhaar: 'उधार बिल बनाने के लिए ऊपर ग्राहक चुनें',
   customerAddedToast: '{name} ग्राहक जोड़े गए',
   customerSetToast: 'ग्राहक: {name}',

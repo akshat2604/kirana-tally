@@ -259,6 +259,10 @@ export function invoiceLineToCartLine(
     recommendationReason?: string;
     /** Defaults to true (pakka); pass `defaultOnPakkaBill(item)` for catalog items. */
     onPakkaBill?: boolean;
+    /** The phrase as heard (voice). Shown under the line so the shopkeeper can see what was understood. */
+    heardText?: string;
+    /** Why the line is flagged for a check (voice). Shown with the Check badge. */
+    checkReason?: string;
   } = {},
 ): CartLine {
   const factor = line.conversionFactor ?? 1;
@@ -283,6 +287,8 @@ export function invoiceLineToCartLine(
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
     ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
+    ...(flags.heardText?.trim() ? { heardText: flags.heardText.trim() } : {}),
+    ...(flags.checkReason?.trim() ? { checkReason: flags.checkReason.trim() } : {}),
     ...(flags.suggestedRate !== undefined && flags.suggestedRate > 0
       ? { suggestedRate: flags.suggestedRate }
       : {}),
@@ -352,6 +358,8 @@ export function applyVoiceLinesToCart(
       isNewItem: v.isNewItem,
       needsCheck: v.guessed,
       spokenText: v.itemText,
+      heardText: v.rawText,
+      ...(v.guessed && v.reason ? { checkReason: v.reason } : {}),
       ...(catalogItem ? { onPakkaBill: defaultOnPakkaBill(catalogItem) } : {}),
       ...(v.suggestedRate !== undefined && v.suggestedRate > 0
         ? { suggestedRate: v.suggestedRate }
@@ -395,6 +403,100 @@ export function setCartLineRate(
       ? { ...l, rate: round2(rate), overrideLineTotal: undefined, needsCheck: false, verified: true }
       : l,
   );
+}
+
+/** Shopkeeper typed a quantity for a line. Zero or negative is ignored (use the − button or remove). */
+export function setCartLineQty(
+  cart: readonly CartLine[],
+  lineId: string,
+  qty: number,
+): CartLine[] {
+  if (!Number.isFinite(qty) || qty <= 0) return [...cart];
+  const nextQty = round3(qty);
+  if (nextQty <= 0) return [...cart];
+  return cart.map((line) => {
+    if (line.lineId !== lineId) return line;
+    const nextBaseQty = round3(nextQty * line.conversionFactor);
+    return {
+      ...line,
+      qty: nextQty,
+      baseQty: nextBaseQty,
+      overrideLineTotal: undefined,
+      note:
+        line.conversionFactor !== 1
+          ? `${nextQty} ${line.unit} = ${nextBaseQty} ${line.baseUnit}`
+          : undefined,
+    };
+  });
+}
+
+/**
+ * Shopkeeper typed the total for a line. The quantity is kept and the rate becomes total / qty
+ * (rounded to paise, so the printed amount can differ from the typed total by a paisa or two).
+ */
+export function setCartLineTotal(
+  cart: readonly CartLine[],
+  lineId: string,
+  total: number,
+): CartLine[] {
+  if (!Number.isFinite(total) || total <= 0) return [...cart];
+  const line = cart.find((l) => l.lineId === lineId);
+  if (!line || line.qty <= 0) return [...cart];
+  const rate = round2(total / line.qty);
+  if (rate <= 0) return [...cart];
+  return setCartLineRate(cart, lineId, rate);
+}
+
+/** Indian digit grouping for whole rupees: 1000 -> 1,000; 100000 -> 1,00,000. */
+function groupIndianDigits(intPart: string): string {
+  if (intPart.length <= 3) return intPart;
+  const head = intPart.slice(0, -3);
+  const tail = intPart.slice(-3);
+  return `${head.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${tail}`;
+}
+
+/** `₹10,000`, `₹1,00,000`, `₹49.5` -> `₹49.50`. Two decimals only when there are paise. */
+export function formatInrAmount(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const sign = safe < 0 ? '-' : '';
+  const abs = Math.abs(round2(safe));
+  const whole = Math.floor(abs);
+  const paise = Math.round((abs - whole) * 100);
+  const wholeText = groupIndianDigits(String(whole));
+  const paiseText = paise === 0 ? '' : `.${String(paise).padStart(2, '0')}`;
+  return `${sign}₹${wholeText}${paiseText}`;
+}
+
+const UNIT_WORDS: Record<string, { en: string; hi: string }> = {
+  kg: { en: 'kg', hi: 'किलो' },
+  kgs: { en: 'kg', hi: 'किलो' },
+  l: { en: 'L', hi: 'लीटर' },
+  ltr: { en: 'L', hi: 'लीटर' },
+  litre: { en: 'L', hi: 'लीटर' },
+  liter: { en: 'L', hi: 'लीटर' },
+  pcs: { en: 'pcs', hi: 'नग' },
+  pc: { en: 'pcs', hi: 'नग' },
+  nos: { en: 'pcs', hi: 'नग' },
+  pkt: { en: 'pkt', hi: 'पैकेट' },
+  packet: { en: 'pkt', hi: 'पैकेट' },
+};
+
+/** Unit as the shopkeeper reads it: kg / L / pcs / pkt (Hindi: किलो / लीटर / नग / पैकेट). */
+export function unitWord(unit: string, lang: Language): string {
+  const known = UNIT_WORDS[unit.trim().toLowerCase()];
+  return known ? known[lang === 'hi' ? 'hi' : 'en'] : unit;
+}
+
+/**
+ * The line's sum in one row, e.g. `2 kg × ₹5,000/kg = ₹10,000`. Quantity keeps up to three
+ * decimals; the amount is the line's own amount (so a loose rupee line shows its typed total).
+ */
+export function lineMathText(line: CartLine, lang: Language = 'en'): string {
+  const unit = unitWord(line.unit, lang);
+  const qty = String(round3(line.qty));
+  const rate = formatInrAmount(line.rate);
+  const amount = formatInrAmount(cartLineAmount(line));
+  return `${qty} ${unit} × ${rate}/${unit} = ${amount}`;
 }
 
 /** Shopkeeper looked at a New / Check line and accepts it as it is. */
