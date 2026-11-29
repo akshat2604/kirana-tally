@@ -43,6 +43,29 @@ The sync call needs the primary counter device.
 - Masters (stock items, ledgers, parties) match by name, case-insensitive. Existing ones are ALTERED, new ones CREATED.
 - Vouchers match by GUID (`REMOTEID`). Re-sending a voucher ALTERS it.
 
+## 5. Sales history and the knowledge base
+
+Each sync also learns from sales. After the masters pull, the API pulls sales vouchers from Tally's "Voucher Register" (Export Data, `SVFROMDATE`/`SVTODATE`) and rebuilds the knowledge base in `@kirana/knowledge`:
+
+- **Shop knowledge** per item: Tally bill count, Kiran bill count, last sale, median and p10/p90 rate (tax-inclusive, per base unit), usual GST slab with its consistency, share of sales on pakka bills (shown only from 5 sales), and a confidence level.
+- **Global knowledge** per canonical item: median of the shops' medians, GST mode across shops, shop count. Built only when at least 3 shops sell the item. It carries no shop identities.
+
+Pulls cover the last 90 days on the first run; later runs start from the newest stored voucher date. Re-pulling is idempotent (lines are keyed by voucher GUID and line index). Invoices Kiran pushed to Tally are not counted twice: they are already in the Kiran sales.
+
+The mock company is seeded with about 200 DEMO sales over the last 60 days (voucher numbers `DEMO-S-xxxx`, narration "DEMO sample sale"). Loose goods (names containing "Loose") never appear on them, so a loose item's pakka share comes only from cash sales made through Kiran.
+
+```bash
+TOKEN=...   # from verify-otp, primary counter
+API=http://localhost:4000/api/shops/shop-demo-rajasthan
+curl -X POST "$API/knowledge/refresh" -H "Authorization: Bearer $TOKEN"   # pulls Tally if reachable, else rebuilds from stored data
+curl "$API/knowledge/items" -H "Authorization: Bearer $TOKEN"              # shop rows, each with a recommendation
+```
+
+- `POST .../knowledge/refresh` returns `{ tally: { status: 'PULLED' | 'SKIPPED', ... }, shopItems, tallyLines, kiranLines, globalItems, refreshedAt }`. `SKIPPED` means Tally was not reachable (or not configured); the rebuild still runs.
+- `GET .../knowledge/items` returns `{ shopId, items }`. Each item has its shop row plus `recommendation`: `suggestedRatePaise` and `suggestedGstSlab` (taken from the shop when it bills the item on Tally at least 5 times, otherwise from global knowledge), `usuallyOnPakkaBill` (share below 0.2 gives false, above 0.8 gives true), `source` (`SHOP`, `GLOBAL` or `NONE`) and `reason`. A rate the speaker said is never overridden.
+- A sync refreshes the knowledge base at its end. A failed refresh never fails the sync.
+- A new item billed for the first time takes its GST from global knowledge when that knows the item with MEDIUM or HIGH confidence (its GST is then not pending). Otherwise its GST stays pending for the Tally preflight.
+
 ## Limits of the demo
 
 - Mock state lives in memory. Restarting the mock resets it to the seed.

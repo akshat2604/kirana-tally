@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
+  GstSlabSchema,
   buildStockItemFromLine,
+  canonicalPriceKey,
   calculateGstInvoice,
   formatInvoiceNumber,
   getIndianFinancialYear,
@@ -28,6 +30,25 @@ import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import { recordInvoicePrices } from './priceStats.js';
+
+/**
+ * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
+ * knows the item with at least MEDIUM confidence (GST is then not pending); otherwise the line's
+ * own slab is kept and GST stays pending for the Tally preflight.
+ */
+async function provisionalStockItem(
+  tx: KiranStoreOperations,
+  shopId: string,
+  line: InvoiceLineInput,
+): Promise<StockItem> {
+  const item = buildStockItemFromLine(shopId, line);
+  const [global] = await tx.listGlobalKnowledge([canonicalPriceKey(line.itemName, line.baseUnit ?? line.unit)]);
+  const slab = GstSlabSchema.safeParse(global?.usualGstSlab);
+  if (global && slab.success && global.confidence !== 'LOW') {
+    return { ...item, gstSlab: slab.data, gstPending: false };
+  }
+  return item;
+}
 import {
   AppError,
   type BillingService,
@@ -115,7 +136,7 @@ export class BillingServiceImpl implements BillingService {
         } else if (isProvisionalItemId(line.itemId)) {
           // A new item heard in a voice order: save it to inventory now that it is being billed.
           // gstPending makes the Tally preflight ask for its GST rate before export.
-          const created = await tx.upsertStockItem(buildStockItemFromLine(shopId, line));
+          const created = await tx.upsertStockItem(await provisionalStockItem(tx, shopId, line));
           item = created;
           itemMap.set(line.itemId, created);
         }

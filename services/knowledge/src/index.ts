@@ -8,3 +8,5 @@
  */
 export * from './ports.js';
 export * from './voice-log/index.js';
+export * from './kb/index.js';
+export * from './reco/index.js';

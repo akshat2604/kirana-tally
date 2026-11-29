@@ -1,3 +1,4 @@
+import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -61,6 +62,9 @@ import {
   parties,
   partyLedgerEntries,
   priceObservations,
+  globalItemKnowledge,
+  shopItemKnowledge,
+  tallyVoucherLines,
   receipts,
   shops,
   stockItems,
@@ -342,6 +346,64 @@ function mapPriceObservationRow(
     source: row.source as PriceObservationSource,
     invoiceId: row.invoiceId,
     observedAt: row.observedAt,
+  };
+}
+
+function mapTallyVoucherLineRow(row: typeof tallyVoucherLines.$inferSelect): TallyVoucherLine {
+  return {
+    shopId: row.shopId,
+    voucherGuid: row.voucherGuid,
+    lineIndex: row.lineIndex,
+    voucherDate: row.voucherDate,
+    voucherNumber: row.voucherNumber,
+    partyName: row.partyName,
+    stockItemName: row.stockItemName,
+    qty: row.qty,
+    unit: row.unit,
+    taxablePaise: row.taxablePaise,
+    ...(row.gstSlab !== null ? { gstSlab: row.gstSlab } : {}),
+  };
+}
+
+function optionalNumber<T extends string>(value: number | null, key: T): Partial<Record<T, number>> {
+  return value === null ? {} : ({ [key]: value } as Partial<Record<T, number>>);
+}
+
+function mapShopKnowledgeRow(row: typeof shopItemKnowledge.$inferSelect): ItemKnowledge {
+  return {
+    shopId: row.shopId,
+    itemKey: row.itemKey,
+    canonicalKey: row.canonicalKey,
+    itemName: row.itemName,
+    baseUnit: row.baseUnit,
+    tallyBillCount: row.tallyBillCount,
+    kiranBillCount: row.kiranBillCount,
+    ...(row.lastSoldAt ? { lastSoldAt: row.lastSoldAt } : {}),
+    ...optionalNumber(row.medianRatePaise, 'medianRatePaise'),
+    ...optionalNumber(row.p10RatePaise, 'p10RatePaise'),
+    ...optionalNumber(row.p90RatePaise, 'p90RatePaise'),
+    ...optionalNumber(row.usualGstSlab, 'usualGstSlab'),
+    ...optionalNumber(row.gstConsistency, 'gstConsistency'),
+    ...optionalNumber(row.onPakkaShare, 'onPakkaShare'),
+    confidence: row.confidence as ItemKnowledge['confidence'],
+    updatedAt: row.updatedAt,
+  };
+}
+
+function mapGlobalKnowledgeRow(row: typeof globalItemKnowledge.$inferSelect): GlobalItemKnowledge {
+  return {
+    canonicalKey: row.canonicalKey,
+    itemName: row.itemName,
+    baseUnit: row.baseUnit,
+    shopCount: row.shopCount,
+    sampleCount: row.sampleCount,
+    ...optionalNumber(row.medianRatePaise, 'medianRatePaise'),
+    ...optionalNumber(row.p10RatePaise, 'p10RatePaise'),
+    ...optionalNumber(row.p90RatePaise, 'p90RatePaise'),
+    ...optionalNumber(row.usualGstSlab, 'usualGstSlab'),
+    ...optionalNumber(row.gstConsistency, 'gstConsistency'),
+    confidence: row.confidence as GlobalItemKnowledge['confidence'],
+    updatedAt: row.updatedAt,
   };
 }
 
@@ -1426,6 +1488,119 @@ class PostgresStoreOperations implements KiranStoreOperations {
     const filtered = conds.length > 0 ? base.where(and(...conds)) : base;
     const rows = await (query.limit !== undefined ? filtered.limit(query.limit) : filtered);
     return rows.map(mapPriceObservationRow);
+  }
+
+  // Knowledge base
+  async listTallyVoucherLines(shopId: string, since?: string): Promise<TallyVoucherLine[]> {
+    const conds = [eq(tallyVoucherLines.shopId, shopId)];
+    if (since) conds.push(gte(tallyVoucherLines.voucherDate, since));
+    const rows = await this.db
+      .select()
+      .from(tallyVoucherLines)
+      .where(and(...conds))
+      .orderBy(tallyVoucherLines.voucherDate, tallyVoucherLines.voucherGuid, tallyVoucherLines.lineIndex);
+    return rows.map(mapTallyVoucherLineRow);
+  }
+
+  async upsertTallyVoucherLines(shopId: string, lines: TallyVoucherLine[]): Promise<number> {
+    const CHUNK = 500;
+    for (let i = 0; i < lines.length; i += CHUNK) {
+      const values = lines.slice(i, i + CHUNK).map((line) => ({
+        shopId,
+        voucherGuid: line.voucherGuid,
+        lineIndex: line.lineIndex,
+        voucherDate: line.voucherDate,
+        voucherNumber: line.voucherNumber,
+        partyName: line.partyName,
+        stockItemName: line.stockItemName,
+        qty: line.qty,
+        unit: line.unit,
+        taxablePaise: line.taxablePaise,
+        gstSlab: line.gstSlab ?? null,
+      }));
+      await this.db
+        .insert(tallyVoucherLines)
+        .values(values)
+        .onConflictDoUpdate({
+          target: [tallyVoucherLines.shopId, tallyVoucherLines.voucherGuid, tallyVoucherLines.lineIndex],
+          set: {
+            voucherDate: sql`excluded.voucher_date`,
+            voucherNumber: sql`excluded.voucher_number`,
+            partyName: sql`excluded.party_name`,
+            stockItemName: sql`excluded.stock_item_name`,
+            qty: sql`excluded.qty`,
+            unit: sql`excluded.unit`,
+            taxablePaise: sql`excluded.taxable_paise`,
+            gstSlab: sql`excluded.gst_slab`,
+          },
+        });
+    }
+    return lines.length;
+  }
+
+  async listShopKnowledge(shopId: string): Promise<ItemKnowledge[]> {
+    const rows = await this.db.select().from(shopItemKnowledge).where(eq(shopItemKnowledge.shopId, shopId));
+    return rows.map(mapShopKnowledgeRow);
+  }
+
+  async replaceShopKnowledge(shopId: string, rows: ItemKnowledge[]): Promise<void> {
+    await this.db.delete(shopItemKnowledge).where(eq(shopItemKnowledge.shopId, shopId));
+    const CHUNK = 500;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      await this.db.insert(shopItemKnowledge).values(
+        rows.slice(i, i + CHUNK).map((row) => ({
+          shopId,
+          itemKey: row.itemKey,
+          canonicalKey: row.canonicalKey,
+          itemName: row.itemName,
+          baseUnit: row.baseUnit,
+          tallyBillCount: row.tallyBillCount,
+          kiranBillCount: row.kiranBillCount,
+          lastSoldAt: row.lastSoldAt ?? null,
+          medianRatePaise: row.medianRatePaise ?? null,
+          p10RatePaise: row.p10RatePaise ?? null,
+          p90RatePaise: row.p90RatePaise ?? null,
+          usualGstSlab: row.usualGstSlab ?? null,
+          gstConsistency: row.gstConsistency ?? null,
+          onPakkaShare: row.onPakkaShare ?? null,
+          confidence: row.confidence,
+          updatedAt: row.updatedAt,
+        })),
+      );
+    }
+  }
+
+  async listGlobalKnowledge(canonicalKeys?: string[]): Promise<GlobalItemKnowledge[]> {
+    const base = this.db.select().from(globalItemKnowledge);
+    const rows = await (canonicalKeys
+      ? canonicalKeys.length === 0
+        ? Promise.resolve([])
+        : base.where(inArray(globalItemKnowledge.canonicalKey, canonicalKeys))
+      : base);
+    return rows.map(mapGlobalKnowledgeRow);
+  }
+
+  async replaceGlobalKnowledge(rows: GlobalItemKnowledge[]): Promise<void> {
+    await this.db.delete(globalItemKnowledge);
+    const CHUNK = 500;
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      await this.db.insert(globalItemKnowledge).values(
+        rows.slice(i, i + CHUNK).map((row) => ({
+          canonicalKey: row.canonicalKey,
+          itemName: row.itemName,
+          baseUnit: row.baseUnit,
+          shopCount: row.shopCount,
+          sampleCount: row.sampleCount,
+          medianRatePaise: row.medianRatePaise ?? null,
+          p10RatePaise: row.p10RatePaise ?? null,
+          p90RatePaise: row.p90RatePaise ?? null,
+          usualGstSlab: row.usualGstSlab ?? null,
+          gstConsistency: row.gstConsistency ?? null,
+          confidence: row.confidence,
+          updatedAt: row.updatedAt,
+        })),
+      );
+    }
   }
 
   async insertMergeRecord(record: MergeRecord): Promise<MergeRecord> {

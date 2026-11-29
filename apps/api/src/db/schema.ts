@@ -402,6 +402,75 @@ export const priceObservations = pgTable(
   ],
 );
 
+/** Sales lines pulled from TallyPrime's Voucher Register (knowledge base input). */
+export const tallyVoucherLines = pgTable(
+  'tally_voucher_lines',
+  {
+    shopId: text('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    voucherGuid: text('voucher_guid').notNull(),
+    lineIndex: integer('line_index').notNull(),
+    voucherDate: text('voucher_date').notNull(),
+    voucherNumber: text('voucher_number').notNull(),
+    partyName: text('party_name').notNull(),
+    stockItemName: text('stock_item_name').notNull(),
+    qty: doublePrecision('qty').notNull(),
+    unit: text('unit').notNull(),
+    taxablePaise: integer('taxable_paise').notNull(),
+    gstSlab: doublePrecision('gst_slab'),
+  },
+  (table) => [
+    primaryKey({ columns: [table.shopId, table.voucherGuid, table.lineIndex] }),
+    index('tally_voucher_lines_shop_date_idx').on(table.shopId, table.voucherDate),
+  ],
+);
+
+/** Shop-level item knowledge, rebuilt on each refresh. */
+export const shopItemKnowledge = pgTable(
+  'shop_item_knowledge',
+  {
+    shopId: text('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    itemKey: text('item_key').notNull(),
+    canonicalKey: text('canonical_key').notNull(),
+    itemName: text('item_name').notNull(),
+    baseUnit: text('base_unit').notNull(),
+    tallyBillCount: integer('tally_bill_count').notNull(),
+    kiranBillCount: integer('kiran_bill_count').notNull(),
+    lastSoldAt: text('last_sold_at'),
+    medianRatePaise: integer('median_rate_paise'),
+    p10RatePaise: integer('p10_rate_paise'),
+    p90RatePaise: integer('p90_rate_paise'),
+    usualGstSlab: doublePrecision('usual_gst_slab'),
+    gstConsistency: doublePrecision('gst_consistency'),
+    onPakkaShare: doublePrecision('on_pakka_share'),
+    confidence: text('confidence').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.shopId, table.itemKey] }),
+    index('shop_item_knowledge_canonical_idx').on(table.canonicalKey),
+  ],
+);
+
+/** Cross-shop item knowledge, rebuilt on each refresh. Carries no shop identities. */
+export const globalItemKnowledge = pgTable('global_item_knowledge', {
+  canonicalKey: text('canonical_key').primaryKey(),
+  itemName: text('item_name').notNull(),
+  baseUnit: text('base_unit').notNull(),
+  shopCount: integer('shop_count').notNull(),
+  sampleCount: integer('sample_count').notNull(),
+  medianRatePaise: integer('median_rate_paise'),
+  p10RatePaise: integer('p10_rate_paise'),
+  p90RatePaise: integer('p90_rate_paise'),
+  usualGstSlab: doublePrecision('usual_gst_slab'),
+  gstConsistency: doublePrecision('gst_consistency'),
+  confidence: text('confidence').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+
 export const dbSchema = {
   shops,
   users,
@@ -420,4 +489,7 @@ export const dbSchema = {
   mergeRecords,
   invoiceCounters,
   priceObservations,
+  tallyVoucherLines,
+  shopItemKnowledge,
+  globalItemKnowledge,
 };

@@ -1,7 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { TallyConnector } from '../tally/connector.js';
+import { createKnowledgeService } from '../services/knowledge.js';
 import type { AppContext } from '../types.js';
+import { registerKnowledgeRoutes } from './knowledge.js';
 
 const ShopParams = z.object({ shopId: z.string().min(1) });
 
@@ -14,12 +16,19 @@ export function registerTallyLiveRoutes(app: FastifyInstance, ctx: AppContext): 
   const read = { preHandler: [mw.requireShopRead] };
   const write = { preHandler: [mw.requirePrimaryCounter] };
 
+  // The knowledge base pulls Tally sales through the connector; the connector refreshes it after each sync.
+  const knowledge = createKnowledgeService({
+    repo,
+    pullVouchers: (shopId, range) => connector.pullVouchers(shopId, range),
+  });
   const connector = new TallyConnector({
     url: ctx.config.tallyUrl,
     repo,
     tallyService,
     fetchImpl: ctx.fetchImpl,
+    onSynced: (shopId) => knowledge.refreshShopKnowledge(shopId),
   });
+  registerKnowledgeRoutes(app, ctx, knowledge);
 
   app.post('/api/shops/:shopId/tally/sync', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);

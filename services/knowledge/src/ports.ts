@@ -4,6 +4,7 @@
  * anything from apps/*.
  */
 import type { VoiceLogAudio, VoiceLogLabel, VoiceLogQuery, VoiceLogRecord } from './voice-log/types.js';
+import type { GlobalItemKnowledge, ItemKnowledge, KiranSaleLine, TallyVoucherLine } from './kb/types.js';
 
 export interface Clock {
   now(): Date;
@@ -33,4 +34,19 @@ export interface VoiceLogStore {
   attachLabel(shopId: string, id: string, label: VoiceLogLabel): Promise<boolean>;
   get(shopId: string, id: string): Promise<VoiceLogRecord | null>;
   list(query?: VoiceLogQuery): Promise<VoiceLogRecord[]>;
+}
+
+export interface KnowledgeStore {
+  /** Tally voucher lines for a shop, optionally only vouchers dated on or after `since` (YYYY-MM-DD). */
+  listTallyVoucherLines(shopId: string, since?: string): Promise<TallyVoucherLine[]>;
+  /** Upserts by (shopId, voucherGuid, lineIndex): re-saving the same lines never duplicates. Returns the number saved. */
+  saveTallyVoucherLines(shopId: string, lines: TallyVoucherLine[]): Promise<number>;
+  /** Kiran sales lines for a shop, optionally only those observed on or after `since` (ISO). */
+  listKiranSaleLines(shopId: string, since?: string): Promise<KiranSaleLine[]>;
+  /** Replaces the shop's whole knowledge base. */
+  saveShopKnowledge(shopId: string, rows: ItemKnowledge[]): Promise<void>;
+  getShopKnowledge(shopId: string): Promise<ItemKnowledge[]>;
+  /** Replaces the global knowledge base. */
+  saveGlobalKnowledge(rows: GlobalItemKnowledge[]): Promise<void>;
+  getGlobalKnowledge(canonicalKeys?: string[]): Promise<GlobalItemKnowledge[]>;
 }

@@ -15,6 +15,11 @@ import type {
   TallySyncStatus,
 } from '@kirana/shared';
 import type {
+  GlobalItemKnowledge,
+  ItemKnowledge,
+  TallyVoucherLine,
+} from '@kirana/knowledge';
+import type {
   DeviceRecord,
   DraftBillRecord,
   InvoiceListFilter,
@@ -114,6 +119,14 @@ export interface KiranStoreOperations {
   // Append-Only Selling-Price Observations (price database)
   addPriceObservations(observations: PriceObservation[]): Promise<number>;
   listPriceObservations(query?: PriceObservationQuery): Promise<PriceObservation[]>;
+
+  // Knowledge base: Tally sales lines (idempotent by voucher GUID + line index), shop and global item knowledge
+  listTallyVoucherLines(shopId: string, since?: string): Promise<TallyVoucherLine[]>;
+  upsertTallyVoucherLines(shopId: string, lines: TallyVoucherLine[]): Promise<number>;
+  listShopKnowledge(shopId: string): Promise<ItemKnowledge[]>;
+  replaceShopKnowledge(shopId: string, rows: ItemKnowledge[]): Promise<void>;
+  listGlobalKnowledge(canonicalKeys?: string[]): Promise<GlobalItemKnowledge[]>;
+  replaceGlobalKnowledge(rows: GlobalItemKnowledge[]): Promise<void>;
 
   // Draft Bills
   listDrafts(

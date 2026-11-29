@@ -33,6 +33,12 @@ import {
   type ImportedStockItem,
 } from '@kirana/tally-xml';
 import { MockTallyMasterSource } from '../services/tallyMasterSource.js';
+import {
+  generateDemoSales,
+  renderVoucherRegisterXml,
+  salesVoucherFromNode,
+  type MockSalesVoucher,
+} from './mockSalesRegister.js';
 
 export const MOCK_TALLY_COMPANY_NAME = 'Shree Ganesh Kirana Store';
 
@@ -65,8 +71,15 @@ export class MockTallyCompany {
   readonly parties = new Map<string, ImportedParty>();
   readonly ledgers = new Map<string, MockTallyLedger>();
   readonly vouchers = new Map<string, MockTallyVoucher>();
+  /** Sales vouchers with their stock lines: the DEMO seed plus any Kiran sales pushed in. Served by "Voucher Register". */
+  readonly sales: MockSalesVoucher[] = [];
 
   constructor(readonly companyName: string) {}
+
+  /** Voucher Register export for [fromYmd, toYmd] (YYYYMMDD, inclusive). */
+  exportVoucherRegisterXml(fromYmd: string, toYmd: string): string {
+    return renderVoucherRegisterXml(this.sales, fromYmd, toYmd);
+  }
 
   /** Creates or alters a stock item by its Tally name. */
   upsertStockItem(item: ImportedStockItem): 'CREATED' | 'ALTERED' {
@@ -145,6 +158,12 @@ export class MockTallyCompany {
         date: cleanTallyText(voucher['DATE']),
         partyLedger: cleanTallyText(voucher['PARTYLEDGERNAME']),
       });
+      const sale = salesVoucherFromNode(voucher);
+      if (sale) {
+        const at = this.sales.findIndex((s) => s.guid === sale.guid);
+        if (at >= 0) this.sales[at] = sale;
+        else this.sales.push(sale);
+      }
       bump(existed ? 'ALTERED' : 'CREATED');
     }
 
@@ -264,6 +283,7 @@ export async function createSeededMockCompany(): Promise<MockTallyCompany> {
   company.importXml(masters);
   // A TallyPrime company always has the standard ledgers (Cash, Bank, GST sales/purchase/duty, Round Off).
   company.importXml(exportMastersToTallyXml({ shop: SEED_SHOP, includeStandardLedgers: true }));
+  company.sales.push(...generateDemoSales());
   return company;
 }
 
@@ -314,7 +334,12 @@ export async function startMockTallyServer(
           .exec(xml)?.[1]
           ?.trim()
           .toLowerCase();
-        if (requestType === 'export data') {
+        const reportId = /<ID>\s*([^<]*?)\s*<\/ID>/i.exec(xml)?.[1]?.trim().toLowerCase();
+        if (requestType === 'export data' && reportId === 'voucher register') {
+          const from = /<SVFROMDATE>\s*(\d{8})\s*<\/SVFROMDATE>/i.exec(xml)?.[1] ?? '00000101';
+          const to = /<SVTODATE>\s*(\d{8})\s*<\/SVTODATE>/i.exec(xml)?.[1] ?? '99991231';
+          replyXml(res, 200, state.exportVoucherRegisterXml(from, to));
+        } else if (requestType === 'export data') {
           const masters = state
             .exportMastersXml()
             .replace('<TALLYREQUEST>Import Data</TALLYREQUEST>', '<TALLYREQUEST>Export Data</TALLYREQUEST>');

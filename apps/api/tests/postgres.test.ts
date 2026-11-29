@@ -23,7 +23,8 @@ beforeAll(async () => {
 
   // Starts against an EMPTY database: createRepository must create the tables and seed.
   ({ app } = await buildServer({
-    config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: DATABASE_URL },
+    // Port 9 (discard) is never a Tally: keeps the test independent of a running mock/real Tally.
+    config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: DATABASE_URL, tallyUrl: 'http://127.0.0.1:9' },
     logger: false,
   }));
   await app.ready();
@@ -135,5 +136,37 @@ describe('Postgres mode', () => {
 
     const outbox = await app.inject({ method: 'GET', url: `${base}/tally/outbox`, headers: auth() });
     expect(outbox.statusCode, outbox.body).toBe(200);
+  });
+
+  it('stores knowledge-base voucher lines idempotently and rebuilds the shop knowledge', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    const day = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const line = {
+      shopId: DEMO_SHOP_ID,
+      voucherGuid: 'pg-kb-1',
+      lineIndex: 0,
+      voucherDate: day,
+      voucherNumber: 'PG-1',
+      partyName: 'Walk-in',
+      stockItemName: 'Parle-G Biscuit 100g',
+      qty: 2,
+      unit: 'Pkt',
+      taxablePaise: 1000,
+      gstSlab: 5,
+    };
+    expect(await repo.upsertTallyVoucherLines(DEMO_SHOP_ID, [line])).toBe(1);
+    expect(await repo.upsertTallyVoucherLines(DEMO_SHOP_ID, [{ ...line, qty: 4, taxablePaise: 2000 }])).toBe(1);
+    const stored = (await repo.listTallyVoucherLines(DEMO_SHOP_ID)).filter((l) => l.voucherGuid === 'pg-kb-1');
+    expect(stored).toEqual([expect.objectContaining({ qty: 4, taxablePaise: 2000, gstSlab: 5 })]);
+    await repo.close();
+
+    // Tally is not running in this test (default URL), so the refresh rebuilds from stored lines only.
+    const refresh = await app.inject({ method: 'POST', url: `${base}/knowledge/refresh`, headers: auth() });
+    expect(refresh.statusCode, refresh.body).toBe(200);
+    expect(refresh.json().tally.status).toBe('SKIPPED');
+    const items = await app.inject({ method: 'GET', url: `${base}/knowledge/items`, headers: auth() });
+    expect(items.statusCode, items.body).toBe(200);
+    const parle = items.json().items.find((r: { itemName: string }) => r.itemName === 'Parle-G Biscuit 100g');
+    expect(parle).toMatchObject({ tallyBillCount: 1, kiranBillCount: 0, usualGstSlab: 5 });
   });
 });

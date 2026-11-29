@@ -1,4 +1,9 @@
 import type {
+  GlobalItemKnowledge,
+  ItemKnowledge,
+  TallyVoucherLine,
+} from '@kirana/knowledge';
+import type {
   DraftBillStatus,
   FinalizedInvoice,
   GlobalPriceBenchmark,
@@ -68,6 +73,9 @@ interface MemoryState {
   tallyOutbox: Map<string, TallySyncEvent>; // eventId
   mergeRecords: MergeRecord[];
   priceObservations: PriceObservation[];
+  tallyVoucherLines: Map<string, TallyVoucherLine>; // `${shopId}::${voucherGuid}::${lineIndex}`
+  shopKnowledge: Map<string, ItemKnowledge>; // `${shopId}::${itemKey}`
+  globalKnowledge: Map<string, GlobalItemKnowledge>; // canonicalKey
 }
 
 function cloneState(state: MemoryState): MemoryState {
@@ -89,6 +97,9 @@ function cloneState(state: MemoryState): MemoryState {
     tallyOutbox: structuredClone(state.tallyOutbox),
     mergeRecords: structuredClone(state.mergeRecords),
     priceObservations: structuredClone(state.priceObservations),
+    tallyVoucherLines: structuredClone(state.tallyVoucherLines),
+    shopKnowledge: structuredClone(state.shopKnowledge),
+    globalKnowledge: structuredClone(state.globalKnowledge),
   };
 }
 
@@ -111,6 +122,9 @@ function createEmptyState(): MemoryState {
     tallyOutbox: new Map(),
     mergeRecords: [],
     priceObservations: [],
+    tallyVoucherLines: new Map(),
+    shopKnowledge: new Map(),
+    globalKnowledge: new Map(),
   };
 }
 
@@ -515,6 +529,57 @@ class MemoryStoreOperations implements KiranStoreOperations {
       if (query.limit !== undefined && out.length >= query.limit) break;
     }
     return out;
+  }
+
+  // Knowledge base
+  async listTallyVoucherLines(shopId: string, since?: string): Promise<TallyVoucherLine[]> {
+    const out: TallyVoucherLine[] = [];
+    for (const line of this.s.tallyVoucherLines.values()) {
+      if (line.shopId !== shopId) continue;
+      if (since && line.voucherDate < since) continue;
+      out.push(structuredClone(line));
+    }
+    return out.sort((a, b) => a.voucherDate.localeCompare(b.voucherDate) || a.voucherGuid.localeCompare(b.voucherGuid) || a.lineIndex - b.lineIndex);
+  }
+
+  async upsertTallyVoucherLines(shopId: string, lines: TallyVoucherLine[]): Promise<number> {
+    for (const line of lines) {
+      const copy = structuredClone({ ...line, shopId });
+      this.s.tallyVoucherLines.set(`${shopId}::${line.voucherGuid}::${line.lineIndex}`, copy);
+    }
+    return lines.length;
+  }
+
+  async listShopKnowledge(shopId: string): Promise<ItemKnowledge[]> {
+    const out: ItemKnowledge[] = [];
+    for (const row of this.s.shopKnowledge.values()) {
+      if (row.shopId === shopId) out.push(structuredClone(row));
+    }
+    return out;
+  }
+
+  async replaceShopKnowledge(shopId: string, rows: ItemKnowledge[]): Promise<void> {
+    for (const [key, row] of [...this.s.shopKnowledge.entries()]) {
+      if (row.shopId === shopId) this.s.shopKnowledge.delete(key);
+    }
+    for (const row of rows) {
+      this.s.shopKnowledge.set(`${shopId}::${row.itemKey}`, structuredClone({ ...row, shopId }));
+    }
+  }
+
+  async listGlobalKnowledge(canonicalKeys?: string[]): Promise<GlobalItemKnowledge[]> {
+    const wanted = canonicalKeys ? new Set(canonicalKeys) : undefined;
+    const out: GlobalItemKnowledge[] = [];
+    for (const row of this.s.globalKnowledge.values()) {
+      if (wanted && !wanted.has(row.canonicalKey)) continue;
+      out.push(structuredClone(row));
+    }
+    return out;
+  }
+
+  async replaceGlobalKnowledge(rows: GlobalItemKnowledge[]): Promise<void> {
+    this.s.globalKnowledge.clear();
+    for (const row of rows) this.s.globalKnowledge.set(row.canonicalKey, structuredClone(row));
   }
 
   // Draft Bills

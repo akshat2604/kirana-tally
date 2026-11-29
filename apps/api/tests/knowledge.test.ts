@@ -1,0 +1,229 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { buildServer } from '../src/server.js';
+import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
+import type { KiranRepository } from '../src/db/repository.js';
+import { createKnowledgeService } from '../src/services/knowledge.js';
+import { startMockTallyServer, type MockTallyServer } from '../src/tally/mockTallyServer.js';
+import { parseVoucherRegisterXml } from '../src/tally/voucherRegister.js';
+
+let app: FastifyInstance;
+let repo: KiranRepository;
+let mock: MockTallyServer;
+let counterToken = '';
+const base = `/api/shops/${DEMO_SHOP_ID}`;
+const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+interface KbRow {
+  itemName: string;
+  itemKey: string;
+  tallyBillCount: number;
+  kiranBillCount: number;
+  usualGstSlab?: number;
+  onPakkaShare?: number;
+  confidence: string;
+  recommendation: { source: string; usuallyOnPakkaBill?: boolean; suggestedRatePaise?: number };
+}
+
+async function login(): Promise<string> {
+  const otpRes = await app.inject({ method: 'POST', url: '/api/auth/request-otp', payload: { phone: DEMO_OWNER_PHONE } });
+  const { devOtp } = otpRes.json();
+  const verify = await app.inject({
+    method: 'POST',
+    url: '/api/auth/verify-otp',
+    payload: {
+      phone: DEMO_OWNER_PHONE,
+      otp: devOtp,
+      deviceId: 'knowledge-counter',
+      role: 'PRIMARY_COUNTER',
+      shopId: DEMO_SHOP_ID,
+    },
+  });
+  expect(verify.statusCode).toBe(200);
+  return verify.json().token as string;
+}
+
+async function kbItems(): Promise<KbRow[]> {
+  const res = await app.inject({ method: 'GET', url: `${base}/knowledge/items`, headers: auth(counterToken) });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().items as KbRow[];
+}
+
+async function refresh() {
+  const res = await app.inject({ method: 'POST', url: `${base}/knowledge/refresh`, headers: auth(counterToken) });
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json();
+}
+
+/** A single-line counter sale with no buyer GSTIN (a cash sale). */
+async function cashSale(itemId: string, itemName: string, unit: string, rate: number, gstSlab: number) {
+  const res = await app.inject({
+    method: 'POST',
+    url: `${base}/sync/counter`,
+    headers: auth(counterToken),
+    payload: {
+      invoices: [
+        {
+          clientEventId: randomUUID(),
+          invoiceDate: todayIso(),
+          paymentMode: 'CASH',
+          lines: [{ itemId, itemName, qty: 1, unit, rate, isTaxInclusive: true, gstSlab }],
+        },
+      ],
+    },
+  });
+  expect(res.statusCode, res.body).toBe(200);
+}
+
+beforeAll(async () => {
+  mock = await startMockTallyServer({ port: 0 });
+  const built = await buildServer({
+    config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined, tallyUrl: mock.url },
+    logger: false,
+  });
+  app = built.app;
+  repo = built.ctx.repo;
+  await app.ready();
+  counterToken = await login();
+});
+
+afterAll(async () => {
+  await app.close();
+  await mock.close();
+});
+
+describe('Voucher Register parser', () => {
+  it('reads the mock register into knowledge lines with GST slabs and no loose goods', () => {
+    const xml = mock.state.exportVoucherRegisterXml('00000101', '99991231');
+    const lines = parseVoucherRegisterXml(xml, 'shop-x');
+    expect(lines.length).toBeGreaterThan(300);
+    expect(lines.every((l) => /^\d{4}-\d{2}-\d{2}$/.test(l.voucherDate))).toBe(true);
+    expect(lines.some((l) => l.stockItemName === 'Parle-G Biscuit 100g' && l.gstSlab === 5)).toBe(true);
+    expect(lines.some((l) => /\bLoose\b/i.test(l.stockItemName))).toBe(false);
+    expect(lines.every((l) => l.taxablePaise > 0 && l.qty > 0)).toBe(true);
+  });
+});
+
+describe('knowledge base after a Tally sync (mock)', () => {
+  it('sync pulls the vouchers and the knowledge base shows Parle-G as frequent, GST 5, on pakka bills', async () => {
+    const sync = await app.inject({ method: 'POST', url: `${base}/tally/sync`, headers: auth(counterToken) });
+    expect(sync.statusCode, sync.body).toBe(200);
+    expect(sync.json().pulled).not.toBeNull();
+
+    const items = await kbItems();
+    const parle = items.find((r) => r.itemName === 'Parle-G Biscuit 100g');
+    expect(parle).toBeDefined();
+    expect(parle!.tallyBillCount).toBeGreaterThanOrEqual(5);
+    expect(parle!.usualGstSlab).toBe(5);
+    expect(parle!.onPakkaShare).toBe(1);
+    expect(parle!.recommendation.source).toBe('SHOP');
+    expect(parle!.recommendation.usuallyOnPakkaBill).toBe(true);
+    expect(parle!.recommendation.suggestedRatePaise).toBeGreaterThan(0);
+  });
+
+  it('loose goods do not appear on Tally pakka bills', async () => {
+    const items = await kbItems();
+    expect(items.filter((r) => /\bLoose\b/i.test(r.itemName) && r.tallyBillCount > 0)).toEqual([]);
+  });
+
+  it('a loose item billed on Kiran GST invoices counts as pakka (cash buyer or not)', async () => {
+    const items = (await app.inject({ method: 'GET', url: `${base}/items`, headers: auth(counterToken) })).json()
+      .items as Array<{ id: string; name: string; baseUnit: string; sellingPrice: number }>;
+    const maida = items.find((i) => i.name === 'Maida Loose')!;
+    for (let i = 0; i < 6; i++) await cashSale(maida.id, maida.name, maida.baseUnit, maida.sellingPrice, 0);
+    await refresh();
+
+    const row = (await kbItems()).find((r) => r.itemName === 'Maida Loose');
+    expect(row).toBeDefined();
+    expect(row!.tallyBillCount).toBe(0);
+    expect(row!.kiranBillCount).toBe(6);
+    expect(row!.onPakkaShare).toBe(1);
+    expect(row!.recommendation.usuallyOnPakkaBill).toBe(true);
+  });
+
+  it('a Kiran bill pushed to Tally is not counted again from the Tally pull', async () => {
+    const sync = await app.inject({ method: 'POST', url: `${base}/tally/sync`, headers: auth(counterToken) });
+    expect(sync.statusCode, sync.body).toBe(200);
+    expect(sync.json().pushed.errors).toBe(0);
+    expect(mock.state.sales.some((s) => s.lines.some((l) => l.stockItem === 'Maida Loose'))).toBe(true);
+
+    const row = (await kbItems()).find((r) => r.itemName === 'Maida Loose');
+    expect(row!.tallyBillCount).toBe(0);
+    expect(row!.kiranBillCount).toBe(6);
+  });
+
+  it('re-pulling is idempotent', async () => {
+    const first = await refresh();
+    const countAfterFirst = (await repo.listTallyVoucherLines(DEMO_SHOP_ID)).length;
+    const second = await refresh();
+    const countAfterSecond = (await repo.listTallyVoucherLines(DEMO_SHOP_ID)).length;
+    expect(second.tally.status).toBe('PULLED');
+    expect(countAfterSecond).toBe(countAfterFirst);
+    expect(second.tallyLines).toBe(first.tallyLines);
+  });
+});
+
+describe('global knowledge and billing', () => {
+  const NAMKEEN = 'Test Namkeen 200g';
+
+  async function seedShop(shopId: string, guid: string) {
+    const demo = await repo.getShop(DEMO_SHOP_ID);
+    if (!(await repo.getShop(shopId))) {
+      await repo.createShop({ ...demo!, id: shopId, tallyCompanyName: shopId });
+    }
+    const day = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const lines = Array.from({ length: 5 }, (_, i) => ({
+      shopId,
+      voucherGuid: `${guid}-${i}`,
+      lineIndex: 0,
+      voucherDate: day,
+      voucherNumber: `N-${i}`,
+      partyName: 'Walk-in',
+      stockItemName: NAMKEEN,
+      qty: 1,
+      unit: 'Pkt',
+      taxablePaise: 3000,
+      gstSlab: 12,
+    }));
+    await repo.upsertTallyVoucherLines(shopId, lines);
+  }
+
+  it('global knowledge needs at least three shops', async () => {
+    const service = createKnowledgeService({ repo });
+    await seedShop('shop-global-b', 'gb');
+    await seedShop('shop-global-c', 'gc');
+    await service.refreshShopKnowledge('shop-global-b');
+    await service.refreshShopKnowledge('shop-global-c');
+    expect((await repo.listGlobalKnowledge()).some((g) => g.itemName === NAMKEEN)).toBe(false);
+
+    await seedShop('shop-global-d', 'gd');
+    await service.refreshShopKnowledge('shop-global-d');
+    const global = (await repo.listGlobalKnowledge()).find((g) => g.itemName === NAMKEEN);
+    expect(global).toBeDefined();
+    expect(global!.shopCount).toBe(3);
+    expect(global!.usualGstSlab).toBe(12);
+    expect(JSON.stringify(global)).not.toMatch(/shop-global/);
+  });
+
+  it('a new item billed in a bill takes its GST from confident global knowledge', async () => {
+    await cashSale('new_test-namkeen-200g', NAMKEEN, 'Pkt', 30, 5);
+    const item = await repo.getStockItem(DEMO_SHOP_ID, 'new_test-namkeen-200g');
+    expect(item).not.toBeNull();
+    expect(item!.gstSlab).toBe(12);
+    expect(item!.gstPending).toBe(false);
+  });
+
+  it('an unreachable Tally skips the pull quietly and still rebuilds from stored data', async () => {
+    const service = createKnowledgeService({
+      repo,
+      pullVouchers: async () => {
+        throw new Error('Cannot reach TallyPrime');
+      },
+    });
+    const result = await service.refreshShopKnowledge(DEMO_SHOP_ID);
+    expect(result.tally.status).toBe('SKIPPED');
+    expect(result.shopItems).toBeGreaterThan(0);
+  });
+});

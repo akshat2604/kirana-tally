@@ -6,8 +6,11 @@
  * Pull is skipped while anything is still PENDING so a failed push is never hidden behind a pull.
  */
 import { cleanTallyText, decodeTallyXmlBuffer, findTallyNodes, parseTallyXmlTree } from '@kirana/tally-xml';
+import { toTallyDate } from '@kirana/tally-xml';
+import type { TallyVoucherLine } from '@kirana/knowledge';
 import type { KiranRepository } from '../db/repository.js';
 import { AppError, type TallyImportSummary, type TallyServiceInterface } from '../types.js';
+import { parseVoucherRegisterXml } from './voucherRegister.js';
 
 export interface TallyImportReply {
   created: number;
@@ -37,7 +40,33 @@ export interface TallyConnectorOptions {
   tallyService: TallyServiceInterface;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /**
+   * Runs at the end of a successful syncNow (after the masters pull). Errors are swallowed so a
+   * knowledge refresh can never fail a sync.
+   */
+  onSynced?: (shopId: string) => Promise<unknown>;
 }
+
+/** Export Data envelope for the "Voucher Register" report over a date range (YYYYMMDD in the request). */
+const VOUCHER_REGISTER_ENVELOPE = (fromYmd: string, toYmd: string): string =>
+  [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<ENVELOPE>',
+    '  <HEADER>',
+    '    <VERSION>1</VERSION>',
+    '    <TALLYREQUEST>Export Data</TALLYREQUEST>',
+    '    <TYPE>Collection</TYPE>',
+    '    <ID>Voucher Register</ID>',
+    '  </HEADER>',
+    '  <BODY>',
+    '    <DESC><STATICVARIABLES>',
+    '      <SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>',
+    `      <SVFROMDATE>${fromYmd}</SVFROMDATE>`,
+    `      <SVTODATE>${toYmd}</SVTODATE>`,
+    '    </STATICVARIABLES></DESC>',
+    '  </BODY>',
+    '</ENVELOPE>',
+  ].join('\n');
 
 /** Reads the counters of a Tally import reply (`<RESPONSE>` or `<ENVELOPE>` shaped). */
 export function parseTallyImportReply(body: string): TallyImportReply {
@@ -231,6 +260,17 @@ export class TallyConnector {
     return summary;
   }
 
+  /**
+   * Pulls sales vouchers (stock lines and GST) dated from..to (YYYY-MM-DD, inclusive) from TallyPrime's
+   * "Voucher Register" and returns them as knowledge-base lines. Nothing is stored here.
+   */
+  async pullVouchers(shopId: string, range: { from: string; to: string }): Promise<TallyVoucherLine[]> {
+    const xml = await this.post(
+      VOUCHER_REGISTER_ENVELOPE(toTallyDate(range.from), toTallyDate(range.to)),
+    );
+    return parseVoucherRegisterXml(xml, shopId);
+  }
+
   async pendingCount(shopId: string): Promise<number> {
     return (await this.opts.repo.listTallySyncEvents(shopId, { status: 'PENDING' })).length;
   }
@@ -249,6 +289,13 @@ export class TallyConnector {
     }
     const pulled = await this.pull(shopId);
     this.lastSyncAt.set(shopId, new Date().toISOString());
+    if (this.opts.onSynced) {
+      try {
+        await this.opts.onSynced(shopId);
+      } catch {
+        // Knowledge refresh is advisory: it must never fail the sync.
+      }
+    }
     return { pushed, pulled, pendingAfter: 0 };
   }
 }
