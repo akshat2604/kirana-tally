@@ -475,6 +475,57 @@ export const globalItemKnowledge = pgTable('global_item_knowledge', {
   updatedAt: text('updated_at').notNull(),
 });
 
+/** Gemini call cost log (admin tool). One row per Gemini call. */
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id').notNull(),
+    at: text('at').notNull(),
+    channel: text('channel').notNull(),
+    model: text('model').notNull(),
+    promptTokens: integer('prompt_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    costInr: doublePrecision('cost_inr').notNull(),
+    voiceLogId: text('voice_log_id'),
+    draftId: text('draft_id'),
+  },
+  (table) => [index('ai_usage_shop_at_idx').on(table.shopId, table.at)],
+);
+
+/** Learned-knowledge changes awaiting or recording owner approval. shopId null = global. */
+export const knowledgeChanges = pgTable(
+  'knowledge_changes',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id'),
+    at: text('at').notNull(),
+    kind: text('kind').notNull(),
+    itemId: text('item_id'),
+    before: jsonb('before').$type<unknown>(),
+    after: jsonb('after').$type<unknown>(),
+    evidence: jsonb('evidence').$type<unknown>(),
+    status: text('status').notNull(),
+    decidedAt: text('decided_at'),
+  },
+  (table) => [index('knowledge_changes_shop_status_idx').on(table.shopId, table.status)],
+);
+
+/** Owner reviews of recorded voice bills (feeds the replay test cases). */
+export const parserReviews = pgTable(
+  'parser_reviews',
+  {
+    id: text('id').primaryKey(),
+    voiceLogId: text('voice_log_id').notNull(),
+    shopId: text('shop_id').notNull(),
+    reviewedAt: text('reviewed_at').notNull(),
+    verdict: text('verdict').notNull(),
+    expected: jsonb('expected').$type<unknown>(),
+    pulledAt: text('pulled_at'),
+  },
+  (table) => [index('parser_reviews_shop_idx').on(table.shopId)],
+);
+
 export const dbSchema = {
   shops,
   users,
@@ -496,4 +547,7 @@ export const dbSchema = {
   tallyVoucherLines,
   shopItemKnowledge,
   globalItemKnowledge,
+  aiUsage,
+  knowledgeChanges,
+  parserReviews,
 };

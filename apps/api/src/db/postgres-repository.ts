@@ -1,4 +1,5 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
+import { type AdminStore, PostgresAdminStore } from './adminStore.js';
 import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
@@ -1677,7 +1678,14 @@ export class PostgresRepository
   private readonly pool: Pool;
   private readonly rootDb: DrizzleDb;
 
-  constructor(connectionStringOrPool: string | Pool) {
+  /**
+   * @param onClose extra cleanup run by `close()` after the pool ends (e.g. stopping the
+   *   on-disk PGlite server for `DATABASE_URL=file:`).
+   */
+  constructor(
+    connectionStringOrPool: string | Pool,
+    private readonly onClose?: () => Promise<void>,
+  ) {
     const pool =
       typeof connectionStringOrPool === 'string'
         ? new Pool({ connectionString: connectionStringOrPool })
@@ -1686,6 +1694,11 @@ export class PostgresRepository
     super(db);
     this.pool = pool;
     this.rootDb = db;
+  }
+
+  /** Admin tables (ai_usage, knowledge_changes, parser_reviews) on this same database. */
+  createAdminStore(): AdminStore {
+    return new PostgresAdminStore(this.rootDb);
   }
 
   async withShopTransaction<T>(
@@ -1710,5 +1723,6 @@ export class PostgresRepository
 
   async close(): Promise<void> {
     await this.pool.end();
+    await this.onClose?.();
   }
 }

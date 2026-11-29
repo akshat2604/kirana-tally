@@ -50,6 +50,13 @@
       "when": 1795973326152,
       "tag": "0006_sloppy_firedrake",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795978610600,
+      "tag": "0007_soft_mandarin",
+      "breakpoints": true
     }
   ]
 }

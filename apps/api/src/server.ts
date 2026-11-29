@@ -3,7 +3,8 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { loadConfig, type AppConfig } from './config.js';
-import { createRepository } from './db/index.js';
+import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
+import type { AdminStore } from './db/adminStore.js';
 import type { KiranRepository } from './db/repository.js';
 import { registerAiRoutes } from './routes/ai.js';
 import { registerCoreRoutes } from './routes/core.js';
@@ -22,6 +23,8 @@ export interface BuildServerOptions {
   config?: Partial<AppConfig>;
   /** Inject a repository (tests). Defaults to `createRepository(config)`. */
   repo?: KiranRepository;
+  /** Inject an admin store (tests). Defaults to the Postgres one for a Postgres repo, else memory. */
+  adminStore?: AdminStore;
   fetchImpl?: typeof fetch;
   whatsappTransport?: unknown;
   logger?: boolean;
@@ -35,15 +38,19 @@ export interface BuiltServer {
 export function createAppContext(
   config: AppConfig,
   repo: KiranRepository,
-  extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport'> = {},
+  extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport' | 'adminStore'> = {},
 ): AppContext {
   const authService = new AuthService(config, repo);
   const voiceLog = config.voiceLogEnabled
     ? new FileVoiceLogStore(config.voiceLogDir)
     : undefined;
+  const adminStore =
+    extras.adminStore ??
+    (repo instanceof PostgresRepository ? repo.createAdminStore() : new MemoryAdminStore());
   return {
     config,
     repo,
+    adminStore,
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
