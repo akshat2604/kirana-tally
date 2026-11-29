@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.git
+.git
+.env
+.env.*
+!.env.example
+.tools
+.claude
+backups
+docs
+**/*.log
+**/.DS_Store
+apps/mobile/.expo
+apps/mobile/ios
+apps/mobile/android

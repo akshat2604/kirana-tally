@@ -1,5 +1,16 @@
 export type NodeEnv = 'development' | 'production' | 'test';
 
+/**
+ * Gemini price placeholders used only for cost logging (`estimateGeminiCostInr`).
+ * The defaults are NOT verified against Google's current price list; set the
+ * env vars to the real rates for the model in use.
+ */
+export interface GeminiPricingConfig {
+  inputPerMillionUsd: number;
+  outputPerMillionUsd: number;
+  usdInr: number;
+}
+
 export interface AppConfig {
   port: number;
   host: string;
@@ -14,6 +25,7 @@ export interface AppConfig {
   whatsappVerifyToken: string;
   whatsappAppSecret?: string;
   seedDemoShop: boolean;
+  geminiPricing: GeminiPricingConfig;
 }
 
 function cleanOptionalEnv(val: string | undefined): string | undefined {
@@ -32,6 +44,33 @@ function parsePositiveInt(val: string | undefined, fallback: number): number {
   if (!val) return fallback;
   const parsed = Number.parseInt(val.trim(), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function parsePositiveNumber(val: string | undefined, fallback: number): number {
+  if (!val) return fallback;
+  const parsed = Number(val.trim());
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+export const DEFAULT_GEMINI_PRICING: GeminiPricingConfig = {
+  inputPerMillionUsd: 0.1, // PLACEHOLDER: GEMINI_PRICE_INPUT_PER_M_USD
+  outputPerMillionUsd: 0.4, // PLACEHOLDER: GEMINI_PRICE_OUTPUT_PER_M_USD
+  usdInr: 84, // PLACEHOLDER: USD_INR
+};
+
+/** Reads GEMINI_PRICE_INPUT_PER_M_USD, GEMINI_PRICE_OUTPUT_PER_M_USD and USD_INR. */
+export function loadGeminiPricing(env: NodeJS.ProcessEnv = process.env): GeminiPricingConfig {
+  return {
+    inputPerMillionUsd: parsePositiveNumber(
+      env['GEMINI_PRICE_INPUT_PER_M_USD'],
+      DEFAULT_GEMINI_PRICING.inputPerMillionUsd,
+    ),
+    outputPerMillionUsd: parsePositiveNumber(
+      env['GEMINI_PRICE_OUTPUT_PER_M_USD'],
+      DEFAULT_GEMINI_PRICING.outputPerMillionUsd,
+    ),
+    usdInr: parsePositiveNumber(env['USD_INR'], DEFAULT_GEMINI_PRICING.usdInr),
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -71,5 +110,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       ? { whatsappAppSecret: cleanOptionalEnv(env['WHATSAPP_APP_SECRET']) }
       : {}),
     seedDemoShop,
+    geminiPricing: loadGeminiPricing(env),
   };
 }

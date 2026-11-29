@@ -1,0 +1,60 @@
+# DigitalOcean App Platform spec (Bangalore region).
+# Apply once:   doctl apps create --spec .do/app.yaml
+# Later edits:  doctl apps update <APP_ID> --spec .do/app.yaml
+# Secrets (JWT_SECRET, GEMINI_API_KEY, WHATSAPP_*) are NOT stored here. Leave the
+# values empty in this file and set them in the DO control panel (Settings > App-Level
+# Environment Variables) or with `doctl apps update`. See docs/DEPLOY.md.
+name: kiran-api
+region: blr
+databases:
+  - name: db
+    engine: PG
+    version: "16"
+    production: false # pilot only; see docs/DEPLOY.md for backup notes
+services:
+  - name: api
+    dockerfile_path: Dockerfile
+    source_dir: /
+    github:
+      repo: YOUR_GITHUB_ORG/kirana-tally # PLACEHOLDER: replace with the real repo
+      branch: main
+      deploy_on_push: true
+    http_port: 4000
+    instance_count: 1
+    instance_size_slug: basic-xxs
+    health_check:
+      http_path: /health
+    envs:
+      - key: NODE_ENV
+        value: production
+        scope: RUN_TIME
+      - key: SEED_DEMO_SHOP
+        value: "false"
+        scope: RUN_TIME
+      - key: DATABASE_URL
+        value: ${db.DATABASE_URL}
+        scope: RUN_TIME
+      - key: JWT_SECRET
+        scope: RUN_TIME
+        type: SECRET
+        value: "" # set in the DO control panel, never commit a real value
+      - key: GEMINI_API_KEY
+        scope: RUN_TIME
+        type: SECRET
+        value: ""
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        scope: RUN_TIME
+        type: SECRET
+        value: ""
+      - key: WHATSAPP_ACCESS_TOKEN
+        scope: RUN_TIME
+        type: SECRET
+        value: ""
+      - key: WHATSAPP_VERIFY_TOKEN
+        scope: RUN_TIME
+        type: SECRET
+        value: ""
+      - key: WHATSAPP_APP_SECRET
+        scope: RUN_TIME
+        type: SECRET
+        value: ""

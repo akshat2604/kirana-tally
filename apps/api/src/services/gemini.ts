@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { loadGeminiPricing, type GeminiPricingConfig } from '../config.js';
 import {
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
@@ -41,6 +42,41 @@ export interface GeminiServiceOptions {
   model?: string;
   apiBaseUrl?: string;
   fetchFn?: typeof fetch;
+  /**
+   * Optional hook called after each successful Gemini call that returned
+   * `usageMetadata`. Not wired into any route; nothing is logged by default.
+   */
+  onUsage?: (usage: GeminiUsage) => void;
+}
+
+/** Token usage reported by Gemini for one generateContent call. */
+export interface GeminiUsage {
+  model: string;
+  promptTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  /** Estimated cost in INR from the placeholder/configured price env vars. */
+  estimatedCostInr: number;
+}
+
+/**
+ * Estimates the INR cost of one call from token counts. Prices come from
+ * GEMINI_PRICE_INPUT_PER_M_USD, GEMINI_PRICE_OUTPUT_PER_M_USD and USD_INR.
+ * The defaults (0.10 / 0.40 USD per million tokens, 84 INR per USD) are
+ * PLACEHOLDERS, not verified Google prices. The rate is currently flat across
+ * models; `model` is kept so per-model pricing can be added without a signature change.
+ */
+export function estimateGeminiCostInr(
+  model: string,
+  promptTokens: number,
+  outputTokens: number,
+  pricing: GeminiPricingConfig = loadGeminiPricing(),
+): number {
+  void model;
+  const usd =
+    (promptTokens / 1_000_000) * pricing.inputPerMillionUsd +
+    (outputTokens / 1_000_000) * pricing.outputPerMillionUsd;
+  return usd * pricing.usdInr;
 }
 
 export interface ShopCatalogContext {
@@ -1233,12 +1269,14 @@ export class GeminiService {
   private readonly model: string;
   private readonly apiBaseUrl: string;
   private readonly fetchFn: typeof fetch;
+  private readonly onUsage: ((usage: GeminiUsage) => void) | undefined;
 
   constructor(options: GeminiServiceOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY ?? '';
     this.model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
     this.apiBaseUrl = options.apiBaseUrl ?? DEFAULT_GEMINI_BASE_URL;
     this.fetchFn = options.fetchFn ?? fetch;
+    this.onUsage = options.onUsage;
   }
 
   public get isConfigured(): boolean {
@@ -1398,7 +1436,32 @@ export class GeminiService {
           parts?: Array<{ text?: string }>;
         };
       }>;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+      };
     };
+
+    // Usage hook: optional, never throws, skipped when Gemini omits usageMetadata.
+    const usageMeta = payload.usageMetadata;
+    if (this.onUsage && usageMeta) {
+      const promptTokens = Number(usageMeta.promptTokenCount ?? 0) || 0;
+      const outputTokens = Number(usageMeta.candidatesTokenCount ?? 0) || 0;
+      const totalTokens =
+        Number(usageMeta.totalTokenCount ?? promptTokens + outputTokens) || 0;
+      try {
+        this.onUsage({
+          model: this.model,
+          promptTokens,
+          outputTokens,
+          totalTokens,
+          estimatedCostInr: estimateGeminiCostInr(this.model, promptTokens, outputTokens),
+        });
+      } catch {
+        // A logging hook must not break parsing.
+      }
+    }
 
     const rawText = payload.candidates?.[0]?.content?.parts
       ?.map((p) => p.text ?? '')
