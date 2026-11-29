@@ -71,6 +71,7 @@ export function BillingScreen() {
     cartTotals,
     selectedParty,
     setSelectedParty,
+    suggestedParties,
     paymentMode,
     setPaymentMode,
     addItemToCart,
@@ -377,6 +378,23 @@ export function BillingScreen() {
                     👤 {selectedParty ? selectedParty.name : t('walkInCashCustomer')} ▾
                   </Text>
                 </Pressable>
+                {!selectedParty && suggestedParties.length > 0 && (
+                  <View style={styles.suggestRow}>
+                    <Text style={styles.meta}>{t('customerSuggestQuestion')}</Text>
+                    {suggestedParties.map((p) => (
+                      <Pressable
+                        key={p.id}
+                        style={styles.suggestChip}
+                        accessibilityRole="button"
+                        onPress={() => setSelectedParty(p)}
+                      >
+                        <Text style={styles.suggestChipText} numberOfLines={1}>
+                          {p.name}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
                 {showPartyPicker && (
                   <View style={{ gap: spacing.xs }}>
                     <TextInput
@@ -655,6 +673,17 @@ const styles = StyleSheet.create({
   },
 
   customerRow: { gap: 2, paddingTop: 2 },
+  suggestRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  suggestChip: {
+    backgroundColor: colors.primarySoft,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    maxWidth: '100%',
+  },
+  suggestChipText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
   customerName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
   partyOption: {
     flexDirection: 'row',

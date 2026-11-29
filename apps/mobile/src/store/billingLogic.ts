@@ -562,9 +562,91 @@ export function findItemByBarcode(
 
 export interface QuickOrderParseResult {
   lines: CartLine[];
+  /** Customer set automatically: a cue word ("khata", "ji", ...) or an exact name, and a strong match. */
   matchedParty?: PartyWithLive;
+  /** Customers the speaker may mean (max 2). Shown as tappable chips; never set automatically. */
+  partySuggestions: PartyWithLive[];
   clarifications: ClarificationRequest[];
   unmatchedClauses: string[];
+}
+
+/** Same strength the server uses for an automatic customer (see gemini.ts AUTO_PARTY_SCORE). */
+const AUTO_PARTY_SCORE = 0.85;
+/** Same bar the server uses to call a spoken word "an item" (see gemini.ts looksLikeCatalogItem). */
+const ITEM_LIKE_SCORE = 0.7;
+
+/** Cue words that say "this is a customer / khata" (Latin and Devanagari). Mirrors gemini.ts. */
+export const PARTY_CUE_RE =
+  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|खाता|खाते|उधार|नाम|जी)(?![\p{L}\p{M}])/iu;
+
+/** Words that carry no name when a customer clause is reduced to the name ("Ramesh ji ke khate mein"). */
+const PARTY_FILLER_RE =
+  /^(?:ke|ka|ki|ko|mein|me|men|par|pe|liye|likho|likh|lo|do|dena|bill|khata|khate|khaate|udhaar|udhar|naam|ji|bhai|bhaiya|seth|account|for|party|customer|खाता|खाते|उधार|नाम|जी|में|के|का|की|को)$/iu;
+
+function normalizePartyText(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** True when the spoken words are plausibly a catalog item (an item always wins over a customer). */
+export function isItemLikeText(text: string, items: readonly StockItem[]): boolean {
+  if (items.length === 0) return false;
+  const match = matchCatalogItem(text, items);
+  return match.decision === 'AUTO_MATCH' || match.candidates.some((c) => c.score >= ITEM_LIKE_SCORE);
+}
+
+/**
+ * The customer name a clause speaks, or undefined when the clause is not a customer reference.
+ * "for Ramesh", "party Sharma" and any cue-word clause without digits ("Ramesh ji ke khate mein")
+ * name a customer, unless the words could be a catalog item (then they stay an item).
+ */
+export function partyNameFromClause(clause: string, items: readonly StockItem[]): string | undefined {
+  const prefix = clause.match(/^(?:for|party|customer)\s+(.+)$/i);
+  let name: string | undefined;
+  if (prefix) {
+    name = prefix[1].trim();
+  } else {
+    if (!PARTY_CUE_RE.test(clause) || /\d/.test(clause)) return undefined;
+    name = clause
+      .split(/\s+/)
+      .filter((w) => w && !PARTY_FILLER_RE.test(w))
+      .join(' ');
+  }
+  if (!name || /\d/.test(name) || !/\p{L}/u.test(name)) return undefined;
+  if (isItemLikeText(name, items)) return undefined;
+  return name;
+}
+
+export type QuickPartyDecision =
+  | { kind: 'AUTO'; party: PartyWithLive }
+  | { kind: 'SUGGEST'; parties: PartyWithLive[] }
+  | { kind: 'NONE' };
+
+/**
+ * Customer rule for the phone's offline parser: set the customer automatically only when the
+ * match is AUTO_MATCH with a strong score AND the clause has a cue word or the spoken name is
+ * exactly the party's name or alias. Otherwise the candidates are suggestions.
+ */
+export function resolveQuickOrderParty(
+  clause: string,
+  spokenName: string,
+  parties: readonly PartyWithLive[],
+): QuickPartyDecision {
+  const match = matchParty(spokenName, parties);
+  if (match.candidates.length === 0) return { kind: 'NONE' };
+  const best = match.bestMatch as PartyWithLive | undefined;
+  const score = best ? (match.candidates.find((c) => c.item === best)?.score ?? 0) : 0;
+  const strong = match.decision === 'AUTO_MATCH' && best !== undefined && score >= AUTO_PARTY_SCORE;
+  const key = normalizePartyText(spokenName);
+  const exactName =
+    best !== undefined &&
+    [best.name, best.tallyName, ...best.aliases].some((n) => Boolean(n) && normalizePartyText(n) === key);
+  if (best && strong && (PARTY_CUE_RE.test(clause) || exactName)) {
+    return { kind: 'AUTO', party: best };
+  }
+  return {
+    kind: 'SUGGEST',
+    parties: match.candidates.slice(0, 2).map((c) => c.item as PartyWithLive),
+  };
 }
 
 export function parseQuickOrderText(
@@ -575,6 +657,7 @@ export function parseQuickOrderText(
   const lines: CartLine[] = [];
   const clarifications: ClarificationRequest[] = [];
   const unmatchedClauses: string[] = [];
+  const partySuggestions: PartyWithLive[] = [];
   let matchedParty: PartyWithLive | undefined;
 
   const clauses = text
@@ -583,26 +666,24 @@ export function parseQuickOrderText(
     .filter(Boolean);
 
   for (const clause of clauses) {
-    // Check if clause mentions customer ("for Ramesh", "Sharma ji ke naam")
-    const partyPrefix = clause.match(/^(?:for|party|customer)\s+(.+)$/i);
-    if (partyPrefix && parties.length > 0) {
-      const pMatch = matchParty(partyPrefix[1], parties);
-      if (pMatch.decision === 'AUTO_MATCH' && pMatch.bestMatch) {
-        matchedParty = pMatch.bestMatch as PartyWithLive;
+    // A customer clause ("for Ramesh", "Sharma ji ke naam") is never an item.
+    const partyName = parties.length > 0 ? partyNameFromClause(clause, items) : undefined;
+    if (partyName) {
+      const decision = resolveQuickOrderParty(clause, partyName, parties);
+      if (decision.kind === 'AUTO') {
+        matchedParty ??= decision.party;
         continue;
       }
-      if (pMatch.decision === 'CLARIFY' && pMatch.candidates.length > 0) {
-        clarifications.push({
-          kind: 'PARTY',
-          spokenQuery: partyPrefix[1].trim(),
-          choices: pMatch.candidates.map((c) => ({
-            id: c.item.id,
-            title: c.item.name,
-            subtitle: c.item.phone ?? c.item.tallyName,
-          })),
-        });
+      if (decision.kind === 'SUGGEST') {
+        for (const p of decision.parties) {
+          if (partySuggestions.length < 2 && !partySuggestions.some((s) => s.id === p.id)) {
+            partySuggestions.push(p);
+          }
+        }
         continue;
       }
+      // No known customer matches: the clause falls through and is heard as an item, so a
+      // heard word is never dropped (the owner can fix the new item later).
     }
 
     // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
@@ -726,7 +807,7 @@ export function parseQuickOrderText(
     );
   }
 
-  return { lines, matchedParty, clarifications, unmatchedClauses };
+  return { lines, matchedParty, partySuggestions, clarifications, unmatchedClauses };
 }
 
 // ---------------------------------------------------------------------------

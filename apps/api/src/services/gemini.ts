@@ -359,9 +359,19 @@ function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
 // Deterministic Offline Hindi / Mewari Fallback Parser
 // ---------------------------------------------------------------------------
 
+/** True when the spoken words could be a catalog item: an item always wins over a party. */
+function looksLikeCatalogItem(text: string, items: readonly StockItem[] | undefined): boolean {
+  if (!items || items.length === 0) return false;
+  // The item matcher proposes weak CLARIFY candidates for almost any word; only a plausible
+  // item name (auto-match strength) counts as "this is an item".
+  const match = matchCatalogItem(text, items);
+  return match.decision === 'AUTO_MATCH' || match.candidates.some((c) => c.score >= 0.7);
+}
+
 function extractPartyAndCleanUtterance(
   text: string,
   parties: readonly Party[],
+  items?: readonly StockItem[],
 ): { partyText: string | null; cleanedText: string } {
   let working = text.trim();
   let partyText: string | null = null;
@@ -374,7 +384,7 @@ function extractPartyAndCleanUtterance(
     const candidate = khataMatch[1]
       .replace(/\b(?:udhaar|udhar|baaki|cash|upi|bill|banao|de\s+do)\b/gi, '')
       .trim();
-    if (candidate && !/\d/.test(candidate)) {
+    if (candidate && !/\d/.test(candidate) && !looksLikeCatalogItem(candidate, items)) {
       partyText = candidate;
       working = working.replace(khataMatch[0], ' ').trim();
     }
@@ -385,7 +395,7 @@ function extractPartyAndCleanUtterance(
     const labelMatch = working.match(
       /(?:^|[,\n;])\s*(?:party|customer|grahak|supplier|buyer|name)\s*[:\-]\s*([^,\n;]+)/i,
     );
-    if (labelMatch) {
+    if (labelMatch && !looksLikeCatalogItem(labelMatch[1].trim(), items)) {
       partyText = labelMatch[1].trim();
       working = working.replace(labelMatch[0], ' ').trim();
     }
@@ -399,7 +409,10 @@ function extractPartyAndCleanUtterance(
     if (koMatch) {
       const candidate = koMatch[1].trim();
       const matched = matchParty(candidate, parties);
-      if (matched.decision !== 'UNKNOWN' || /\b(?:ji|bhaiya|bhai|seth|traders|store|mart)\b/i.test(candidate)) {
+      if (
+        !looksLikeCatalogItem(candidate, items) &&
+        (matched.decision !== 'UNKNOWN' || /\b(?:ji|bhaiya|bhai|seth|traders|store|mart)\b/i.test(candidate))
+      ) {
         partyText = candidate;
         working = working.slice(koMatch[0].length).trim();
       }
@@ -583,7 +596,7 @@ function deterministicParseTextOrder(
       ? 'UPI'
       : 'CASH';
 
-  const { partyText, cleanedText } = extractPartyAndCleanUtterance(text, ctx.parties);
+  const { partyText, cleanedText } = extractPartyAndCleanUtterance(text, ctx.parties, ctx.items);
 
   const rawSegments = cleanedText
     .split(/(?:\r?\n|[,;+]|\s+(?:aur|and|और|अने|तथा)\s+)/i)
@@ -613,9 +626,8 @@ function deterministicParseTextOrder(
       !EXPLICIT_UNIT_TOKEN_RE.test(seg) &&
       !EXPLICIT_RUPEE_RE.test(seg)
     ) {
-      const itemProbe = matchCatalogItem(seg, ctx.items);
       const partyProbe = matchParty(seg, ctx.parties);
-      if (partyProbe.decision !== 'UNKNOWN' && itemProbe.decision === 'UNKNOWN') {
+      if (partyProbe.decision !== 'UNKNOWN' && !looksLikeCatalogItem(seg, ctx.items)) {
         detectedParty = seg;
         continue;
       }
@@ -707,26 +719,75 @@ function parseFallbackKachaTextToLines(text: string): KachaBillLineInput[] {
 // Deterministic Post-Processing Engine (shared by Gemini + Fallback!)
 // ---------------------------------------------------------------------------
 
+/** Spoken cue words that say "this is a customer / khata" (Latin and Devanagari). */
+const PARTY_CUE_RE =
+  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|खाता|खाते|उधार|नाम|जी)(?![\p{L}\p{M}])/iu;
+
+function normalizePartyKey(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+
+const AUTO_PARTY_SCORE = 0.85;
+
+/**
+ * Resolves the party named in a bill.
+ * - Without `requireCue` (printed purchase bills) the matcher's own decision is used.
+ * - With `requireCue` (spoken or typed orders) a party is AUTO_MATCH only when the score is strong
+ *   AND the utterance has a cue word (khata, ji, bhai, ...) or the spoken name equals the party's
+ *   name or alias exactly. Anything else is returned as a CLARIFY suggestion with candidates and
+ *   no `party`, so it is never auto-set (a wrong customer means wrong udhaar).
+ * - A spoken word that is also a catalog item, or equals a line's item text, is never a party.
+ */
 function resolvePartyDeterministically(
   partyText: string | null | undefined,
   parties: readonly Party[],
+  options: {
+    utterance?: string;
+    lineItemTexts?: readonly string[];
+    items?: readonly StockItem[];
+    requireCue?: boolean;
+  } = {},
 ): ParsedPartyResolution | null {
   const clean = partyText?.trim();
   if (!clean || GENERIC_CASH_PARTY_RE.test(clean)) return null;
 
+  const key = normalizePartyKey(clean);
+  if ((options.lineItemTexts ?? []).some((t) => normalizePartyKey(t) === key)) return null;
+  if (looksLikeCatalogItem(clean, options.items)) return null;
+
   const match = matchParty(clean, parties);
-  return {
-    rawText: clean,
-    decision: match.decision,
-    ...(match.bestMatch ? { party: match.bestMatch } : {}),
-    candidates: match.candidates.map((c) => ({
-      partyId: c.item.id,
-      partyName: c.item.name,
-      score: c.score,
-      matchedOn: c.matchedOn,
-      ...(c.item.phone ? { phone: c.item.phone } : {}),
-    })),
-  };
+  if (match.decision === 'UNKNOWN' && match.candidates.length === 0) {
+    return { rawText: clean, decision: 'UNKNOWN', candidates: [] };
+  }
+  const candidates = match.candidates.map((c) => ({
+    partyId: c.item.id,
+    partyName: c.item.name,
+    score: c.score,
+    matchedOn: c.matchedOn,
+    ...(c.item.phone ? { phone: c.item.phone } : {}),
+  }));
+  const best = match.bestMatch;
+
+  if (!options.requireCue) {
+    return {
+      rawText: clean,
+      decision: match.decision,
+      ...(best ? { party: best } : {}),
+      candidates,
+    };
+  }
+
+  const bestScore = best ? (match.candidates.find((c) => c.item === best)?.score ?? 0) : 0;
+  const strong = match.decision === 'AUTO_MATCH' && best !== undefined && bestScore >= AUTO_PARTY_SCORE;
+  const cued = PARTY_CUE_RE.test(options.utterance ?? '');
+  const exactName =
+    best !== undefined &&
+    [best.name, best.tallyName, ...best.aliases].some((n) => Boolean(n) && normalizePartyKey(n) === key);
+
+  if (best && strong && (cued || exactName)) {
+    return { rawText: clean, decision: 'AUTO_MATCH', party: best, candidates };
+  }
+  return { rawText: clean, decision: 'CLARIFY', candidates };
 }
 
 function normalizeExtractedHsn(raw?: string | null): string | undefined {
@@ -1407,11 +1468,13 @@ export function consolidateLineActions(input: readonly ParsedLineResolution[]): 
 const DEVANAGARI_RE = /[ऀ-ॿ]/;
 
 /**
- * Safety net for Gemini listing one spoken item twice, once in Devanagari and once in Latin
- * ("चीनी 2 kg" + "cheeni 2 kg"). Two ADD lines are the same item when they resolve to the same
- * catalog item (or a provisional new item sounds like the other line), have the same qty, unit
- * and rupee amount, and are written in different scripts. Same-script repeats are kept: the
- * shopkeeper may really mean two lines ("maggi, maggi").
+ * Safety net for Gemini listing one spoken item twice. Two ADD lines are the same item when:
+ * - CROSS-SCRIPT: one is Devanagari and the other Latin ("चीनी 2 kg" + "cheeni 2 kg"), and they
+ *   resolve to the same catalog item (or a provisional new item sounds like the other line); or
+ * - SYNONYM: both resolve to the same target item under different names ("cheeni 2 kg" +
+ *   "sugar 2 kg"), with a different spelling of the name.
+ * In both cases the qty, unit and rupee amount must be equal. Identical texts ("maggi, maggi")
+ * and different amounts ("cheeni 500 ki" + "cheeni ki bori 5000") stay two lines.
  * Keeps the line that matched a catalog item; otherwise keeps the first.
  */
 function dropCrossScriptDuplicates(lines: readonly ParsedLineResolution[]): ParsedLineResolution[] {
@@ -1422,16 +1485,25 @@ function dropCrossScriptDuplicates(lines: readonly ParsedLineResolution[]): Pars
       const b = lines[j]!;
       if (dropped.has(a) || dropped.has(b)) continue;
       if (a.action !== 'ADD' || b.action !== 'ADD' || !a.itemText || !b.itemText) continue;
-      if (DEVANAGARI_RE.test(a.itemText) === DEVANAGARI_RE.test(b.itemText)) continue;
       if (a.parsedQty !== b.parsedQty || a.parsedUnit !== b.parsedUnit || a.spokenAmount !== b.spokenAmount) {
         continue;
       }
-      if (!isSameSpokenItem(a, b)) continue;
+      const crossScript =
+        DEVANAGARI_RE.test(a.itemText) !== DEVANAGARI_RE.test(b.itemText) && isSameSpokenItem(a, b);
+      const synonym =
+        a.targetItemId !== undefined &&
+        a.targetItemId === b.targetItemId &&
+        normalizeSpokenItemText(a.itemText) !== normalizeSpokenItemText(b.itemText);
+      if (!crossScript && !synonym) continue;
       const keepFirst = !(b.matchedItem && !a.matchedItem);
       dropped.add(keepFirst ? b : a);
     }
   }
   return lines.filter((l) => !dropped.has(l));
+}
+
+function normalizeSpokenItemText(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function isSameSpokenItem(a: ParsedLineResolution, b: ParsedLineResolution): boolean {
@@ -1553,6 +1625,7 @@ export class GeminiService {
       '- Naming the same item again is NOT a correction. Without words like "nahi", "ki jagah", "kar do", "hata do", each mention is its own ADD line: "cheeni 500 ki, aur ek cheeni ki bori 5000" -> TWO ADD lines.',
       '- Keep the pack word (bag, bori, katta, peti, dabba) in "rawText", and "unit": that word. "ek"/"one" before an item with a rupee amount is not a weight: leave unit null unless a unit was said.',
       '- Output each spoken item exactly ONCE. Do not add a translated or transliterated copy of a line. Write itemText as spoken.',
+      '- Each item appears ONCE in lines. Never output the same item again under another name, synonym, translation or spelling (e.g. "cheeni" and "sugar" are one item; "चीनी" and "cheeni" are one item).',
       '',
       'Output JSON schema:',
       '{',
@@ -1770,7 +1843,12 @@ export class GeminiService {
       throw new Error('Either audioBase64 or transcript/text must be provided');
     }
 
-    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties);
+    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties, {
+      utterance: rawExtraction.transcript || plainText,
+      lineItemTexts: rawExtraction.lines.map((l) => l.itemText ?? '').filter(Boolean),
+      items: ctx.items,
+      requireCue: true,
+    });
     const { lines, draftLines, estimatedTotal } = postProcessRawLines(
       rawExtraction.lines,
       withCartItemsForMatching(ctx, input.currentCart),
@@ -1839,7 +1917,7 @@ export class GeminiService {
             : UPI_HINT_RE.test(fallbackText)
               ? 'UPI'
               : 'CASH',
-          partyText: extractPartyAndCleanUtterance(fallbackText, ctx.parties).partyText,
+          partyText: extractPartyAndCleanUtterance(fallbackText, ctx.parties, ctx.items).partyText,
           invoiceDate,
           lines: kachaRawLines.map((kl) => ({
             rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
@@ -1860,7 +1938,10 @@ export class GeminiService {
       }
     }
 
-    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties);
+    const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties, {
+      lineItemTexts: rawExtraction.lines.map((l) => l.itemText ?? '').filter(Boolean),
+      items: ctx.items,
+    });
     const voucherType: InvoiceVoucherType =
       input.mode === 'PURCHASE'
         ? 'PURCHASE'

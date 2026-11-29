@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
@@ -33,6 +34,9 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedUri, setRecordedUri] = useState<string | undefined>(undefined);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Set while an Apply is in flight. The ref stops a second tap before the state re-renders.
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
   const toggleRecording = async () => {
@@ -68,22 +72,42 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
   };
 
   const handleApply = async (queueOffline = false) => {
+    // One Apply at a time: a second tap while the parse runs would send the recording again.
+    if (busyRef.current) return;
     const clean = spokenText.trim();
     if (!clean && !recordedUri) {
       setFeedback(t('voiceParsedNothing'));
       return;
     }
 
-    const res = await applyVoiceOrQuickText(clean, {
-      audioUri: recordedUri,
-      queueOffline,
-    });
+    busyRef.current = true;
+    setBusy(true);
+    let res: Awaited<ReturnType<typeof applyVoiceOrQuickText>>;
+    try {
+      res = await applyVoiceOrQuickText(clean, {
+        audioUri: recordedUri,
+        queueOffline,
+      });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+
+    if (res.skipped === 'DUPLICATE') {
+      // This recording was already applied or is being applied: nothing more to add.
+      setSpokenText('');
+      setRecordedUri(undefined);
+      setFeedback(null);
+      onClose();
+      return;
+    }
 
     if (res.addedCount === 0 && !res.queuedOffline && !recordedUri) {
       setFeedback(t('voiceParsedNothing'));
       return;
     }
 
+    // Cleared only now that the recording was applied (or queued), so it cannot be sent again.
     setSpokenText('');
     setRecordedUri(undefined);
     setFeedback(null);
@@ -145,16 +169,25 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
 
           <View style={styles.btnRow}>
             <Pressable
-              style={styles.secondaryBtn}
+              style={[styles.secondaryBtn, busy && styles.btnDisabled]}
+              disabled={busy}
               onPress={() => void handleApply(true)}
             >
               <Text style={styles.secondaryBtnText}>{t('voiceQueueOfflineBtn')}</Text>
             </Pressable>
             <Pressable
-              style={styles.primaryBtn}
+              style={[styles.primaryBtn, busy && styles.btnDisabled]}
+              disabled={busy}
               onPress={() => void handleApply(false)}
             >
-              <Text style={styles.primaryBtnText}>{t('voiceApplyBtn')}</Text>
+              {busy ? (
+                <View style={styles.busyRow}>
+                  <ActivityIndicator color={colors.textOnPrimary} />
+                  <Text style={styles.primaryBtnText}>{t('voiceWorking')}</Text>
+                </View>
+              ) : (
+                <Text style={styles.primaryBtnText}>{t('voiceApplyBtn')}</Text>
+              )}
             </Pressable>
           </View>
         </View>
@@ -284,5 +317,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '800',
     color: colors.textOnPrimary,
+  },
+  btnDisabled: {
+    opacity: 0.5,
+  },
+  busyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
   },
 });

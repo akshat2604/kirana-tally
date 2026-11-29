@@ -91,6 +91,11 @@ export interface ParseAiResponse {
   transcript?: string;
   /** Voice only: every heard line with how it changes the bill (ADD / SET / REMOVE). */
   voiceLines?: VoiceLineResult[];
+  /**
+   * Voice only: customers the speaker may mean (max 2), when the server did not auto-set one.
+   * Suggestions only: the customer is never set from these without the shopkeeper's tap.
+   */
+  partySuggestions?: Array<{ partyId: string; partyName: string }>;
 }
 
 export type VoiceLineAction = 'ADD' | 'SET' | 'REMOVE';
@@ -603,10 +608,12 @@ export class KiranApiClient {
       payload,
     );
     const voiceLines = normalizeVoiceLines(data);
+    const partySuggestions = voicePartySuggestions(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
       ...(voiceLines ? { voiceLines } : {}),
+      ...(partySuggestions ? { partySuggestions } : {}),
     };
   }
 
@@ -669,6 +676,26 @@ function voiceTranscript(data: RawRecord): string | undefined {
   if (typeof data.transcript === 'string') return data.transcript;
   const parsed = data.parsed as RawRecord | undefined;
   return parsed && typeof parsed.transcript === 'string' ? parsed.transcript : undefined;
+}
+
+/**
+ * Customers the server suggests (not auto-set). Present only when the server's party decision is
+ * not AUTO_MATCH; an auto-matched customer arrives as the draft's partyId instead.
+ */
+export function voicePartySuggestions(
+  data: RawRecord,
+): Array<{ partyId: string; partyName: string }> | undefined {
+  const parsed = data.parsed as RawRecord | undefined;
+  const party = parsed?.party as RawRecord | null | undefined;
+  if (!party || party.decision === 'AUTO_MATCH' || !Array.isArray(party.candidates)) return undefined;
+  const suggestions = party.candidates.flatMap((raw) => {
+    const r = raw as RawRecord;
+    return typeof r.partyId === 'string' && typeof r.partyName === 'string'
+      ? [{ partyId: r.partyId, partyName: r.partyName }]
+      : [];
+  });
+  const top = suggestions.slice(0, 2);
+  return top.length > 0 ? top : undefined;
 }
 
 function normalizeVoiceLines(data: RawRecord): VoiceLineResult[] | undefined {
