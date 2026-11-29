@@ -65,7 +65,13 @@ describe('restoreDraftCart', () => {
     expect(restored.cart).toEqual([lineA]);
 
     const empty = restoreDraftCart({ ...snap, draftCart: undefined });
-    expect(empty).toEqual({ cart: [], party: null, paymentMode: 'CASH', voiceLogIds: [] });
+    expect(empty).toEqual({
+      cart: [],
+      party: null,
+      paymentMode: 'CASH',
+      voiceLogIds: [],
+      unreadNotes: [],
+    });
   });
 
   it('restores the voice-log ids of the in-progress bill and ignores junk entries', () => {

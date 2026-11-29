@@ -1,3 +1,4 @@
+import type { ParseAiResponse } from '../services/api';
 import type {
   DraftBill,
   FinalizedInvoice,
@@ -42,6 +43,12 @@ export interface PartyWithLive extends Party {
   liveBalance: number;
 }
 
+/** Heard words that no bill line used (voice order). Blocks "Make bill" until fixed or dismissed. */
+export interface UnreadNote {
+  id: string;
+  text: string;
+}
+
 export interface CartLine {
   lineId: string;
   itemId: string;
@@ -62,6 +69,8 @@ export interface CartLine {
   note?: string;
   /** Item heard in a voice order but not in inventory yet; saved to inventory when billed. */
   isNewItem?: boolean;
+  /** A new item whose GST rate the shopkeeper has not picked yet (blocks Make bill until picked). */
+  gstNeedsPick?: boolean;
   /** The AI picked the closest item from an unclear name: the shopkeeper should glance at it. */
   needsCheck?: boolean;
   /** The shopkeeper confirmed a new / checked line (tapped Verify or set its price). */
@@ -179,6 +188,8 @@ export interface PendingAiInput {
   fileUri?: string;
   mimeType?: string;
   mode?: 'KACHA_BILL' | 'PURCHASE_BILL' | 'ORDER';
+  /** The open bill when this was recorded. A late result joins that bill only if it is still open. */
+  cartSessionId?: string;
   createdAt: string;
   attempts: number;
   lastError?: string;
@@ -195,6 +206,8 @@ export interface SyncStatus {
   pendingInvoicesCount: number;
   pendingReceiptsCount: number;
   pendingAiCount: number;
+  /** Queued recordings that failed every retry; shown with their transcript. */
+  failedAiInputs?: PendingAiInput[];
   lastSyncedAt?: string;
   lastSyncError?: string;
 }
@@ -204,6 +217,8 @@ export interface SyncFlushReport {
   failedInvoiceIds: string[];
   syncedReceiptIds: string[];
   processedAiIds: string[];
+  /** Parse results of replayed voice recordings, so the open bill can take a late result. */
+  aiResults?: Array<{ queuedId: string; result: ParseAiResponse }>;
   pulledDraftsCount: number;
   pulledItemsCount: number;
   pulledPartiesCount: number;
@@ -237,6 +252,8 @@ export interface AppPersistedSnapshot {
   pendingInvoices: PendingSyncInvoice[];
   pendingReceipts: PendingSyncReceipt[];
   pendingAiQueue: PendingAiInput[];
+  /** Queued AI inputs that failed MAX_AI_ATTEMPTS times; shown with their transcript. Optional for older snapshots. */
+  failedAiInputs?: PendingAiInput[];
   /** Optional for older snapshots. */
   pendingParties?: PendingSyncParty[];
   /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
@@ -250,6 +267,8 @@ export interface AppPersistedSnapshot {
   draftPaymentMode?: PaymentMode;
   /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */
   draftVoiceLogIds?: string[];
+  /** Words from a voice order that no line used, shown as "Not understood" until fixed or dismissed. */
+  draftUnreadNotes?: UnreadNote[];
   /** Cached per-shop item knowledge summaries & price recommendations. */
   knowledgeItems?: KnowledgeItemSummary[];
 }

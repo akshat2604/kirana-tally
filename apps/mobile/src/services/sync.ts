@@ -10,7 +10,11 @@ import type {
   PartyWithLive,
   PendingSyncParty,
 } from '../types';
+import { VOICE_TIMEOUT_MS } from './api';
 import type { CounterSyncInvoicePayload, KiranApiClient } from './api';
+
+/** A queued voice/photo recording is tried at most this many times, then shown as failed (spec 4.5). */
+export const MAX_AI_ATTEMPTS = 3;
 
 export interface SyncRunResult {
   snapshot: AppPersistedSnapshot;
@@ -261,18 +265,31 @@ export async function runOfflineSync(params: {
   // 3. Replay queued offline voice/photo inputs
   if (writable && next.pendingAiQueue.length > 0) {
     const remainingAi: PendingAiInput[] = [];
+    const newlyFailed: PendingAiInput[] = [];
     for (const queued of next.pendingAiQueue) {
+      if (queued.attempts >= MAX_AI_ATTEMPTS) {
+        newlyFailed.push(queued);
+        continue;
+      }
       try {
         if (queued.kind === 'VOICE') {
           const audioBase64 =
             queued.fileUri && params.readFileBase64
               ? await params.readFileBase64(queued.fileUri)
               : undefined;
-          await apiClient.parseVoice(shopId, {
-            ...(queued.transcriptText ? { text: queued.transcriptText } : {}),
-            ...(audioBase64 ? { audioBase64 } : {}),
-            ...(queued.mimeType ? { mimeType: queued.mimeType } : {}),
-          });
+          const voiceResult = await apiClient.parseVoice(
+            shopId,
+            {
+              ...(queued.transcriptText ? { text: queued.transcriptText } : {}),
+              ...(audioBase64 ? { audioBase64 } : {}),
+              ...(queued.mimeType ? { mimeType: queued.mimeType } : {}),
+            },
+            { timeoutMs: VOICE_TIMEOUT_MS },
+          );
+          report.aiResults = [
+            ...(report.aiResults ?? []),
+            { queuedId: queued.id, result: voiceResult },
+          ];
         } else {
           const imageBase64 =
             queued.fileUri && params.readFileBase64
@@ -292,14 +309,23 @@ export async function runOfflineSync(params: {
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'AI queue sync failed';
         report.errors.push(msg);
-        remainingAi.push({
+        const failed: PendingAiInput = {
           ...queued,
           attempts: queued.attempts + 1,
           lastError: msg,
-        });
+        };
+        if (failed.attempts >= MAX_AI_ATTEMPTS) {
+          newlyFailed.push(failed);
+        } else {
+          remainingAi.push(failed);
+        }
       }
     }
-    next = { ...next, pendingAiQueue: remainingAi };
+    next = {
+      ...next,
+      pendingAiQueue: remainingAi,
+      failedAiInputs: [...(next.failedAiInputs ?? []), ...newlyFailed],
+    };
   }
 
   // 4. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox, knowledge)

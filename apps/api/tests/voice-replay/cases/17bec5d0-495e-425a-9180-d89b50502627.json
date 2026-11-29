@@ -1,0 +1,107 @@
+{
+  "id": "17bec5d0-495e-425a-9180-d89b50502627",
+  "recordId": "17bec5d0-495e-425a-9180-d89b50502627",
+  "status": "draft",
+  "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
+  "modelOutput": {
+    "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "2 vimal 430 rupaye",
+        "itemText": "vimal",
+        "qty": 2,
+        "unit": null,
+        "spokenAmount": 430,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek katta tansen 5500 rupaye",
+        "itemText": "tansen",
+        "qty": 1,
+        "unit": "katta",
+        "spokenAmount": 5500,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo shakkar 420 rupaye",
+        "itemText": "shakkar",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 420,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo aloo 520 rupaye",
+        "itemText": "aloo",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 520,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "16 mm sariya 5 kilo price per kg 5000",
+        "itemText": "16 mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "spokenAmount": 5000,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_5",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Vimal",
+        "qty": 2,
+        "unit": "Pcs",
+        "rate": 215,
+        "total": 430,
+        "action": "ADD"
+      },
+      {
+        "item": "Tansen",
+        "qty": 1,
+        "unit": "katta",
+        "total": 5500,
+        "action": "ADD"
+      },
+      {
+        "item": "Shakkar",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 210,
+        "total": 420,
+        "action": "ADD"
+      },
+      {
+        "item": "Aloo",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 260,
+        "total": 520,
+        "action": "ADD"
+      },
+      {
+        "item": "16 mm sariya",
+        "qty": 5,
+        "unit": "Kg",
+        "rate": 5000,
+        "total": 25000,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

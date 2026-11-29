@@ -1,5 +1,6 @@
 // Pure helpers for the Bill tab rows. No React Native imports, so they run under vitest.
-import type { CartLine } from '../../types';
+import { suggestKiranaHsnGst } from '@kirana/shared';
+import type { CartLine, KnowledgeItemSummary, StockItemWithLive } from '../../types';
 import { cartLineAmount, unitWord } from '../../store/billingLogic';
 
 type Lang = Parameters<typeof unitWord>[1];
@@ -21,7 +22,7 @@ export function billRowAwaitingVerify(line: CartLine): boolean {
 
 /** Same per-line rule as cartLinesNeedingVerification: the row is tinted and blocks the bill. */
 export function billRowNeedsCheck(line: CartLine): boolean {
-  return billRowUnpriced(line) || billRowAwaitingVerify(line);
+  return billRowUnpriced(line) || billRowAwaitingVerify(line) || Boolean(line.gstNeedsPick);
 }
 
 /** Quantity with its unit word, e.g. "2 kg" (rounded to 3 decimals). */
@@ -44,4 +45,64 @@ export interface KachaSummary {
 export function kachaSummary(lines: readonly CartLine[]): KachaSummary {
   const sum = lines.reduce((acc, line) => acc + cartLineAmount(line), 0);
   return { count: lines.length, total: Math.round(sum * 100) / 100 };
+}
+
+const parseAmount = (text: string): number => Number(text.replace(/[^0-9.]/g, ''));
+const money = (n: number): number => Math.round(n * 100) / 100;
+const filled = (n: number): string => (Number.isFinite(n) && n > 0 ? String(money(n)) : '');
+
+/** Total box while the price is being typed. */
+export function editorTotalFromRate(qtyText: string, rateText: string): string {
+  return filled(parseAmount(qtyText) * parseAmount(rateText));
+}
+
+/** Price box while the total is being typed. */
+export function editorRateFromTotal(qtyText: string, totalText: string): string {
+  return filled(parseAmount(totalText) / parseAmount(qtyText));
+}
+
+function knowledgeFor(line: CartLine, knowledge: readonly KnowledgeItemSummary[]) {
+  const name = line.itemName.trim().toLowerCase();
+  return knowledge.find((k) => k.itemKey === line.itemId || k.itemName.trim().toLowerCase() === name);
+}
+
+export interface PriceSuggestion {
+  kind: 'USUAL' | 'OTHER_SHOPS' | 'SHOP_PRICE';
+  /** Rupees per one of the line's own unit. */
+  rate: number;
+}
+
+/** Prices to offer in the item editor: what it usually sells for, then the shop's saved price. */
+export function editorPriceSuggestions(
+  line: CartLine,
+  item: StockItemWithLive | undefined,
+  knowledge: readonly KnowledgeItemSummary[],
+): PriceSuggestion[] {
+  const out: PriceSuggestion[] = [];
+  const add = (kind: PriceSuggestion['kind'], rate: number) => {
+    const rounded = money(rate);
+    if (rounded > 0 && !out.some((s) => s.rate === rounded)) out.push({ kind, rate: rounded });
+  };
+  const reco = knowledgeFor(line, knowledge)?.recommendation;
+  if (reco?.suggestedRatePaise) {
+    add(
+      reco.source === 'GLOBAL' ? 'OTHER_SHOPS' : 'USUAL',
+      (reco.suggestedRatePaise / 100) * line.conversionFactor,
+    );
+  } else if (line.suggestedRate) {
+    add('USUAL', line.suggestedRate);
+  }
+  if (item) add('SHOP_PRICE', item.sellingPrice * line.conversionFactor);
+  return out;
+}
+
+/** GST to propose for a new item: what shops have billed it at, else a guess from its name. */
+export function editorGstSuggestion(
+  line: CartLine,
+  knowledge: readonly KnowledgeItemSummary[],
+): { gstSlab: CartLine['gstSlab']; hsnCode?: string } | null {
+  const slab = knowledgeFor(line, knowledge)?.recommendation.suggestedGstSlab;
+  if (slab !== undefined) return { gstSlab: slab as CartLine['gstSlab'] };
+  const guess = suggestKiranaHsnGst(line.itemName);
+  return guess ? { gstSlab: guess.gstSlab, hsnCode: guess.hsnCode } : null;
 }

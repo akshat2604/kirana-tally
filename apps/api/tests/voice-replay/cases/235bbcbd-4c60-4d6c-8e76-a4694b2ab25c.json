@@ -1,0 +1,155 @@
+{
+  "id": "235bbcbd-4c60-4d6c-8e76-a4694b2ab25c",
+  "recordId": "235bbcbd-4c60-4d6c-8e76-a4694b2ab25c",
+  "status": "draft",
+  "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+  "modelOutput": {
+    "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "3 kilo kele",
+        "itemText": "kele",
+        "qty": 3,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 kilo kela 50 rupe",
+        "itemText": "kela",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": 50,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo tarbooj",
+        "itemText": "tarbooj",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 kilo tarbooj 50 rupe",
+        "itemText": "tarbooj",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": 50,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "3 kilo shakkar",
+        "itemText": "shakkar",
+        "qty": 3,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 kilo shakkar 30 rupe",
+        "itemText": "shakkar",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": 30,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 liter doodh",
+        "itemText": "doodh",
+        "qty": 2,
+        "unit": "Ltr",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 liter doodh 60 rupe",
+        "itemText": "doodh",
+        "qty": 1,
+        "unit": "Ltr",
+        "spokenAmount": 60,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 kilo paneer",
+        "itemText": "paneer",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "1 kilo paneer 9000 rupe",
+        "itemText": "paneer",
+        "qty": 1,
+        "unit": "Kg",
+        "spokenAmount": 9000,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": null,
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Kele",
+        "qty": 3,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 150,
+        "action": "ADD"
+      },
+      {
+        "item": "Tarbooj",
+        "qty": 2,
+        "unit": "Kg",
+        "rate": 50,
+        "total": 100,
+        "action": "ADD"
+      },
+      {
+        "item": "Shakkar",
+        "qty": 3,
+        "unit": "Kg",
+        "rate": 30,
+        "total": 90,
+        "action": "ADD"
+      },
+      {
+        "item": "Doodh",
+        "qty": 2,
+        "unit": "Ltr",
+        "rate": 60,
+        "total": 120,
+        "action": "ADD"
+      },
+      {
+        "item": "Paneer",
+        "qty": 1,
+        "unit": "Kg",
+        "rate": 9000,
+        "total": 9000,
+        "action": "ADD"
+      }
+    ],
+    "unread": [
+      "ek 31 dinon"
+    ]
+  }
+}

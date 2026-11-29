@@ -6,6 +6,7 @@ import {
   cartLinesNeedingVerification,
   confirmDraftLocally,
   draftVerificationChecks,
+  setCartLineGst,
   setCartLineRate,
   verifyCartLine,
 } from '../src/store/billingLogic';
@@ -31,10 +32,37 @@ describe('nothing is billed until every line is verified', () => {
     );
     let next = cart;
     for (const l of cartLinesNeedingVerification(cart)) next = verifyCartLine(next, l.lineId);
-    // Kaju is still ₹0: verifying does not make a free line billable.
-    expect(cartLinesNeedingVerification(next).map((l) => l.itemName)).toEqual(['Kaju']);
+    // Kaju is still ₹0 and Kurkure still has no GST picked: verifying does not clear either.
+    expect(cartLinesNeedingVerification(next).map((l) => l.itemName).sort()).toEqual(['Kaju', 'Kurkure']);
     const kaju = next.find((l) => l.itemName === 'Kaju')!;
-    expect(cartLinesNeedingVerification(setCartLineRate(next, kaju.lineId, 180))).toHaveLength(0);
+    const kurkure = next.find((l) => l.itemName === 'Kurkure')!;
+    const priced = setCartLineRate(next, kaju.lineId, 180);
+    // Both still need a GST tap (a hinted slab is pre-selected but must be tapped).
+    expect(cartLinesNeedingVerification(priced).map((l) => l.itemName).sort()).toEqual(['Kaju', 'Kurkure']);
+    const withGst = setCartLineGst(setCartLineGst(priced, kurkure.lineId, 18), kaju.lineId, 5);
+    expect(cartLinesNeedingVerification(withGst)).toHaveLength(0);
+  });
+
+  it('a new item with no GST hint asks for GST at the counter; picking a slab clears it', () => {
+    const { cart } = applyVoiceLinesToCart(
+      [],
+      [{ action: 'ADD', isNewItem: true, guessed: false, line: buildProvisionalInvoiceLine({ spokenName: 'zzqq widget', spokenAmount: 20 }) }],
+    );
+    const line = cart[0]!;
+    expect(line.gstNeedsPick).toBe(true);
+    expect(line.gstSlab).toBe(5);
+    const verified = verifyCartLine(cart, line.lineId);
+    expect(cartLinesNeedingVerification(verified).map((l) => l.lineId)).toEqual([line.lineId]);
+    const picked = setCartLineGst(verified, line.lineId, 18);
+    expect(picked[0]!.gstSlab).toBe(18);
+    expect(picked[0]!.gstNeedsPick).toBeFalsy();
+    expect(cartLinesNeedingVerification(picked)).toHaveLength(0);
+  });
+
+  it('a catalog item never asks for GST at the counter', () => {
+    const atta = buildCartLineFromItem(items.find((i) => /atta/i.test(i.name))!);
+    expect(atta.gstNeedsPick).toBeFalsy();
+    expect(cartLinesNeedingVerification([atta])).toHaveLength(0);
   });
 
   it('drafts with new items, unclear lines or an unconfirmed customer cannot be confirmed', () => {

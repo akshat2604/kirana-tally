@@ -84,6 +84,16 @@ export function HeaderBar() {
           <Text style={styles.readOnlyDesc}>{t('readOnlyBannerDesc')}</Text>
         </View>
       )}
+      {(syncStatus.failedAiInputs ?? []).map((failed) => (
+        <View key={failed.id} style={styles.failedStrip}>
+          <Text style={styles.failedTitle}>{t('aiInputFailed')}</Text>
+          {failed.transcriptText ? (
+            <Text style={styles.failedDesc} numberOfLines={2}>
+              {failed.transcriptText}
+            </Text>
+          ) : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -91,6 +101,21 @@ export function HeaderBar() {
 const styles = StyleSheet.create({
   wrapper: {
     backgroundColor: colors.primary,
+  },
+  failedStrip: {
+    backgroundColor: colors.warningLight,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+  },
+  failedTitle: {
+    color: colors.warning,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  failedDesc: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    marginTop: 2,
   },
   bar: {
     flexDirection: 'row',

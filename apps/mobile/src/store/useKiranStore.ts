@@ -12,6 +12,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { buildProvisionalInvoiceLine } from '@kirana/shared';
 import type {
   FinalizedInvoice,
   GstInvoiceCalculationResult,
@@ -56,6 +57,7 @@ import type {
   KachaSlip,
   StockItemWithLive,
   SyncStatus,
+  UnreadNote,
   UpdateShopSettingsPayload,
 } from '../types';
 import {
@@ -66,12 +68,15 @@ import {
   applyMergePartiesLocally,
   applyReceiptLocally,
   applyStockInLocally,
+  applyLateVoiceResult,
   applyVoiceLinesToCart,
   assertCanWrite,
   buildCartLineFromItem,
   buildLocalKachaDraftFromText,
   canWrite,
+  canMakeBill,
   cartLinesNeedingVerification,
+  invoiceLineToCartLine,
   approveDraftLineGstLocally,
   draftVerificationChecks,
   verifyCartLine,
@@ -94,6 +99,7 @@ import {
   reverseKachaStockLocally,
   saveCartAsKachaSlipLocally,
   setCartLineOnPakkaBill,
+  setCartLineGst,
   setCartLineRate,
   setCartLineQty,
   setCartLineTotal,
@@ -161,6 +167,11 @@ export interface KiranStoreValue {
   cartTotals: GstInvoiceCalculationResult | null;
   lastFinalizedInvoice: FinalizedInvoice | null;
   clearLastFinalizedInvoice: () => void;
+  /** "Not understood" rows from voice orders that still block "Make bill". */
+  unreadNotes: UnreadNote[];
+  dismissUnreadNote: (id: string) => void;
+  /** Turns a note into a new item line (opens for pricing) and removes the note. Returns the line id. */
+  addUnreadNoteAsItem: (id: string) => string | undefined;
   addItemToCart: (
     item: StockItemWithLive,
     options?: { qty?: number; unit?: string; rupeeAmount?: number; rateOverride?: number },
@@ -183,6 +194,7 @@ export interface KiranStoreValue {
   updateCartRate: (lineId: string, rate: number) => void;
   updateCartQtyTo: (lineId: string, qty: number) => void;
   updateCartTotal: (lineId: string, total: number) => void;
+  updateCartGst: (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
   /** Moves a cart line to the GST (pakka) bill (true) or to the not-on-bill section (false). */
@@ -264,7 +276,11 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const [snapshot, setSnapshot] = useState<AppPersistedSnapshot>(createEmptySnapshot);
   const [activeTab, setActiveTab] = useState<AppTab>('billing');
   const [cart, setCart] = useState<CartLine[]>([]);
+  // Identifies the bill being built. A recording queued now carries it; a late result joins only while this bill is still open.
+  const billSessionRef = useRef<string>(makeClientId('bill'));
   const [voiceLogIds, setVoiceLogIds] = useState<string[]>([]);
+  // Heard words no bill line used; they block "Make bill" until fixed or dismissed.
+  const [unreadNotes, setUnreadNotes] = useState<UnreadNote[]>([]);
   const [selectedParty, setSelectedPartyState] = useState<PartyWithLive | null>(null);
   const [suggestedParties, setSuggestedParties] = useState<PartyWithLive[]>([]);
   const [suggestedCustomerName, setSuggestedCustomerName] = useState<string | null>(null);
@@ -333,6 +349,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setSnapshot(loaded);
       setCart(restored.cart);
       setVoiceLogIds(restored.voiceLogIds);
+      setUnreadNotes(restored.unreadNotes);
       setSelectedParty(restored.party);
       setPaymentMode(restored.paymentMode);
       setIsReady(true);
@@ -351,13 +368,16 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   useEffect(() => {
     if (!isReady) return;
     setSnapshot((prev) => {
-      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds)) return prev;
+      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds, unreadNotes)) {
+        return prev;
+      }
       const next: AppPersistedSnapshot = {
         ...prev,
         draftCart: cart,
         draftPartyId,
         draftPaymentMode: paymentMode,
         draftVoiceLogIds: voiceLogIds,
+        draftUnreadNotes: unreadNotes,
       };
       void storageRef.current.saveSnapshot(next);
       return next;
@@ -367,6 +387,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     draftPartyId,
     paymentMode,
     voiceLogIds,
+    unreadNotes,
     isReady,
     snapshot.draftCart,
     snapshot.draftVoiceLogIds,
@@ -425,6 +446,20 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       });
       setSnapshot(res.snapshot);
       setIsOnline(res.isOnline);
+      // Replayed recordings from the bill that is still open join it as checks; other late results stay in Orders.
+      const openSession = billSessionRef.current;
+      const joining = (res.report.aiResults ?? []).filter(
+        (entry) =>
+          snapshot.pendingAiQueue.find((q) => q.id === entry.queuedId)?.cartSessionId ===
+          openSession,
+      );
+      if (joining.length > 0) {
+        for (const entry of joining) {
+          setCart((prev) => applyLateVoiceResult(prev, [], entry.result).cart);
+          setUnreadNotes((prev) => applyLateVoiceResult([], prev, entry.result).notes);
+        }
+        showToast(t('lateVoiceJoinedToast'));
+      }
       if (res.report.errors.length > 0) {
         setLastSyncError(res.report.errors[0]);
       }
@@ -610,6 +645,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       notSent?: boolean;
       customerOrPaymentApplied?: boolean;
       transcript?: string;
+      unreadAdded?: number;
     }> => {
       if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
 
@@ -711,6 +747,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           transcriptText: text,
           fileUri: audioUri,
           ...(audioUri ? { mimeType: audioMimeTypeForUri(audioUri) } : {}),
+          cartSessionId: billSessionRef.current,
           createdAt: new Date().toISOString(),
           attempts: 0,
         };
@@ -740,6 +777,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           ...(cart.length > 0 ? { currentCart: cartToVoiceContext(cart) } : {}),
         });
         const draft = res.draft;
+        // Words no line used: each becomes a "Not understood" row that blocks the bill.
+        const heardUnread: UnreadNote[] = (res.unreadText ?? []).map((text) => ({
+          id: makeClientId('unread'),
+          text,
+        }));
+        if (heardUnread.length > 0) setUnreadNotes((prev) => [...prev, ...heardUnread]);
 
         // Always apply customer and payment mode from the parse, even if 0 item lines came back.
         let onlineCustomerOrPayment = false;
@@ -838,6 +881,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         const transcript = res.transcript?.trim() ?? '';
         if (transcript.startsWith('[Offline dev mode')) {
           showToast(t('voiceServerNoAi'));
+        } else if (heardUnread.length > 0) {
+          // The "Not understood" rows say what was heard: no toast or card on top of them.
         } else if (options?.quietNoItems) {
           // The mic button shows the "didn't catch that" card instead of a toast.
         } else if (transcript) {
@@ -845,7 +890,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         } else {
           showToast(t('voiceParsedNothing'));
         }
-        return { addedCount, queuedOffline: false, customerOrPaymentApplied: false, transcript };
+        return {
+          addedCount,
+          queuedOffline: false,
+          customerOrPaymentApplied: false,
+          transcript,
+          unreadAdded: heardUnread.length,
+        };
       } catch {
         queueForLater();
         return { addedCount, queuedOffline: true, customerOrPaymentApplied };
@@ -889,6 +940,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         notSent?: boolean;
         customerOrPaymentApplied?: boolean;
         transcript?: string;
+        unreadAdded?: number;
       };
       try {
         result = await runVoiceOrQuickText(text, options);
@@ -899,14 +951,17 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       guard.finish(audioUri, !result.notSent);
       // Nothing understood: the server draft was already deleted in runVoiceOrQuickText on every
       // no-items path. Tell the mic button why, so it can show a card with Speak again / Dismiss.
-      const noItems = decideVoiceNoItemsOutcome({
-        hadAudio: Boolean(audioUri),
-        addedCount: result.addedCount,
-        customerOrPaymentApplied: Boolean(result.customerOrPaymentApplied),
-        queuedOffline: result.queuedOffline,
-        notSent: result.notSent,
-        transcript: result.transcript,
-      });
+      // Not-understood rows already explain a recording whose words no line used.
+      const noItems = result.unreadAdded
+        ? undefined
+        : decideVoiceNoItemsOutcome({
+            hadAudio: Boolean(audioUri),
+            addedCount: result.addedCount,
+            customerOrPaymentApplied: Boolean(result.customerOrPaymentApplied),
+            queuedOffline: result.queuedOffline,
+            notSent: result.notSent,
+            transcript: result.transcript,
+          });
       return {
         addedCount: result.addedCount,
         queuedOffline: result.queuedOffline,
@@ -947,6 +1002,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     (lineId: string, total: number) => {
       if (!guardWrite()) return;
       setCart((prev) => setCartLineTotal(prev, lineId, total));
+    },
+    [guardWrite],
+  );
+
+  const updateCartGst = useCallback(
+    (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => {
+      if (!guardWrite()) return;
+      setCart((prev) => setCartLineGst(prev, lineId, gstSlab, hsnCode));
     },
     [guardWrite],
   );
@@ -995,9 +1058,32 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite],
   );
 
+  const dismissUnreadNote = useCallback((id: string) => {
+    setUnreadNotes((prev) => prev.filter((n) => n.id !== id));
+  }, []);
+
+  const addUnreadNoteAsItem = useCallback(
+    (id: string): string | undefined => {
+      if (!guardWrite()) return undefined;
+      const note = unreadNotes.find((n) => n.id === id);
+      if (!note) return undefined;
+      // Same as a heard item the app could not match: a new item at ₹0 that must be priced
+      // (and given a GST slab) before the bill can be made.
+      const line = invoiceLineToCartLine(buildProvisionalInvoiceLine({ spokenName: note.text }), {
+        isNewItem: true,
+      });
+      setCart((prev) => upsertCartLine(prev, line));
+      setUnreadNotes((prev) => prev.filter((n) => n.id !== id));
+      return line.lineId;
+    },
+    [guardWrite, unreadNotes],
+  );
+
   const clearCart = useCallback(() => {
+    billSessionRef.current = makeClientId('bill');
     setCart([]);
     setVoiceLogIds([]);
+    setUnreadNotes([]);
     setSelectedParty(null);
     setSuggestedParties([]);
     setSuggestedCustomerName(null);
@@ -1008,10 +1094,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     async (narration?: string): Promise<FinalizedInvoice | null> => {
       if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
       // Nothing is billed until every new / guessed / ₹0 line has been verified by a person.
-      const unverified = cartLinesNeedingVerification(cart);
-      if (unverified.length > 0) {
+      if (!canMakeBill(cart, unreadNotes)) {
+        const unverified = cartLinesNeedingVerification(cart);
         showToast(
-          t('cartNeedsVerification', { items: unverified.map((l) => l.itemName).join(', ') }),
+          unverified.length > 0
+            ? t('cartNeedsVerification', { items: unverified.map((l) => l.itemName).join(', ') })
+            : t('unreadNotesBlockBill'),
         );
         return null;
       }
@@ -1050,11 +1138,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         draftPartyId: undefined,
         draftPaymentMode: undefined,
         draftVoiceLogIds: [],
+        draftUnreadNotes: [],
       };
 
       persistSnapshot(next);
+      billSessionRef.current = makeClientId('bill');
       setCart([]);
       setVoiceLogIds([]);
+      setUnreadNotes([]);
       setSelectedParty(null);
       setSuggestedParties([]);
       setSuggestedCustomerName(null);
@@ -1082,7 +1173,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
       return result.invoice ?? null;
     },
-    [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t, voiceLogIds],
+    [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t, unreadNotes, voiceLogIds],
   );
 
   // --- Smart Clarification (saves permanent alias on confirm!) ---
@@ -1353,9 +1444,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         draftPartyId: undefined,
         draftPaymentMode: undefined,
         draftVoiceLogIds: [],
+        draftUnreadNotes: [],
       });
+      billSessionRef.current = makeClientId('bill');
       setCart([]);
       setVoiceLogIds([]);
+      setUnreadNotes([]);
       setSelectedParty(null);
       setSuggestedParties([]);
       setSuggestedCustomerName(null);
@@ -1791,6 +1885,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       pendingInvoicesCount: snapshot.pendingInvoices.length,
       pendingReceiptsCount: snapshot.pendingReceipts.length,
       pendingAiCount: snapshot.pendingAiQueue.length,
+      failedAiInputs: snapshot.failedAiInputs ?? [],
       lastSyncedAt: snapshot.lastSyncedAt,
       lastSyncError,
     }),
@@ -1798,6 +1893,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       isOnline,
       isSyncing,
       lastSyncError,
+      snapshot.failedAiInputs,
       snapshot.lastSyncedAt,
       snapshot.pendingAiQueue.length,
       snapshot.pendingInvoices.length,
@@ -1843,6 +1939,9 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     cartTotals,
     lastFinalizedInvoice,
     clearLastFinalizedInvoice: () => setLastFinalizedInvoice(null),
+    unreadNotes,
+    dismissUnreadNote,
+    addUnreadNoteAsItem,
     addItemToCart,
     scanBarcodeToCart,
     applyVoiceOrQuickText,
@@ -1850,6 +1949,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     updateCartRate,
     updateCartQtyTo,
     updateCartTotal,
+    updateCartGst,
     verifyCartItem,
     setLineOnPakkaBill,
     removeCartItem,

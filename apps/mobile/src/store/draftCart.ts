@@ -1,5 +1,5 @@
 import { GstSlabSchema, PaymentModeSchema, type PaymentMode } from '@kirana/shared';
-import type { AppPersistedSnapshot, CartLine, PartyWithLive } from '../types';
+import type { AppPersistedSnapshot, CartLine, PartyWithLive, UnreadNote } from '../types';
 
 /** Provisional voice items (not yet in inventory) use this id prefix and are always kept. */
 const PROVISIONAL_PREFIX = 'new_';
@@ -9,6 +9,7 @@ export interface RestoredDraft {
   party: PartyWithLive | null;
   paymentMode: PaymentMode;
   voiceLogIds: string[];
+  unreadNotes: UnreadNote[];
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -67,7 +68,17 @@ export function restoreDraftCart(snapshot: AppPersistedSnapshot): RestoredDraft 
     ? snapshot.draftVoiceLogIds.filter(isNonEmptyString)
     : [];
 
-  return { cart, party, paymentMode, voiceLogIds };
+  const unreadNotes = Array.isArray(snapshot.draftUnreadNotes)
+    ? snapshot.draftUnreadNotes.filter(isValidUnreadNote)
+    : [];
+
+  return { cart, party, paymentMode, voiceLogIds, unreadNotes };
+}
+
+function isValidUnreadNote(value: unknown): value is UnreadNote {
+  if (!value || typeof value !== 'object') return false;
+  const note = value as Record<string, unknown>;
+  return isNonEmptyString(note.id) && isNonEmptyString(note.text);
 }
 
 /**
@@ -80,11 +91,13 @@ export function draftSnapshotMatches(
   partyId: string | undefined,
   paymentMode: PaymentMode,
   voiceLogIds: readonly string[] = [],
+  unreadNotes: readonly UnreadNote[] = [],
 ): boolean {
   return (
     JSON.stringify(snapshot.draftCart ?? []) === JSON.stringify(cart) &&
     snapshot.draftPartyId === partyId &&
     (snapshot.draftPaymentMode ?? 'CASH') === paymentMode &&
-    JSON.stringify(snapshot.draftVoiceLogIds ?? []) === JSON.stringify(voiceLogIds)
+    JSON.stringify(snapshot.draftVoiceLogIds ?? []) === JSON.stringify(voiceLogIds) &&
+    JSON.stringify(snapshot.draftUnreadNotes ?? []) === JSON.stringify(unreadNotes)
   );
 }

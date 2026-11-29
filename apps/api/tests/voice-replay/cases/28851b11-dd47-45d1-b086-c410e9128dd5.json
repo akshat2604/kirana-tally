@@ -1,0 +1,135 @@
+{
+  "id": "28851b11-dd47-45d1-b086-c410e9128dd5",
+  "recordId": "28851b11-dd47-45d1-b086-c410e9128dd5",
+  "status": "draft",
+  "transcript": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+  "modelOutput": {
+    "transcript": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": "CUSTOMER_2",
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "2 kilo lehsun 120 rupaye",
+        "itemText": "lehsun",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 120,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo pyaj 240 rupaye",
+        "itemText": "pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 240,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "2 kilo shimla mirch 120 rupaye",
+        "itemText": "shimla mirch",
+        "qty": 2,
+        "unit": "Kg",
+        "spokenAmount": 120,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek lehenga 50000 rupaye",
+        "itemText": "lehenga",
+        "qty": 1,
+        "unit": null,
+        "spokenAmount": 50000,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek saadi 2000 rupaye",
+        "itemText": "saadi",
+        "qty": 1,
+        "unit": null,
+        "spokenAmount": 2000,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek shoes 4000 rupaye",
+        "itemText": "shoes",
+        "qty": 1,
+        "unit": null,
+        "spokenAmount": 4000,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek ticket 2000 rupaye",
+        "itemText": "ticket",
+        "qty": 1,
+        "unit": null,
+        "spokenAmount": 2000,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": "CUSTOMER_2",
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Lehsun",
+        "qty": 2,
+        "unit": "Kg",
+        "total": 120,
+        "action": "ADD"
+      },
+      {
+        "item": "Pyaj",
+        "qty": 2,
+        "unit": "Kg",
+        "total": 240,
+        "action": "ADD"
+      },
+      {
+        "item": "Shimla mirch",
+        "qty": 2,
+        "unit": "Kg",
+        "total": 120,
+        "action": "ADD"
+      },
+      {
+        "item": "Lehenga",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 50000,
+        "action": "ADD"
+      },
+      {
+        "item": "Saadi",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 2000,
+        "action": "ADD"
+      },
+      {
+        "item": "Shoes",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 4000,
+        "action": "ADD"
+      },
+      {
+        "item": "Ticket",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 2000,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

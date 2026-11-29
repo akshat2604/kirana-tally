@@ -102,6 +102,8 @@ export interface ParseAiResponse {
   voiceLogId?: string;
   /** Voice only: every heard line with how it changes the bill (ADD / SET / REMOVE). */
   voiceLines?: VoiceLineResult[];
+  /** Voice only: heard words no line used ("Not understood"). Read from `parsed` or the top level. */
+  unreadText?: string[];
   /**
    * Voice only: customers the speaker may mean (max 2), when the server did not auto-set one.
    * Suggestions only: the customer is never set from these without the shopkeeper's tap.
@@ -230,6 +232,9 @@ function unwrapArray<T>(data: unknown, key: string): T[] {
   return [];
 }
 
+/** Timeout for voice parsing (other requests use the client's 12 s default). */
+export const VOICE_TIMEOUT_MS = 30000;
+
 export class KiranApiClient {
   private baseUrl: string;
   private token?: string;
@@ -271,9 +276,10 @@ export class KiranApiClient {
     method: string,
     path: string,
     body?: unknown,
+    timeoutMs: number = this.timeoutMs,
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const headers: Record<string, string> = {
@@ -632,6 +638,7 @@ export class KiranApiClient {
   }
 
   // --- AI Voice & Image Parsing ---
+  /** Voice waits longer than other requests: the server may retry Gemini once (spec 4.5). */
   async parseVoice(
     shopId: string,
     payload: {
@@ -640,22 +647,26 @@ export class KiranApiClient {
       mimeType?: string;
       currentCart?: VoiceCartContextLine[];
     },
+    options: { timeoutMs?: number } = {},
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/ai/parse-voice`,
       payload,
+      options.timeoutMs ?? VOICE_TIMEOUT_MS,
     );
     const voiceLines = normalizeVoiceLines(data);
     const partySuggestions = voicePartySuggestions(data);
     const partyRawText = voicePartyRawText(data);
     const partySpokenName = voicePartySpokenName(data);
     const paymentMode = voicePaymentMode(data);
+    const unreadText = voiceUnreadText(data);
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
       ...(typeof data.voiceLogId === 'string' ? { voiceLogId: data.voiceLogId } : {}),
       ...(voiceLines ? { voiceLines } : {}),
+      ...(unreadText.length > 0 ? { unreadText } : {}),
       ...(partySuggestions ? { partySuggestions } : {}),
       ...(partyRawText ? { partyRawText } : {}),
       ...(partySpokenName ? { partySpokenName } : {}),
@@ -724,6 +735,20 @@ export class KiranApiClient {
     );
     return data.items ?? [];
   }
+}
+
+/** Heard words no line used. Only non-empty strings count; anything else is ignored. */
+function voiceUnreadText(data: RawRecord): string[] {
+  const parsed = data.parsed as RawRecord | undefined;
+  const raw = Array.isArray(parsed?.unreadText)
+    ? parsed.unreadText
+    : Array.isArray(data.unreadText)
+      ? data.unreadText
+      : [];
+  return raw
+    .filter((v): v is string => typeof v === 'string')
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0);
 }
 
 /** parse-voice returns `{ parsed: { transcript }, draft }`; older builds put `transcript` at the top. */

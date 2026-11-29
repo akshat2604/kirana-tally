@@ -1,0 +1,21 @@
+{
+  "id": "5d663fb8-098d-471a-bf24-269c648a2630",
+  "recordId": "5d663fb8-098d-471a-bf24-269c648a2630",
+  "status": "draft",
+  "transcript": "khata mein likh lo...",
+  "modelOutput": {
+    "transcript": "khata mein likh lo...",
+    "voucherType": "SALES",
+    "paymentMode": "CREDIT",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": []
+  },
+  "expected": {
+    "party": null,
+    "paymentMode": "CREDIT",
+    "lines": [],
+    "unread": []
+  }
+}

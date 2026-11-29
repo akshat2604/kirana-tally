@@ -3,6 +3,8 @@ import {
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
   calculateGstInvoice,
+  type GstSlab,
+  type ProvisionalGstSource,
   cleanSpokenItemName,
   defaultOnPakkaBill,
   extractSpokenRate,
@@ -50,8 +52,9 @@ import type {
   PendingSyncReceipt,
   RecordReceiptPayload,
   StockItemWithLive,
+  UnreadNote,
 } from '../types';
-import type { VoiceCartContextLine, VoiceLineResult } from '../services/api';
+import type { ParseAiResponse, VoiceCartContextLine, VoiceLineResult } from '../services/api';
 
 // ---------------------------------------------------------------------------
 // Read-Only Staff Role Guard
@@ -248,7 +251,7 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
 // ---------------------------------------------------------------------------
 
 export function invoiceLineToCartLine(
-  line: InvoiceLineInput,
+  line: InvoiceLineInput & { gstSource?: ProvisionalGstSource },
   flags: {
     isNewItem?: boolean;
     needsCheck?: boolean;
@@ -285,6 +288,12 @@ export function invoiceLineToCartLine(
     ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
     ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
+    // A new item's GST is asked at the counter unless it was spoken or passed in (GIVEN).
+    ...(flags.isNewItem || isProvisionalItemId(line.itemId)
+      ? line.gstSource === 'GIVEN'
+        ? {}
+        : { gstNeedsPick: true }
+      : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
     ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
     ...(flags.heardText?.trim() ? { heardText: flags.heardText.trim() } : {}),
@@ -391,6 +400,37 @@ export function applyVoiceLinesToCart(
   return { cart: next, added, updated, removed, newItems };
 }
 
+/**
+ * A queued recording that was replayed after its bill had moved on can still join the open bill.
+ * Added lines arrive as checks (`needsCheck`). Corrections (SET / REMOVE) and unused words are not
+ * applied; they become "Not understood" notes so the shopkeeper decides.
+ */
+export function applyLateVoiceResult(
+  cart: readonly CartLine[],
+  notes: readonly UnreadNote[],
+  result: ParseAiResponse,
+  items: readonly StockItem[] = [],
+): { cart: CartLine[]; notes: UnreadNote[] } {
+  const voiceLines = result.voiceLines ?? [];
+  const adds = voiceLines.filter((v) => v.action === 'ADD');
+  const applied = applyVoiceLinesToCart(cart, adds, items).cart;
+  const nextCart = applied.map((line) => {
+    const prev = cart.find((c) => c.lineId === line.lineId);
+    return prev === line ? line : { ...line, needsCheck: true };
+  });
+
+  const correctionTexts = voiceLines
+    .filter((v) => v.action !== 'ADD')
+    .map((v) => v.rawText ?? v.itemText)
+    .filter((text): text is string => typeof text === 'string' && text.trim() !== '');
+  const unusedTexts = (result.unreadText ?? []).filter((text) => text.trim() !== '');
+  const newNotes: UnreadNote[] = [...correctionTexts, ...unusedTexts].map((text) => ({
+    id: makeClientId('unread'),
+    text,
+  }));
+  return { cart: nextCart, notes: [...notes, ...newNotes] };
+}
+
 /** Shopkeeper typed a price for a line (new items arrive at ₹0 if no price was spoken). */
 export function setCartLineRate(
   cart: readonly CartLine[],
@@ -415,7 +455,8 @@ export function setCartLineQty(
   const nextQty = round3(qty);
   if (nextQty <= 0) return [...cart];
   return cart.map((line) => {
-    if (line.lineId !== lineId) return line;
+    // Same quantity: leave the line alone, so a typed total is not thrown away.
+    if (line.lineId !== lineId || line.qty === nextQty) return line;
     const nextBaseQty = round3(nextQty * line.conversionFactor);
     return {
       ...line,
@@ -432,7 +473,7 @@ export function setCartLineQty(
 
 /**
  * Shopkeeper typed the total for a line. The quantity is kept and the rate becomes total / qty
- * (rounded to paise, so the printed amount can differ from the typed total by a paisa or two).
+ * rounded to paise; when that rounding would change the amount, the typed total is kept as is.
  */
 export function setCartLineTotal(
   cart: readonly CartLine[],
@@ -444,7 +485,22 @@ export function setCartLineTotal(
   if (!line || line.qty <= 0) return [...cart];
   const rate = round2(total / line.qty);
   if (rate <= 0) return [...cart];
-  return setCartLineRate(cart, lineId, rate);
+  const exact = round2(total);
+  return setCartLineRate(cart, lineId, rate).map((l) =>
+    l.lineId === lineId && round2(l.qty * l.rate) !== exact ? { ...l, overrideLineTotal: exact } : l,
+  );
+}
+
+/** Shopkeeper picked a GST rate for one line. Does not count as verifying the line. */
+export function setCartLineGst(
+  cart: readonly CartLine[],
+  lineId: string,
+  gstSlab: CartLine['gstSlab'],
+  hsnCode?: string,
+): CartLine[] {
+  return cart.map((l) =>
+    l.lineId === lineId ? { ...l, gstSlab, gstNeedsPick: false, ...(hsnCode ? { hsnCode } : {}) } : l,
+  );
 }
 
 /** Indian digit grouping for whole rupees: 1000 -> 1,000; 100000 -> 1,00,000. */
@@ -531,8 +587,16 @@ export function cartLinesNeedingVerification(cart: readonly CartLine[]): CartLin
   return cart.filter(
     (l) =>
       (l.overrideLineTotal ?? l.qty * l.rate) <= 0 ||
-      ((l.isNewItem || l.needsCheck) && !l.verified),
+      ((l.isNewItem || l.needsCheck) && !l.verified) ||
+      Boolean(l.gstNeedsPick),
   );
+}
+
+/**
+ * "Make bill" is allowed only when no line needs a check and no "Not understood" note is open.
+ */
+export function canMakeBill(cart: readonly CartLine[], notes: readonly UnreadNote[]): boolean {
+  return cartLinesNeedingVerification(cart).length === 0 && notes.length === 0;
 }
 
 export type DraftCheck =
@@ -610,7 +674,9 @@ export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
     );
   }
   for (const line of draft.lines as Array<MobileDraft['lines'][number] & DraftLineGstFields>) {
-    if (line.gstSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
+    // DEFAULT/HINT/GIVEN are the shared provisional-item GST sources (counter ask), not draft sources.
+    const provisionalSource = (['DEFAULT', 'HINT', 'GIVEN'] as string[]).includes(String(line.gstSource));
+    if (line.gstSource && !provisionalSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
       checks.push({ kind: 'GST_NOT_APPROVED', name: line.itemName });
     }
   }

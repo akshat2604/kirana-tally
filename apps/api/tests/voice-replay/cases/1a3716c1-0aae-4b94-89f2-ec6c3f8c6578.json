@@ -1,0 +1,55 @@
+{
+  "id": "1a3716c1-0aae-4b94-89f2-ec6c3f8c6578",
+  "recordId": "1a3716c1-0aae-4b94-89f2-ec6c3f8c6578",
+  "status": "draft",
+  "transcript": "Vimal do tansen do char char saw rupaye",
+  "modelOutput": {
+    "transcript": "Vimal do tansen do char char saw rupaye",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "Vimal do",
+        "itemText": "Vimal",
+        "qty": 2,
+        "unit": null,
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "tansen do",
+        "itemText": "tansen",
+        "qty": 2,
+        "unit": null,
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": null,
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Vimal",
+        "qty": 2,
+        "unit": "Pcs",
+        "total": null,
+        "action": "ADD"
+      },
+      {
+        "item": "Tansen",
+        "qty": 2,
+        "unit": "Pcs",
+        "total": 400,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

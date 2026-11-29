@@ -1,0 +1,87 @@
+{
+  "id": "51763b82-f2e0-4c07-a49f-321abb670878",
+  "recordId": "51763b82-f2e0-4c07-a49f-321abb670878",
+  "status": "draft",
+  "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+  "modelOutput": {
+    "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+    "voucherType": "SALES",
+    "paymentMode": "CASH",
+    "partyText": null,
+    "partyGstin": null,
+    "invoiceDate": null,
+    "lines": [
+      {
+        "rawText": "Vimal do packet",
+        "itemText": "Vimal",
+        "qty": 2,
+        "unit": "packet",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "Tata namak chhatis rupaye",
+        "itemText": "Tata namak",
+        "qty": null,
+        "unit": null,
+        "spokenAmount": 36,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "ek kilo chini pachas rupaye",
+        "itemText": "chini",
+        "qty": 1,
+        "unit": "kilo",
+        "spokenAmount": 50,
+        "unitRate": null,
+        "action": "ADD"
+      },
+      {
+        "rawText": "shakkardochi kilo",
+        "itemText": "shakkar",
+        "qty": 2,
+        "unit": "kilo",
+        "spokenAmount": null,
+        "unitRate": null,
+        "action": "ADD"
+      }
+    ]
+  },
+  "expected": {
+    "party": null,
+    "paymentMode": "CASH",
+    "lines": [
+      {
+        "item": "Vimal",
+        "qty": 2,
+        "unit": "packet",
+        "total": null,
+        "action": "ADD"
+      },
+      {
+        "item": "Tata namak",
+        "qty": 1,
+        "unit": "Pcs",
+        "total": 36,
+        "action": "ADD"
+      },
+      {
+        "item": "Chini",
+        "qty": 1,
+        "unit": "Kg",
+        "total": 50,
+        "action": "ADD"
+      },
+      {
+        "item": "Shakkar",
+        "qty": 2,
+        "unit": "Kg",
+        "total": null,
+        "action": "ADD"
+      }
+    ],
+    "unread": []
+  }
+}

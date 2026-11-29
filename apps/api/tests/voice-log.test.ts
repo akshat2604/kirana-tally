@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../src/server.js';
 import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
+import { FileVoiceLogStore } from '../src/services/voiceLogStore.js';
 
 const base = `/api/shops/${DEMO_SHOP_ID}`;
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
@@ -215,6 +216,72 @@ describe('voice training log turned off', () => {
     } finally {
       await off.app.close();
       await rm(offDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('voice recording cap (spec 4.7)', () => {
+  it('keeps the newest 100 unpinned recordings per shop; pinned replay recordings are never deleted', async () => {
+    const capDir = await mkdtemp(path.join(tmpdir(), 'kiran-voice-cap-'));
+    try {
+      const store = new FileVoiceLogStore(capDir);
+      const shopId = 'cap-shop';
+      // Two pinned cases (oldest) plus 103 unpinned recordings: 105 files in all.
+      await writeFile(path.join(capDir, 'pinned.json'), JSON.stringify(['pin-0', 'pin-1']), 'utf8');
+      const ids = ['pin-0', 'pin-1', ...Array.from({ length: 103 }, (_, i) => `rec-${String(i).padStart(3, '0')}`)];
+      const base = 1_600_000_000; // seconds; explicit mtimes make "oldest" well defined
+      for (let i = 0; i < ids.length; i++) {
+        const saved = await store.saveAudio({
+          shopId,
+          id: ids[i]!,
+          createdAt: '2026-11-29T10:00:00.000Z',
+          bytes: Buffer.from(`audio-${i}`),
+          mimeType: 'audio/mp4',
+        });
+        await utimes(path.join(capDir, saved.path), base + i, base + i);
+      }
+      await store.pruneAudio(shopId, 100);
+
+      const monthDir = path.join(capDir, 'audio', shopId, '2026-11');
+      const remaining = (await readdir(monthDir)).map((f) => f.replace(/\.m4a$/, '')).sort();
+      const unpinned = remaining.filter((id) => !id.startsWith('pin-'));
+      expect(unpinned).toHaveLength(100);
+      expect(remaining).toContain('pin-0');
+      expect(remaining).toContain('pin-1');
+      expect(remaining).toHaveLength(102);
+      // The three oldest unpinned recordings are gone; the newest 100 remain.
+      expect(remaining).not.toContain('rec-000');
+      expect(remaining).not.toContain('rec-001');
+      expect(remaining).not.toContain('rec-002');
+      expect(remaining).toContain('rec-003');
+      expect(remaining).toContain('rec-102');
+
+      // Text records are not part of the audio cap: the records file is left exactly as it was.
+      const recordsFile = path.join(capDir, 'records', shopId, '2026-11.jsonl');
+      await mkdir(path.dirname(recordsFile), { recursive: true });
+      const recordsText = '{"id":"text-only"}\n';
+      await writeFile(recordsFile, recordsText, 'utf8');
+      await store.pruneAudio(shopId, 100);
+      await expect(readFile(recordsFile, 'utf8')).resolves.toBe(recordsText);
+    } finally {
+      await rm(capDir, { recursive: true, force: true });
+    }
+  });
+
+  it('pruneAudio returns 0 when nothing is over the cap and tolerates a missing pinned.json', async () => {
+    const smallDir = await mkdtemp(path.join(tmpdir(), 'kiran-voice-small-'));
+    try {
+      const store = new FileVoiceLogStore(smallDir);
+      await store.saveAudio({
+        shopId: 'small-shop',
+        id: 'only-one',
+        createdAt: '2026-11-29T10:00:00.000Z',
+        bytes: Buffer.from('x'),
+        mimeType: 'audio/mp4',
+      });
+      await expect(store.pruneAudio('small-shop', 100)).resolves.toBe(0);
+    } finally {
+      await rm(smallDir, { recursive: true, force: true });
     }
   });
 });

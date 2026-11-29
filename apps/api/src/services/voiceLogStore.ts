@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   catalogVersion,
@@ -25,6 +25,8 @@ import {
  */
 
 const MONTH_RE = /^\d{4}-\d{2}/;
+/** Spec 4.7: unpinned audio kept per shop. */
+const MAX_AUDIO_PER_SHOP = 100;
 
 function monthOf(iso: string): string {
   return MONTH_RE.test(iso) ? iso.slice(0, 7) : 'unknown';
@@ -86,12 +88,72 @@ export class FileVoiceLogStore implements VoiceLogStore {
     const dir = this.audioDir(input.shopId, month);
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, fileName), input.bytes);
+    // Spec 4.7: keep at most 100 unpinned recordings per shop. A prune failure never fails the save.
+    await this.pruneAudio(input.shopId, MAX_AUDIO_PER_SHOP).catch(() => 0);
     return {
       path: path.posix.join('audio', safeSegment(input.shopId), month, fileName),
       mimeType: input.mimeType,
       bytes: input.bytes.byteLength,
       sha256: sha256Hex(input.bytes),
     };
+  }
+
+  /**
+   * Deletes the oldest audio files of one shop beyond `keep`, by modification time. Ids listed in
+   * `<rootDir>/pinned.json` (replay cases) are never deleted and do not count toward `keep`.
+   * Text records are untouched. Returns the number of files deleted.
+   */
+  async pruneAudio(shopId: string, keep = MAX_AUDIO_PER_SHOP): Promise<number> {
+    const pinned = await this.readPinnedIds();
+    const shopDir = path.join(this.rootDir, 'audio', safeSegment(shopId));
+    let months: string[];
+    try {
+      months = await readdir(shopDir);
+    } catch {
+      return 0;
+    }
+    const candidates: Array<{ file: string; mtimeMs: number }> = [];
+    for (const month of months) {
+      const monthDir = path.join(shopDir, month);
+      let files: string[];
+      try {
+        files = await readdir(monthDir);
+      } catch {
+        continue; // not a directory
+      }
+      for (const name of files) {
+        const id = name.replace(/\.[^.]+$/, '');
+        if (pinned.has(id)) continue;
+        const file = path.join(monthDir, name);
+        try {
+          candidates.push({ file, mtimeMs: (await stat(file)).mtimeMs });
+        } catch {
+          // removed while listing: nothing to count
+        }
+      }
+    }
+    const excess = candidates.length - keep;
+    if (excess <= 0) return 0;
+    candidates.sort((a, b) => a.mtimeMs - b.mtimeMs || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+    let deleted = 0;
+    for (const candidate of candidates.slice(0, excess)) {
+      try {
+        await unlink(candidate.file);
+        deleted += 1;
+      } catch {
+        // already gone
+      }
+    }
+    return deleted;
+  }
+
+  private async readPinnedIds(): Promise<Set<string>> {
+    try {
+      const parsed: unknown = JSON.parse(await readFile(path.join(this.rootDir, 'pinned.json'), 'utf8'));
+      return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []);
+    } catch {
+      return new Set();
+    }
   }
 
   async append(record: VoiceLogRecord): Promise<void> {

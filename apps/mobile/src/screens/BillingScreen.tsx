@@ -63,6 +63,9 @@ export function BillingScreen() {
     setActiveTab,
     isWritable,
     showToast,
+    unreadNotes,
+    dismissUnreadNote,
+    addUnreadNoteAsItem,
   } = useKiranStore();
 
   const [mode, setMode] = useState<'current' | 'past'>('current');
@@ -81,7 +84,11 @@ export function BillingScreen() {
   const [savingKacha, setSavingKacha] = useState(false);
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
 
-  const unverifiedCount = useMemo(() => cartLinesNeedingVerification(cart).length, [cart]);
+  // Lines to check plus open "Not understood" rows: all of them block "Make bill".
+  const unverifiedCount = useMemo(
+    () => cartLinesNeedingVerification(cart).length + unreadNotes.length,
+    [cart, unreadNotes],
+  );
   // Lines on the GST bill vs. lines the shop keeps off it (kacha). Both are billed and recorded.
   const pakkaLines = useMemo(() => cartPakkaLines(cart), [cart]);
   const kachaLines = useMemo(() => cartKachaLines(cart), [cart]);
@@ -149,11 +156,21 @@ export function BillingScreen() {
     }
   };
 
+  // "Not understood" row -> "Add as item": a new item line opens in the editor to be priced.
+  const onAddUnreadNote = (id: string) => {
+    const lineId = addUnreadNoteAsItem(id);
+    if (lineId) setEditLineId(lineId);
+  };
+
   // Make bill: lines that need a check open first (the gate is unchanged); otherwise ask how to pay.
   const onMakeBill = () => {
     const first = firstLineNeedingCheck(cart);
     if (first) {
       setEditLineId(first.lineId);
+      return;
+    }
+    if (unreadNotes.length > 0) {
+      showToast(t('unreadNotesBlockBill'));
       return;
     }
     // Keep the current mode: the store resets to CASH after each bill, and a spoken
@@ -375,6 +392,37 @@ export function BillingScreen() {
           </View>
         )}
 
+        {/* "Not understood": words no line used. Fix (Add as item) or dismiss before billing. */}
+        {unreadNotes.length > 0 && (
+          <View style={styles.card}>
+            {unreadNotes.map((note) => (
+              <View key={note.id} style={[styles.row, styles.rowCheck]} accessibilityRole="alert">
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.body}>⚠ {t('unreadNoteTitle', { text: note.text })}</Text>
+                  <View style={styles.listFooter}>
+                    <Pressable
+                      onPress={() => onAddUnreadNote(note.id)}
+                      disabled={!isWritable}
+                      accessibilityRole="button"
+                      style={styles.includeBtn}
+                    >
+                      <Text style={styles.link}>{t('unreadNoteAdd')}</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => dismissUnreadNote(note.id)}
+                      disabled={!isWritable}
+                      accessibilityRole="button"
+                      style={styles.includeBtn}
+                    >
+                      <Text style={styles.link}>{t('unreadNoteDismiss')}</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
         {/* Item list */}
         {cart.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -402,6 +450,7 @@ export function BillingScreen() {
                     </Text>
                     <Text style={styles.small} numberOfLines={1}>
                       {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
+                      {line.gstNeedsPick ? ` · ${t('gstAskTag')}` : ''}
                     </Text>
                   </View>
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>

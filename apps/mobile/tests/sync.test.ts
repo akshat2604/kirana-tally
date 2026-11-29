@@ -140,10 +140,14 @@ describe('mobile offline sync engine (S8 & S9)', () => {
     });
 
     expect(readFileBase64).toHaveBeenCalledWith('file:///tmp/order-1.m4a');
-    expect(parseVoice).toHaveBeenCalledWith(base.shop!.id, {
-      audioBase64: 'QUJDREVGRw==',
-      mimeType: 'audio/mp4',
-    });
+    expect(parseVoice).toHaveBeenCalledWith(
+      base.shop!.id,
+      {
+        audioBase64: 'QUJDREVGRw==',
+        mimeType: 'audio/mp4',
+      },
+      { timeoutMs: 30000 },
+    );
     expect(res.report.processedAiIds).toEqual(['ai_voice_1']);
     expect(res.snapshot.pendingAiQueue).toHaveLength(0);
   });
@@ -331,5 +335,100 @@ describe('mobile offline sync engine (S8 & S9)', () => {
       storage,
     });
     expect(res2.snapshot.knowledgeItems).toEqual(sampleKnowledge);
+  });
+
+  describe('queued AI input retries (spec 4.5)', () => {
+    function queuedVoice(attempts: number) {
+      return {
+        id: 'ai_voice_retry',
+        shopId: 'shop-demo-rajasthan',
+        kind: 'VOICE' as const,
+        transcriptText: '2 kilo cheeni',
+        createdAt: new Date().toISOString(),
+        attempts,
+      };
+    }
+
+    function clientWithParseVoice(parseVoice: ReturnType<typeof vi.fn>, base: AppPersistedSnapshot) {
+      return {
+        syncCounterInvoices: vi.fn(),
+        createReceipt: vi.fn(),
+        parseVoice,
+        parseImage: vi.fn(),
+        getShop: vi.fn().mockResolvedValue(base.shop!),
+        listItems: vi.fn().mockResolvedValue(base.items),
+        listParties: vi.fn().mockResolvedValue(base.parties),
+        listDrafts: vi.fn().mockResolvedValue(base.drafts),
+        listTallyOutbox: vi.fn().mockResolvedValue([]),
+        getKnowledgeItems: vi.fn().mockResolvedValue([]),
+      } as unknown as KiranApiClient;
+    }
+
+    it('asks the server for voice with a 30 s timeout', async () => {
+      const storage = new MemoryKiranStorage();
+      await storage.init();
+      const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+      const snapshot: AppPersistedSnapshot = { ...base, pendingAiQueue: [queuedVoice(0)] };
+      const parseVoice = vi.fn().mockResolvedValue({ transcript: '2 kilo cheeni' });
+
+      await runOfflineSync({ snapshot, apiClient: clientWithParseVoice(parseVoice, base), storage });
+      expect(parseVoice).toHaveBeenCalledTimes(1);
+      expect(parseVoice.mock.calls[0]![2]).toEqual({ timeoutMs: 30000 });
+    });
+
+    it('moves an input that fails its third attempt to failedAiInputs, not the queue', async () => {
+      const storage = new MemoryKiranStorage();
+      await storage.init();
+      const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+      const snapshot: AppPersistedSnapshot = { ...base, pendingAiQueue: [queuedVoice(2)] };
+      const parseVoice = vi.fn().mockRejectedValue(new Error('Gemini API error (503)'));
+
+      const res = await runOfflineSync({
+        snapshot,
+        apiClient: clientWithParseVoice(parseVoice, base),
+        storage,
+      });
+      expect(res.snapshot.pendingAiQueue).toHaveLength(0);
+      expect(res.snapshot.failedAiInputs).toHaveLength(1);
+      expect(res.snapshot.failedAiInputs![0]).toMatchObject({
+        id: 'ai_voice_retry',
+        transcriptText: '2 kilo cheeni',
+        attempts: 3,
+        lastError: 'Gemini API error (503)',
+      });
+    });
+
+    it('does not call the server again for an input already at 3 attempts', async () => {
+      const storage = new MemoryKiranStorage();
+      await storage.init();
+      const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+      const snapshot: AppPersistedSnapshot = { ...base, pendingAiQueue: [queuedVoice(3)] };
+      const parseVoice = vi.fn().mockResolvedValue({ transcript: 'x' });
+
+      const res = await runOfflineSync({
+        snapshot,
+        apiClient: clientWithParseVoice(parseVoice, base),
+        storage,
+      });
+      expect(parseVoice).not.toHaveBeenCalled();
+      expect(res.snapshot.pendingAiQueue).toHaveLength(0);
+      expect(res.snapshot.failedAiInputs?.map((f) => f.id)).toEqual(['ai_voice_retry']);
+    });
+
+    it('keeps an input in the queue while it still has attempts left', async () => {
+      const storage = new MemoryKiranStorage();
+      await storage.init();
+      const base = makeOnlineSnapshot('PRIMARY_COUNTER');
+      const snapshot: AppPersistedSnapshot = { ...base, pendingAiQueue: [queuedVoice(1)] };
+      const parseVoice = vi.fn().mockRejectedValue(new Error('network'));
+
+      const res = await runOfflineSync({
+        snapshot,
+        apiClient: clientWithParseVoice(parseVoice, base),
+        storage,
+      });
+      expect(res.snapshot.pendingAiQueue.map((q) => q.attempts)).toEqual([2]);
+      expect(res.snapshot.failedAiInputs ?? []).toHaveLength(0);
+    });
   });
 });

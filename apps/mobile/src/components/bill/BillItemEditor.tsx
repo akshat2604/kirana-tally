@@ -1,75 +1,172 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { CURRENT_GST_SLABS } from '@kirana/shared';
 import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { colors, radius, spacing, typography } from '../../theme';
+import { unitWord } from '../../store/billingLogic';
 import type { CartLine } from '../../types';
 import { Button } from '../../screens/ui';
-import { billRowAmount, billRowAwaitingVerify, billRowNeedsCheck } from './billRows';
+import {
+  billRowAmount,
+  billRowAwaitingVerify,
+  billRowNeedsCheck,
+  editorGstSuggestion,
+  editorPriceSuggestions,
+  editorRateFromTotal,
+  editorTotalFromRate,
+} from './billRows';
 
-/** Bottom sheet that edits one cart line: qty, rate, total, verify, include, remove. */
+/** Bottom sheet that edits one cart line: qty, price, total, GST, verify, include, remove. */
 export function BillItemEditor({ lineId, onClose }: { lineId: string | null; onClose: () => void }) {
   const { cart } = useKiranStore();
   const line = lineId ? cart.find((l) => l.lineId === lineId) : undefined;
+  // Set by the sheet: saves whatever is still being typed.
+  const commitRef = useRef<() => void>(() => {});
+  const close = () => {
+    commitRef.current();
+    Keyboard.dismiss();
+    onClose();
+  };
   return (
-    <Modal visible={!!line} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.backdrop} onPress={onClose} />
-        {line ? <EditorSheet key={line.lineId} line={line} onClose={onClose} /> : null}
-      </View>
+    <Modal visible={!!line} transparent animationType="slide" onRequestClose={close}>
+      <KeyboardAvoidingView style={styles.overlay} behavior="padding">
+        <Pressable style={styles.backdrop} onPress={close} />
+        {line ? <EditorSheet key={line.lineId} line={line} onClose={close} commitRef={commitRef} /> : null}
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const toNumber = (s: string) => Number(s.replace(/[^0-9.]/g, ''));
 
-function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void }) {
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
+  return open;
+}
+
+function EditorSheet({
+  line,
+  onClose,
+  commitRef,
+}: {
+  line: CartLine;
+  onClose: () => void;
+  commitRef: React.MutableRefObject<() => void>;
+}) {
   const {
     t,
+    language,
+    items,
+    knowledgeItems,
     isWritable,
     updateCartQty,
     updateCartQtyTo,
     updateCartRate,
     updateCartTotal,
+    updateCartGst,
     verifyCartItem,
     removeCartItem,
     setLineOnPakkaBill,
   } = useKiranStore();
+  const keyboardOpen = useKeyboardOpen();
   const amount = billRowAmount(line);
   const awaiting = billRowAwaitingVerify(line);
   const flagged = billRowNeedsCheck(line);
-  const suggested = line.suggestedRate;
-  const showUsual =
-    suggested !== undefined && suggested > 0 && suggested !== line.rate && (line.rate === 0 || line.needsCheck || line.isNewItem);
+  const item = items.find((i) => i.id === line.itemId);
+  const suggestions = editorPriceSuggestions(line, item, knowledgeItems).filter((s) => s.rate !== line.rate);
+  const gstEditable = !item || item.gstPending === true;
+  const gstSuggestion = gstEditable ? editorGstSuggestion(line, knowledgeItems) : null;
 
   const [qtyDraft, setQtyDraft] = useState(String(line.qty));
   const [rateDraft, setRateDraft] = useState(line.rate > 0 ? String(line.rate) : '');
   const [totalDraft, setTotalDraft] = useState(amount > 0 ? String(amount) : '');
+  // Which money box the shopkeeper typed in; null when nothing is waiting to be saved.
+  const typed = useRef<'rate' | 'total' | null>(null);
   useEffect(() => setQtyDraft(String(line.qty)), [line.qty]);
   useEffect(() => setRateDraft(line.rate > 0 ? String(line.rate) : ''), [line.rate]);
   useEffect(() => setTotalDraft(amount > 0 ? String(amount) : ''), [amount]);
 
-  const commitQty = () => {
-    const v = toNumber(qtyDraft);
-    if (Number.isFinite(v) && v > 0 && v !== line.qty) updateCartQtyTo(line.lineId, v);
-    else setQtyDraft(String(line.qty));
+  const typeQty = (text: string) => {
+    setQtyDraft(text);
+    if (typed.current === 'total') setRateDraft(editorRateFromTotal(text, totalDraft));
+    else if (rateDraft) setTotalDraft(editorTotalFromRate(text, rateDraft));
   };
-  const commitRate = () => {
-    const v = toNumber(rateDraft);
-    if (Number.isFinite(v) && v > 0 && v !== line.rate) updateCartRate(line.lineId, v);
-    else setRateDraft(line.rate > 0 ? String(line.rate) : '');
+  const typeRate = (text: string) => {
+    typed.current = 'rate';
+    setRateDraft(text);
+    setTotalDraft(editorTotalFromRate(qtyDraft, text));
   };
-  const commitTotal = () => {
-    const v = toNumber(totalDraft);
-    if (Number.isFinite(v) && v > 0 && v !== amount) updateCartTotal(line.lineId, v);
-    else setTotalDraft(amount > 0 ? String(amount) : '');
+  const typeTotal = (text: string) => {
+    typed.current = 'total';
+    setTotalDraft(text);
+    setRateDraft(editorRateFromTotal(qtyDraft, text));
+  };
+
+  const commit = () => {
+    const qty = toNumber(qtyDraft);
+    if (qty > 0 && qty !== line.qty) updateCartQtyTo(line.lineId, qty);
+    else if (!(qty > 0)) setQtyDraft(String(line.qty));
+    const field = typed.current;
+    typed.current = null;
+    if (!field) return;
+    const value = toNumber(field === 'rate' ? rateDraft : totalDraft);
+    if (value > 0) {
+      if (field === 'rate') updateCartRate(line.lineId, value);
+      else updateCartTotal(line.lineId, value);
+    } else {
+      setRateDraft(line.rate > 0 ? String(line.rate) : '');
+      setTotalDraft(amount > 0 ? String(amount) : '');
+    }
+  };
+  commitRef.current = commit;
+
+  const step = (delta: number) => {
+    commit();
+    updateCartQty(line.lineId, delta);
+  };
+  const useSuggestedRate = (rate: number) => {
+    commit();
+    Keyboard.dismiss();
+    updateCartRate(line.lineId, rate);
   };
 
   return (
     <View style={styles.sheet}>
-      <Text style={styles.title} numberOfLines={2}>
-        {line.itemName}
-      </Text>
+      <View style={styles.header}>
+        <Text style={[styles.title, styles.headerTitle]} numberOfLines={2}>
+          {line.itemName}
+        </Text>
+        {keyboardOpen ? (
+          <Pressable style={styles.pill} onPress={() => Keyboard.dismiss()} accessibilityRole="button">
+            <Text style={styles.pillText}>✓ {t('closeKeyboardBtn')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
       {line.heardText ? <Text style={styles.small}>{t('heardLabel', { text: line.heardText })}</Text> : null}
       {flagged && line.needsCheck && line.checkReason ? (
         <Text style={[styles.small, styles.warn]}>{line.checkReason}</Text>
@@ -81,7 +178,7 @@ function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void })
           <Pressable
             style={styles.stepBtn}
             disabled={!isWritable}
-            onPress={() => updateCartQty(line.lineId, -1)}
+            onPress={() => step(-1)}
             accessibilityRole="button"
             accessibilityLabel="−"
           >
@@ -90,15 +187,15 @@ function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void })
           <TextInput
             style={[styles.input, styles.qtyInput]}
             value={qtyDraft}
-            onChangeText={setQtyDraft}
-            onEndEditing={commitQty}
+            onChangeText={typeQty}
+            onEndEditing={commit}
             keyboardType="decimal-pad"
             editable={isWritable}
           />
           <Pressable
             style={styles.stepBtn}
             disabled={!isWritable}
-            onPress={() => updateCartQty(line.lineId, 1)}
+            onPress={() => step(1)}
             accessibilityRole="button"
             accessibilityLabel="+"
           >
@@ -107,40 +204,88 @@ function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void })
         </View>
       </View>
 
-      <View style={styles.field}>
-        <Text style={styles.small}>{t('priceLabel')}</Text>
-        <TextInput
-          style={styles.input}
-          value={rateDraft}
-          onChangeText={setRateDraft}
-          onEndEditing={commitRate}
-          keyboardType="decimal-pad"
-          editable={isWritable}
-        />
+      <View style={styles.moneyRow}>
+        <View style={[styles.field, styles.money]}>
+          <Text style={styles.small}>
+            {t('priceLabel')} / {unitWord(line.unit, language)}
+          </Text>
+          <TextInput
+            style={styles.input}
+            value={rateDraft}
+            onChangeText={typeRate}
+            onEndEditing={commit}
+            keyboardType="decimal-pad"
+            editable={isWritable}
+          />
+        </View>
+        <View style={[styles.field, styles.money]}>
+          <Text style={styles.small}>{t('totalLabel')}</Text>
+          <TextInput
+            style={styles.input}
+            value={totalDraft}
+            onChangeText={typeTotal}
+            onEndEditing={commit}
+            keyboardType="decimal-pad"
+            editable={isWritable}
+          />
+        </View>
       </View>
 
-      <View style={styles.field}>
-        <Text style={styles.small}>{t('totalLabel')}</Text>
-        <TextInput
-          style={styles.input}
-          value={totalDraft}
-          onChangeText={setTotalDraft}
-          onEndEditing={commitTotal}
-          keyboardType="decimal-pad"
-          editable={isWritable}
-        />
-      </View>
-
-      {showUsual && suggested !== undefined ? (
-        <Pressable
-          style={styles.pill}
-          disabled={!isWritable}
-          onPress={() => updateCartRate(line.lineId, suggested)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.pillText}>{t('usualRateHint', { rate: formatRupees(suggested) })}</Text>
-        </Pressable>
+      {suggestions.length > 0 ? (
+        <View style={styles.chipRow}>
+          {suggestions.map((s) => (
+            <Pressable
+              key={s.kind}
+              style={styles.pill}
+              disabled={!isWritable}
+              onPress={() => useSuggestedRate(s.rate)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.pillText}>
+                {t(
+                  s.kind === 'SHOP_PRICE'
+                    ? 'shopPriceHint'
+                    : s.kind === 'OTHER_SHOPS'
+                      ? 'otherShopsRateHint'
+                      : 'usualRateHint',
+                  { rate: formatRupees(s.rate) },
+                )}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       ) : null}
+
+      {line.onPakkaBill === false ? null : gstEditable ? (
+        <View style={styles.field}>
+          <Text style={[styles.small, line.gstNeedsPick && styles.warn]}>
+            {t('editorGstLabel')}
+            {gstSuggestion ? ` · ${t('editorGstSuggested', { slab: String(gstSuggestion.gstSlab) })}` : ''}
+          </Text>
+          <View style={styles.chipRow}>
+            {CURRENT_GST_SLABS.map((slab) => (
+              <Pressable
+                key={slab}
+                style={[styles.pill, line.gstSlab === slab && styles.pillOn]}
+                disabled={!isWritable}
+                onPress={() =>
+                  updateCartGst(
+                    line.lineId,
+                    slab,
+                    gstSuggestion?.gstSlab === slab ? gstSuggestion.hsnCode : undefined,
+                  )
+                }
+                accessibilityRole="radio"
+                accessibilityState={{ selected: line.gstSlab === slab }}
+              >
+                <Text style={[styles.pillText, line.gstSlab === slab && styles.pillTextOn]}>{slab}%</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <Text style={styles.small}>{t('editorGstFromItem', { slab: String(line.gstSlab) })}</Text>
+      )}
 
       {line.onPakkaBill === false ? (
         <Pressable
@@ -155,6 +300,8 @@ function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void })
         </Pressable>
       ) : null}
 
+      </ScrollView>
+
       <View style={styles.actions}>
         {awaiting ? (
           <Button
@@ -162,6 +309,7 @@ function EditorSheet({ line, onClose }: { line: CartLine; onClose: () => void })
             variant="secondary"
             disabled={!isWritable}
             onPress={() => {
+              commit();
               verifyCartItem(line.lineId);
               onClose();
             }}
@@ -193,7 +341,17 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
+    maxHeight: '90%',
   },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  headerTitle: { flex: 1 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  scrollContent: { gap: spacing.md },
+  moneyRow: { flexDirection: 'row', gap: spacing.sm },
+  money: { flex: 1 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  pillOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  pillTextOn: { color: colors.surface },
   title: { fontSize: typography.title, fontWeight: typography.weight.semibold, color: colors.textPrimary },
   body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: colors.textPrimary },
   small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: colors.textMuted },
@@ -221,9 +379,25 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   qtyInput: { flex: 1, textAlign: 'center' },
+  chip: {
+    minWidth: 56,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  chipOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.surfaceMuted },
+  chipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.textPrimary },
+  chipTextOn: { color: colors.primary },
   pill: {
     alignSelf: 'flex-start',
     minHeight: 44,
+    minWidth: 56,
+    alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
