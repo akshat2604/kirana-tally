@@ -1,6 +1,6 @@
 # Kiran — Agent Knowledge Base
 
-Read this before touching the code. Latest session handover: [`docs/HANDOVER.md`](docs/HANDOVER.md). It is the shared context for every agent (Gemini swarm workers, Claude Code, anyone else) working on **Kiran**. For hands-on testing from a shopkeeper's point of view, follow [`docs/USER_TESTING.md`](docs/USER_TESTING.md).
+Read this before touching the code. Latest session handover: [`docs/HANDOVER.md`](docs/HANDOVER.md). **Locked pilot plan and product decisions: [`docs/PILOT_PLAN.md`](docs/PILOT_PLAN.md).** It is the shared context for every agent (Gemini swarm workers, Claude Code, anyone else) working on **Kiran**. For hands-on testing from a shopkeeper's point of view, follow [`docs/USER_TESTING.md`](docs/USER_TESTING.md).
 
 Last updated: 2026-11-29.
 
@@ -184,7 +184,10 @@ When you fix one of these, update this list.
 6. **Testers don't fix code.** Agents testing from the user's point of view file findings (see `docs/USER_TESTING.md` §5) and hand them to the owner.
 7. Update §6 when you find or fix a known issue, and the test-count baseline in §3 when you add tests.
 
-### Ownership (Gemini swarm "Kiran – Milestones 2 & 3")
+### Ownership (historical: Gemini swarm "Kiran – Milestones 2 & 3")
+
+As of 2026-11-29 Claude Code is the single owner of all files (pilot plan decision); helper agents work in their own git worktrees and Claude Code reviews and merges. The table below is kept for history.
+
 
 | Owner | Files |
 |---|---|
