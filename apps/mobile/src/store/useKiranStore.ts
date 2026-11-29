@@ -91,6 +91,7 @@ import {
   updateCartLineQty,
   upsertCartLine,
 } from './billingLogic';
+import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
 
 export interface KiranStoreValue {
   // Hydration & Navigation
@@ -227,6 +228,11 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const [cart, setCart] = useState<CartLine[]>([]);
   const [selectedParty, setSelectedParty] = useState<PartyWithLive | null>(null);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('CASH');
+  // Latest committed cart, for reads that happen after an await (voice results).
+  const cartRef = useRef<CartLine[]>(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
   const [lastFinalizedInvoice, setLastFinalizedInvoice] =
     useState<FinalizedInvoice | null>(null);
   const [activeClarification, setActiveClarification] =
@@ -261,13 +267,46 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         apiRef.current.setBaseUrl(loaded.session.apiBaseUrl);
         apiRef.current.setAuthToken(loaded.session.token);
       }
+      const restored = restoreDraftCart(loaded);
       setSnapshot(loaded);
+      setCart(restored.cart);
+      setSelectedParty(restored.party);
+      setPaymentMode(restored.paymentMode);
       setIsReady(true);
     })();
     return () => {
       active = false;
     };
   }, []);
+
+  // Keep the in-progress bill in the persisted snapshot so an app restart resumes it.
+  // Runs only after hydration (so the empty initial cart cannot overwrite the saved one).
+  // The functional setter keeps any other snapshot fields that changed meanwhile. The
+  // draft fields are compared with the snapshot, so a snapshot written by another path
+  // (sync, finalize) that carries an older draft is corrected to the current cart.
+  const draftPartyId = selectedParty?.id;
+  useEffect(() => {
+    if (!isReady) return;
+    setSnapshot((prev) => {
+      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode)) return prev;
+      const next: AppPersistedSnapshot = {
+        ...prev,
+        draftCart: cart,
+        draftPartyId,
+        draftPaymentMode: paymentMode,
+      };
+      void storageRef.current.saveSnapshot(next);
+      return next;
+    });
+  }, [
+    cart,
+    draftPartyId,
+    paymentMode,
+    isReady,
+    snapshot.draftCart,
+    snapshot.draftPartyId,
+    snapshot.draftPaymentMode,
+  ]);
 
   const role: DeviceRole = snapshot.session?.role ?? 'READ_ONLY_STAFF';
   const isWritable = canWrite(role);
@@ -383,6 +422,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setIsOnline(synced.isOnline);
       setCart([]);
       setSelectedParty(null);
+      setPaymentMode('CASH');
       setActiveTab('billing');
     },
     [snapshot.language],
@@ -396,6 +436,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setIsOnline(false);
       setCart([]);
       setSelectedParty(null);
+      setPaymentMode('CASH');
       setActiveTab('billing');
     },
     [persistSnapshot, snapshot.language],
@@ -408,6 +449,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     setSnapshot(empty);
     setCart([]);
     setSelectedParty(null);
+    setPaymentMode('CASH');
     setLastFinalizedInvoice(null);
     setActiveClarification(null);
     setIsOnline(false);
@@ -532,10 +574,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           // The server-side draft was only the vehicle for the parse; drop it so it can't be
           // confirmed a second time from the Drafts screen. The cart is the review step.
           if (draft) void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
-          const change = applyVoiceLinesToCart(cart, res.voiceLines);
+          // The request waited on the network: apply the voice lines to the cart as it is now,
+          // so taps made meanwhile are kept. Counts for the toast use the latest committed cart.
+          const voiceLines = res.voiceLines;
+          const change = applyVoiceLinesToCart(cartRef.current, voiceLines);
           const touched = change.added + change.updated + change.removed;
           if (touched > 0) {
-            setCart(change.cart);
+            setCart((prev) => applyVoiceLinesToCart(prev, voiceLines).cart);
             if (draft?.partyId) {
               setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
             }
@@ -644,6 +689,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
         counterSequence: result.nextCounterSequence,
         tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
+        // The bill is final: it must not come back as a draft after a restart.
+        draftCart: [],
+        draftPartyId: undefined,
+        draftPaymentMode: undefined,
       };
 
       persistSnapshot(next);
@@ -899,6 +948,9 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         ...snapshot,
         items: updatedItems,
         drafts: [savedDraft, ...snapshot.drafts],
+        draftCart: [],
+        draftPartyId: undefined,
+        draftPaymentMode: undefined,
       });
       setCart([]);
       setSelectedParty(null);

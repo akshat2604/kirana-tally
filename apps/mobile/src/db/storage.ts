@@ -171,7 +171,11 @@ export class SqliteKiranStorage implements KiranStorage {
     >;
 
     for (const [key, value] of entries) {
-      if (value === undefined) continue;
+      // An optional field that is now unset (e.g. the draft party was cleared) must not keep its old row.
+      if (value === undefined) {
+        await this.db.runAsync('DELETE FROM kiran_state WHERE section_key = ?', key);
+        continue;
+      }
       await this.db.runAsync(
         `INSERT INTO kiran_state (section_key, payload_json, updated_at)
          VALUES (?, ?, ?)

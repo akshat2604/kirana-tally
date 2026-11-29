@@ -170,6 +170,10 @@ export interface AppPersistedSnapshot {
   counterSequence: LocalCounterSequence;
   tallyOutbox: TallySyncEvent[];
   lastSyncedAt?: string;
+  /** In-progress counter bill, kept across app restarts (see store/draftCart.ts). */
+  draftCart?: CartLine[];
+  draftPartyId?: string;
+  draftPaymentMode?: PaymentMode;
 }
 
 export interface CreateItemPayload {
