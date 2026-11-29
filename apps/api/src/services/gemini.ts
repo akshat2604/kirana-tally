@@ -204,6 +204,8 @@ export interface AiParseResult {
   needsClarification: boolean;
   estimatedTotal: number;
   kachaBillResult?: KachaBillResult;
+  /** The model's JSON after schema validation, for the voice training log. Never sent to clients. */
+  rawModelOutput?: unknown;
 }
 
 // ---------------------------------------------------------------------------
@@ -1996,6 +1998,7 @@ export class GeminiService {
     return {
       mode: 'VOICE',
       source,
+      rawModelOutput: rawExtraction,
       transcript: rawExtraction.transcript || plainText,
       voucherType:
         rawExtraction.voucherType ?? input.voucherTypeHint ?? 'SALES',
@@ -2214,6 +2217,7 @@ export class GeminiService {
       return {
         mode: 'KACHA_BILL',
         source,
+        rawModelOutput: rawExtraction,
         transcript: rawExtraction.transcript || fallbackText,
         voucherType,
         paymentMode,
@@ -2239,6 +2243,7 @@ export class GeminiService {
     return {
       mode: input.mode,
       source,
+      rawModelOutput: rawExtraction,
       transcript: rawExtraction.transcript || fallbackText,
       voucherType,
       paymentMode,

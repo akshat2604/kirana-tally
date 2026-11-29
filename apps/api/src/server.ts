@@ -9,11 +9,13 @@ import { registerAiRoutes } from './routes/ai.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerPdfRoutes } from './routes/pdf.js';
 import { registerTallyLiveRoutes } from './routes/tallyLive.js';
+import { registerVoiceLogRoutes } from './routes/voiceLog.js';
 import { registerWhatsappRoutes } from './routes/whatsapp.js';
 import { AuthService, createAuthMiddleware } from './services/auth.js';
 import { BillingServiceImpl } from './services/billing.js';
 import { CatalogService } from './services/catalog.js';
 import { TallyService } from './services/tally.js';
+import { FileVoiceLogStore } from './services/voiceLogStore.js';
 import { AppError, type AppContext } from './types.js';
 
 export interface BuildServerOptions {
@@ -36,14 +38,18 @@ export function createAppContext(
   extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport'> = {},
 ): AppContext {
   const authService = new AuthService(config, repo);
+  const voiceLog = config.voiceLogEnabled
+    ? new FileVoiceLogStore(config.voiceLogDir)
+    : undefined;
   return {
     config,
     repo,
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
-    billingService: new BillingServiceImpl(repo),
+    billingService: new BillingServiceImpl(repo, voiceLog),
     tallyService: new TallyService(repo),
+    ...(voiceLog ? { voiceLog } : {}),
     fetchImpl: extras.fetchImpl ?? globalThis.fetch.bind(globalThis),
     ...(extras.whatsappTransport !== undefined
       ? { whatsappTransport: extras.whatsappTransport }
@@ -118,6 +124,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
 
   registerCoreRoutes(app, ctx);
   registerTallyLiveRoutes(app, ctx);
+  registerVoiceLogRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
   await registerWhatsappRoutes(app, ctx);
   await registerPdfRoutes(app, ctx);

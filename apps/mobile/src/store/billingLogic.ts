@@ -984,6 +984,7 @@ export function finalizeOfflineInvoice(params: {
     invoice,
     queuedAt: now,
     attempts: 0,
+    ...(params.options.voiceLogIds?.length ? { voiceLogIds: [...params.options.voiceLogIds] } : {}),
   };
 
   const outboxEvent: TallySyncEvent = {

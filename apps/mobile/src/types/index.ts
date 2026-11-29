@@ -91,6 +91,8 @@ export interface MobileDraft extends DraftBill {
 export interface PendingSyncInvoice {
   clientEventId: string;
   invoice: FinalizedInvoice;
+  /** Voice-log records that produced this bill; the server labels them with the final lines. */
+  voiceLogIds?: string[];
   queuedAt: string;
   attempts: number;
   lastError?: string;
@@ -178,6 +180,8 @@ export interface AppPersistedSnapshot {
   draftCart?: CartLine[];
   draftPartyId?: string;
   draftPaymentMode?: PaymentMode;
+  /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */
+  draftVoiceLogIds?: string[];
 }
 
 export interface CreateItemPayload {
@@ -235,6 +239,7 @@ export interface BillingFinalizeOptions {
   channel?: InvoiceChannel;
   draftId?: string;
   skipStockDeduction?: boolean;
+  voiceLogIds?: string[];
 }
 
 export interface DraftConfirmPayload {

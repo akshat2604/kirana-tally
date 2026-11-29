@@ -24,6 +24,7 @@ import type {
 } from '@kirana/shared';
 import type { AppConfig } from './config.js';
 import type { KiranRepository } from './db/repository.js';
+import type { VoiceLogStore } from '@kirana/knowledge';
 
 // ---------------------------------------------------------------------------
 // Auth & Device Models
@@ -297,6 +298,8 @@ export interface CounterSyncInvoiceInput {
   lines: InvoiceLineInput[];
   narration?: string;
   enableRoundOff?: boolean;
+  /** Voice-log records that produced this bill; each gets labeled with the final lines. */
+  voiceLogIds?: string[];
 }
 
 export interface CounterSyncItemResult {
@@ -533,6 +536,8 @@ export interface AppContext {
   catalogService: CatalogServiceInterface;
   billingService: BillingService;
   tallyService: TallyServiceInterface;
+  /** Voice training log; undefined when VOICE_LOG=off. */
+  voiceLog?: VoiceLogStore;
   /** Injectable fetch implementation (defaults to globalThis.fetch) for Gemini & WhatsApp APIs. */
   fetchImpl: typeof fetch;
   /** Optional injectable WhatsApp transport override for unit tests. */

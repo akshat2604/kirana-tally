@@ -7,3 +7,4 @@
  * - Modules: voice training log (./voice-log/), knowledge base (./kb/), recommendations (./reco/).
  */
 export * from './ports.js';
+export * from './voice-log/index.js';

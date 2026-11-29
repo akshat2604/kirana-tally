@@ -25,6 +25,7 @@ import {
   type StockItem,
 } from '@kirana/shared';
 import { deterministicTallyGuid } from '@kirana/tally-xml';
+import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import { recordInvoicePrices } from './priceStats.js';
 import {
@@ -80,7 +81,10 @@ function todayIsoDate(): string {
 }
 
 export class BillingServiceImpl implements BillingService {
-  constructor(private readonly repo: KiranRepository) {}
+  constructor(
+    private readonly repo: KiranRepository,
+    private readonly voiceLog?: VoiceLogStore,
+  ) {}
 
   private async ensureShop(
     tx: KiranStoreOperations,
@@ -508,6 +512,7 @@ export class BillingServiceImpl implements BillingService {
       if (outcome.status === 'CREATED') {
         syncedCount += 1;
         await this.recordPricesSafely(shopId, outcome.invoice);
+        await this.labelVoiceLogsSafely(shopId, input.voiceLogIds, outcome.invoice);
       } else {
         duplicateCount += 1;
       }
@@ -736,6 +741,39 @@ export class BillingServiceImpl implements BillingService {
       await recordInvoicePrices(this.repo, { id: shopId }, invoice);
     } catch (err) {
       console.error('[price-stats] failed to record prices for invoice', invoice.id, err);
+    }
+  }
+
+  /**
+   * Labels the voice-log records behind a synced bill with the final lines the owner approved.
+   * A record already labeled (by an earlier bill) is left alone. Never fails the billing call.
+   */
+  private async labelVoiceLogsSafely(
+    shopId: string,
+    voiceLogIds: string[] | undefined,
+    invoice: FinalizedInvoice,
+  ): Promise<void> {
+    if (!this.voiceLog || !voiceLogIds?.length) return;
+    const finalLines = invoice.lines.map((l) => ({
+      itemId: l.itemId,
+      itemName: l.itemName,
+      qty: l.qty,
+      unit: l.unit,
+      rate: l.rate,
+      lineTotal: l.lineTotal,
+    }));
+    for (const id of new Set(voiceLogIds)) {
+      try {
+        const record = await this.voiceLog.get(shopId, id);
+        if (!record || record.label) continue;
+        const label = labelFromFinalBill(record, finalLines, {
+          invoiceId: invoice.id,
+          invoiceNumber: invoice.invoiceNumber,
+        });
+        await this.voiceLog.attachLabel(shopId, id, label);
+      } catch (err) {
+        console.error('[voice-log] failed to label record', id, 'for invoice', invoice.id, err);
+      }
     }
   }
 

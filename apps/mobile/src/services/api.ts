@@ -65,6 +65,7 @@ export interface CounterSyncInvoicePayload {
   paymentMode: PaymentMode;
   lines: InvoiceLineInput[];
   narration?: string;
+  voiceLogIds?: string[];
 }
 
 export interface CounterSyncBatchResponse {
@@ -89,6 +90,8 @@ export interface ParseAiResponse {
   draft?: MobileDraft;
   kachaBillResult?: KachaBillResult;
   transcript?: string;
+  /** Voice-log record id for this recording (null when the server does not log). */
+  voiceLogId?: string;
   /** Voice only: every heard line with how it changes the bill (ADD / SET / REMOVE). */
   voiceLines?: VoiceLineResult[];
   /**
@@ -612,6 +615,7 @@ export class KiranApiClient {
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),
       ...(voiceTranscript(data) !== undefined ? { transcript: voiceTranscript(data) } : {}),
+      ...(typeof data.voiceLogId === 'string' ? { voiceLogId: data.voiceLogId } : {}),
       ...(voiceLines ? { voiceLines } : {}),
       ...(partySuggestions ? { partySuggestions } : {}),
     };

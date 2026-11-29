@@ -8,6 +8,7 @@ export interface RestoredDraft {
   cart: CartLine[];
   party: PartyWithLive | null;
   paymentMode: PaymentMode;
+  voiceLogIds: string[];
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -62,7 +63,11 @@ export function restoreDraftCart(snapshot: AppPersistedSnapshot): RestoredDraft 
   const parsedMode = PaymentModeSchema.safeParse(snapshot.draftPaymentMode);
   const paymentMode: PaymentMode = parsedMode.success ? parsedMode.data : 'CASH';
 
-  return { cart, party, paymentMode };
+  const voiceLogIds = Array.isArray(snapshot.draftVoiceLogIds)
+    ? snapshot.draftVoiceLogIds.filter(isNonEmptyString)
+    : [];
+
+  return { cart, party, paymentMode, voiceLogIds };
 }
 
 /**
@@ -74,10 +79,12 @@ export function draftSnapshotMatches(
   cart: readonly CartLine[],
   partyId: string | undefined,
   paymentMode: PaymentMode,
+  voiceLogIds: readonly string[] = [],
 ): boolean {
   return (
     JSON.stringify(snapshot.draftCart ?? []) === JSON.stringify(cart) &&
     snapshot.draftPartyId === partyId &&
-    (snapshot.draftPaymentMode ?? 'CASH') === paymentMode
+    (snapshot.draftPaymentMode ?? 'CASH') === paymentMode &&
+    JSON.stringify(snapshot.draftVoiceLogIds ?? []) === JSON.stringify(voiceLogIds)
   );
 }

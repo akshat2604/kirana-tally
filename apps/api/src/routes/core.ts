@@ -48,6 +48,7 @@ const CounterInvoiceSchema = z
     clientEventId: z.string().min(1),
     invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'invoiceDate must be YYYY-MM-DD'),
     lines: z.array(InvoiceLineInputSchema).min(1),
+    voiceLogIds: z.array(z.string().min(1)).max(50).optional(),
   })
   .passthrough();
 const SyncCounterBody = z.object({ invoices: z.array(CounterInvoiceSchema).min(1).max(500) });

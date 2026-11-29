@@ -28,6 +28,7 @@ function toCounterSyncPayload(pending: PendingSyncInvoice): CounterSyncInvoicePa
     ...(inv.partyGstin ? { partyGstin: inv.partyGstin } : {}),
     ...(inv.partyStateCode ? { partyStateCode: inv.partyStateCode } : {}),
     paymentMode: inv.paymentMode,
+    ...(pending.voiceLogIds?.length ? { voiceLogIds: pending.voiceLogIds } : {}),
     lines: inv.lines.map((line) => ({
       itemId: line.itemId,
       itemName: line.itemName,

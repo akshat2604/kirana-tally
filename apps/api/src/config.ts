@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 export type NodeEnv = 'development' | 'production' | 'test';
 
 /**
@@ -28,6 +30,31 @@ export interface AppConfig {
   geminiPricing: GeminiPricingConfig;
   /** TallyPrime HTTP XML server (TALLY_URL). Demo default: the local mock on port 9000. */
   tallyUrl: string;
+  /**
+   * Voice training log (VOICE_LOG=off disables). Recordings contain real customer voices:
+   * keep the directory private, tell customers, and never commit it.
+   */
+  voiceLogEnabled: boolean;
+  voiceLogDir: string;
+}
+
+/** Default voice-log folder: `<repo>/data/voice-log` (git-ignored via `data/`). */
+export const DEFAULT_VOICE_LOG_DIR = fileURLToPath(
+  new URL('../../../data/voice-log', import.meta.url),
+);
+
+/**
+ * VOICE_LOG=off disables logging. Under NODE_ENV=test it is also off unless VOICE_LOG_DIR is set,
+ * so test runs never write recordings into the repo.
+ */
+export function loadVoiceLogSettings(
+  env: NodeJS.ProcessEnv,
+  nodeEnv: NodeEnv,
+): { voiceLogEnabled: boolean; voiceLogDir: string } {
+  const flag = cleanOptionalEnv(env['VOICE_LOG'])?.toLowerCase();
+  const explicitDir = cleanOptionalEnv(env['VOICE_LOG_DIR']);
+  const enabled = flag !== 'off' && (nodeEnv !== 'test' || explicitDir !== undefined);
+  return { voiceLogEnabled: enabled, voiceLogDir: explicitDir ?? DEFAULT_VOICE_LOG_DIR };
 }
 
 function cleanOptionalEnv(val: string | undefined): string | undefined {
@@ -114,5 +141,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     seedDemoShop,
     geminiPricing: loadGeminiPricing(env),
     tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
+    ...loadVoiceLogSettings(env, nodeEnv),
   };
 }

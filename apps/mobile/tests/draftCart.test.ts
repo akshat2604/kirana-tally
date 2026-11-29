@@ -65,7 +65,16 @@ describe('restoreDraftCart', () => {
     expect(restored.cart).toEqual([lineA]);
 
     const empty = restoreDraftCart({ ...snap, draftCart: undefined });
-    expect(empty).toEqual({ cart: [], party: null, paymentMode: 'CASH' });
+    expect(empty).toEqual({ cart: [], party: null, paymentMode: 'CASH', voiceLogIds: [] });
+  });
+
+  it('restores the voice-log ids of the in-progress bill and ignores junk entries', () => {
+    const { snap } = demoWithDraft();
+    const restored = restoreDraftCart({
+      ...snap,
+      draftVoiceLogIds: ['vl-1', '', 42 as unknown as string, 'vl-2'],
+    });
+    expect(restored.voiceLogIds).toEqual(['vl-1', 'vl-2']);
   });
 });
 
@@ -83,5 +92,12 @@ describe('draftSnapshotMatches', () => {
     expect(draftSnapshotMatches(saved, [], party.id, 'CASH')).toBe(false);
     expect(draftSnapshotMatches(saved, [lineA], undefined, 'CASH')).toBe(false);
     expect(draftSnapshotMatches(saved, [lineA], party.id, 'UPI')).toBe(false);
+  });
+
+  it('detects a changed voice-log id list', () => {
+    const { snap, lineA } = demoWithDraft();
+    const saved = { ...snap, draftCart: [lineA], draftVoiceLogIds: ['vl-1'] };
+    expect(draftSnapshotMatches(saved, [lineA], undefined, 'CASH', ['vl-1'])).toBe(true);
+    expect(draftSnapshotMatches(saved, [lineA], undefined, 'CASH', ['vl-1', 'vl-2'])).toBe(false);
   });
 });

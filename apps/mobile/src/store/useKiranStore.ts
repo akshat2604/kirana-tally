@@ -236,6 +236,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const [snapshot, setSnapshot] = useState<AppPersistedSnapshot>(createEmptySnapshot);
   const [activeTab, setActiveTab] = useState<AppTab>('billing');
   const [cart, setCart] = useState<CartLine[]>([]);
+  const [voiceLogIds, setVoiceLogIds] = useState<string[]>([]);
   const [selectedParty, setSelectedParty] = useState<PartyWithLive | null>(null);
   const [suggestedParties, setSuggestedParties] = useState<PartyWithLive[]>([]);
   const selectedPartyRef = useRef<PartyWithLive | null>(null);
@@ -298,6 +299,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       const restored = restoreDraftCart(loaded);
       setSnapshot(loaded);
       setCart(restored.cart);
+      setVoiceLogIds(restored.voiceLogIds);
       setSelectedParty(restored.party);
       setPaymentMode(restored.paymentMode);
       setIsReady(true);
@@ -316,12 +318,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   useEffect(() => {
     if (!isReady) return;
     setSnapshot((prev) => {
-      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode)) return prev;
+      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds)) return prev;
       const next: AppPersistedSnapshot = {
         ...prev,
         draftCart: cart,
         draftPartyId,
         draftPaymentMode: paymentMode,
+        draftVoiceLogIds: voiceLogIds,
       };
       void storageRef.current.saveSnapshot(next);
       return next;
@@ -330,8 +333,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     cart,
     draftPartyId,
     paymentMode,
+    voiceLogIds,
     isReady,
     snapshot.draftCart,
+    snapshot.draftVoiceLogIds,
     snapshot.draftPartyId,
     snapshot.draftPaymentMode,
   ]);
@@ -449,6 +454,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setSnapshot(synced.snapshot);
       setIsOnline(synced.isOnline);
       setCart([]);
+      setVoiceLogIds([]);
       setSelectedParty(null);
       setPaymentMode('CASH');
       setActiveTab('billing');
@@ -463,6 +469,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       persistSnapshot(demo);
       setIsOnline(false);
       setCart([]);
+      setVoiceLogIds([]);
       setSelectedParty(null);
       setPaymentMode('CASH');
       setActiveTab('billing');
@@ -476,6 +483,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     empty.language = snapshot.language;
     setSnapshot(empty);
     setCart([]);
+    setVoiceLogIds([]);
     setSelectedParty(null);
     setPaymentMode('CASH');
     setLastFinalizedInvoice(null);
@@ -625,6 +633,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           const touched = change.added + change.updated + change.removed;
           if (touched > 0) {
             setCart((prev) => applyVoiceLinesToCart(prev, voiceLines).cart);
+            if (res.voiceLogId) {
+              const voiceLogId = res.voiceLogId;
+              setVoiceLogIds((prev) => (prev.includes(voiceLogId) ? prev : [...prev, voiceLogId]));
+            }
             if (draft?.partyId) {
               setSelectedParty(snapshot.parties.find((p) => p.id === draft.partyId) ?? null);
             } else {
@@ -754,6 +766,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
   const clearCart = useCallback(() => {
     setCart([]);
+    setVoiceLogIds([]);
     setSelectedParty(null);
     setPaymentMode('CASH');
   }, []);
@@ -782,6 +795,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           paymentMode,
           narration,
           channel: 'COUNTER_APP',
+          voiceLogIds,
         },
       });
 
@@ -797,10 +811,12 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         draftCart: [],
         draftPartyId: undefined,
         draftPaymentMode: undefined,
+        draftVoiceLogIds: [],
       };
 
       persistSnapshot(next);
       setCart([]);
+      setVoiceLogIds([]);
       setSelectedParty(null);
       setPaymentMode('CASH');
       setLastFinalizedInvoice(result.invoice);
@@ -821,7 +837,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
       return result.invoice;
     },
-    [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t],
+    [cart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t, voiceLogIds],
   );
 
   // --- Smart Clarification (saves permanent alias on confirm!) ---
@@ -998,6 +1014,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       const draft = snapshot.drafts.find((d) => d.id === draftId);
       if (!draft) return;
       setCart(draftToCartLines(draft));
+      setVoiceLogIds([]);
       const party = draft.partyId
         ? snapshot.parties.find((p) => p.id === draft.partyId) ?? null
         : null;
@@ -1067,8 +1084,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         draftCart: [],
         draftPartyId: undefined,
         draftPaymentMode: undefined,
+        draftVoiceLogIds: [],
       });
       setCart([]);
+      setVoiceLogIds([]);
       setSelectedParty(null);
       setPaymentMode('CASH');
       showToast(t('kachaSlipSavedToast'));

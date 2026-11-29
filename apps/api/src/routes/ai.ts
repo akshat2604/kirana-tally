@@ -9,11 +9,69 @@ import {
 import { AppError, type AppContext } from '../types.js';
 import {
   GeminiService,
+  type AiParseResult,
   type BillImageMode,
+  type ParsedLineResolution,
   type ShopCatalogContext,
 } from '../services/gemini.js';
 import { buildClarificationMetaFromParseResult } from '../services/whatsapp.js';
 import { flagUnusualPrices } from '../services/priceStats.js';
+import { captureVoiceLog, type VoiceLogCapture } from '../services/voiceLogStore.js';
+import type { VoiceLogCartLine, VoiceLogParsedLine } from '@kirana/knowledge';
+
+/** Maps the parser's line results to the voice-log shape (what the model heard, before edits). */
+function toVoiceLogParsedLines(
+  lines: ParsedLineResolution[],
+  rawModelOutput: unknown,
+): VoiceLogParsedLine[] {
+  const rawLines =
+    (rawModelOutput as { lines?: Array<{ unitRate?: number | null }> } | undefined)?.lines ?? [];
+  return lines.map((l) => ({
+    itemText: l.itemText ?? l.rawText ?? null,
+    qty: l.parsedQty ?? null,
+    unit: l.parsedUnit ?? null,
+    spokenAmount: l.spokenAmount ?? null,
+    unitRate: rawLines[l.lineIndex]?.unitRate ?? null,
+    action: l.action ?? null,
+    status: l.status,
+    ...(l.targetItemId ? { matchedItemId: l.targetItemId } : {}),
+    ...(l.matchedItem ? { matchedItemName: l.matchedItem.name } : {}),
+    ...(l.isNewItem !== undefined ? { isNewItem: l.isNewItem } : {}),
+  }));
+}
+
+/** Fields every voice-log record shares, taken from one parse result. */
+function voiceLogCommon(
+  ctx: AppContext,
+  parsed: AiParseResult,
+  shopCtx: ShopCatalogContext,
+  currentCart: VoiceLogCartLine[] | undefined,
+): Pick<
+  VoiceLogCapture,
+  | 'transcript'
+  | 'parserSource'
+  | 'model'
+  | 'rawModelOutput'
+  | 'parsedLines'
+  | 'currentCart'
+  | 'catalogItemIds'
+> {
+  return {
+    transcript: parsed.transcript,
+    parserSource: parsed.source,
+    model: parsed.source === 'GEMINI' ? ctx.config.geminiModel : 'deterministic-fallback',
+    rawModelOutput: parsed.rawModelOutput,
+    parsedLines: toVoiceLogParsedLines(parsed.lines, parsed.rawModelOutput),
+    ...(currentCart ? { currentCart } : {}),
+    catalogItemIds: shopCtx.items.map((i) => i.id),
+  };
+}
+
+/** Parser result for the client: the raw model JSON stays in the voice log only. */
+function withoutRawModelOutput(parsed: AiParseResult): Omit<AiParseResult, 'rawModelOutput'> {
+  const { rawModelOutput: _raw, ...rest } = parsed;
+  return rest;
+}
 
 const ShopParamsSchema = z.object({
   shopId: z.string().min(1),
@@ -170,6 +228,21 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         shopCtx,
       );
 
+      const voiceLogId = await captureVoiceLog(ctx.voiceLog, {
+        shopId,
+        channel: 'COUNTER_APP',
+        ...(parsedInput.data.audioBase64
+          ? {
+              media: {
+                bytes: Buffer.from(parsedInput.data.audioBase64, 'base64'),
+                mimeType: parsedInput.data.mimeType ?? 'audio/ogg',
+              },
+            }
+          : {}),
+        ...(parsedInput.data.text ? { inputText: parsedInput.data.text } : {}),
+        ...voiceLogCommon(ctx, parsed, shopCtx, parsedInput.data.currentCart),
+      });
+
       const clarificationMeta = buildClarificationMetaFromParseResult(parsed);
       const resolvedParty =
         parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party : undefined;
@@ -197,7 +270,11 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
 
       // A price far from this shop's (or nearby shops') usual price is billed but marked for checking.
       const lines = await flagUnusualPrices(ctx.repo, shopId, parsed.lines);
-      return reply.code(201).send({ parsed: { ...parsed, lines }, draft });
+      return reply.code(201).send({
+        parsed: { ...withoutRawModelOutput(parsed), lines },
+        draft,
+        voiceLogId,
+      });
     },
   );
 
@@ -258,6 +335,23 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         shopCtx,
       );
 
+      const voiceLogId = await captureVoiceLog(ctx.voiceLog, {
+        shopId,
+        channel: 'PHOTO',
+        ...(parsedInput.data.imageBase64
+          ? {
+              media: {
+                bytes: Buffer.from(parsedInput.data.imageBase64, 'base64'),
+                mimeType: parsedInput.data.mimeType ?? 'image/jpeg',
+              },
+            }
+          : {}),
+        ...(parsedInput.data.caption || parsedInput.data.fallbackText
+          ? { inputText: parsedInput.data.caption ?? parsedInput.data.fallbackText }
+          : {}),
+        ...voiceLogCommon(ctx, parsed, shopCtx, undefined),
+      });
+
       const clarificationMeta = buildClarificationMetaFromParseResult(parsed);
       const resolvedParty =
         parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party : undefined;
@@ -285,9 +379,10 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
       });
 
       return reply.code(201).send({
-        parsed,
+        parsed: withoutRawModelOutput(parsed),
         ...(parsed.kachaBillResult ? { kachaBillResult: parsed.kachaBillResult } : {}),
         draft,
+        voiceLogId,
       });
     },
   );
