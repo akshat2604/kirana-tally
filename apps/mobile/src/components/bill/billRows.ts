@@ -22,7 +22,7 @@ export function billRowAwaitingVerify(line: CartLine): boolean {
 
 /** Same per-line rule as cartLinesNeedingVerification: the row is tinted and blocks the bill. */
 export function billRowNeedsCheck(line: CartLine): boolean {
-  return billRowUnpriced(line) || billRowAwaitingVerify(line);
+  return billRowUnpriced(line) || billRowAwaitingVerify(line) || Boolean(line.gstNeedsPick);
 }
 
 /** Quantity with its unit word, e.g. "2 kg" (rounded to 3 decimals). */

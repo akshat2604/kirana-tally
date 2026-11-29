@@ -28,4 +28,13 @@ describe('provisional (new) items', () => {
     expect(item).toMatchObject({ id: 'new_kurkure', name: 'Kurkure', gstPending: true, sellingPrice: 20, openingStock: 0 });
     expect(item.aliases).toEqual(['kurkure']);
   });
+
+  it('marks where the GST slab came from: DEFAULT (no hint), HINT (HSN table), GIVEN (spoken or passed)', () => {
+    const none = buildProvisionalInvoiceLine({ spokenName: 'zzqq widget', spokenAmount: 20 });
+    expect(none).toMatchObject({ gstSlab: 5, gstSource: 'DEFAULT' });
+    const hinted = buildProvisionalInvoiceLine({ spokenName: 'maggi', spokenAmount: 20 });
+    expect(hinted.gstSource).toBe('HINT');
+    const given = buildProvisionalInvoiceLine({ spokenName: 'zzqq widget', gstSlab: 18 });
+    expect(given).toMatchObject({ gstSlab: 18, gstSource: 'GIVEN' });
+  });
 });

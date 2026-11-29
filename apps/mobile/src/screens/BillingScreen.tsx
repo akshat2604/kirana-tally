@@ -439,6 +439,7 @@ export function BillingScreen() {
                     </Text>
                     <Text style={styles.small} numberOfLines={1}>
                       {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
+                      {line.gstNeedsPick ? ` · ${t('gstAskTag')}` : ''}
                     </Text>
                   </View>
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>

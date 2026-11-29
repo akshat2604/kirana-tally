@@ -68,6 +68,8 @@ export interface CartLine {
   note?: string;
   /** Item heard in a voice order but not in inventory yet; saved to inventory when billed. */
   isNewItem?: boolean;
+  /** A new item whose GST rate the shopkeeper has not picked yet (blocks Make bill until picked). */
+  gstNeedsPick?: boolean;
   /** The AI picked the closest item from an unclear name: the shopkeeper should glance at it. */
   needsCheck?: boolean;
   /** The shopkeeper confirmed a new / checked line (tapped Verify or set its price). */

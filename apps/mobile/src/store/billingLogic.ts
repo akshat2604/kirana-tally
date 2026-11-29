@@ -3,6 +3,8 @@ import {
   buildProvisionalInvoiceLine,
   buildStockItemFromLine,
   calculateGstInvoice,
+  type GstSlab,
+  type ProvisionalGstSource,
   cleanSpokenItemName,
   defaultOnPakkaBill,
   extractSpokenRate,
@@ -249,7 +251,7 @@ export function upsertCartLine(cart: readonly CartLine[], incoming: CartLine): C
 // ---------------------------------------------------------------------------
 
 export function invoiceLineToCartLine(
-  line: InvoiceLineInput,
+  line: InvoiceLineInput & { gstSource?: ProvisionalGstSource },
   flags: {
     isNewItem?: boolean;
     needsCheck?: boolean;
@@ -286,6 +288,12 @@ export function invoiceLineToCartLine(
     ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
     ...(factor !== 1 ? { note: `${line.qty} ${line.unit} = ${baseQty} ${baseUnit}` } : {}),
     ...(flags.isNewItem || isProvisionalItemId(line.itemId) ? { isNewItem: true } : {}),
+    // A new item's GST is asked at the counter unless it was spoken or passed in (GIVEN).
+    ...(flags.isNewItem || isProvisionalItemId(line.itemId)
+      ? line.gstSource === 'GIVEN'
+        ? {}
+        : { gstNeedsPick: true }
+      : {}),
     ...(flags.needsCheck ? { needsCheck: true } : {}),
     ...(flags.spokenText?.trim() ? { spokenText: flags.spokenText.trim() } : {}),
     ...(flags.heardText?.trim() ? { heardText: flags.heardText.trim() } : {}),
@@ -460,7 +468,7 @@ export function setCartLineGst(
   hsnCode?: string,
 ): CartLine[] {
   return cart.map((l) =>
-    l.lineId === lineId ? { ...l, gstSlab, ...(hsnCode ? { hsnCode } : {}) } : l,
+    l.lineId === lineId ? { ...l, gstSlab, gstNeedsPick: false, ...(hsnCode ? { hsnCode } : {}) } : l,
   );
 }
 
@@ -548,7 +556,8 @@ export function cartLinesNeedingVerification(cart: readonly CartLine[]): CartLin
   return cart.filter(
     (l) =>
       (l.overrideLineTotal ?? l.qty * l.rate) <= 0 ||
-      ((l.isNewItem || l.needsCheck) && !l.verified),
+      ((l.isNewItem || l.needsCheck) && !l.verified) ||
+      Boolean(l.gstNeedsPick),
   );
 }
 
@@ -634,7 +643,9 @@ export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
     );
   }
   for (const line of draft.lines as Array<MobileDraft['lines'][number] & DraftLineGstFields>) {
-    if (line.gstSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
+    // DEFAULT/HINT/GIVEN are the shared provisional-item GST sources (counter ask), not draft sources.
+    const provisionalSource = (['DEFAULT', 'HINT', 'GIVEN'] as string[]).includes(String(line.gstSource));
+    if (line.gstSource && !provisionalSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
       checks.push({ kind: 'GST_NOT_APPROVED', name: line.itemName });
     }
   }

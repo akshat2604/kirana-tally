@@ -71,6 +71,15 @@ export function canonicalProvisionalUnit(unit?: string | null): string {
   return UNIT_CANONICAL[unit.trim().toLowerCase()] ?? unit.trim();
 }
 
+/**
+ * Where a provisional line's GST slab came from. DEFAULT is the placeholder 5% (no hint),
+ * HINT is the HSN table suggestion (pre-selected but still needs the shopkeeper's tap),
+ * GIVEN is a slab that was spoken or passed in.
+ */
+export type ProvisionalGstSource = 'DEFAULT' | 'HINT' | 'GIVEN';
+
+export type ProvisionalInvoiceLine = InvoiceLineInput & { gstSource: ProvisionalGstSource };
+
 export interface ProvisionalLineParams {
   spokenName: string;
   qty?: number;
@@ -95,12 +104,14 @@ function round3(v: number): number {
  * Builds a billable line for an item that is not in the catalog. Price comes from what was said;
  * if nothing was said the rate is 0 and the counter screen asks for a price before billing.
  */
-export function buildProvisionalInvoiceLine(params: ProvisionalLineParams): InvoiceLineInput {
+export function buildProvisionalInvoiceLine(params: ProvisionalLineParams): ProvisionalInvoiceLine {
   const name = displayNameForSpokenItem(params.spokenName);
   const unit = canonicalProvisionalUnit(params.unit);
   const qty = params.qty && params.qty > 0 ? round3(params.qty) : 1;
   const hint = suggestKiranaHsnGst(params.spokenName);
   const gstSlab = params.gstSlab ?? hint?.gstSlab ?? PROVISIONAL_DEFAULT_GST_SLAB;
+  const gstSource: ProvisionalGstSource =
+    params.gstSlab !== undefined ? 'GIVEN' : hint ? 'HINT' : 'DEFAULT';
   const hsnCode = params.hsnCode ?? hint?.hsnCode;
 
   let rate = 0;
@@ -127,6 +138,7 @@ export function buildProvisionalInvoiceLine(params: ProvisionalLineParams): Invo
     rate,
     isTaxInclusive: true,
     gstSlab,
+    gstSource,
     ...(overrideLineTotal !== undefined ? { overrideLineTotal } : {}),
   };
 }
