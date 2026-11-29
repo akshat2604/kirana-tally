@@ -2380,19 +2380,37 @@ export class GeminiService {
       .join('\n');
   }
 
+  /**
+   * Sends one Gemini request. Retries exactly once (two calls in total) on a
+   * network error or a 5xx reply. A 4xx reply is returned as-is, never retried.
+   */
+  private async sendGeminiRequest(url: string, body: string): Promise<Response> {
+    const send = () =>
+      this.fetchFn(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+      });
+    let response: Response;
+    try {
+      response = await send();
+    } catch {
+      return send();
+    }
+    return response.status >= 500 ? send() : response;
+  }
+
   private async callGeminiJson(parts: Array<Record<string, unknown>>): Promise<RawGeminiExtraction> {
     const url = `${this.apiBaseUrl}/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
-    const response = await this.fetchFn(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1,
-        },
-      }),
+    const body = JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+      },
     });
+    // One retry (spec 4.5): on a network error or a 5xx reply. Never on 4xx or a bad reply body.
+    const response = await this.sendGeminiRequest(url, body);
 
     if (!response.ok) {
       const errBody = await response.text().catch(() => '');

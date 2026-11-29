@@ -115,3 +115,70 @@ describe('Gemini reply is read field by field (spec 4.2)', () => {
     expect(extraction.unreadText).toEqual(['a', 'left over']);
   });
 });
+
+/** Fake Gemini that answers with the given steps in order; 'THROW' simulates a network error. */
+function fakeGeminiSequence(steps: Array<number | 'THROW' | { ok: unknown }>) {
+  const calls: number[] = [];
+  const fetchFn = (async () => {
+    calls.push(calls.length);
+    const step = steps[Math.min(calls.length - 1, steps.length - 1)]!;
+    if (step === 'THROW') throw new TypeError('fetch failed');
+    if (typeof step === 'number') {
+      return new Response(JSON.stringify({ error: { message: 'boom' } }), {
+        status: step,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    return new Response(JSON.stringify(step.ok), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  return { fetchFn, calls };
+}
+
+const GOOD_REPLY = {
+  candidates: [
+    { content: { parts: [{ text: JSON.stringify({ transcript: '2 kilo cheeni', lines: [GOOD_LINE] }) }] } },
+  ],
+};
+
+async function parseWithFetch(fetchFn: typeof fetch) {
+  const repo = new MemoryRepository();
+  const shop = await seedDemoKiranaShop(repo);
+  const items = await repo.listStockItems(shop.id);
+  const parties = await repo.listParties(shop.id);
+  const benchmarks = await repo.listGlobalPriceBenchmarks();
+  const gemini = new GeminiService({ apiKey: 'test-key', fetchFn });
+  return gemini.parseVoiceOrder(
+    { audioBase64: Buffer.from('fake-ogg-audio').toString('base64'), mimeType: 'audio/ogg' },
+    { shop, items, parties, benchmarks },
+  );
+}
+
+describe('Gemini call retries once on 5xx or network error (spec 4.5)', () => {
+  it('retries after a 503 and returns the good reply on the second try', async () => {
+    const { fetchFn, calls } = fakeGeminiSequence([503, { ok: GOOD_REPLY }]);
+    const result = await parseWithFetch(fetchFn);
+    expect(calls).toHaveLength(2);
+    expect(result.lines.some((l) => l.itemText === 'cheeni')).toBe(true);
+  });
+
+  it('retries once after a network error', async () => {
+    const { fetchFn, calls } = fakeGeminiSequence(['THROW', { ok: GOOD_REPLY }]);
+    await parseWithFetch(fetchFn);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not retry a 400 reply: one call, then it throws', async () => {
+    const { fetchFn, calls } = fakeGeminiSequence([400]);
+    await expect(parseWithFetch(fetchFn)).rejects.toThrow(/400/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('gives up after the second 5xx: two calls, then it throws', async () => {
+    const { fetchFn, calls } = fakeGeminiSequence([503, 500]);
+    await expect(parseWithFetch(fetchFn)).rejects.toThrow(/50\d/);
+    expect(calls).toHaveLength(2);
+  });
+});

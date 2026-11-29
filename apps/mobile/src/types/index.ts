@@ -194,6 +194,8 @@ export interface SyncStatus {
   pendingInvoicesCount: number;
   pendingReceiptsCount: number;
   pendingAiCount: number;
+  /** Queued recordings that failed every retry; shown with their transcript. */
+  failedAiInputs?: PendingAiInput[];
   lastSyncedAt?: string;
   lastSyncError?: string;
 }
@@ -236,6 +238,8 @@ export interface AppPersistedSnapshot {
   pendingInvoices: PendingSyncInvoice[];
   pendingReceipts: PendingSyncReceipt[];
   pendingAiQueue: PendingAiInput[];
+  /** Queued AI inputs that failed MAX_AI_ATTEMPTS times; shown with their transcript. Optional for older snapshots. */
+  failedAiInputs?: PendingAiInput[];
   /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
   kachaSlips?: KachaSlip[];
   counterSequence: LocalCounterSequence;

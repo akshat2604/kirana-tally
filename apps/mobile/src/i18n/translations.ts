@@ -95,6 +95,7 @@ export const en = {
   lowStockLabel: 'Low Stock',
   billCreatedToast: 'Bill {invoiceNo} saved!',
   offlineVoiceQueuedToast: 'Voice/Photo queued offline for AI parsing & parsed locally',
+  aiInputFailed: 'Could not read this recording',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'Scan Product Barcode',
@@ -478,6 +479,7 @@ export const hi: Record<TranslationKey, string> = {
   lowStockLabel: 'कम स्टॉक',
   billCreatedToast: 'बिल {invoiceNo} सेव हो गया!',
   offlineVoiceQueuedToast: 'आवाज़/फोटो ऑफ़लाइन कतार में सेव और लोकल पार्स किया गया',
+  aiInputFailed: 'यह रिकॉर्डिंग पढ़ी नहीं जा सकी',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'प्रोडक्ट बारकोड स्कैन करें',

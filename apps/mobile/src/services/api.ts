@@ -229,6 +229,9 @@ function unwrapArray<T>(data: unknown, key: string): T[] {
   return [];
 }
 
+/** Timeout for voice parsing (other requests use the client's 12 s default). */
+export const VOICE_TIMEOUT_MS = 30000;
+
 export class KiranApiClient {
   private baseUrl: string;
   private token?: string;
@@ -270,9 +273,10 @@ export class KiranApiClient {
     method: string,
     path: string,
     body?: unknown,
+    timeoutMs: number = this.timeoutMs,
   ): Promise<T> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const headers: Record<string, string> = {
@@ -630,6 +634,7 @@ export class KiranApiClient {
   }
 
   // --- AI Voice & Image Parsing ---
+  /** Voice waits longer than other requests: the server may retry Gemini once (spec 4.5). */
   async parseVoice(
     shopId: string,
     payload: {
@@ -638,11 +643,13 @@ export class KiranApiClient {
       mimeType?: string;
       currentCart?: VoiceCartContextLine[];
     },
+    options: { timeoutMs?: number } = {},
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/ai/parse-voice`,
       payload,
+      options.timeoutMs ?? VOICE_TIMEOUT_MS,
     );
     const voiceLines = normalizeVoiceLines(data);
     const partySuggestions = voicePartySuggestions(data);
