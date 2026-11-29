@@ -4,6 +4,8 @@ import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Shops, ShopDetail } from './pages/Shops';
 import { Placeholder } from './pages/Placeholder';
+import { Recordings } from './pages/Recordings';
+import { RecordingDetail } from './pages/RecordingDetail';
 
 export type Route =
   | { page: 'overview' }
@@ -78,10 +80,10 @@ export function App() {
       content = <ShopDetail shopId={route.shopId} />;
       break;
     case 'recordings':
-      content = <Placeholder title="Recordings" note="Parser review arrives in the next release." />;
+      content = <Recordings />;
       break;
     case 'recording':
-      content = <Placeholder title="Recording" note="Parser review arrives in the next release." />;
+      content = <RecordingDetail id={route.id} />;
       break;
     case 'knowledge':
       content = <Placeholder title="Knowledge" note="Knowledge review arrives in the next release." />;
