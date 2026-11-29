@@ -65,6 +65,26 @@ describe('Postgres mode', () => {
     await repo.close();
   });
 
+  it("never lets one shop overwrite another shop's customer with the same id", async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    const shop = (await repo.getShop(DEMO_SHOP_ID))!;
+    await repo.createShop({ ...shop, id: 'shop-other', phone: '+919000000001' });
+    const party = {
+      id: 'party_clash',
+      shopId: DEMO_SHOP_ID,
+      name: 'Asha',
+      tallyName: 'Asha',
+      role: 'CUSTOMER' as const,
+      aliases: [],
+      openingBalance: 0,
+    };
+    await repo.upsertParty(party);
+    await repo.upsertParty({ ...party, shopId: 'shop-other', name: 'Intruder' });
+    expect((await repo.getParty(DEMO_SHOP_ID, 'party_clash'))?.name).toBe('Asha');
+    expect(await repo.getParty('shop-other', 'party_clash')).toBeNull();
+    await repo.close();
+  });
+
   it('stores and filters price observations', async () => {
     const repo = new PostgresRepository(DATABASE_URL);
     const now = new Date().toISOString();

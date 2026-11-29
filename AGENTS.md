@@ -89,7 +89,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 114 shared + 31 tally-xml + 35 knowledge + 231 api + 182 mobile = **593 tests** (589 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 114 shared + 31 tally-xml + 35 knowledge + 239 api + 188 mobile = **607 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -205,6 +205,8 @@ There are **two different demo shops**. Do not confuse them.
 27. **Item editor** (2026-11-29, not verified on a device): "Close keyboard" button, sheet moves above the keyboard, price and total fill each other, typed total kept exact, price chips (usual / other shops / shop price), GST chips for new items only (catalog items show their GST read-only). New items are still saved with `gstPending`, so the Tally preflight asks once more even if GST was picked in the editor.
 
 28. **Voice parser split** (2026-11-29/30, not verified on a device, not run against live Gemini): lenient AI reply reading, coverage check and blocking "Not understood" rows, `rateUnit` + prompt v2, 30 s voice timeout with one server retry, queued recordings stop after 3 tries (`failedAiInputs`, shown as a strip with no dismiss/retry yet), a late recording joins the open bill (ADD only, needs check; SET/REMOVE shown as notes; logout/login do not reset the bill session id), new-item GST asked, voice audio capped at 100 per shop (`pruneAudio`, pinned ids in `pinned.json`). Replay set: 15 draft cases in `apps/api/tests/voice-replay/` report scores, never fail; **the owner must correct `apps/api/tests/voice-replay/EXPECTED.md`** (the banana record's final bill differs from the draft reading), then flip cases to `confirmed`. Gaps: filler-word list untuned; rate-unit conversion only for mass/volume (pack/pcs rate with a different unit is blocked as CLARIFY); `cleanSpokenItemName` still runs on AI names; draft-line `gstSource` and provisional `gstSource` share a field name; the make-bill note rows and editor GST chips are untested in a simulator; `npm run replay:live` never run.
+
+29. **Customers added on the phone** (fixed 2026-11-30, not verified on a device): their bills and receipts used to fail with `404 PARTY_NOT_FOUND`, and a refused bill stopped the whole sync batch. Now the phone queues new parties (`pendingParties`) and uploads them with its own id; the server creates a missing party from a bill or receipt (`services/phoneParty.ts`); a refused bill returns status `FAILED` and the rest still save. A bill or receipt waits while its party has not uploaded (so udhaar is never matched by name to someone else). Gaps: a party the server permanently refuses keeps its bills queued; aliases added before a party uploads are not queued; refused bills are not shown in the app beyond the pending count; a bill naming a party that was merged away on the server would create it again.
 
 When you fix one of these, update this list.
 

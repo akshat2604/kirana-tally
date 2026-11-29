@@ -170,6 +170,15 @@ export interface PendingSyncReceipt {
   lastError?: string;
 }
 
+/** A customer or supplier added on the phone that the server may not have yet. */
+export interface PendingSyncParty {
+  id: string;
+  payload: CreatePartyPayload;
+  queuedAt: string;
+  attempts: number;
+  lastError?: string;
+}
+
 export interface PendingAiInput {
   id: string;
   shopId: string;
@@ -245,6 +254,8 @@ export interface AppPersistedSnapshot {
   pendingAiQueue: PendingAiInput[];
   /** Queued AI inputs that failed MAX_AI_ATTEMPTS times; shown with their transcript. Optional for older snapshots. */
   failedAiInputs?: PendingAiInput[];
+  /** Optional for older snapshots. */
+  pendingParties?: PendingSyncParty[];
   /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
   kachaSlips?: KachaSlip[];
   counterSequence: LocalCounterSequence;
@@ -281,6 +292,8 @@ export interface CreateItemPayload {
 }
 
 export interface CreatePartyPayload {
+  /** The id the phone already uses for this party. */
+  id?: string;
   name: string;
   tallyName?: string;
   role: Party['role'];

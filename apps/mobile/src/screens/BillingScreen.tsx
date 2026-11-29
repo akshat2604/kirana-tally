@@ -1,12 +1,12 @@
-import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
 import { colors, radius, spacing, typography } from '../theme';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, StockItemWithLive } from '../types';
-import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { VoiceOrderModal } from '../components/VoiceOrderModal';
 import { VoiceMicButton } from '../components/VoiceMicButton';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
@@ -77,7 +77,6 @@ export function BillingScreen() {
   const [addOpen, setAddOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [editLineId, setEditLineId] = useState<string | null>(null);
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
   const [packItem, setPackItem] = useState<StockItemWithLive | null>(null);
@@ -120,12 +119,27 @@ export function BillingScreen() {
     return parties.some((p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle);
   }, [parties, trimmedPartySearch]);
 
-  const onPickItem = (item: StockItemWithLive) => {
+  const insets = useSafeAreaInsets();
+  // iOS drops a window (modal, camera) that opens while the add sheet is still closing,
+  // so the next step waits for the sheet's onDismiss. Android has no onDismiss and needs no wait.
+  const afterAddClosed = useRef<(() => void) | null>(null);
+  const runAfterAddClosed = () => {
+    const next = afterAddClosed.current;
+    afterAddClosed.current = null;
+    next?.();
+  };
+  const closeAdd = (next?: () => void) => {
+    afterAddClosed.current = next ?? null;
     setSearch('');
     setAddOpen(false);
-    if (item.isLooseItem) return setRupeeItem(item);
-    if (item.alternateUnits && item.alternateUnits.length > 0) return setPackItem(item);
+    if (Platform.OS !== 'ios') runAfterAddClosed();
+  };
+
+  const onPickItem = (item: StockItemWithLive) => {
+    if (item.isLooseItem) return closeAdd(() => setRupeeItem(item));
+    if (item.alternateUnits && item.alternateUnits.length > 0) return closeAdd(() => setPackItem(item));
     addItemToCart(item);
+    closeAdd();
   };
 
   const onKachaPhoto = async () => {
@@ -261,12 +275,9 @@ export function BillingScreen() {
   return (
     <View style={ui.screen}>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Header: shop name, past-bills link, customer line */}
+        {/* Header: past-bills link, customer line. The shop name is in the app header. */}
         <View style={styles.header}>
-          <View style={styles.shopRow}>
-            <Text style={styles.shopName} numberOfLines={1}>
-              {shop?.name ?? ''}
-            </Text>
+          <View style={styles.pastRow}>
             <Pressable onPress={() => setMode('past')} hitSlop={8} accessibilityRole="button">
               <Text style={styles.link}>{t('billTabPast')} ›</Text>
             </Pressable>
@@ -546,70 +557,75 @@ export function BillingScreen() {
         )}
       </View>
 
-      {/* Add items: search, barcode, kacha photo */}
-      <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
-        <View style={styles.overlay}>
-          <Pressable style={{ flex: 1 }} onPress={() => setAddOpen(false)} />
-          <View style={styles.sheet}>
-            <TextInput
-              style={styles.search}
-              placeholder={t('billingSearchPlaceholder')}
-              placeholderTextColor={colors.textMuted}
-              value={search}
-              onChangeText={setSearch}
-              autoCorrect={false}
-              autoFocus
-            />
-            {results.map((item) => {
-              const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
-              return (
-                <Pressable
-                  key={item.id}
-                  onPress={() => onPickItem(item)}
-                  disabled={!isWritable}
-                  style={styles.resultRow}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.body} numberOfLines={1}>
-                      {item.name}
-                    </Text>
-                    <Text style={styles.small}>
-                      {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
-                    </Text>
-                  </View>
-                  <Text style={styles.small}>
-                    {usual !== undefined
-                      ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
-                      : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            <View style={styles.sheetRow}>
-              <Pressable
-                style={[styles.sheetBtn, !isWritable && styles.disabled]}
-                disabled={!isWritable}
-                onPress={() => {
-                  setAddOpen(false);
-                  setScannerOpen(true);
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.body}>{t('scanBarcodeBtn')}</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.sheetBtn, !isWritable && styles.disabled]}
-                disabled={!isWritable}
-                onPress={() => {
-                  setAddOpen(false);
-                  void onKachaPhoto();
-                }}
-                accessibilityRole="button"
-              >
-                <Text style={styles.body}>{t('kachaPhotoBtn')}</Text>
+      {/* Add items: search, kacha photo. Anchored to the top so the keyboard cannot cover it. */}
+      <Modal
+        visible={addOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => closeAdd()}
+        onDismiss={runAfterAddClosed}
+      >
+        <View style={styles.addOverlay}>
+          <View style={[styles.addSheet, { paddingTop: insets.top + spacing.sm }]}>
+            <View style={styles.addSearchRow}>
+              <TextInput
+                style={[styles.search, { flex: 1 }]}
+                placeholder={t('billingSearchPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                value={search}
+                onChangeText={setSearch}
+                autoCorrect={false}
+                autoFocus
+              />
+              <Pressable onPress={() => closeAdd()} style={styles.addLink} accessibilityRole="button">
+                <Text style={styles.link}>{t('close')}</Text>
               </Pressable>
             </View>
+            <Pressable
+              style={[styles.sheetBtn, !isWritable && styles.disabled]}
+              disabled={!isWritable}
+              onPress={() => closeAdd(() => void onKachaPhoto())}
+              accessibilityRole="button"
+            >
+              <Text style={styles.body}>{t('kachaPhotoBtn')}</Text>
+            </Pressable>
+            <ScrollView style={styles.results} keyboardShouldPersistTaps="handled">
+              {search.trim() && results.length === 0 ? (
+                <Text style={styles.small}>{t('billNoItemFound')}</Text>
+              ) : null}
+              {results.map((item) => {
+                const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => onPickItem(item)}
+                    disabled={!isWritable}
+                    style={styles.resultRow}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.body} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.small}>
+                        {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
+                      </Text>
+                    </View>
+                    <Text style={styles.small}>
+                      {usual !== undefined
+                        ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
+                        : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
           </View>
+          <Pressable
+            style={{ flex: 1 }}
+            onPress={() => closeAdd()}
+            accessibilityRole="button"
+            accessibilityLabel={t('close')}
+          />
         </View>
       </Modal>
 
@@ -628,7 +644,6 @@ export function BillingScreen() {
         extra={sheetExtra}
       />
 
-      <BarcodeScannerModal visible={scannerOpen} onClose={() => setScannerOpen(false)} />
       <VoiceOrderModal visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
       <RupeeAmountModal item={rupeeItem} onClose={() => setRupeeItem(null)} />
       <PackUnitModal item={packItem} onClose={() => setPackItem(null)} />
@@ -649,13 +664,7 @@ function TotalRow({ label, value }: { label: string; value: number }) {
 const styles = StyleSheet.create({
   scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
   header: { gap: spacing.sm },
-  shopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  shopName: {
-    flex: 1,
-    fontSize: typography.title,
-    fontWeight: typography.weight.semibold,
-    color: colors.textPrimary,
-  },
+  pastRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44 },
   customerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
   link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
   body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: colors.textPrimary, flexShrink: 1 },
@@ -737,15 +746,17 @@ const styles = StyleSheet.create({
   },
   makeBtn: { minWidth: 160, minHeight: 56 },
 
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(30,42,68,0.35)' },
-  sheet: {
+  addOverlay: { flex: 1, backgroundColor: 'rgba(30,42,68,0.35)' },
+  addSheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    padding: spacing.lg,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
     gap: spacing.sm,
-    maxHeight: '75%',
   },
+  addSearchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  results: { maxHeight: 280, flexGrow: 0 },
   search: {
     minHeight: 48,
     borderWidth: 1,
@@ -757,9 +768,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
-  sheetRow: { flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.sm },
   sheetBtn: {
-    flex: 1,
     minHeight: 48,
     borderRadius: radius.md,
     borderWidth: 1,

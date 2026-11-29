@@ -32,6 +32,7 @@ import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
 import { readUsualGst, type UsualGstReading } from './knowledge.js';
+import { resolvePhoneParty } from './phoneParty.js';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -623,11 +624,12 @@ export class BillingServiceImpl implements BillingService {
     const results: CounterSyncItemResult[] = [];
     let syncedCount = 0;
     let duplicateCount = 0;
+    let failedCount = 0;
 
     for (const input of invoicesInput) {
       const pakkaLines = input.lines ?? [];
       const kachaLines = input.kachaLines ?? [];
-      const outcome = await this.repo.withShopTransaction(shopId, async (tx) => {
+      const save = this.repo.withShopTransaction(shopId, async (tx) => {
         const shop = await this.ensureShop(tx, shopId);
         const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
         if (existing) {
@@ -647,6 +649,16 @@ export class BillingServiceImpl implements BillingService {
           }
         }
 
+        const partyId = input.partyId
+          ? await resolvePhoneParty(tx, shop, {
+              partyId: input.partyId,
+              ...(input.partyName ? { partyName: input.partyName } : {}),
+              role: input.voucherType === 'PURCHASE' ? 'SUPPLIER' : 'CUSTOMER',
+              ...(input.partyGstin ? { gstin: input.partyGstin } : {}),
+              ...(input.partyStateCode ? { stateCode: input.partyStateCode } : {}),
+            })
+          : undefined;
+
         let created: FinalizedInvoice | undefined;
         if (pakkaLines.length > 0) {
           created = await this.finalizeInvoiceInTx(tx, {
@@ -655,7 +667,7 @@ export class BillingServiceImpl implements BillingService {
             voucherType: input.voucherType ?? 'SALES',
             invoiceDate: input.invoiceDate,
             ...(input.invoiceNumber ? { requestedInvoiceNumber: input.invoiceNumber } : {}),
-            ...(input.partyId ? { partyId: input.partyId } : {}),
+            ...(partyId ? { partyId } : {}),
             ...(input.partyName ? { partyName: input.partyName } : {}),
             ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
             ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
@@ -676,7 +688,7 @@ export class BillingServiceImpl implements BillingService {
             clientEventId: input.clientEventId,
             voucherType: input.voucherType ?? 'SALES',
             invoiceDate: input.invoiceDate,
-            ...(input.partyId ? { partyId: input.partyId } : {}),
+            ...(partyId ? { partyId } : {}),
             paymentMode: input.paymentMode ?? 'CASH',
             lines: kachaLines,
           });
@@ -688,6 +700,23 @@ export class BillingServiceImpl implements BillingService {
           ...(created ? { invoice: created } : {}),
         };
       });
+
+      let outcome: Awaited<typeof save>;
+      try {
+        outcome = await save;
+      } catch (err) {
+        // A bill the server refuses (its transaction rolled back) must not hold up the bills after it.
+        // Server faults still fail the request so the phone retries the batch.
+        if (!(err instanceof AppError) || err.statusCode >= 500) throw err;
+        failedCount += 1;
+        results.push({
+          clientEventId: input.clientEventId,
+          status: 'FAILED',
+          error: err.code,
+          message: err.message,
+        });
+        continue;
+      }
 
       if (outcome.status === 'CREATED') {
         syncedCount += 1;
@@ -712,7 +741,7 @@ export class BillingServiceImpl implements BillingService {
       results.push(outcome);
     }
 
-    return { syncedCount, duplicateCount, results };
+    return { syncedCount, duplicateCount, failedCount, results };
   }
 
   /**
@@ -1207,14 +1236,19 @@ export class BillingServiceImpl implements BillingService {
     }
 
     return this.repo.withShopTransaction(shopId, async (tx) => {
-      await this.ensureShop(tx, shopId);
+      const shop = await this.ensureShop(tx, shopId);
 
       const existing = await tx.getReceiptByClientEventId(shopId, clientEventId);
       if (existing) {
         return { receipt: existing, duplicate: true };
       }
 
-      const party = await tx.getParty(shopId, input.partyId);
+      const partyId = await resolvePhoneParty(tx, shop, {
+        partyId: input.partyId,
+        ...(input.partyName ? { partyName: input.partyName } : {}),
+        role: input.voucherType === 'PAYMENT' ? 'SUPPLIER' : 'CUSTOMER',
+      });
+      const party = await tx.getParty(shopId, partyId);
       if (!party) {
         throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${input.partyId}" not found`);
       }

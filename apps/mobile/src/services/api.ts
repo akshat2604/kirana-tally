@@ -77,9 +77,12 @@ export interface CounterSyncBatchResponse {
   duplicateCount: number;
   results: Array<{
     clientEventId: string;
-    status: 'CREATED' | 'DUPLICATE';
+    status: 'CREATED' | 'DUPLICATE' | 'FAILED';
     /** Absent when the bill had no GST lines. */
     invoice?: FinalizedInvoice;
+    /** FAILED only. */
+    error?: string;
+    message?: string;
   }>;
 }
 
@@ -537,6 +540,7 @@ export class KiranApiClient {
       voucherDate: string;
       voucherType: 'RECEIPT' | 'PAYMENT';
       partyId: string;
+      partyName?: string;
       amount: number;
       paymentMode: ReceiptPaymentMode;
       narration?: string;

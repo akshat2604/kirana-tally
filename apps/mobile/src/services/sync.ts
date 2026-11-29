@@ -7,6 +7,8 @@ import type {
   PendingSyncInvoice,
   PendingSyncReceipt,
   SyncFlushReport,
+  PartyWithLive,
+  PendingSyncParty,
 } from '../types';
 import { VOICE_TIMEOUT_MS } from './api';
 import type { CounterSyncInvoicePayload, KiranApiClient } from './api';
@@ -93,6 +95,15 @@ export function mergeInvoicesById(
   );
 }
 
+function unsentParties(
+  snapshot: AppPersistedSnapshot,
+  serverParties: readonly PartyWithLive[],
+): PartyWithLive[] {
+  const unsent = new Set((snapshot.pendingParties ?? []).map((p) => p.id));
+  const onServer = new Set(serverParties.map((p) => p.id));
+  return snapshot.parties.filter((p) => unsent.has(p.id) && !onServer.has(p.id));
+}
+
 /**
  * Offline-First Background Sync Engine:
  * 1. Pushes offline `pendingInvoices` idempotently via `POST /api/shops/:shopId/sync/counter`
@@ -137,15 +148,42 @@ export async function runOfflineSync(params: {
   const writable = canWrite(session.role);
   let reachedServer = false;
 
+  // 0. Push parties added on the phone first, so bills and receipts find them.
+  if (writable && next.pendingParties?.length) {
+    const localIds = new Set(next.parties.map((p) => p.id));
+    const remaining: PendingSyncParty[] = [];
+    for (const pending of next.pendingParties) {
+      if (!localIds.has(pending.id)) continue; // merged into another party since it was added
+      try {
+        await apiClient.createParty(shopId, { ...pending.payload, id: pending.id });
+        reachedServer = true;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Customer sync failed';
+        report.errors.push(msg);
+        remaining.push({ ...pending, attempts: pending.attempts + 1, lastError: msg });
+      }
+    }
+    next = { ...next, pendingParties: remaining };
+  }
+
+  // A bill or receipt waits until its party is on the server. Sent earlier, the server would match
+  // it by name and could book the udhaar to a different person of the same name.
+  const unsentIds = new Set((next.pendingParties ?? []).map((p) => p.id));
+  const waitsForParty = (partyId?: string) => partyId !== undefined && unsentIds.has(partyId);
+
   // 1. Push pending offline counter invoices (idempotent by clientEventId!)
-  if (writable && next.pendingInvoices.length > 0) {
-    const payloads = next.pendingInvoices.map(toCounterSyncPayload);
+  const sendable = next.pendingInvoices.filter(
+    (p) => !waitsForParty(p.invoice?.partyId ?? p.kachaSlip?.partyId),
+  );
+  if (writable && sendable.length > 0) {
+    const payloads = sendable.map(toCounterSyncPayload);
     try {
       const batchRes = await apiClient.syncCounterInvoices(shopId, payloads);
       reachedServer = true;
 
       const acknowledgedIds = new Set<string>();
       const returnedInvoices: FinalizedInvoice[] = [];
+      const refused = new Map<string, string>();
 
       for (const itemRes of batchRes.results) {
         if (itemRes.status === 'CREATED' || itemRes.status === 'DUPLICATE') {
@@ -154,15 +192,23 @@ export async function runOfflineSync(params: {
           if (itemRes.invoice) {
             returnedInvoices.push(itemRes.invoice);
           }
+        } else if (itemRes.status === 'FAILED') {
+          const msg = itemRes.message ?? itemRes.error ?? 'Invoice sync failed';
+          refused.set(itemRes.clientEventId, msg);
+          report.failedInvoiceIds.push(itemRes.clientEventId);
+          report.errors.push(msg);
         }
       }
 
       next = {
         ...next,
         invoices: mergeInvoicesById(next.invoices, returnedInvoices),
-        pendingInvoices: next.pendingInvoices.filter(
-          (p) => !acknowledgedIds.has(p.clientEventId),
-        ),
+        pendingInvoices: next.pendingInvoices
+          .filter((p) => !acknowledgedIds.has(p.clientEventId))
+          .map((p) => {
+            const msg = refused.get(p.clientEventId);
+            return msg ? { ...p, attempts: p.attempts + 1, lastError: msg } : p;
+          }),
       };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Invoice sync failed';
@@ -170,6 +216,7 @@ export async function runOfflineSync(params: {
       next = {
         ...next,
         pendingInvoices: next.pendingInvoices.map((p) => {
+          if (!sendable.includes(p)) return p;
           report.failedInvoiceIds.push(p.clientEventId);
           return {
             ...p,
@@ -185,12 +232,17 @@ export async function runOfflineSync(params: {
   if (writable && next.pendingReceipts.length > 0) {
     const remainingReceipts: PendingSyncReceipt[] = [];
     for (const pending of next.pendingReceipts) {
+      if (waitsForParty(pending.receipt.partyId)) {
+        remainingReceipts.push(pending);
+        continue;
+      }
       try {
         await apiClient.createReceipt(shopId, {
           clientEventId: pending.clientEventId,
           voucherDate: pending.receipt.voucherDate,
           voucherType: pending.receipt.voucherType,
           partyId: pending.receipt.partyId,
+          partyName: pending.receipt.partyName,
           amount: pending.receipt.amount,
           paymentMode: pending.receipt.paymentMode,
           narration: pending.receipt.narration,
@@ -296,7 +348,8 @@ export async function runOfflineSync(params: {
       ...next,
       shop,
       items,
-      parties,
+      // A party still waiting to upload is not on the server's list yet; keep it on the phone.
+      parties: [...unsentParties(next, parties), ...parties],
       drafts,
       tallyOutbox: outbox,
       knowledgeItems,

@@ -1630,9 +1630,24 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     async (payload: CreatePartyPayload): Promise<PartyWithLive | null> => {
       if (!guardWrite() || !snapshot.shop) return null;
       const created = createPartyLocally(role, snapshot.shop.id, payload);
-      persistSnapshot({ ...snapshot, parties: [created, ...snapshot.parties] });
-      if (snapshot.session && !snapshot.session.isDemoMode) {
-        void apiRef.current.createParty(snapshot.session.shopId, payload).catch(() => {});
+      const online = snapshot.session && !snapshot.session.isDemoMode;
+      persistSnapshot({
+        ...snapshot,
+        parties: [created, ...snapshot.parties],
+        // Queued until a sync confirms it: the immediate upload below may fail.
+        ...(online
+          ? {
+              pendingParties: [
+                ...(snapshot.pendingParties ?? []),
+                { id: created.id, payload, queuedAt: new Date().toISOString(), attempts: 0 },
+              ],
+            }
+          : {}),
+      });
+      if (online) {
+        void apiRef.current
+          .createParty(snapshot.session!.shopId, { ...payload, id: created.id })
+          .catch(() => {});
       }
       return created;
     },

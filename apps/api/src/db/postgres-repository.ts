@@ -938,6 +938,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
       })
       .onConflictDoUpdate({
         target: parties.id,
+        // Ids are global here: a clash with another shop's row must change nothing.
+        setWhere: eq(parties.shopId, party.shopId),
         set: {
           name: party.name,
           tallyName: party.tallyName,
