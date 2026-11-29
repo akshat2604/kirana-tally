@@ -19,6 +19,8 @@ import type {
   PartyLedgerSourceType,
   PartyRole,
   PaymentMode,
+  PriceObservation,
+  PriceObservationSource,
   ReceiptPaymentMode,
   ReceiptVoucher,
   ReceiptVoucherType,
@@ -42,7 +44,11 @@ import type {
   UserShopRecord,
 } from '../types.js';
 import { normalizeIndianPhone } from './memory-repository.js';
-import type { KiranRepository, KiranStoreOperations } from './repository.js';
+import type {
+  KiranRepository,
+  KiranStoreOperations,
+  PriceObservationQuery,
+} from './repository.js';
 import {
   dbSchema,
   devices,
@@ -54,6 +60,7 @@ import {
   otpCodes,
   parties,
   partyLedgerEntries,
+  priceObservations,
   receipts,
   shops,
   stockItems,
@@ -318,6 +325,23 @@ function mapOutboxRow(row: typeof tallySyncOutbox.$inferSelect): TallySyncEvent 
     ...(row.lastError ? { lastError: row.lastError } : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+function mapPriceObservationRow(
+  row: typeof priceObservations.$inferSelect,
+): PriceObservation {
+  return {
+    id: row.id,
+    shopId: row.shopId,
+    itemId: row.itemId,
+    canonicalKey: row.canonicalKey,
+    unit: row.unit,
+    ratePaise: row.ratePaise,
+    qtyBase: row.qtyBase,
+    source: row.source as PriceObservationSource,
+    invoiceId: row.invoiceId,
+    observedAt: row.observedAt,
   };
 }
 
@@ -1373,6 +1397,37 @@ class PostgresStoreOperations implements KiranStoreOperations {
   }
 
   // Merge Records
+  async addPriceObservations(observations: PriceObservation[]): Promise<number> {
+    if (observations.length === 0) return 0;
+    await this.db.insert(priceObservations).values(
+      observations.map((obs) => ({
+        id: obs.id,
+        shopId: obs.shopId,
+        itemId: obs.itemId,
+        canonicalKey: obs.canonicalKey,
+        unit: obs.unit,
+        ratePaise: obs.ratePaise,
+        qtyBase: obs.qtyBase,
+        source: obs.source,
+        invoiceId: obs.invoiceId,
+        observedAt: obs.observedAt,
+      })),
+    );
+    return observations.length;
+  }
+
+  async listPriceObservations(query: PriceObservationQuery = {}): Promise<PriceObservation[]> {
+    const conds = [];
+    if (query.shopId) conds.push(eq(priceObservations.shopId, query.shopId));
+    if (query.itemId) conds.push(eq(priceObservations.itemId, query.itemId));
+    if (query.canonicalKey) conds.push(eq(priceObservations.canonicalKey, query.canonicalKey));
+    if (query.since) conds.push(gte(priceObservations.observedAt, query.since));
+    const base = this.db.select().from(priceObservations);
+    const filtered = conds.length > 0 ? base.where(and(...conds)) : base;
+    const rows = await (query.limit !== undefined ? filtered.limit(query.limit) : filtered);
+    return rows.map(mapPriceObservationRow);
+  }
+
   async insertMergeRecord(record: MergeRecord): Promise<MergeRecord> {
     await this.db.insert(mergeRecords).values({
       id: record.id,

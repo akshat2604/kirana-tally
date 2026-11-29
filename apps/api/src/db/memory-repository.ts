@@ -6,6 +6,7 @@ import type {
   MergeRecord,
   Party,
   PartyLedgerEntry,
+  PriceObservation,
   ReceiptVoucher,
   StockItem,
   StockLedgerEntry,
@@ -23,7 +24,11 @@ import type {
   UserRecord,
   UserShopRecord,
 } from '../types.js';
-import type { KiranRepository, KiranStoreOperations } from './repository.js';
+import type {
+  KiranRepository,
+  KiranStoreOperations,
+  PriceObservationQuery,
+} from './repository.js';
 
 export function normalizeIndianPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -62,6 +67,7 @@ interface MemoryState {
   partyLedger: PartyLedgerEntry[];
   tallyOutbox: Map<string, TallySyncEvent>; // eventId
   mergeRecords: MergeRecord[];
+  priceObservations: PriceObservation[];
 }
 
 function cloneState(state: MemoryState): MemoryState {
@@ -82,6 +88,7 @@ function cloneState(state: MemoryState): MemoryState {
     partyLedger: structuredClone(state.partyLedger),
     tallyOutbox: structuredClone(state.tallyOutbox),
     mergeRecords: structuredClone(state.mergeRecords),
+    priceObservations: structuredClone(state.priceObservations),
   };
 }
 
@@ -103,6 +110,7 @@ function createEmptyState(): MemoryState {
     partyLedger: [],
     tallyOutbox: new Map(),
     mergeRecords: [],
+    priceObservations: [],
   };
 }
 
@@ -486,6 +494,27 @@ class MemoryStoreOperations implements KiranStoreOperations {
     const copy = structuredClone(benchmark);
     this.s.globalBenchmarks.set(copy.id, copy);
     return structuredClone(copy);
+  }
+
+  // Price Observations (append-only)
+  async addPriceObservations(observations: PriceObservation[]): Promise<number> {
+    for (const obs of observations) {
+      this.s.priceObservations.push(structuredClone(obs));
+    }
+    return observations.length;
+  }
+
+  async listPriceObservations(query: PriceObservationQuery = {}): Promise<PriceObservation[]> {
+    const out: PriceObservation[] = [];
+    for (const obs of this.s.priceObservations) {
+      if (query.shopId && obs.shopId !== query.shopId) continue;
+      if (query.itemId && obs.itemId !== query.itemId) continue;
+      if (query.canonicalKey && obs.canonicalKey !== query.canonicalKey) continue;
+      if (query.since && obs.observedAt < query.since) continue;
+      out.push(structuredClone(obs));
+      if (query.limit !== undefined && out.length >= query.limit) break;
+    }
+    return out;
   }
 
   // Draft Bills

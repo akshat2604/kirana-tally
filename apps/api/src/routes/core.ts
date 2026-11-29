@@ -1,7 +1,12 @@
 import type {} from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
-import { InvoiceLineInputSchema } from '@kirana/shared';
+import {
+  canonicalPriceKey,
+  InvoiceLineInputSchema,
+  type RobustPriceStats,
+} from '@kirana/shared';
 import { z } from 'zod';
+import { crossShopPriceStats, shopPriceStats } from '../services/priceStats.js';
 import {
   AppError,
   type AppContext,
@@ -82,6 +87,19 @@ function searchOf(query: unknown): string | undefined {
   return s ? s : undefined;
 }
 
+/** Price stats are stored in paise; the app works in rupees. */
+function paiseStatsToRupees(s: RobustPriceStats) {
+  const rupees = (paise: number) => paise / 100;
+  return {
+    count: s.count,
+    medianRupees: rupees(s.medianPaise),
+    madRupees: rupees(s.madPaise),
+    p10Rupees: rupees(s.p10Paise),
+    p90Rupees: rupees(s.p90Paise),
+    trimmedMeanRupees: rupees(s.trimmedMeanPaise),
+  };
+}
+
 function boolOf(v: unknown): boolean | undefined {
   if (v === undefined) return undefined;
   return v === true || v === 'true' || v === '1';
@@ -140,6 +158,25 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.get('/api/shops/:shopId/items/:itemId', read, async (request) => {
     const { shopId, itemId } = ItemParams.parse(request.params);
     return { item: await catalogService.getItem(shopId, itemId) };
+  });
+
+  app.get('/api/shops/:shopId/items/:itemId/price-stats', read, async (request) => {
+    const { shopId, itemId } = ItemParams.parse(request.params);
+    const item = await catalogService.getItem(shopId, itemId);
+    const canonicalKey = canonicalPriceKey(item.name, item.baseUnit);
+    const [shop, cross] = await Promise.all([
+      shopPriceStats(ctx.repo, shopId, itemId),
+      crossShopPriceStats(ctx.repo, canonicalKey),
+    ]);
+    return {
+      shop: paiseStatsToRupees(shop),
+      crossShop: {
+        reported: cross.reported,
+        shopCount: cross.shopCount,
+        sampleCount: cross.sampleCount,
+        stats: cross.stats ? paiseStatsToRupees(cross.stats) : null,
+      },
+    };
   });
 
   app.post('/api/shops/:shopId/items', write, async (request, reply) => {

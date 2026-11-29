@@ -6,6 +6,7 @@ import type {
   MergeRecord,
   Party,
   PartyLedgerEntry,
+  PriceObservation,
   ReceiptVoucher,
   StockItem,
   StockLedgerEntry,
@@ -23,6 +24,15 @@ import type {
   UserRecord,
   UserShopRecord,
 } from '../types.js';
+
+export interface PriceObservationQuery {
+  shopId?: string;
+  itemId?: string;
+  canonicalKey?: string;
+  /** ISO timestamp; only observations at or after this time. */
+  since?: string;
+  limit?: number;
+}
 
 /**
  * Persistence operations available both directly on `KiranRepository` and inside
@@ -100,6 +110,10 @@ export interface KiranStoreOperations {
   upsertGlobalPriceBenchmark(
     benchmark: GlobalPriceBenchmark,
   ): Promise<GlobalPriceBenchmark>;
+
+  // Append-Only Selling-Price Observations (price database)
+  addPriceObservations(observations: PriceObservation[]): Promise<number>;
+  listPriceObservations(query?: PriceObservationQuery): Promise<PriceObservation[]>;
 
   // Draft Bills
   listDrafts(

@@ -64,6 +64,33 @@ describe('Postgres mode', () => {
     await repo.close();
   });
 
+  it('stores and filters price observations', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    const now = new Date().toISOString();
+    const old = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000).toISOString();
+    const row = (id: string, observedAt: string) => ({
+      id,
+      shopId: DEMO_SHOP_ID,
+      itemId: 'item-cheeni-loose',
+      canonicalKey: 'cheeni loose sugar|kg',
+      unit: 'kg',
+      ratePaise: 4400,
+      qtyBase: 1,
+      source: 'COUNTER' as const,
+      invoiceId: `inv-${id}`,
+      observedAt,
+    });
+    expect(await repo.addPriceObservations([row('pg-po-1', now), row('pg-po-old', old)])).toBe(2);
+
+    const recent = await repo.listPriceObservations({
+      canonicalKey: 'cheeni loose sugar|kg',
+      since: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(recent.map((r) => r.id)).toEqual(['pg-po-1']);
+    expect(recent[0]).toMatchObject({ ratePaise: 4400, source: 'COUNTER', unit: 'kg' });
+    await repo.close();
+  });
+
   it('bills at the counter with sequential numbers and idempotent sync', async () => {
     const items = (await app.inject({ method: 'GET', url: `${base}/items`, headers: auth() })).json()
       .items as Array<{ id: string; name: string; sellingPrice: number; baseUnit: string; gstSlab: number; isTaxInclusive?: boolean }>;

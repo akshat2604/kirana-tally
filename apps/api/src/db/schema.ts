@@ -379,6 +379,29 @@ export const invoiceCounters = pgTable(
   ],
 );
 
+/** Append-only selling-price observations feeding the price database (never updated). */
+export const priceObservations = pgTable(
+  'price_observations',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id')
+      .notNull()
+      .references(() => shops.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    canonicalKey: text('canonical_key').notNull(),
+    unit: text('unit').notNull(),
+    ratePaise: integer('rate_paise').notNull(),
+    qtyBase: doublePrecision('qty_base').notNull(),
+    source: text('source').notNull(),
+    invoiceId: text('invoice_id').notNull(),
+    observedAt: text('observed_at').notNull(),
+  },
+  (table) => [
+    index('price_observations_key_idx').on(table.canonicalKey, table.observedAt),
+    index('price_observations_shop_item_idx').on(table.shopId, table.itemId),
+  ],
+);
+
 export const dbSchema = {
   shops,
   users,
@@ -396,4 +419,5 @@ export const dbSchema = {
   tallySyncOutbox,
   mergeRecords,
   invoiceCounters,
+  priceObservations,
 };

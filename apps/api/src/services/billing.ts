@@ -26,6 +26,7 @@ import {
 } from '@kirana/shared';
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
+import { recordInvoicePrices } from './priceStats.js';
 import {
   AppError,
   type BillingService,
@@ -506,6 +507,7 @@ export class BillingServiceImpl implements BillingService {
 
       if (outcome.status === 'CREATED') {
         syncedCount += 1;
+        await this.recordPricesSafely(shopId, outcome.invoice);
       } else {
         duplicateCount += 1;
       }
@@ -725,12 +727,24 @@ export class BillingServiceImpl implements BillingService {
     });
   }
 
+  /**
+   * Price database write after a bill is committed. Never fails the billing call:
+   * errors are logged and the bill stands.
+   */
+  private async recordPricesSafely(shopId: string, invoice: FinalizedInvoice): Promise<void> {
+    try {
+      await recordInvoicePrices(this.repo, { id: shopId }, invoice);
+    } catch (err) {
+      console.error('[price-stats] failed to record prices for invoice', invoice.id, err);
+    }
+  }
+
   async confirmDraft(
     shopId: string,
     draftId: string,
     options: ConfirmDraftOptions = {},
   ): Promise<ConfirmDraftResult> {
-    return this.repo.withShopTransaction(shopId, async (tx) => {
+    const result = await this.repo.withShopTransaction(shopId, async (tx) => {
       const shop = await this.ensureShop(tx, shopId);
       const draft = await tx.getDraftForUpdate(shopId, draftId);
       if (!draft) {
@@ -838,6 +852,11 @@ export class BillingServiceImpl implements BillingService {
         alreadyFinalized: false,
       };
     });
+
+    if (!result.alreadyFinalized) {
+      await this.recordPricesSafely(shopId, result.invoice);
+    }
+    return result;
   }
 
   // -------------------------------------------------------------------------

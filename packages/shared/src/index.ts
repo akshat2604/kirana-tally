@@ -9,3 +9,4 @@ export * from './kacha-bill.js';
 export * from './provisional-item.js';
 export * from './spoken-pack.js';
 export * from './generic-words.js';
+export * from './price-stats.js';
