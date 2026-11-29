@@ -194,4 +194,466 @@ describe('Kiran core API', () => {
     expect(outbox.statusCode).toBe(200);
     expect(Array.isArray(outbox.json().events)).toBe(true);
   });
+
+  it('enforces single Primary Counter device rotation (PRIMARY_DEVICE_ROTATED) while allowing multiple Read-Only Staff devices', async () => {
+    const staff2Token = await login('staff-2', 'READ_ONLY_STAFF');
+    const r1 = await app.inject({ method: 'GET', url: `${base}/items`, headers: auth(staffToken) });
+    const r2 = await app.inject({ method: 'GET', url: `${base}/items`, headers: auth(staff2Token) });
+    expect(r1.statusCode).toBe(200);
+    expect(r2.statusCode).toBe(200);
+
+    // Rotate Primary Counter to counter-2
+    const oldCounterToken = counterToken;
+    const newCounterToken = await login('counter-2', 'PRIMARY_COUNTER');
+
+    const staleWrite = await app.inject({
+      method: 'POST',
+      url: `${base}/parties`,
+      headers: auth(oldCounterToken),
+      payload: { name: 'Should Be Rejected By Rotation' },
+    });
+    expect(staleWrite.statusCode).toBe(403);
+    expect(staleWrite.json().code).toBe('PRIMARY_DEVICE_ROTATED');
+
+    const freshWrite = await app.inject({
+      method: 'POST',
+      url: `${base}/parties`,
+      headers: auth(newCounterToken),
+      payload: { name: 'Allowed After Rotation', role: 'CUSTOMER' },
+    });
+    expect(freshWrite.statusCode).toBe(201);
+
+    // Keep module-level counterToken updated to the active primary device
+    counterToken = newCounterToken;
+  });
+
+  it('handles concurrent C-series counter sync + W-series WhatsApp draft confirm, double-confirm 409 race safety, and multi-pack base-unit stock deduction', async () => {
+    const luxBefore = (
+      await app.inject({ method: 'GET', url: `${base}/items/item-lux-soap`, headers: auth(counterToken) })
+    ).json().item as { currentStock: number };
+
+    // Create a WhatsApp draft for 1 Box of Lux Soap (= 12 Pcs base units @ ₹220)
+    const draftRes = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts`,
+      headers: auth(counterToken),
+      payload: {
+        channel: 'WHATSAPP_BOT',
+        voucherType: 'SALES',
+        invoiceDate: '2026-11-29',
+        paymentMode: 'CASH',
+        lines: [
+          {
+            itemId: 'item-lux-soap',
+            itemName: 'Lux International Soap 100g',
+            qty: 1,
+            unit: 'Box',
+            rate: 220,
+            isTaxInclusive: true,
+            gstSlab: 18,
+          },
+        ],
+      },
+    });
+    expect(draftRes.statusCode, draftRes.body).toBe(201);
+    const draftId = draftRes.json().draft.id as string;
+
+    // Fire TWO simultaneous confirm requests + a simultaneous Counter App sync!
+    const [confirmA, confirmB, counterSync] = await Promise.all([
+      app.inject({
+        method: 'POST',
+        url: `${base}/drafts/${draftId}/confirm`,
+        headers: auth(counterToken),
+        payload: {},
+      }),
+      app.inject({
+        method: 'POST',
+        url: `${base}/drafts/${draftId}/confirm`,
+        headers: auth(counterToken),
+        payload: {},
+      }),
+      app.inject({
+        method: 'POST',
+        url: `${base}/sync/counter`,
+        headers: auth(counterToken),
+        payload: {
+          invoices: [
+            {
+              clientEventId: 'concurrent-counter-box-1',
+              invoiceDate: '2026-11-29',
+              paymentMode: 'CASH',
+              lines: [
+                {
+                  itemId: 'item-lux-soap',
+                  itemName: 'Lux International Soap 100g',
+                  qty: 2,
+                  unit: 'Pcs',
+                  rate: 20,
+                  isTaxInclusive: true,
+                  gstSlab: 18,
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    ]);
+
+    const statuses = [confirmA.statusCode, confirmB.statusCode].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const winner = confirmA.statusCode === 200 ? confirmA : confirmB;
+    const loser = confirmA.statusCode === 409 ? confirmA : confirmB;
+    expect(winner.json().invoice.invoiceNumber).toMatch(/\/W-\d{4}$/);
+    expect(loser.json().code).toBe('DRAFT_ALREADY_FINALIZED');
+    expect(counterSync.statusCode).toBe(200);
+    expect(counterSync.json().results[0].invoice.invoiceNumber).toMatch(/\/C-\d{4}$/);
+
+    // Stock must drop by exactly 12 (1 Box) + 2 (2 Pcs) = 14 Pcs in base units!
+    const luxAfter = (
+      await app.inject({ method: 'GET', url: `${base}/items/item-lux-soap`, headers: auth(counterToken) })
+    ).json().item as { currentStock: number };
+    expect(luxAfter.currentStock).toBe(luxBefore.currentStock - 14);
+  });
+
+  it('tracks Udhaar credit billing and Receipt payment accurately (S6)', async () => {
+    const before = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/parties/party-ramesh-sharma`,
+        headers: auth(counterToken),
+      })
+    ).json().party as { currentBalance: number };
+
+    const creditBill = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(counterToken),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'udhaar-sale-ramesh-1',
+            invoiceDate: '2026-11-29',
+            partyId: 'party-ramesh-sharma',
+            paymentMode: 'CREDIT',
+            lines: [
+              {
+                itemId: 'item-atta-10kg',
+                itemName: 'Aashirvaad Shudh Chakki Atta 10Kg',
+                qty: 1,
+                unit: 'Bag',
+                rate: 420,
+                isTaxInclusive: true,
+                gstSlab: 5,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(creditBill.statusCode).toBe(200);
+    const grandTotal = creditBill.json().results[0].invoice.grandTotal as number;
+    expect(grandTotal).toBe(420);
+
+    const afterBill = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/parties/party-ramesh-sharma`,
+        headers: auth(staffToken),
+      })
+    ).json().party as { currentBalance: number };
+    expect(afterBill.currentBalance).toBe(before.currentBalance + 420);
+
+    const receiptRes = await app.inject({
+      method: 'POST',
+      url: `${base}/receipts`,
+      headers: auth(counterToken),
+      payload: {
+        clientEventId: 'rcpt-ramesh-200',
+        voucherDate: '2026-11-29',
+        voucherType: 'RECEIPT',
+        partyId: 'party-ramesh-sharma',
+        amount: 200,
+        paymentMode: 'CASH',
+      },
+    });
+    expect(receiptRes.statusCode, receiptRes.body).toBe(201);
+
+    // Idempotent duplicate receipt retry returns 200 without double-crediting
+    const receiptRetry = await app.inject({
+      method: 'POST',
+      url: `${base}/receipts`,
+      headers: auth(counterToken),
+      payload: {
+        clientEventId: 'rcpt-ramesh-200',
+        voucherDate: '2026-11-29',
+        voucherType: 'RECEIPT',
+        partyId: 'party-ramesh-sharma',
+        amount: 200,
+        paymentMode: 'CASH',
+      },
+    });
+    expect(receiptRetry.statusCode).toBe(200);
+    expect(receiptRetry.json().duplicate).toBe(true);
+
+    const afterReceipt = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/parties/party-ramesh-sharma`,
+        headers: auth(staffToken),
+      })
+    ).json().party as { currentBalance: number };
+    expect(afterReceipt.currentBalance).toBe(before.currentBalance + 220);
+  });
+
+  it('calculates IGST for inter-state parties and zero GST for Composition / Non-GST modes (S12)', async () => {
+    // Inter-state B2B party (Maharashtra 27 vs Rajasthan 08)
+    const mhParty = (
+      await app.inject({
+        method: 'POST',
+        url: `${base}/parties`,
+        headers: auth(counterToken),
+        payload: {
+          name: 'Mumbai Wholesale Mart',
+          role: 'CUSTOMER',
+          gstin: '27AABCM1234F1Z2',
+        },
+      })
+    ).json().party as { id: string };
+
+    const igstRes = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(counterToken),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'igst-bill-1',
+            invoiceDate: '2026-11-29',
+            partyId: mhParty.id,
+            paymentMode: 'UPI',
+            lines: [
+              {
+                itemId: 'item-lux-soap',
+                itemName: 'Lux International Soap 100g',
+                qty: 10,
+                unit: 'Pcs',
+                rate: 20,
+                isTaxInclusive: true,
+                gstSlab: 18,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(igstRes.statusCode).toBe(200);
+    const igstInv = igstRes.json().results[0].invoice;
+    expect(igstInv.totalIgst).toBeGreaterThan(0);
+    expect(igstInv.totalCgst).toBe(0);
+    expect(igstInv.totalSgst).toBe(0);
+
+    // Switch shop to COMPOSITION -> zero CGST/SGST/IGST
+    await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { gstMode: 'COMPOSITION' },
+    });
+    const compRes = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(counterToken),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'composition-bill-1',
+            invoiceDate: '2026-11-29',
+            paymentMode: 'CASH',
+            lines: [
+              {
+                itemId: 'item-lux-soap',
+                itemName: 'Lux International Soap 100g',
+                qty: 5,
+                unit: 'Pcs',
+                rate: 20,
+                isTaxInclusive: true,
+                gstSlab: 18,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const compInv = compRes.json().results[0].invoice;
+    expect(compInv.totalCgst).toBe(0);
+    expect(compInv.totalSgst).toBe(0);
+    expect(compInv.totalIgst).toBe(0);
+    expect(compInv.grandTotal).toBe(100);
+
+    // Switch shop to NON_GST -> zero tax
+    await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { gstMode: 'NON_GST' },
+    });
+    const nonGstRes = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(counterToken),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'nongst-bill-1',
+            invoiceDate: '2026-11-29',
+            paymentMode: 'CASH',
+            lines: [
+              {
+                itemId: 'item-lux-soap',
+                itemName: 'Lux International Soap 100g',
+                qty: 5,
+                unit: 'Pcs',
+                rate: 20,
+                isTaxInclusive: true,
+                gstSlab: 18,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const nonGstInv = nonGstRes.json().results[0].invoice;
+    expect(nonGstInv.totalCgst + nonGstInv.totalSgst + nonGstInv.totalIgst).toBe(0);
+
+    // Restore REGULAR mode
+    await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { gstMode: 'REGULAR' },
+    });
+  });
+
+  it('merges duplicate items and parties, learns aliases, and imports Tally XML preserving existing aliases', async () => {
+    const dupItem = (
+      await app.inject({
+        method: 'POST',
+        url: `${base}/items`,
+        headers: auth(counterToken),
+        payload: {
+          name: 'Fortune Tel Duplicate',
+          gstSlab: 5,
+          baseUnit: 'Ltr',
+          sellingPrice: 145,
+          openingStock: 10,
+          aliases: ['soyabin tel'],
+        },
+      })
+    ).json().item as { id: string };
+
+    const mergeItemRes = await app.inject({
+      method: 'POST',
+      url: `${base}/items/merge`,
+      headers: auth(counterToken),
+      payload: {
+        primaryId: 'item-fortune-oil-1l',
+        duplicateId: dupItem.id,
+        reason: 'Duplicate entry',
+      },
+    });
+    expect(mergeItemRes.statusCode).toBe(200);
+    expect(mergeItemRes.json().merged.aliases).toContain('soyabin tel');
+
+    // Add a custom local alias before Tally XML re-import
+    const aliasRes = await app.inject({
+      method: 'POST',
+      url: `${base}/items/item-fortune-oil-1l/aliases`,
+      headers: auth(counterToken),
+      payload: { alias: 'mewari tel' },
+    });
+    expect(aliasRes.statusCode).toBe(200);
+
+    // Import UTF-16LE Tally Masters XML matching Fortune Soyabean Oil 1L -> must preserve local aliases & barcode!
+    const rawXml = `<?xml version="1.0" encoding="UTF-16"?>
+<ENVELOPE>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDATA>
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <STOCKITEM NAME="Fortune Soyabean Oil 1L" ACTION="Create">
+            <NAME>Fortune Soyabean Oil 1L</NAME>
+            <BASEUNITS>Ltr</BASEUNITS>
+            <OPENINGBALANCE>100 Ltr</OPENINGBALANCE>
+            <HSNDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <HSNCODE>15079010</HSNCODE>
+            </HSNDETAILS.LIST>
+            <GSTDETAILS.LIST>
+              <APPLICABLEFROM>20260401</APPLICABLEFROM>
+              <TAXABILITY>Taxable</TAXABILITY>
+              <STATEWISEDETAILS.LIST>
+                <STATENAME>Any</STATENAME>
+                <RATEDETAILS.LIST>
+                  <GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD>
+                  <GSTRATE>5</GSTRATE>
+                </RATEDETAILS.LIST>
+              </STATEWISEDETAILS.LIST>
+            </GSTDETAILS.LIST>
+          </STOCKITEM>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+    const utf16Buf = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(rawXml, 'utf16le')]);
+
+    const importRes = await app.inject({
+      method: 'POST',
+      url: `${base}/tally/import-masters`,
+      headers: auth(counterToken),
+      payload: { xmlBase64: utf16Buf.toString('base64') },
+    });
+    expect(importRes.statusCode, importRes.body).toBe(200);
+    expect(importRes.json().encoding).toBe('utf-16le');
+    expect(importRes.json().itemsUpdated).toBe(1);
+
+    const updatedOil = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/items/item-fortune-oil-1l`,
+        headers: auth(staffToken),
+      })
+    ).json().item as { aliases: string[]; barcode?: string; hsnCode?: string };
+    expect(updatedOil.aliases).toContain('mewari tel');
+    expect(updatedOil.aliases).toContain('forchun tel');
+    expect(updatedOil.barcode).toBe('8906007280115');
+    expect(updatedOil.hsnCode).toBe('15079010');
+
+    // Read-only staff exporting vouchers without markExported must NOT mutate pending outbox events!
+    const pendingBefore = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/tally/outbox?status=PENDING`,
+        headers: auth(staffToken),
+      })
+    ).json().events as Array<{ eventId: string }>;
+    expect(pendingBefore.length).toBeGreaterThan(0);
+
+    const staffExport = await app.inject({
+      method: 'GET',
+      url: `${base}/tally/export-vouchers`,
+      headers: auth(staffToken),
+    });
+    expect(staffExport.statusCode).toBe(200);
+
+    const pendingAfterStaff = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/tally/outbox?status=PENDING`,
+        headers: auth(staffToken),
+      })
+    ).json().events as Array<{ eventId: string }>;
+    expect(pendingAfterStaff.length).toBe(pendingBefore.length);
+  });
 });

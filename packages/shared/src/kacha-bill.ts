@@ -1,4 +1,5 @@
 import { fromPaise, round2, toPaise } from './gst.js';
+import { suggestKiranaHsnGst } from './kirana-hsn.js';
 import { matchCatalogItem, phoneticSkeleton } from './matching.js';
 import {
   inferPricingFromSpokenAmount,
@@ -249,6 +250,7 @@ export function reconcileKachaBillLines(
         maxPriceHints,
         maxHintMultiple,
       );
+      const gstSuggestion = suggestKiranaHsnGst(itemText);
       lines.push({
         lineIndex: i,
         ...(raw.lineId ? { lineId: raw.lineId } : {}),
@@ -258,6 +260,12 @@ export function reconcileKachaBillLines(
         status: 'UNKNOWN_ITEM',
         candidateItemIds: [],
         priceHints: hints,
+        ...(gstSuggestion
+          ? {
+              suggestedGstSlab: gstSuggestion.gstSlab,
+              suggestedHsnCode: gstSuggestion.hsnCode,
+            }
+          : {}),
         reason: `Could not match "${itemText}" in shop catalog; counted ₹${amount} in instant total`,
       });
       continue;

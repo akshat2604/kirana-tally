@@ -1,47 +1,40 @@
-# Handover: Claude Code → Gemini swarm (2026-11-29)
+# Handover: Gemini (Single Mode) ↔ Claude Code (2026-11-29)
 
-Read [`AGENTS.md`](../AGENTS.md) first; this file only covers what changed in the Claude Code session and what to do next.
+Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental checkpoints so either agent can resume immediately if tokens run out.
 
-## State at handover
+## State at Checkpoint 1 (2026-11-29 ~12:56 IST)
 
-- Branch head: `b2fe790`. Working tree clean. `npm run typecheck && npm test` pass: **93 tests** (49 shared + 26 tally-xml + 11 api + 7 mobile).
-- `.env` exists at the repo root with `GEMINI_API_KEY` set (free tier). It is git-ignored; never commit it or print its value.
-- **Live voice verified:** a Hinglish voice note ("do kilo cheeni aur ek maggi", m4a) posted to `/api/shops/shop-demo-rajasthan/ai/parse-voice` returned `source: GEMINI` with lines *Sugar (Loose Cheeni) ×2 Kg* and *Maggi ×1 Pkt*.
-- **iOS Simulator verified:** app launches on iPhone 18 Pro (Xcode 27) and shows the login screen. Nothing beyond the login screen has been tapped through.
+- **Mode:** Single-agent mode (swarm paused cleanly with zero workers killed; all workers `waiting`).
+- **Checks:** `npm run typecheck` clean across all 4 workspaces. **113 tests passing** in sandbox (`58` shared + `26` tally-xml + `22` api [`13` core + `9` ai-wa-pdf] + `7` mobile); `apps/api/tests/postgres.test.ts` (3 PGlite tests) requires loopback socket outside sandbox.
+- **`.env`:** Present at repo root with `GEMINI_API_KEY` (git-ignored; never commit or print).
 
-## What changed in this session
+## Completed in Checkpoint 1
 
-| Commit | Change | Files (owner) |
-|---|---|---|
-| `f452d70` | Expo SDK 52 → 58. Needed because Xcode 27 renamed Simulator.app to **DeviceHub** and only the SDK 58 CLI knows it; also current Expo Go builds only run SDK 58. `expo-av` → `expo-audio`; `expo-file-system` → `expo-file-system/legacy`; added `babel-preset-expo`. | `apps/mobile/**` (mobile-app) |
-| `f452d70` | Port 3000 → 4000 everywhere in the mobile app. | `apps/mobile/**` (mobile-app) |
-| `f452d70` | Postgres migrations: `apps/api/drizzle/0000_init.sql` (drizzle-kit), applied on startup by `PostgresRepository.migrate()`; demo shop seeded once if `SEED_DEMO_SHOP=true`. Test `apps/api/tests/postgres.test.ts` runs against PGlite. Script: `npm run db:generate --workspace=@kirana/api`. | `apps/api/src/db/*`, `apps/api/drizzle*` (api-core) |
-| `013b89d` | **Voice bug fix:** the recording was never sent, only typed text. Now `VoiceOrderModal` → `applyVoiceOrQuickText` reads the m4a as base64 (`src/services/audioFile.ts`), posts it to `/ai/parse-voice`, puts the returned lines into the counter cart (the review step), and deletes the temporary server draft. Offline-queued voice notes upload their audio during sync. New en/hi messages: `voiceNeedsServer`, `voiceItemsAdded`, `voiceHeardNoItems`, `voiceServerNoAi`, `voiceRecordingEmpty`. Mobile API client reads `parsed.transcript`. | `apps/mobile/src/store/useKiranStore.ts`, `src/services/{api,sync,audioFile}.ts`, `src/i18n/translations.ts` (mobile-app) |
-| `b2fe790` | Default `GEMINI_MODEL` → `gemini-3.5-flash-lite`. `gemini-2.5-flash` is deprecated and closed to new API keys (auto-routed from 2026-12-01). | `apps/api/src/config.ts`, `services/gemini.ts` (api-core / api-ai-wa-pdf) |
+1. **`@kirana/shared` (`packages/shared/`):**
+   - Added backward-compatible `gstPending?: boolean` on `StockItemSchema`, `DocumentKindSchema` (`'PAKKA' | 'KACHA_SLIP'`) + `documentKind?` & `deductStockOnKacha?` on `DraftBillSchema`, and non-binding `suggestedGstSlab?` / `suggestedHsnCode?` on `KachaBillReconciledLineSchema`.
+   - Added `KIRANA_HSN_GST_TABLE` (25 Indian kirana categories across 0/5/12/18%, English + Hindi/Hinglish/Mewari + Devanagari) and `suggestKiranaHsnGst(itemName, { isLoose })` in `packages/shared/src/kirana-hsn.ts` (+9 tests, **58/58 passing**).
+2. **`@kirana/api` (`apps/api/`):**
+   - Created `apps/api/tests/ai-wa-pdf.test.ts` (**9/9 passing**: Gemini Hindi/Mewari voice/image/kacha/purchase grounding, Meta WhatsApp webhook verify + HMAC-SHA256 + clarify→alias-learn→confirm `FY/W-0001` + double-confirm race safety, Thermal/A4/Kacha PDFs + Indian rupee words).
+   - Wired `suggestKiranaHsnGst` non-binding hints for `UNKNOWN_ITEM` lines & Purchase HSN/GST extraction into `apps/api/src/services/gemini.ts` (kept `gemini-3.5-flash-lite` default).
+   - Hardened `apps/api/src/routes/core.ts` (`READ_ONLY_STAFF` non-mutating voucher export, `PRIMARY_DEVICE_ROTATED` check, multipart/`xmlBase64` Tally import, Zod receipt validation) and expanded `apps/api/tests/core.test.ts` to **13/13 passing**.
 
-Owners: please **review** these changes in your areas rather than rewriting them.
+## Next Up (in exact execution order)
 
-## Running it
+1. **Checkpoint 2 (in progress next): API Kacha Slip, Purchase HSN auto-learning & Tally GST preflight**
+   - Add `gst_pending` (on `stock_items`) + `document_kind`, `deduct_stock_on_kacha`, `stock_deducted_on_kacha` (on `draft_bills`) to `apps/api/src/db/schema.ts`, `memory-repository.ts`, `postgres-repository.ts`, and generate Drizzle SQL migration `apps/api/drizzle/0001_*.sql`.
+   - Implement Kacha Slip save & Convert-to-Pakka in `apps/api/src/services/billing.ts` (never assigns GST invoice number or `tally_sync_outbox` row while `KACHA_SLIP`; optional internal stock deduction without double-deducting on confirm).
+   - Auto-learn `hsnCode` + `gstSlab` and clear `gstPending: false` on catalog items when a `PURCHASE` draft is confirmed.
+   - Add `GET /api/shops/:shopId/tally/preflight` (`{ ready, pendingGstItems, pendingOutboxCount }`) and `X-Kiran-Gst-Pending-Count` header on `GET /tally/export-vouchers`.
+   - Add tests in `apps/api/tests/core.test.ts` & `apps/api/tests/postgres.test.ts`.
+2. **Checkpoint 3: Mobile Kacha Slip + Missing GST UX & Store/Sync/i18n Tests (`apps/mobile/`)**
+   - Add `apps/mobile/tests/translations.test.ts` (`en`/`hi` parity) and `apps/mobile/tests/sync.test.ts` (offline voice upload via injected `readFileBase64`, counter bill flush, idempotent retry, Read-Only Staff guard).
+   - Add **Save as Kacha Slip** button on `BillingScreen.tsx` (with 1-tap Convert to Pakka in `DraftsScreen.tsx`), 1-tap GST slab suggestion strip (`0/5/12/18/28%` + *Set Later*) in Quick Add / `InventoryScreen.tsx`, and **Review Missing GST Rates** card on `TallyScreen.tsx` (all strings in both `en` & `hi`).
+3. **Checkpoint 4: Full Shopkeeper-POV Verification (`docs/USER_TESTING.md` S1–S14)**
+   - Run full verification across S1–S14 (including `postgres.test.ts`), record findings/summary in `docs/TEST_FINDINGS.md`, fix any defects, and update `AGENTS.md` §3 & §6.
 
-```bash
-cd ~/.gemini/antigravity/scratch/kirana-tally
-cd apps/api && npx tsx --env-file=../../.env src/index.ts     # API on :4000 with Gemini
-npm run dev:mobile                                              # from repo root; press i for iOS
-```
+## Open Decisions / Unchanged From Prior Handover
 
-Simulator login: phone `9829012345`, server URL `http://localhost:4000`, OTP = `devOtp` from the request-otp response. On a real phone use the Mac's LAN IP instead of `localhost`. The **Offline Demo Shop** button has no server, so voice there only shows the "needs server" message; typed orders still work.
-
-## Open work, in priority order
-
-1. **Hands-on testing** of all 14 scenarios in [`USER_TESTING.md`](USER_TESTING.md) on the simulator, especially S5 (voice) with the live key. File findings per §5 of that doc.
-2. **Android:** this Mac has no Android SDK. Either Expo Go (SDK 58) on a real Android phone, or install Android Studio + an emulator. The owner has not decided which yet.
-3. **Voice behaviour decision:** voice items currently go straight into the counter cart (the owner reviews them there) and the server draft is deleted. If the product owner prefers voice orders to appear in the Drafts list instead, change `applyVoiceOrQuickText`.
-4. **Tests:** `apps/api/tests/ai-wa-pdf.test.ts` still missing; mobile store/sync logic (incl. the new voice path) has no tests. `sync.ts` takes an injected `readFileBase64` so it can be tested without React Native.
-5. **Real Postgres:** only verified against PGlite.
-6. **Gemini free tier** may use request data to improve Google products and has daily limits. Switch to a paid key before real pilot shops use voice (rough cost ₹0.10–0.15 per 10-second voice order).
-7. Phase 2 Windows Tally connector (see AGENTS.md §7 "Project phases").
-
-## Housekeeping
-
-- An Expo dev server started by Claude may still be running on port **8083** (`expo start --ios --port 8083`), and an older user-started one on **8081** (SDK 52 config, stale). Stop both before starting your own: `pkill -f "expo start"`.
-- `npm audit` reports 8 vulnerabilities in mobile dev dependencies; not triaged.
+- **Android:** No Android SDK on this Mac (use Expo Go SDK 58 on a real Android phone, or install Android Studio).
+- **Voice behaviour:** Voice items currently land in the counter cart for review and delete the temp server draft.
+- **Gemini free tier:** Switch to a paid key before real pilot shops use voice (~₹0.10–0.15 per 10s clip).
+- **Phase 2:** Windows TallyPrime live connector (`localhost:9000`, push-first → pull-override).

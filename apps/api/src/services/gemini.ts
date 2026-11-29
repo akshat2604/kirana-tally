@@ -9,10 +9,12 @@ import {
   reconcileKachaBillLines,
   resolveUnitPrice,
   round2,
+  suggestKiranaHsnGst,
   toBaseUnits,
   toPaise,
   type DraftBillStatus,
   type GlobalPriceBenchmark,
+  type GstSlab,
   type InvoiceLineInput,
   type InvoiceVoucherType,
   type KachaBillLineInput,
@@ -104,6 +106,16 @@ export interface ParsedLineResolution {
   spokenAmount?: number;
   parsedQty?: number;
   parsedUnit?: string;
+  /** HSN/SAC code extracted from a wholesaler PURCHASE bill, if present. */
+  extractedHsnCode?: string;
+  /** GST slab (0|5|12|18|28) extracted from a wholesaler PURCHASE bill, if present. */
+  extractedGstSlab?: GstSlab;
+  /** Non-binding HSN hint for unknown items (never silently billed as Pakka GST). */
+  suggestedHsnCode?: string;
+  /** Non-binding GST slab hint for unknown items (never silently billed as Pakka GST). */
+  suggestedGstSlab?: GstSlab;
+  suggestedGstCategory?: string;
+  suggestedGstConfidence?: 'HIGH' | 'MEDIUM';
 }
 
 export interface AiParseResult {
@@ -134,6 +146,8 @@ const RawExtractedLineSchema = z.object({
   unit: z.string().nullable().optional(),
   spokenAmount: z.number().positive().nullable().optional(),
   unitRate: z.number().nonnegative().nullable().optional(),
+  hsnCode: z.string().nullable().optional(),
+  gstSlab: z.number().nullable().optional(),
 });
 
 const RawGeminiExtractionSchema = z.object({
@@ -579,6 +593,21 @@ function resolvePartyDeterministically(
   };
 }
 
+function normalizeExtractedHsn(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().replace(/[^0-9A-Za-z]/g, '');
+  return cleaned.length >= 2 ? cleaned : undefined;
+}
+
+function normalizeExtractedGstSlab(raw?: number | null): GstSlab | undefined {
+  if (raw === undefined || raw === null || !Number.isFinite(raw)) return undefined;
+  const rounded = Math.round(raw);
+  if (rounded === 0 || rounded === 5 || rounded === 12 || rounded === 18 || rounded === 28) {
+    return rounded;
+  }
+  return undefined;
+}
+
 function buildInvoiceLineInputFromItem(params: {
   item: StockItem;
   qty: number;
@@ -587,13 +616,27 @@ function buildInvoiceLineInputFromItem(params: {
   baseQty: number;
   rate: number;
   overrideLineTotal?: number;
+  extractedHsnCode?: string;
+  extractedGstSlab?: GstSlab;
 }): InvoiceLineInput {
-  const { item, qty, unit, conversionFactor, baseQty, rate, overrideLineTotal } = params;
+  const {
+    item,
+    qty,
+    unit,
+    conversionFactor,
+    baseQty,
+    rate,
+    overrideLineTotal,
+    extractedHsnCode,
+    extractedGstSlab,
+  } = params;
+  const hsnCode = extractedHsnCode ?? item.hsnCode;
+  const gstSlab = extractedGstSlab ?? item.gstSlab;
   return {
     itemId: item.id,
     itemName: item.name,
     tallyItemName: item.tallyName,
-    ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
+    ...(hsnCode ? { hsnCode } : {}),
     qty,
     unit,
     conversionFactor,
@@ -601,7 +644,7 @@ function buildInvoiceLineInputFromItem(params: {
     baseQty,
     rate: round2(rate),
     isTaxInclusive: item.isTaxInclusive,
-    gstSlab: item.gstSlab,
+    gstSlab,
     ...(overrideLineTotal !== undefined ? { overrideLineTotal: round2(overrideLineTotal) } : {}),
   };
 }
@@ -609,11 +652,13 @@ function buildInvoiceLineInputFromItem(params: {
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
+  options: { voucherType?: InvoiceVoucherType } = {},
 ): {
   lines: ParsedLineResolution[];
   draftLines: InvoiceLineInput[];
   estimatedTotal: number;
 } {
+  const isPurchase = options.voucherType === 'PURCHASE';
   const resolutions: ParsedLineResolution[] = [];
   const draftLines: InvoiceLineInput[] = [];
   let totalPaise = 0;
@@ -626,6 +671,8 @@ function postProcessRawLines(
     let unit = raw.unit?.trim() || undefined;
     let spokenAmount = raw.spokenAmount ?? undefined;
     const unitRate = raw.unitRate ?? undefined;
+    const extractedHsnCode = isPurchase ? normalizeExtractedHsn(raw.hsnCode) : undefined;
+    const extractedGstSlab = isPurchase ? normalizeExtractedGstSlab(raw.gstSlab) : undefined;
     let unitWasExplicit = Boolean(unit);
 
     // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
@@ -702,6 +749,7 @@ function postProcessRawLines(
     }));
 
     if (itemMatch.decision === 'UNKNOWN') {
+      const gstHint = suggestKiranaHsnGst(itemText);
       resolutions.push({
         lineIndex: idx,
         rawText,
@@ -713,6 +761,16 @@ function postProcessRawLines(
         ...(spokenAmount !== undefined ? { spokenAmount } : {}),
         ...(qty !== undefined ? { parsedQty: qty } : {}),
         ...(unit !== undefined ? { parsedUnit: unit } : {}),
+        ...(extractedHsnCode ? { extractedHsnCode } : {}),
+        ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+        ...(gstHint
+          ? {
+              suggestedHsnCode: gstHint.hsnCode,
+              suggestedGstSlab: gstHint.gstSlab,
+              suggestedGstCategory: gstHint.category,
+              suggestedGstConfidence: gstHint.confidence,
+            }
+          : {}),
       });
       if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
       continue;
@@ -733,6 +791,8 @@ function postProcessRawLines(
         ...(spokenAmount !== undefined ? { spokenAmount } : {}),
         ...(qty !== undefined ? { parsedQty: qty } : {}),
         ...(unit !== undefined ? { parsedUnit: unit } : {}),
+        ...(extractedHsnCode ? { extractedHsnCode } : {}),
+        ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
       });
       if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
       continue;
@@ -764,6 +824,8 @@ function postProcessRawLines(
           baseQty: sel.baseQty,
           rate,
           ...(needsOverride ? { overrideLineTotal: sel.total } : {}),
+          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
         });
         draftLines.push(draftLine);
         totalPaise += toPaise(sel.total);
@@ -781,6 +843,8 @@ function postProcessRawLines(
           spokenAmount,
           parsedQty: sel.qty,
           parsedUnit: sel.unit,
+          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
         });
       } else {
         // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
@@ -853,6 +917,8 @@ function postProcessRawLines(
       baseQty,
       rate,
       ...(overrideLineTotal !== undefined ? { overrideLineTotal } : {}),
+      ...(extractedHsnCode ? { extractedHsnCode } : {}),
+      ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
     });
     draftLines.push(draftLine);
     const lineAmount = overrideLineTotal ?? round2(convQty * rate);
@@ -870,6 +936,8 @@ function postProcessRawLines(
       ...(spokenAmount !== undefined ? { spokenAmount } : {}),
       parsedQty: convQty,
       parsedUnit: convUnit,
+      ...(extractedHsnCode ? { extractedHsnCode } : {}),
+      ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
     });
   }
 
@@ -985,7 +1053,7 @@ export class GeminiService {
       ORDER:
         'This image is a customer handwritten grocery order list (Hindi/Mewari/English). Extract each requested item, quantity, unit, and any spoken/written rupee amount. Set voucherType="SALES".',
       PURCHASE:
-        'This image is a wholesaler/distributor purchase invoice (printed or handwritten). Extract supplier partyText, partyGstin (if visible), invoiceDate (YYYY-MM-DD if visible), and each line with itemText, qty, unit, unitRate, and line total as spokenAmount. Set voucherType="PURCHASE".',
+        'This image is a wholesaler/distributor purchase invoice (printed or handwritten). Extract supplier partyText, partyGstin (if visible), invoiceDate (YYYY-MM-DD if visible), and each line with itemText, qty, unit, unitRate, line total as spokenAmount, plus printed hsnCode (4-8 digits) and gstSlab (total GST %: 0, 5, 12, 18, or 28 — sum CGST%+SGST% if split) whenever visible. Set voucherType="PURCHASE".',
       KACHA_BILL:
         'This image is a rough handwritten kirana KACHA BILL / PARCHI. Some lines may ONLY have a rupee price (e.g. "50", "220/-") with NO item name, while other lines have an item name + total price (e.g. "forchun tel 290", "cheeni 50"). NEVER hallucinate an item name for a price-only line — set itemText: null and spokenAmount: <number> so Kiran computes an instant grand total safely! Exclude bottom "Total" summary rows from lines[].',
     };
@@ -1017,7 +1085,9 @@ export class GeminiService {
       '      "qty": number_or_null,',
       '      "unit": "unit string or null",',
       '      "spokenAmount": number_or_null,',
-      '      "unitRate": number_or_null',
+      '      "unitRate": number_or_null,',
+      '      "hsnCode": "4-to-8-digit HSN/SAC string if printed on bill else null",',
+      '      "gstSlab": "total GST slab number (0 | 5 | 12 | 18 | 28) if printed on bill else null"',
       '    }',
       '  ]',
       '}',
@@ -1332,6 +1402,10 @@ export class GeminiService {
             ...(matchedItem ? { matchedItem } : {}),
             itemCandidates: candidateSummaries,
             spokenAmount: kl.amount,
+            ...(kl.suggestedHsnCode ? { suggestedHsnCode: kl.suggestedHsnCode } : {}),
+            ...(kl.suggestedGstSlab !== undefined
+              ? { suggestedGstSlab: kl.suggestedGstSlab }
+              : {}),
           });
         }
       }
@@ -1363,6 +1437,7 @@ export class GeminiService {
     const { lines, draftLines, estimatedTotal } = postProcessRawLines(
       rawExtraction.lines,
       ctx,
+      { voucherType },
     );
     const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 

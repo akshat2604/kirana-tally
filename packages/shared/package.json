@@ -22,6 +22,11 @@
       "import": "./dist/gst.js",
       "default": "./dist/gst.js"
     },
+    "./kirana-hsn": {
+      "types": "./dist/kirana-hsn.d.ts",
+      "import": "./dist/kirana-hsn.js",
+      "default": "./dist/kirana-hsn.js"
+    },
     "./units": {
       "types": "./dist/units.d.ts",
       "import": "./dist/units.js",

@@ -139,7 +139,7 @@ const DEVANAGARI_MATRAS: Readonly<Record<string, string>> = {
  * Lightweight Devanagari-to-Latin transliterator so Hindi/Mewari script queries
  * (e.g. "चीनी", "फॉर्च्यून तेल", "शर्मा जी") match English/Hinglish catalog items.
  */
-function transliterateDevanagari(input: string): string {
+export function transliterateDevanagari(input: string): string {
   if (!/[\u0900-\u097F]/.test(input)) return input;
   let out = '';
   const chars = Array.from(input);

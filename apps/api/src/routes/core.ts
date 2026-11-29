@@ -1,3 +1,4 @@
+import type {} from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import { InvoiceLineInputSchema } from '@kirana/shared';
 import { z } from 'zod';
@@ -48,7 +49,25 @@ const SyncCounterBody = z.object({ invoices: z.array(CounterInvoiceSchema).min(1
 const DraftLinesBody = z
   .object({ lines: z.array(InvoiceLineInputSchema).optional() })
   .passthrough();
-const ImportMastersBody = z.object({ xml: z.string().min(1) });
+const ImportMastersBody = z
+  .object({
+    xml: z.string().min(1).optional(),
+    xmlBase64: z.string().min(1).optional(),
+  })
+  .refine((v) => Boolean(v.xml || v.xmlBase64), 'Provide xml or xmlBase64');
+const CreateReceiptBody = z
+  .object({
+    clientEventId: z.string().min(1).optional(),
+    voucherDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'voucherDate must be YYYY-MM-DD'),
+    voucherType: z.enum(['RECEIPT', 'PAYMENT']),
+    partyId: z.string().min(1),
+    amount: z.number().positive(),
+    paymentMode: z.enum(['CASH', 'UPI', 'BANK']),
+    bankLedgerName: z.string().min(1).optional(),
+    narration: z.string().optional(),
+    channel: z.enum(['COUNTER_APP', 'WHATSAPP_BOT']).optional(),
+  })
+  .passthrough();
 
 function body<T>(raw: unknown): T {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -210,7 +229,8 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.post('/api/shops/:shopId/receipts', write, async (request, reply) => {
     const { shopId } = ShopParams.parse(request.params);
-    const result = await billingService.createReceipt(shopId, body<CreateReceiptInput>(request.body));
+    const input = CreateReceiptBody.parse(request.body ?? {}) as unknown as CreateReceiptInput;
+    const result = await billingService.createReceipt(shopId, input);
     return reply.code(result.duplicate ? 200 : 201).send(result);
   });
 
@@ -264,11 +284,22 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   // ---------------- Tally XML Bridge ----------------
   app.post('/api/shops/:shopId/tally/import-masters', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);
-    const xml =
-      typeof request.body === 'string' || Buffer.isBuffer(request.body)
-        ? request.body
-        : ImportMastersBody.parse(request.body ?? {}).xml;
-    return tallyService.importMastersXml(shopId, xml);
+    let xmlInput: string | Buffer;
+    if (typeof request.isMultipart === 'function' && request.isMultipart()) {
+      const file = await request.file();
+      if (!file) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Missing Tally XML file upload');
+      }
+      xmlInput = await file.toBuffer();
+    } else if (typeof request.body === 'string' || Buffer.isBuffer(request.body)) {
+      xmlInput = request.body;
+    } else {
+      const parsed = ImportMastersBody.parse(request.body ?? {});
+      xmlInput = parsed.xmlBase64
+        ? Buffer.from(parsed.xmlBase64, 'base64')
+        : parsed.xml!;
+    }
+    return tallyService.importMastersXml(shopId, xmlInput);
   });
 
   app.get('/api/shops/:shopId/tally/export-masters', read, async (request, reply) => {
@@ -280,18 +311,34 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       .send(xml);
   });
 
-  // Marking outbox events as exported is a write, so only the primary counter may request it.
+  // Marking outbox events as exported is a write, so read-only staff default to markExported=false
+  // and explicit markExported=true requires the active primary counter device.
   app.get('/api/shops/:shopId/tally/export-vouchers', read, async (request, reply) => {
     const { shopId } = ShopParams.parse(request.params);
     const q = (request.query ?? {}) as Record<string, unknown>;
-    const markExported = boolOf(q['markExported']);
-    if (markExported && request.auth?.role !== 'PRIMARY_COUNTER') {
+    const requestedMarkExported = boolOf(q['markExported']);
+    const isPrimary = request.auth?.role === 'PRIMARY_COUNTER';
+
+    if (requestedMarkExported === true && !isPrimary) {
       throw new AppError(
         403,
         'READ_ONLY_STAFF_FORBIDDEN',
         'Only the primary counter device can mark vouchers as exported',
       );
     }
+
+    const markExported = requestedMarkExported ?? isPrimary;
+    if (markExported && isPrimary && request.auth) {
+      const activePrimary = await ctx.repo.getActivePrimaryDevice(shopId);
+      if (activePrimary && activePrimary.deviceId !== request.auth.deviceId) {
+        throw new AppError(
+          403,
+          'PRIMARY_DEVICE_ROTATED',
+          'This device is no longer the active primary counter device for this shop',
+        );
+      }
+    }
+
     const options: TallyExportVouchersOptions = {
       ...(typeof q['fromDate'] === 'string' ? { fromDate: q['fromDate'] } : {}),
       ...(typeof q['toDate'] === 'string' ? { toDate: q['toDate'] } : {}),
@@ -299,7 +346,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       ...(typeof q['cashMode'] === 'string'
         ? { cashMode: q['cashMode'] as TallyExportVouchersOptions['cashMode'] }
         : {}),
-      ...(markExported !== undefined ? { markExported } : {}),
+      markExported,
     };
     const result = await tallyService.exportVouchersXml(shopId, options);
     return reply
@@ -313,8 +360,15 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.get('/api/shops/:shopId/tally/outbox', read, async (request) => {
     const { shopId } = ShopParams.parse(request.params);
     const q = (request.query ?? {}) as Record<string, string | undefined>;
+    const rawStatus = q['status']?.trim().toUpperCase();
+    const normalizedStatus =
+      rawStatus === 'EXPORTED'
+        ? 'EXPORTED_XML'
+        : rawStatus === 'SYNCED'
+          ? 'SYNCED_LIVE'
+          : rawStatus;
     const filter = {
-      ...(q['status'] ? { status: q['status'] } : {}),
+      ...(normalizedStatus ? { status: normalizedStatus } : {}),
       ...(q['entityType'] ? { entityType: q['entityType'] } : {}),
     } as Parameters<typeof tallyService.listOutbox>[1];
     return { events: await tallyService.listOutbox(shopId, filter) };

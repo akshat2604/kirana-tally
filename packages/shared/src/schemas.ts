@@ -26,6 +26,9 @@ export type InvoiceChannel = z.infer<typeof InvoiceChannelSchema>;
 export const InvoiceSeriesSchema = z.enum(['C', 'W']);
 export type InvoiceSeries = z.infer<typeof InvoiceSeriesSchema>;
 
+export const DocumentKindSchema = z.enum(['PAKKA', 'KACHA_SLIP']);
+export type DocumentKind = z.infer<typeof DocumentKindSchema>;
+
 export const VoucherTypeSchema = z.enum(['SALES', 'PURCHASE', 'RECEIPT', 'PAYMENT']);
 export type VoucherType = z.infer<typeof VoucherTypeSchema>;
 
@@ -151,6 +154,8 @@ export const StockItemSchema = z.object({
   sellingPrice: z.number().nonnegative(),
   isTaxInclusive: z.boolean(),
   isQuickItem: z.boolean().default(false),
+  /** True for rush-hour Quick Items whose GST slab has not yet been confirmed before Tally export (defaults to false when omitted). */
+  gstPending: z.boolean().optional(),
   /** True for loose/bulk weight or volume items billed continuously by rupee amount (e.g. loose cheeni/atta). */
   isLooseItem: z.boolean().optional(),
   /** Alternate selling packs/cartons (e.g. 1 Box = 12 Pcs at wholesale pack price). */
@@ -287,6 +292,10 @@ export const DraftBillSchema = z.object({
   lines: z.array(InvoiceLineInputSchema),
   rawInputText: z.string().optional(),
   narration: z.string().optional(),
+  /** Document type: standard GST invoice draft ('PAKKA', default when omitted) or rough slip ('KACHA_SLIP') that never consumes a GST invoice number or writes to tally_sync_outbox. */
+  documentKind: DocumentKindSchema.optional(),
+  /** When saving a KACHA_SLIP, optionally deduct internal shop stock immediately (skipped on later PAKKA conversion to prevent double-deduction). */
+  deductStockOnKacha: z.boolean().optional(),
   status: DraftBillStatusSchema.default('DRAFT'),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
@@ -515,6 +524,10 @@ export const KachaBillReconciledLineSchema = z.object({
   effectiveRate: z.number().nonnegative().optional(),
   candidateItemIds: z.array(z.string()).default([]),
   priceHints: z.array(KachaBillPriceHintSchema).default([]),
+  /** Non-binding GST slab hint inferred from the Indian kirana HSN/GST reference table (never auto-billed on Pakka invoices). */
+  suggestedGstSlab: GstSlabSchema.optional(),
+  /** Non-binding HSN code hint inferred from the Indian kirana HSN/GST reference table. */
+  suggestedHsnCode: z.string().min(1).optional(),
   reason: z.string().min(1),
 });
 export type KachaBillReconciledLine = z.infer<typeof KachaBillReconciledLineSchema>;
