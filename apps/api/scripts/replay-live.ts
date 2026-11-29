@@ -83,8 +83,17 @@ async function main(): Promise<void> {
   };
   const gemini = new GeminiService({ apiKey, model: process.env.GEMINI_MODEL });
 
+  // `--live-only`: only confirmed cases marked replay: "live". `--only=<id,id>`: just those cases.
+  // The pinned list above always covers every case with audio, so the pruner never deletes the rest.
+  const onlyArg = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length);
+  const onlyIds = onlyArg ? new Set(onlyArg.split(',').map((s) => s.trim()).filter(Boolean)) : undefined;
+  const liveOnly = process.argv.includes('--live-only');
+  const toRun = audioCases.filter(
+    ({ c }) => (!onlyIds || onlyIds.has(c.id)) && (!liveOnly || (c.status === 'confirmed' && c.replay === 'live')),
+  );
+
   const scores: Record<string, number> = {};
-  for (const { c, record } of audioCases) {
+  for (const { c, record } of toRun) {
     const audioBase64 = readFileSync(path.join(VOICE_ROOT, record.audio.path)).toString('base64');
     const result = await gemini.parseVoiceOrder({ audioBase64, mimeType: record.audio.mimeType, fillUnresolvedLines: true }, ctx);
     const score = scoreCase(c, result);
@@ -93,7 +102,7 @@ async function main(): Promise<void> {
     for (const failure of score.failures) console.info(`    - ${failure}`);
   }
 
-  const worse = audioCases
+  const worse = toRun
     .map((x) => x.c.id)
     .filter((id) => id in previous && scores[id]! < previous[id]! - 1e-9);
   console.info(
@@ -101,9 +110,9 @@ async function main(): Promise<void> {
       ? `Worse than last run (${worse.length}): ${worse.join(', ')}`
       : 'No case is worse than the last run.',
   );
-  writeFileSync(lastPath, JSON.stringify({ at: new Date().toISOString(), scores }, null, 2));
+  writeFileSync(lastPath, JSON.stringify({ at: new Date().toISOString(), scores: { ...previous, ...scores } }, null, 2));
   console.info(`Scores written to ${lastPath}`);
-  console.info(`Cases with audio: ${audioCases.length} of ${loadCases().length}.`);
+  console.info(`Ran ${toRun.length}; cases with audio: ${audioCases.length} of ${loadCases().length}.`);
 }
 
 main().catch((error: unknown) => {
