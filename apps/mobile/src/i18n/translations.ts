@@ -189,11 +189,11 @@ export const en = {
   clarifyAliasNote: 'Kiran will remember "{query}" permanently in your Dukaan Dictionary!',
 
   shareModalTitle: 'Bill Ready: {invoiceNo}',
-  shareModalSubtitle: 'Share directly on WhatsApp or save PDF',
+  shareModalSubtitle: 'Send it on WhatsApp or print it',
   shareThermalBtn: 'Share Thermal Receipt (80mm)',
   shareA4GstBtn: 'Share A4 GST Tax Invoice',
   shareBillOfSupplyBtn: 'Share A4 Bill of Supply',
-  shareWhatsAppTextBtn: 'Share Summary on WhatsApp',
+  shareWhatsAppBtn: 'Share on WhatsApp',
   newBillBtn: 'Start Next Bill',
 
   // Drafts Screen
@@ -560,11 +560,11 @@ export const hi: Record<TranslationKey, string> = {
   clarifyAliasNote: 'किरण "{query}" को हमेशा के लिए आपकी दुकान डिक्शनरी में याद रखेगा!',
 
   shareModalTitle: 'बिल तैयार है: {invoiceNo}',
-  shareModalSubtitle: 'सीधे WhatsApp पर भेजें या PDF सेव करें',
+  shareModalSubtitle: 'WhatsApp पर भेजें या प्रिंट करें',
   shareThermalBtn: 'थर्मल रसीद PDF भेजें (80mm)',
   shareA4GstBtn: 'A4 GST टैक्स इनवॉइस भेजें',
   shareBillOfSupplyBtn: 'A4 बिल ऑफ सप्लाई भेजें',
-  shareWhatsAppTextBtn: 'WhatsApp पर बिल टेक्स्ट भेजें',
+  shareWhatsAppBtn: 'WhatsApp पर भेजें',
   newBillBtn: 'नया बिल शुरू करें',
 
   // Drafts Screen

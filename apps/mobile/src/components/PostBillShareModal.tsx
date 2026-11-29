@@ -6,13 +6,9 @@ import { useBillShare } from './useBillShare';
 
 export function PostBillShareModal() {
   const { shop, lastFinalizedInvoice, clearLastFinalizedInvoice, t } = useKiranStore();
-  const { busy, sharePdf: shareInvoicePdf, printBill, shareText, a4Label } = useBillShare();
+  const { busy, sharePdf, printBill } = useBillShare();
 
   if (!lastFinalizedInvoice || !shop) return null;
-
-  const sharePdf = (format: 'thermal' | 'a4') => shareInvoicePdf(lastFinalizedInvoice, format);
-  const printThermal = () => printBill(lastFinalizedInvoice, 'thermal');
-  const shareWhatsAppText = () => shareText(lastFinalizedInvoice);
 
   return (
     <Modal
@@ -21,7 +17,14 @@ export function PostBillShareModal() {
       transparent
       onRequestClose={clearLastFinalizedInvoice}
     >
-      <View style={styles.backdrop}>
+      <View style={styles.overlay}>
+        {/* Sibling of the card, so only taps outside the box close it. */}
+        <Pressable
+          style={styles.backdrop}
+          onPress={clearLastFinalizedInvoice}
+          accessibilityRole="button"
+          accessibilityLabel={t('close')}
+        />
         <View style={styles.card}>
           <View style={styles.checkCircle}>
             <Text style={styles.checkIcon}>✓</Text>
@@ -49,32 +52,17 @@ export function PostBillShareModal() {
           <Pressable
             style={[styles.whatsappBtn, busy && styles.disabled]}
             disabled={busy}
-            onPress={() => void sharePdf('thermal')}
+            onPress={() => void sharePdf(lastFinalizedInvoice, 'thermal')}
           >
-            <Text style={styles.whatsappBtnText}>🧾 {t('shareThermalBtn')}</Text>
-          </Pressable>
-
-          <Pressable
-            style={[styles.a4Btn, busy && styles.disabled]}
-            disabled={busy}
-            onPress={() => void sharePdf('a4')}
-          >
-            <Text style={styles.a4BtnText}>📄 {a4Label}</Text>
+            <Text style={styles.whatsappBtnText}>💬 {t('shareWhatsAppBtn')}</Text>
           </Pressable>
 
           <Pressable
             style={[styles.outlineBtn, busy && styles.disabled]}
             disabled={busy}
-            onPress={() => void printThermal()}
+            onPress={() => void printBill(lastFinalizedInvoice, 'thermal')}
           >
             <Text style={styles.outlineBtnText}>🖨 {t('printBtn')}</Text>
-          </Pressable>
-
-          <Pressable
-            style={styles.outlineBtn}
-            onPress={() => void shareWhatsAppText()}
-          >
-            <Text style={styles.outlineBtnText}>💬 {t('shareWhatsAppTextBtn')}</Text>
           </Pressable>
 
           <Pressable style={styles.doneBtn} onPress={clearLastFinalizedInvoice}>
@@ -87,10 +75,13 @@ export function PostBillShareModal() {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlay: {
     flex: 1,
     backgroundColor: 'rgba(15,23,42,0.65)',
     justifyContent: 'flex-end',
+  },
+  backdrop: {
+    flex: 1,
   },
   card: {
     backgroundColor: colors.surface,
@@ -167,17 +158,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   whatsappBtnText: {
-    color: colors.textOnPrimary,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  a4Btn: {
-    backgroundColor: colors.secondary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-  },
-  a4BtnText: {
     color: colors.textOnPrimary,
     fontSize: 15,
     fontWeight: '800',
