@@ -9,6 +9,14 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 - **Tests:** **125 tests passing** in sandbox (`58` shared + `26` tally-xml + `24` api [`15` core + `9` ai-wa-pdf] + `17` mobile [`9` billingLogic + `5` sync + `3` translations]); `apps/api/tests/postgres.test.ts` (3 PGlite tests → **128 total**) requires loopback socket outside sandbox (`npm test --workspace=@kirana/api` in a regular terminal verifies migration `0001_wise_power_man.sql` too).
 - **`.env`:** Present at repo root with `GEMINI_API_KEY` (git-ignored; never commit or print).
 
+## Checkpoint 6 — Pilot plan locked, wave 1 merged (Claude Code + Haiku agents)
+
+- Plan and decisions: `docs/PILOT_PLAN.md`. Claude Code is the single owner; helper agents run on Haiku in git worktrees and are reviewed/merged by Claude Code.
+- Merged: Bahi-khata palette + tabs Bill · Orders · Khata · Stock · More (Ionicons, `MoreScreen` holds shop, language, Tally, logout); draft cart persisted across restarts + voice race fix (`store/draftCart.ts`); DigitalOcean deploy files (`Dockerfile`, `.do/app.yaml`, `docs/DEPLOY.md`, `scripts/backup-weekly-tally.mjs`) + Gemini usage hook; WhatsApp `D-<n>` refs, compact draft summary, swipe-reply updates the replied-to draft (migration `0002`).
+- 175 tests, typecheck clean. Gaps: AGENTS.md §6 items 10–12.
+- **Next (wave 2):** credit notes (cancel / partial return, CN series, Tally voucher), merge drafts with price question + D-refs in the app's Orders screen, WhatsApp OTP login, Raat dark mode, then Android dev build + BLE printer.
+- Note for agents: start worktrees from current `main` (wave 1 agents started from an older commit and had to be cherry-picked).
+
 ## Checkpoint 5 — Voice bills never drop items, spoken corrections, mock Tally masters (Claude Code)
 
 - **Bug fixed:** a voice order naming an item not in the catalog produced an empty cart and "no shop item matched". The counter voice route now runs `parseVoiceOrder` with `fillUnresolvedLines: true`: unknown names become new-item lines (`new_<slug>`, GST from the HSN table, `gstPending`), ambiguous names with a strong (≥ 0.8) top match take that match (flagged *Check*), weak ones become new items. On finalize (server `enrichLines`, phone `finalizeOfflineInvoice`) missing `new_` items are saved to inventory.
