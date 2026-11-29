@@ -656,4 +656,247 @@ describe('Kiran core API', () => {
     ).json().events as Array<{ eventId: string }>;
     expect(pendingAfterStaff.length).toBe(pendingBefore.length);
   });
+
+  it('saves Kacha Slips without GST invoice numbers or Tally outbox rows, reverses stock on cancel, and avoids double deduction on Pakka conversion', async () => {
+    const getSugarStock = async () =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `${base}/items/item-cheeni-loose`,
+          headers: auth(staffToken),
+        })
+      ).json().item.currentStock as number;
+
+    const invCountBefore = (
+      await app.inject({ method: 'GET', url: `${base}/invoices`, headers: auth(staffToken) })
+    ).json().invoices.length as number;
+    const outboxBefore = (
+      await app.inject({ method: 'GET', url: `${base}/tally/outbox`, headers: auth(staffToken) })
+    ).json().events.length as number;
+    const stockBefore = await getSugarStock();
+
+    // 1. Create Kacha Slip with deductStockOnKacha = true -> deducts 2 Kg internal stock, NO invoice, NO outbox
+    const kachaRes = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts`,
+      headers: auth(counterToken),
+      payload: {
+        channel: 'COUNTER_APP',
+        voucherType: 'SALES',
+        invoiceDate: '2026-11-29',
+        paymentMode: 'CASH',
+        documentKind: 'KACHA_SLIP',
+        deductStockOnKacha: true,
+        lines: [
+          {
+            itemId: 'item-cheeni-loose',
+            itemName: 'Sugar (Loose Cheeni)',
+            qty: 2,
+            unit: 'Kg',
+            rate: 45,
+            isTaxInclusive: true,
+            gstSlab: 5,
+          },
+        ],
+      },
+    });
+    expect(kachaRes.statusCode, kachaRes.body).toBe(201);
+    const kachaDraft = kachaRes.json().draft as {
+      id: string;
+      documentKind: string;
+      stockDeductedOnKacha: boolean;
+    };
+    expect(kachaDraft.documentKind).toBe('KACHA_SLIP');
+    expect(kachaDraft.stockDeductedOnKacha).toBe(true);
+    expect(await getSugarStock()).toBeCloseTo(stockBefore - 2, 3);
+
+    // Still no new GST invoice or Tally outbox entry!
+    expect(
+      (await app.inject({ method: 'GET', url: `${base}/invoices`, headers: auth(staffToken) }))
+        .json().invoices.length,
+    ).toBe(invCountBefore);
+    expect(
+      (await app.inject({ method: 'GET', url: `${base}/tally/outbox`, headers: auth(staffToken) }))
+        .json().events.length,
+    ).toBe(outboxBefore);
+
+    // 2. Cancel that Kacha Slip -> internal stock cleanly reverses back!
+    const cancelRes = await app.inject({
+      method: 'DELETE',
+      url: `${base}/drafts/${kachaDraft.id}`,
+      headers: auth(counterToken),
+    });
+    expect(cancelRes.statusCode).toBe(200);
+    expect(await getSugarStock()).toBeCloseTo(stockBefore, 3);
+
+    // 3. Create another Kacha Slip with deductStockOnKacha = true, then convert to Pakka -> deducts ONCE total!
+    const kacha2Id = (
+      await app.inject({
+        method: 'POST',
+        url: `${base}/drafts`,
+        headers: auth(counterToken),
+        payload: {
+          channel: 'COUNTER_APP',
+          voucherType: 'SALES',
+          invoiceDate: '2026-11-29',
+          paymentMode: 'CASH',
+          documentKind: 'KACHA_SLIP',
+          deductStockOnKacha: true,
+          lines: [
+            {
+              itemId: 'item-cheeni-loose',
+              itemName: 'Sugar (Loose Cheeni)',
+              qty: 3,
+              unit: 'Kg',
+              rate: 45,
+              isTaxInclusive: true,
+              gstSlab: 5,
+            },
+          ],
+        },
+      })
+    ).json().draft.id as string;
+    expect(await getSugarStock()).toBeCloseTo(stockBefore - 3, 3);
+
+    const confirmRes = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts/${kacha2Id}/confirm`,
+      headers: auth(counterToken),
+      payload: {},
+    });
+    expect(confirmRes.statusCode, confirmRes.body).toBe(200);
+    expect(confirmRes.json().invoice.invoiceNumber).toMatch(/^26-27\/C-\d{4}$/);
+    // Stock must STILL be stockBefore - 3 (NO double deduction!)
+    expect(await getSugarStock()).toBeCloseTo(stockBefore - 3, 3);
+    expect(
+      (await app.inject({ method: 'GET', url: `${base}/tally/outbox`, headers: auth(staffToken) }))
+        .json().events.length,
+    ).toBe(outboxBefore + 1);
+  });
+
+  it('flags gstPending items in Tally preflight & export header, and auto-learns HSN/GST from Purchase drafts', async () => {
+    // 1. Create rush-hour Quick Item with gstPending = true
+    const quickRes = await app.inject({
+      method: 'POST',
+      url: `${base}/items`,
+      headers: auth(counterToken),
+      payload: {
+        name: 'New Local Papad Packet',
+        gstSlab: 0,
+        baseUnit: 'Pkt',
+        sellingPrice: 60,
+        isQuickItem: true,
+        gstPending: true,
+        openingStock: 10,
+      },
+    });
+    expect(quickRes.statusCode, quickRes.body).toBe(201);
+    const quickItemId = quickRes.json().item.id as string;
+
+    // 2. Tally preflight reports ready: false and lists the pending item
+    const preflightBefore = await app.inject({
+      method: 'GET',
+      url: `${base}/tally/preflight`,
+      headers: auth(staffToken),
+    });
+    expect(preflightBefore.statusCode).toBe(200);
+    expect(preflightBefore.json().ready).toBe(false);
+    expect(
+      (preflightBefore.json().pendingGstItems as Array<{ id: string }>).some(
+        (it) => it.id === quickItemId,
+      ),
+    ).toBe(true);
+
+    // 3. Bill that item in a Pakka invoice and check X-Kiran-Gst-Pending-Count header on export
+    await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(counterToken),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'evt-gst-pending-1',
+            invoiceDate: '2026-11-29',
+            paymentMode: 'CASH',
+            lines: [
+              {
+                itemId: quickItemId,
+                itemName: 'New Local Papad Packet',
+                qty: 1,
+                unit: 'Pkt',
+                rate: 60,
+                isTaxInclusive: true,
+                gstSlab: 0,
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const exportWithPending = await app.inject({
+      method: 'GET',
+      url: `${base}/tally/export-vouchers?markExported=false`,
+      headers: auth(staffToken),
+    });
+    expect(exportWithPending.statusCode).toBe(200);
+    expect(exportWithPending.headers['x-kiran-gst-pending-count']).toBe('1');
+
+    // 4. Confirm a wholesaler PURCHASE draft carrying HSN 1905 + 5% GST -> auto-learns & clears gstPending!
+    const purchaseDraftId = (
+      await app.inject({
+        method: 'POST',
+        url: `${base}/drafts`,
+        headers: auth(counterToken),
+        payload: {
+          channel: 'COUNTER_APP',
+          voucherType: 'PURCHASE',
+          invoiceDate: '2026-11-29',
+          partyId: 'party-maheshwari-traders',
+          paymentMode: 'CREDIT',
+          lines: [
+            {
+              itemId: quickItemId,
+              itemName: 'New Local Papad Packet',
+              hsnCode: '19059040',
+              qty: 20,
+              unit: 'Pkt',
+              rate: 48,
+              isTaxInclusive: false,
+              gstSlab: 5,
+            },
+          ],
+        },
+      })
+    ).json().draft.id as string;
+
+    const confirmPurchase = await app.inject({
+      method: 'POST',
+      url: `${base}/drafts/${purchaseDraftId}/confirm`,
+      headers: auth(counterToken),
+      payload: {},
+    });
+    expect(confirmPurchase.statusCode, confirmPurchase.body).toBe(200);
+
+    const learnedItem = (
+      await app.inject({
+        method: 'GET',
+        url: `${base}/items/${quickItemId}`,
+        headers: auth(staffToken),
+      })
+    ).json().item as { hsnCode?: string; gstSlab: number; gstPending?: boolean; currentStock: number };
+    expect(learnedItem.hsnCode).toBe('19059040');
+    expect(learnedItem.gstSlab).toBe(5);
+    expect(learnedItem.gstPending).toBe(false);
+    expect(learnedItem.currentStock).toBe(29); // 10 - 1 sold + 20 purchased
+
+    const preflightAfter = await app.inject({
+      method: 'GET',
+      url: `${base}/tally/preflight`,
+      headers: auth(staffToken),
+    });
+    expect(preflightAfter.statusCode).toBe(200);
+    expect(preflightAfter.json().ready).toBe(true);
+    expect(preflightAfter.json().pendingGstItems).toHaveLength(0);
+  });
 });

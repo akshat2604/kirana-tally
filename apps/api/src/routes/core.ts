@@ -311,6 +311,11 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       .send(xml);
   });
 
+  app.get('/api/shops/:shopId/tally/preflight', read, async (request) => {
+    const { shopId } = ShopParams.parse(request.params);
+    return tallyService.getPreflight(shopId);
+  });
+
   // Marking outbox events as exported is a write, so read-only staff default to markExported=false
   // and explicit markExported=true requires the active primary counter device.
   app.get('/api/shops/:shopId/tally/export-vouchers', read, async (request, reply) => {
@@ -354,6 +359,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
       .header('Content-Disposition', `attachment; filename="kiran-vouchers-${shopId}.xml"`)
       .header('X-Kiran-Invoice-Count', String(result.invoiceCount))
       .header('X-Kiran-Receipt-Count', String(result.receiptCount))
+      .header('X-Kiran-Gst-Pending-Count', String(result.pendingGstItemCount))
       .send(result.xml);
   });
 

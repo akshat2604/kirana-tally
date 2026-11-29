@@ -215,6 +215,7 @@ export class BillingServiceImpl implements BillingService {
       narration?: string;
       enableRoundOff?: boolean;
       clientEventId: string;
+      skipStockDeduction?: boolean;
     },
   ): Promise<FinalizedInvoice> {
     if (params.lines.length === 0) {
@@ -321,7 +322,7 @@ export class BillingServiceImpl implements BillingService {
 
     await tx.insertInvoice(invoice);
 
-    // Append stock ledger entries strictly in canonical BASE UNITS
+    // Append stock ledger entries strictly in canonical BASE UNITS (unless already deducted on Kacha Slip)
     for (const line of invoice.lines) {
       const catalogItem = itemMap.get(line.itemId);
       const cf = line.conversionFactor ?? 1;
@@ -329,22 +330,38 @@ export class BillingServiceImpl implements BillingService {
       const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
       const qtyDelta = params.voucherType === 'SALES' ? -baseQty : baseQty;
 
-      await tx.appendStockLedgerEntry({
-        id: `sle_${randomUUID()}`,
-        shopId: params.shop.id,
-        itemId: line.itemId,
-        channel: params.channel,
-        sourceType: params.voucherType,
-        sourceId: invoice.id,
-        qtyDelta: round3(qtyDelta),
-        unit: baseUnit,
-        rate: line.rate,
-        clientEventId: params.clientEventId,
-        createdAt: now,
-      });
+      if (!params.skipStockDeduction) {
+        await tx.appendStockLedgerEntry({
+          id: `sle_${randomUUID()}`,
+          shopId: params.shop.id,
+          itemId: line.itemId,
+          channel: params.channel,
+          sourceType: params.voucherType,
+          sourceId: invoice.id,
+          qtyDelta: round3(qtyDelta),
+          unit: baseUnit,
+          rate: line.rate,
+          clientEventId: params.clientEventId,
+          createdAt: now,
+        });
+      }
 
       if (params.voucherType === 'SALES' && catalogItem) {
         await this.updatePriceIntelligence(tx, catalogItem, line, now);
+      } else if (params.voucherType === 'PURCHASE' && catalogItem) {
+        const shouldLearnHsn = Boolean(line.hsnCode && line.hsnCode !== catalogItem.hsnCode);
+        const shouldClearPending = Boolean(catalogItem.gstPending);
+        const shouldUpdateGst = shouldClearPending && line.gstSlab !== catalogItem.gstSlab;
+
+        if (shouldLearnHsn || shouldClearPending || shouldUpdateGst) {
+          const learnedItem: StockItem = {
+            ...catalogItem,
+            ...(line.hsnCode ? { hsnCode: line.hsnCode } : {}),
+            ...(shouldClearPending ? { gstSlab: line.gstSlab, gstPending: false } : {}),
+          };
+          await tx.upsertStockItem(learnedItem);
+          itemMap.set(catalogItem.id, learnedItem);
+        }
       }
     }
 
@@ -482,32 +499,72 @@ export class BillingServiceImpl implements BillingService {
   }
 
   async createDraft(shopId: string, input: CreateDraftInput): Promise<DraftBillRecord> {
-    await this.ensureShop(this.repo, shopId);
-    const now = new Date().toISOString();
+    return this.repo.withShopTransaction(shopId, async (tx) => {
+      await this.ensureShop(tx, shopId);
+      const now = new Date().toISOString();
+      const draftId = `draft_${randomUUID()}`;
+      const voucherType = input.voucherType ?? 'SALES';
+      const shouldDeductKachaStock =
+        input.documentKind === 'KACHA_SLIP' &&
+        input.deductStockOnKacha === true &&
+        input.lines.length > 0;
 
-    const draft: DraftBillRecord = {
-      id: `draft_${randomUUID()}`,
-      shopId,
-      channel: input.channel,
-      voucherType: input.voucherType ?? 'SALES',
-      invoiceDate: input.invoiceDate ?? todayIsoDate(),
-      ...(input.partyId ? { partyId: input.partyId } : {}),
-      ...(input.partyName ? { partyName: input.partyName } : {}),
-      ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
-      ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
-      paymentMode: input.paymentMode ?? 'CASH',
-      lines: input.lines,
-      ...(input.rawInputText ? { rawInputText: input.rawInputText } : {}),
-      ...(input.narration ? { narration: input.narration } : {}),
-      status: input.status ?? 'DRAFT',
-      ...(input.kachaBillResult ? { kachaBillResult: input.kachaBillResult } : {}),
-      ...(input.clarificationMeta ? { clarificationMeta: input.clarificationMeta } : {}),
-      ...(input.sourcePhone ? { sourcePhone: input.sourcePhone } : {}),
-      createdAt: now,
-      updatedAt: now,
-    };
+      let linesToSave = input.lines;
+      if (shouldDeductKachaStock) {
+        const { enriched, itemMap } = await this.enrichLines(tx, shopId, input.lines);
+        linesToSave = enriched;
+        for (const line of enriched) {
+          const catalogItem = itemMap.get(line.itemId);
+          const cf = line.conversionFactor ?? 1;
+          const baseQty = line.baseQty ?? round3(line.qty * cf);
+          const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
+          const qtyDelta = voucherType === 'SALES' ? -baseQty : baseQty;
 
-    return this.repo.upsertDraft(draft);
+          await tx.appendStockLedgerEntry({
+            id: `sle_${randomUUID()}`,
+            shopId,
+            itemId: line.itemId,
+            channel: input.channel,
+            sourceType: 'ADJUSTMENT',
+            sourceId: draftId,
+            qtyDelta: round3(qtyDelta),
+            unit: baseUnit,
+            rate: line.rate,
+            clientEventId: `kacha-stock:${draftId}`,
+            createdAt: now,
+          });
+        }
+      }
+
+      const draft: DraftBillRecord = {
+        id: draftId,
+        shopId,
+        channel: input.channel,
+        voucherType,
+        invoiceDate: input.invoiceDate ?? todayIsoDate(),
+        ...(input.partyId ? { partyId: input.partyId } : {}),
+        ...(input.partyName ? { partyName: input.partyName } : {}),
+        ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
+        ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
+        paymentMode: input.paymentMode ?? 'CASH',
+        lines: linesToSave,
+        ...(input.rawInputText ? { rawInputText: input.rawInputText } : {}),
+        ...(input.narration ? { narration: input.narration } : {}),
+        status: input.status ?? 'DRAFT',
+        ...(input.documentKind ? { documentKind: input.documentKind } : {}),
+        ...(input.deductStockOnKacha !== undefined
+          ? { deductStockOnKacha: input.deductStockOnKacha }
+          : {}),
+        ...(shouldDeductKachaStock ? { stockDeductedOnKacha: true } : {}),
+        ...(input.kachaBillResult ? { kachaBillResult: input.kachaBillResult } : {}),
+        ...(input.clarificationMeta ? { clarificationMeta: input.clarificationMeta } : {}),
+        ...(input.sourcePhone ? { sourcePhone: input.sourcePhone } : {}),
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      return tx.upsertDraft(draft);
+    });
   }
 
   async updateDraft(
@@ -539,6 +596,10 @@ export class BillingServiceImpl implements BillingService {
         ...(patch.rawInputText !== undefined ? { rawInputText: patch.rawInputText } : {}),
         ...(patch.narration !== undefined ? { narration: patch.narration } : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.documentKind !== undefined ? { documentKind: patch.documentKind } : {}),
+        ...(patch.deductStockOnKacha !== undefined
+          ? { deductStockOnKacha: patch.deductStockOnKacha }
+          : {}),
         ...(patch.kachaBillResult !== undefined
           ? { kachaBillResult: patch.kachaBillResult }
           : {}),
@@ -589,10 +650,37 @@ export class BillingServiceImpl implements BillingService {
         );
       }
 
+      const now = new Date().toISOString();
+      if (existing.stockDeductedOnKacha && existing.lines.length > 0 && existing.status !== 'CANCELLED') {
+        const { enriched, itemMap } = await this.enrichLines(tx, shopId, existing.lines);
+        for (const line of enriched) {
+          const catalogItem = itemMap.get(line.itemId);
+          const cf = line.conversionFactor ?? 1;
+          const baseQty = line.baseQty ?? round3(line.qty * cf);
+          const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
+          const reverseDelta = existing.voucherType === 'SALES' ? baseQty : -baseQty;
+
+          await tx.appendStockLedgerEntry({
+            id: `sle_${randomUUID()}`,
+            shopId,
+            itemId: line.itemId,
+            channel: existing.channel,
+            sourceType: 'ADJUSTMENT',
+            sourceId: existing.id,
+            qtyDelta: round3(reverseDelta),
+            unit: baseUnit,
+            rate: line.rate,
+            clientEventId: `kacha-cancel:${existing.id}`,
+            createdAt: now,
+          });
+        }
+      }
+
       const cancelled: DraftBillRecord = {
         ...existing,
         status: 'CANCELLED',
-        updatedAt: new Date().toISOString(),
+        ...(existing.stockDeductedOnKacha ? { stockDeductedOnKacha: false } : {}),
+        updatedAt: now,
       };
       return tx.upsertDraft(cancelled);
     });
@@ -682,6 +770,7 @@ export class BillingServiceImpl implements BillingService {
           ? { enableRoundOff: options.enableRoundOff }
           : {}),
         clientEventId,
+        skipStockDeduction: Boolean(draft.stockDeductedOnKacha),
       });
 
       const finalizedDraft: DraftBillRecord = {

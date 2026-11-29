@@ -83,7 +83,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 58 shared + 26 tally-xml + 25 api (13 core + 9 ai-wa-pdf + 3 postgres) + 7 mobile = **116 tests** (113 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 58 shared + 26 tally-xml + 27 api (15 core + 9 ai-wa-pdf + 3 postgres) + 7 mobile = **118 tests** (115 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -131,6 +131,7 @@ All shop routes need `Authorization: Bearer <token>` from `verify-otp`. Read rou
 | GET | `/api/shops/:shopId/drafts/:draftId/kacha-pdf` | read |
 | POST | `/api/shops/:shopId/ai/parse-voice`, `/ai/parse-image` (JSON base64 or multipart) | write |
 | POST | `/api/shops/:shopId/tally/import-masters` `{xml}` or raw XML body | write |
+| GET | `/api/shops/:shopId/tally/preflight` (`{ready, pendingGstItems, pendingOutboxCount}`) | read |
 | GET | `/api/shops/:shopId/tally/export-masters`, `/tally/export-vouchers` (`?markExported=true` needs write) | read |
 | GET | `/api/shops/:shopId/tally/outbox` | read |
 | GET / POST | `/webhooks/whatsapp` (Meta verify + signed inbound messages) | Meta signature |

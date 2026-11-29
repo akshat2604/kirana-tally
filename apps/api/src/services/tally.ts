@@ -20,6 +20,7 @@ import {
   type TallyExportVouchersOptions,
   type TallyExportVouchersResult,
   type TallyImportSummary,
+  type TallyPreflightResult,
   type TallyServiceInterface,
 } from '../types.js';
 
@@ -130,6 +131,7 @@ export class TallyService implements TallyServiceInterface {
               : {}),
             baseUnit: imp.baseUnit,
             gstSlab: imp.gstSlab,
+            gstPending: false,
             ...(imp.hsnCode ?? existing.hsnCode
               ? { hsnCode: imp.hsnCode ?? existing.hsnCode }
               : {}),
@@ -170,6 +172,7 @@ export class TallyService implements TallyServiceInterface {
             sellingPrice: imp.sellingPrice,
             isTaxInclusive: imp.isTaxInclusive,
             isQuickItem: false,
+            gstPending: false,
             aliases: mergeAliasesPreservingLocal([imp.name, imp.tallyName], [], imp.aliases),
             openingStock: imp.openingStock,
             ...(imp.openingRate !== undefined ? { openingRate: imp.openingRate } : {}),
@@ -274,6 +277,23 @@ export class TallyService implements TallyServiceInterface {
     });
   }
 
+  async getPreflight(shopId: string): Promise<TallyPreflightResult> {
+    const shop = await this.repo.getShop(shopId);
+    if (!shop) {
+      throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${shopId}" not found`);
+    }
+    const [items, pendingEvents] = await Promise.all([
+      this.repo.listStockItems(shopId),
+      this.repo.listTallySyncEvents(shopId, { status: 'PENDING' }),
+    ]);
+    const pendingGstItems = items.filter((it) => it.gstPending === true);
+    return {
+      ready: pendingGstItems.length === 0,
+      pendingGstItems,
+      pendingOutboxCount: pendingEvents.length,
+    };
+  }
+
   async exportVouchersXml(
     shopId: string,
     options: TallyExportVouchersOptions = {},
@@ -358,11 +378,27 @@ export class TallyService implements TallyServiceInterface {
       markedOutboxEventIds.push(...ids);
     }
 
+    const allItems = await this.repo.listStockItems(shopId);
+    const pendingItemIdsSet = new Set(
+      allItems.filter((it) => it.gstPending === true).map((it) => it.id),
+    );
+    const referencedPendingIds = new Set<string>();
+    for (const inv of invoicesToExport) {
+      for (const line of inv.lines) {
+        if (pendingItemIdsSet.has(line.itemId)) {
+          referencedPendingIds.add(line.itemId);
+        }
+      }
+    }
+    const pendingGstItemIds = Array.from(referencedPendingIds);
+
     return {
       xml,
       invoiceCount: invoicesToExport.length,
       receiptCount: receiptsToExport.length,
       markedOutboxEventIds,
+      pendingGstItemCount: pendingGstItemIds.length,
+      pendingGstItemIds,
     };
   }
 

@@ -1,5 +1,6 @@
 import type { FastifyInstance, preHandlerHookHandler } from 'fastify';
 import type {
+  DocumentKind,
   DraftBill,
   DraftBillStatus,
   FinalizedInvoice,
@@ -131,6 +132,8 @@ export interface DraftBillRecord extends DraftBill {
   clarificationMeta?: DraftClarificationMeta;
   /** Origin WhatsApp phone number if created from WhatsApp Bot. */
   sourcePhone?: string;
+  /** True when a KACHA_SLIP already deducted internal shop stock so Pakka conversion will not double-deduct. */
+  stockDeductedOnKacha?: boolean;
   /** Set atomically when draft transitions to FINALIZED. */
   finalizedInvoiceId?: string;
 }
@@ -208,6 +211,7 @@ export interface CreateStockItemInput {
   isTaxInclusive?: boolean;
   isQuickItem?: boolean;
   isLooseItem?: boolean;
+  gstPending?: boolean;
   alternateUnits?: StockItem['alternateUnits'];
   aliases?: string[];
   openingStock?: number;
@@ -228,6 +232,7 @@ export interface UpdateStockItemInput {
   isTaxInclusive?: boolean;
   isQuickItem?: boolean;
   isLooseItem?: boolean;
+  gstPending?: boolean;
   alternateUnits?: StockItem['alternateUnits'];
   aliases?: string[];
   openingStock?: number;
@@ -315,6 +320,8 @@ export interface CreateDraftInput {
   rawInputText?: string;
   narration?: string;
   status?: DraftBillStatus;
+  documentKind?: DocumentKind;
+  deductStockOnKacha?: boolean;
   kachaBillResult?: KachaBillResult;
   clarificationMeta?: DraftClarificationMeta;
   sourcePhone?: string;
@@ -332,6 +339,8 @@ export interface UpdateDraftInput {
   rawInputText?: string;
   narration?: string;
   status?: DraftBillStatus;
+  documentKind?: DocumentKind;
+  deductStockOnKacha?: boolean;
   kachaBillResult?: KachaBillResult;
   clarificationMeta?: DraftClarificationMeta;
 }
@@ -400,11 +409,19 @@ export interface TallyExportVouchersOptions {
   markExported?: boolean;
 }
 
+export interface TallyPreflightResult {
+  ready: boolean;
+  pendingGstItems: StockItem[];
+  pendingOutboxCount: number;
+}
+
 export interface TallyExportVouchersResult {
   xml: string;
   invoiceCount: number;
   receiptCount: number;
   markedOutboxEventIds: string[];
+  pendingGstItemCount: number;
+  pendingGstItemIds: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -488,6 +505,7 @@ export interface BillingService {
 export interface TallyServiceInterface {
   importMastersXml(shopId: string, xmlInput: string | Buffer): Promise<TallyImportSummary>;
   exportMastersXml(shopId: string): Promise<string>;
+  getPreflight(shopId: string): Promise<TallyPreflightResult>;
   exportVouchersXml(
     shopId: string,
     options?: TallyExportVouchersOptions,

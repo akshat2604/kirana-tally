@@ -220,6 +220,7 @@ export class CatalogService implements CatalogServiceInterface {
       isTaxInclusive: input.isTaxInclusive ?? true,
       isQuickItem: input.isQuickItem ?? false,
       ...(input.isLooseItem !== undefined ? { isLooseItem: input.isLooseItem } : {}),
+      ...(input.gstPending !== undefined ? { gstPending: input.gstPending } : {}),
       ...(input.alternateUnits ? { alternateUnits: input.alternateUnits } : {}),
       aliases: dedupeStrings(input.aliases ?? [], [name, tallyName]),
       openingStock: round3(input.openingStock ?? 0),
@@ -267,6 +268,11 @@ export class CatalogService implements CatalogServiceInterface {
         : {}),
       ...(patch.isQuickItem !== undefined ? { isQuickItem: patch.isQuickItem } : {}),
       ...(patch.isLooseItem !== undefined ? { isLooseItem: patch.isLooseItem } : {}),
+      ...(patch.gstPending !== undefined
+        ? { gstPending: patch.gstPending }
+        : patch.gstSlab !== undefined && existing.gstPending
+          ? { gstPending: false }
+          : {}),
       ...(patch.alternateUnits !== undefined
         ? { alternateUnits: patch.alternateUnits }
         : {}),

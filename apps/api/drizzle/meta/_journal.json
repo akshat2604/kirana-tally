@@ -8,6 +8,13 @@
       "when": 1795901263330,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795937348847,
+      "tag": "0001_wise_power_man",
+      "breakpoints": true
     }
   ]
 }
