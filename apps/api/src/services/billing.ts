@@ -29,7 +29,7 @@ import {
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
-import { recordInvoicePrices } from './priceStats.js';
+import { recordInvoicePrices, recordKachaPrices } from './priceStats.js';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -566,6 +566,17 @@ export class BillingServiceImpl implements BillingService {
         if (outcome.invoice) {
           await this.recordPricesSafely(shopId, outcome.invoice);
           await this.labelVoiceLogsSafely(shopId, input.voiceLogIds, outcome.invoice);
+        }
+        if (input.kachaLines && input.kachaLines.length > 0 && (input.voucherType ?? 'SALES') === 'SALES') {
+          try {
+            await recordKachaPrices(this.repo, shopId, {
+              clientEventId: input.clientEventId,
+              lines: input.kachaLines,
+              observedAt: new Date().toISOString(),
+            });
+          } catch (err) {
+            console.error('[price-stats] failed to record kacha prices', input.clientEventId, err);
+          }
         }
       } else {
         duplicateCount += 1;

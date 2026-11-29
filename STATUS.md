@@ -4,7 +4,7 @@ Billing + inventory app for kirana shops that sits between the shopkeeper and Ta
 Deep context: `AGENTS.md` · plan: `docs/PILOT_PLAN.md` · handover: `docs/HANDOVER.md`.
 
 ## Status
-2026-11-29 — Verification gate; demo Tally bridge + 104-item Rajasthan demo company; GST 2.0 rates (CA to confirm); voice: no Hindi/English duplicates, generic words (tea/oil/atta) checked, pack sizes and cartons, Verify teaches aliases; price history with outlier check. 263 tests pass. Not yet tried on a phone.
+2026-11-29 — Tally first: demo Tally bridge pulls masters + 60 days of sales; knowledge service (`services/knowledge`) builds shop + global item knowledge (usual price, GST, how often, pakka or not) and a voice training log; cart has a "Not on pakka bill" section learned from the shop's habits; PDF/print on the phone; rounder UI; many voice fixes. 394 tests pass. Not yet tried on a phone.
 
 ## Run
 ```bash
@@ -32,6 +32,8 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 - [ ] You: start the Meta WhatsApp Business account (approval takes days–weeks)
 - [ ] You: ask the CA for the Tally "All Masters" export, and to confirm GST 2.0 rates (AGENTS.md §6 item 17)
 - [ ] You: real pack sizes and prices (sugar bag, atta bags, cartons)
+- [ ] You: CA decision — should kacha-slip (not on pakka bill) sales go to Tally, e.g. as a daily cash summary?
+- [ ] Use knowledge recommendations in voice parsing and show them in the app (rate/GST fill)
 - [ ] Wave 2: credit notes (cancel / partial return, CN series, Tally voucher)
 - [ ] Wave 2: merge drafts with price question; show D-refs in the app's Orders screen
 - [ ] Wave 2: WhatsApp OTP login; Raat dark mode
@@ -39,6 +41,8 @@ Login: phone `9829012345`, OTP is shown on screen in dev. Offline: "Try Offline 
 - [ ] Pilot day at the shop
 
 ## Later (asked to consider, not in the pilot)
+- WhatsApp integration work (user: later; Tally first)
+- Voice log: retention policy; label WhatsApp/photo/draft orders
 - Price history: refresh cross-shop benchmarks on a schedule; add shop city/district for regional prices; price check on WhatsApp drafts
 - Apparel / untagged-stock identity (saree question): supplier-bill anchor, photo match, own QR labels — decide which project
 - RFID / NFC — purpose undecided (NFC khata cards work on S24 + iPhone; stock tagging needs a UHF reader). Related project: `rfid-inventory`.

@@ -5,7 +5,8 @@ import { transliterateDevanagari } from './matching.js';
  * Observations are tax-inclusive selling rates per canonical base unit.
  */
 
-export type PriceObservationSource = 'COUNTER' | 'WHATSAPP' | 'PURCHASE';
+/** KACHA = sold but kept off the pakka (GST) bill; a real selling price, and the "not on pakka bill" signal. */
+export type PriceObservationSource = 'COUNTER' | 'WHATSAPP' | 'PURCHASE' | 'KACHA';
 
 export interface PriceObservation {
   id: string;

@@ -17,6 +17,7 @@ import {
   type TallyVoucherLine,
 } from '@kirana/knowledge';
 import type { KiranRepository } from '../db/repository.js';
+import type { StockItem } from '@kirana/shared';
 
 /** How far back the knowledge base looks at sales. */
 export const KB_WINDOW_DAYS = 180;
@@ -37,6 +38,8 @@ export interface KnowledgeRefreshResult {
   tallyLines: number;
   kiranLines: number;
   globalItems: number;
+  /** Items whose default section (pakka / not on pakka bill) was set from the knowledge base. */
+  itemsUpdated: number;
   refreshedAt: string;
 }
 
@@ -71,9 +74,9 @@ export function createKnowledgeStore(repo: KiranRepository): KnowledgeStore {
     listTallyVoucherLines: (shopId, since) => repo.listTallyVoucherLines(shopId, since),
     saveTallyVoucherLines: (shopId, lines) => repo.upsertTallyVoucherLines(shopId, lines),
     async listKiranSaleLines(shopId, since): Promise<KiranSaleLine[]> {
-      // Kiran sales are the price observations of finalized invoices. Every finalized Kiran invoice
-      // is a pakka GST bill (C/W series), with or without a buyer GSTIN. Lines the owner keeps off
-      // the pakka bill (kacha slips) are the "not pakka" signal and are added separately.
+      // Kiran sales are price observations. Every finalized Kiran invoice is a pakka GST bill
+      // (C/W series), with or without a buyer GSTIN; KACHA observations are lines the owner kept
+      // off the pakka bill, which is the "not on pakka bill" signal.
       const [observations, invoices] = await Promise.all([
         repo.listPriceObservations({ shopId, since }),
         repo.listInvoices(shopId),
@@ -92,7 +95,7 @@ export function createKnowledgeStore(repo: KiranRepository): KnowledgeStore {
           ratePaise: obs.ratePaise,
           qtyBase: obs.qtyBase,
           ...(line?.gstSlab !== undefined ? { gstSlab: line.gstSlab } : {}),
-          pakka: true,
+          pakka: obs.source !== 'KACHA',
           observedAt: obs.observedAt,
         };
       });
@@ -108,6 +111,30 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
   const { repo } = opts;
   const store = createKnowledgeStore(repo);
   const now = opts.now ?? (() => new Date());
+
+  async function applyPakkaDefaults(
+    shopId: string,
+    shopRows: ItemKnowledge[],
+    globalRows: GlobalItemKnowledge[],
+  ): Promise<number> {
+    let updated = 0;
+    const items: StockItem[] = await repo.listStockItems(shopId);
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const row of shopRows) {
+      const item = byId.get(row.itemKey);
+      if (!item) continue;
+      const reco = recommendForLine({ itemId: row.itemKey, itemName: row.itemName, unit: row.baseUnit }, shopRows, globalRows);
+      // The pakka habit is judged on this shop's own sales count (row confidence), not on the
+      // price recommendation's source.
+      if (reco.usuallyOnPakkaBill === undefined || row.confidence === 'LOW') continue;
+      const current = item.onPakkaBillByDefault;
+      if (current === reco.usuallyOnPakkaBill) continue;
+      if (current !== undefined && row.confidence !== 'HIGH') continue;
+      await repo.upsertStockItem({ ...item, onPakkaBillByDefault: reco.usuallyOnPakkaBill });
+      updated += 1;
+    }
+    return updated;
+  }
 
   async function pullTally(shopId: string, today: Date): Promise<KnowledgeRefreshResult['tally']> {
     if (!opts.pullVouchers) return { status: 'SKIPPED', reason: 'Tally pull not configured' };
@@ -149,12 +176,17 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
       const globalRows: GlobalItemKnowledge[] = buildGlobalKnowledge(allShopRows, { minShops: 3, now: today });
       await store.saveGlobalKnowledge(globalRows);
 
+      // Teach the cart: an item the shop usually keeps off (or puts on) the pakka bill gets that
+      // default section. Unset defaults are filled at MEDIUM confidence; a set one changes only at HIGH.
+      const itemsUpdated = await applyPakkaDefaults(shopId, shopRows, globalRows);
+
       return {
         tally,
         shopItems: shopRows.length,
         tallyLines: tallyVoucherLines.length,
         kiranLines: kiranSaleLines.length,
         globalItems: globalRows.length,
+        itemsUpdated,
         refreshedAt: today.toISOString(),
       };
     },

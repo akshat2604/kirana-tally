@@ -154,6 +154,38 @@ describe('knowledge base after a Tally sync (mock)', () => {
     expect(row!.kiranBillCount).toBe(6);
   });
 
+  it('an item the shop keeps off the pakka bill becomes "not on pakka bill" by default', async () => {
+    const items = (await app.inject({ method: 'GET', url: `${base}/items`, headers: auth(counterToken) })).json()
+      .items as Array<{ id: string; name: string; baseUnit: string; sellingPrice: number }>;
+    const poha = items.find((i) => /poha/i.test(i.name))!;
+    expect(poha).toBeDefined();
+    for (let i = 0; i < 9; i++) {
+      const res = await app.inject({
+        method: 'POST',
+        url: `${base}/sync/counter`,
+        headers: auth(counterToken),
+        payload: {
+          invoices: [
+            {
+              clientEventId: randomUUID(),
+              invoiceDate: todayIso(),
+              paymentMode: 'CASH',
+              lines: [],
+              kachaLines: [{ itemId: poha.id, itemName: poha.name, qty: 1, unit: poha.baseUnit, rate: poha.sellingPrice, isTaxInclusive: true, gstSlab: 0 }],
+            },
+          ],
+        },
+      });
+      expect(res.statusCode, res.body).toBe(200);
+    }
+    await refresh();
+
+    const row = (await kbItems()).find((r) => r.itemKey === poha.id);
+    expect(row!.onPakkaShare).toBe(0);
+    expect(row!.recommendation.usuallyOnPakkaBill).toBe(false);
+    expect((await repo.getStockItem(DEMO_SHOP_ID, poha.id))!.onPakkaBillByDefault).toBe(false);
+  });
+
   it('re-pulling is idempotent', async () => {
     const first = await refresh();
     const countAfterFirst = (await repo.listTallyVoucherLines(DEMO_SHOP_ID)).length;

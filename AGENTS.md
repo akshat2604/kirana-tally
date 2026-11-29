@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 99 shared + 31 tally-xml + 11 knowledge + 126 api + 80 mobile = **347 tests** (343 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 104 shared + 31 tally-xml + 26 knowledge + 141 api + 92 mobile = **394 tests** (390 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -190,6 +190,8 @@ There are **two different demo shops**. Do not confuse them.
 
 20. **Voice training log** (`services/knowledge/src/voice-log`, `apps/api/src/services/voiceLogStore.ts`): on by default outside tests, writes to `data/voice-log/` (git-ignored; real customer voices). Labelled only for counter bills; WhatsApp drafts, photo orders and draft-confirm are recorded but not labelled; no retention policy yet. Export: `GET /voice-log/export` (redacted JSONL).
 21. **Not-on-pakka-bill (kacha) lines** (2026-11-29, not verified on a device). Items the shop usually does not put on the GST bill (loose cheeni etc.: `StockItem.onPakkaBillByDefault`, default `defaultOnPakkaBill` = loose with 0% GST or no HSN) show in a "Not on pakka bill" section of the counter cart; the shopkeeper taps "Include in bill" to move a line up. Finalizing splits the bill: pakka lines get the C-series GST invoice; kacha lines become a `KachaSlip` (stock deducted, udhaar on CREDIT, no invoice number, **no Tally outbox row**). The server takes them as `kachaLines` on the counter sync item. **Open CA decision:** whether kacha sales are exported to Tally (e.g. as a daily cash summary) is not decided; until it is, kacha turnover is not in the Tally export, so turnover must be reported another way. Gaps: a pakka line cannot be moved down to the kacha section (no row menu); WhatsApp/draft bills are always pakka; the server's online draft confirm does not split kacha lines.
+
+22. **Knowledge base** (`services/knowledge/src/kb`, `reco`; `apps/api/src/services/knowledge.ts`; Tally pull via Voucher Register in `apps/api/src/tally/`): every finalized Kiran invoice counts as pakka; kacha-slip lines (price source `KACHA`) are the "not on pakka bill" signal. After each refresh an item's `onPakkaBillByDefault` is set from its own sales (unset -> filled at MEDIUM confidence, changed only at HIGH), so the cart learns which items go in "Not on pakka bill". This can overwrite an owner's manual PATCH of that flag at HIGH confidence. Recommendations (rate/GST) are served by `GET /knowledge/items` but not yet used in voice parsing or shown in the app; nothing schedules `refresh` except a Tally sync. Voucher Register parsing is not checked against a real TallyPrime.
 
 When you fix one of these, update this list.
 

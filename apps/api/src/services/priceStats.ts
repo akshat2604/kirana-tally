@@ -95,6 +95,37 @@ export async function recordInvoicePrices(
   return repo.addPriceObservations(observations);
 }
 
+/**
+ * Appends one KACHA observation per kacha line (sold, kept off the GST bill). These are real
+ * selling prices and tell the knowledge base which items the shop keeps off pakka bills.
+ */
+export async function recordKachaPrices(
+  repo: KiranRepository,
+  shopId: string,
+  slip: { clientEventId: string; lines: readonly InvoiceLineInput[]; observedAt: string },
+): Promise<number> {
+  const observations: PriceObservation[] = [];
+  for (const line of slip.lines) {
+    const baseQty = line.baseQty ?? line.qty * (line.conversionFactor ?? 1);
+    const amount = line.overrideLineTotal ?? line.qty * line.rate;
+    if (line.rate <= 0 || amount <= 0 || baseQty <= 0) continue;
+    const baseUnit = line.baseUnit ?? line.unit;
+    observations.push({
+      id: `pobs_${randomUUID()}`,
+      shopId,
+      itemId: line.itemId,
+      canonicalKey: canonicalPriceKey(line.itemName, baseUnit),
+      unit: baseUnit.trim().toLowerCase(),
+      ratePaise: Math.round((amount * 100) / baseQty),
+      qtyBase: baseQty,
+      source: 'KACHA',
+      invoiceId: `kacha:${slip.clientEventId}`,
+      observedAt: slip.observedAt,
+    });
+  }
+  return repo.addPriceObservations(observations);
+}
+
 /** Robust stats of one shop's own selling prices for one item over the window. */
 export async function shopPriceStats(
   repo: KiranRepository,
