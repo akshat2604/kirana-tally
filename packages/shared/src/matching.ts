@@ -1,5 +1,6 @@
 import { round2 } from './gst.js';
 import type { MergeRecord, Party, StockItem } from './schemas.js';
+import { isGenericItemWord, isLooseSugarWord } from './generic-words.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -605,7 +606,53 @@ export function matchCatalogItem(
     });
   }
 
-  return finalizeMatchResult(candidates, options);
+  return guardGenericItemWord(trimmed, items, candidates, finalizeMatchResult(candidates, options), options);
+}
+
+/**
+ * A bare generic word ("tea") must not auto-match a branded item with extra words ("Tata Tea
+ * Premium 250g"). Unless the shop taught that exact word as an alias (or the item is named
+ * exactly), the match becomes CLARIFY with every catalog item containing the word, ranked.
+ */
+function guardGenericItemWord<T extends StockItem>(
+  query: string,
+  items: readonly T[],
+  scored: MatchCandidate<T>[],
+  result: MatchResult<T>,
+  options: MatchOptions,
+): MatchResult<T> {
+  if (result.decision !== 'AUTO_MATCH' || !result.bestMatch) return result;
+  if (!isGenericItemWord(query)) return result;
+  // Loose sugar is a real item in its own right when the shop stocks it ("Sugar (Loose Cheeni)").
+  if (isLooseSugarWord(query) && items.some((i) => i.isLooseItem && itemHasWord(i, query))) {
+    return result;
+  }
+
+  const queryNorm = normalizeText(query);
+  const top = result.bestMatch;
+  const taughtOrNamed =
+    normalizeText(top.name) === queryNorm ||
+    (top.tallyName !== undefined && normalizeText(top.tallyName) === queryNorm) ||
+    top.aliases.some((alias) => normalizeText(alias) === queryNorm);
+  if (taughtOrNamed) return result;
+
+  const containing = scored
+    .filter((c) => itemHasWord(c.item, query))
+    .sort((a, b) => b.score - a.score);
+  const ranked = (containing.length > 0 ? containing : result.candidates).slice(
+    0,
+    options.maxCandidates ?? 5,
+  );
+  return { decision: 'CLARIFY', bestMatch: top, candidates: ranked };
+}
+
+/** True when the item's name, Tally name or an alias contains the word (sound-alike tokens count). */
+function itemHasWord(item: StockItem, word: string): boolean {
+  const skel = phoneticSkeleton(word);
+  if (!skel) return false;
+  return [item.name, item.tallyName, ...item.aliases].some(
+    (label) => label !== undefined && phoneticSkeleton(label).split(' ').includes(skel),
+  );
 }
 
 function normalizePhoneDigits(value: string): string {

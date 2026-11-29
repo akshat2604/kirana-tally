@@ -232,6 +232,90 @@ describe('loose goods: "one <item> ₹amount" from Gemini', () => {
   });
 });
 
+describe('voice bill: one spoken item is never billed twice', () => {
+  const parseLines = async (lines: unknown[], ctx?: ShopCatalogContext) =>
+    geminiReturning({ transcript: 't', lines }).parseVoiceOrder(
+      { text: 't', fillUnresolvedLines: true },
+      ctx ?? (await demoCtx()),
+    );
+
+  it('collapses a Devanagari and a Latin copy of the same line into one line', async () => {
+    const res = await parseLines([
+      { rawText: 'चीनी 2 kilo', itemText: 'चीनी', qty: 2, unit: 'Kg' },
+      { rawText: 'cheeni 2 kilo', itemText: 'cheeni', qty: 2, unit: 'Kg' },
+    ]);
+    expect(res.lines).toHaveLength(1);
+    expect(res.draftLines).toEqual([expect.objectContaining({ itemId: 'item-cheeni-loose', qty: 2 })]);
+  });
+
+  it('collapses a Devanagari chai line with its English tea copy', async () => {
+    const res = await parseLines([
+      { rawText: 'चाय 1 pkt', itemText: 'चाय', qty: 1, unit: 'Pkt' },
+      { rawText: 'tea 1 pkt', itemText: 'tea', qty: 1, unit: 'Pkt' },
+    ]);
+    expect(res.lines).toHaveLength(1);
+  });
+
+  it('keeps two same-script mentions of the same item as two lines', async () => {
+    const res = await parseLines([
+      { rawText: 'maggi', itemText: 'maggi', qty: 1, unit: 'Pkt' },
+      { rawText: 'maggi', itemText: 'maggi', qty: 1, unit: 'Pkt' },
+    ]);
+    expect(res.lines).toHaveLength(2);
+  });
+
+  it('does not collapse different-script lines with different quantities', async () => {
+    const res = await parseLines([
+      { rawText: 'चीनी 2 kilo', itemText: 'चीनी', qty: 2, unit: 'Kg' },
+      { rawText: 'cheeni 3 kilo', itemText: 'cheeni', qty: 3, unit: 'Kg' },
+    ]);
+    expect(res.lines).toHaveLength(2);
+  });
+});
+
+describe('voice bill: a bare generic word is not silently matched to a branded item', () => {
+  const teaCtx = async (aliases: string[] = []): Promise<ShopCatalogContext> => {
+    const ctx = await demoCtx();
+    const items = ctx.items.map((i) =>
+      i.name.toLowerCase().includes('tata tea') || i.tallyName?.toLowerCase().includes('tata tea')
+        ? { ...i, aliases: [...i.aliases, ...aliases] }
+        : i,
+    );
+    return { ...ctx, items };
+  };
+
+  it('"tea" against "Tata Tea" is a best guess flagged for check, not AUTO_MATCH', async () => {
+    const ctx = await teaCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'tea 2 pkt', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines[0]).toMatchObject({ status: 'CLARIFY', clarificationType: 'ITEM_AMBIGUOUS' });
+    expect(res.lines[0]?.reason).toMatch(/^Best guess for "tea"/);
+    expect(res.lines[0]?.itemCandidates[0]?.itemName).toMatch(/Tata Tea/);
+    expect(res.draftLines[0]).toMatchObject({ qty: 2 });
+  });
+
+  it('"tea" stays AUTO_MATCH when the shop taught the alias "tea" on that item', async () => {
+    const ctx = await teaCtx(['tea']);
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'tea 2 pkt', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines[0]?.status).toBe('AUTO_MATCH');
+  });
+
+  it('brand words keep their behaviour: "maggi" still AUTO_MATCH', async () => {
+    const ctx = await demoCtx();
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: 'maggi 2', fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.lines[0]?.status).toBe('AUTO_MATCH');
+    expect(res.draftLines[0]).toMatchObject({ itemId: 'item-maggi-70g', qty: 2 });
+  });
+});
+
 describe('server refuses to bill an unverified draft', () => {
   it('lists unclear items, the unconfirmed customer and new items', async () => {
     const { draftVerificationChecks } = await import('../src/services/billing.js');

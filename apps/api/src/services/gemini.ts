@@ -9,6 +9,7 @@ import {
   provisionalItemIdFor,
   matchCatalogItem,
   matchParty,
+  transliterateDevanagari,
   parseIndianQuantity,
   phoneticSkeleton,
   reconcileKachaBillLines,
@@ -1231,7 +1232,7 @@ export function consolidateLineActions(input: readonly ParsedLineResolution[]): 
     kept.push(earlier.length > 0 ? { ...withTarget, action: 'ADD' } : withTarget);
   }
 
-  const lines = kept.map((r, i) => ({ ...r, lineIndex: r.lineIndex ?? i }));
+  const lines = dropCrossScriptDuplicates(kept).map((r, i) => ({ ...r, lineIndex: r.lineIndex ?? i }));
   const draftLines = lines
     .filter((r) => r.action !== 'REMOVE' && r.draftLine)
     .map((r) => r.draftLine!);
@@ -1239,6 +1240,51 @@ export function consolidateLineActions(input: readonly ParsedLineResolution[]): 
     .filter((r) => r.action !== 'REMOVE')
     .reduce((sum, r) => sum + lineAmountPaise(r), 0);
   return { lines, draftLines, estimatedTotal: fromPaise(totalPaise) };
+}
+
+const DEVANAGARI_RE = /[ऀ-ॿ]/;
+
+/**
+ * Safety net for Gemini listing one spoken item twice, once in Devanagari and once in Latin
+ * ("चीनी 2 kg" + "cheeni 2 kg"). Two ADD lines are the same item when they resolve to the same
+ * catalog item (or a provisional new item sounds like the other line), have the same qty, unit
+ * and rupee amount, and are written in different scripts. Same-script repeats are kept: the
+ * shopkeeper may really mean two lines ("maggi, maggi").
+ * Keeps the line that matched a catalog item; otherwise keeps the first.
+ */
+function dropCrossScriptDuplicates(lines: readonly ParsedLineResolution[]): ParsedLineResolution[] {
+  const dropped = new Set<ParsedLineResolution>();
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const a = lines[i]!;
+      const b = lines[j]!;
+      if (dropped.has(a) || dropped.has(b)) continue;
+      if (a.action !== 'ADD' || b.action !== 'ADD' || !a.itemText || !b.itemText) continue;
+      if (DEVANAGARI_RE.test(a.itemText) === DEVANAGARI_RE.test(b.itemText)) continue;
+      if (a.parsedQty !== b.parsedQty || a.parsedUnit !== b.parsedUnit || a.spokenAmount !== b.spokenAmount) {
+        continue;
+      }
+      if (!isSameSpokenItem(a, b)) continue;
+      const keepFirst = !(b.matchedItem && !a.matchedItem);
+      dropped.add(keepFirst ? b : a);
+    }
+  }
+  return lines.filter((l) => !dropped.has(l));
+}
+
+function isSameSpokenItem(a: ParsedLineResolution, b: ParsedLineResolution): boolean {
+  if (a.targetItemId && a.targetItemId === b.targetItemId) return true;
+  return soundsLikeProvisional(a, b) || soundsLikeProvisional(b, a);
+}
+
+/** A provisional (new) item whose transliterated name sounds like the other line's name. */
+function soundsLikeProvisional(provisional: ParsedLineResolution, other: ParsedLineResolution): boolean {
+  if (!provisional.isNewItem || !provisional.itemText) return false;
+  const skel = phoneticSkeleton(transliterateDevanagari(provisional.itemText));
+  if (!skel) return false;
+  return [other.itemText, other.matchedItem?.name]
+    .filter((n): n is string => Boolean(n))
+    .some((n) => phoneticSkeleton(n) === skel);
 }
 
 /**
@@ -1344,6 +1390,7 @@ export class GeminiService {
       '- "ek aur maggi" / "2 aur atta" adds more: use ADD with only the extra qty.',
       '- Naming the same item again is NOT a correction. Without words like "nahi", "ki jagah", "kar do", "hata do", each mention is its own ADD line: "cheeni 500 ki, aur ek cheeni ki bori 5000" -> TWO ADD lines.',
       '- Keep the pack word (bag, bori, katta, peti, dabba) in "rawText", and "unit": that word. "ek"/"one" before an item with a rupee amount is not a weight: leave unit null unless a unit was said.',
+      '- Output each spoken item exactly ONCE. Do not add a translated or transliterated copy of a line. Write itemText as spoken.',
       '',
       'Output JSON schema:',
       '{',
