@@ -88,7 +88,7 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 86 shared + 31 tally-xml + 98 api (15 core + 9 ai-wa-pdf + 23 voice-bill + 8 whatsapp-linking + 9 gemini-usage + 7 tally-live + 6 demo-tally-data + 17 price-stats + 4 postgres) + 48 mobile (5 aliasTeaching + 9 billingLogic + 4 billHistory + 6 defaultApiUrl + 6 draftCart + 3 spokenPack + 5 sync + 3 translations + 2 verification + 5 voiceCart) = **263 tests** (259 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 86 shared + 31 tally-xml + 108 api + 72 mobile = **297 tests** (293 in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -184,6 +184,9 @@ There are **two different demo shops**. Do not confuse them.
 17. **GST 2.0 (2026-11-29):** `GST_SLABS` = 0/5/12/18/28/40 (12 and 28 only for old bills); new-item pickers use `CURRENT_GST_SLABS` 0/5/18/40; HSN table and all demo items moved to GST 2.0 rates. **Every rate needs CA confirmation before a real Tally import**, especially instant coffee (2101, maybe 18%), Maaza/Frooti (5% vs 18%), chips, lighter, broom, gud.
 
 16. **Price history gaps:** `refreshGlobalBenchmarks` has no trigger yet (no cron); WhatsApp drafts and the offline phone parser do not run the price check; the app does not show the price-stats route yet; shops have no city/district field, so cross-shop stats are not regional; purchase (cost) prices are not recorded.
+
+18. **Customer from speech** (2026-11-29): auto-set only with a cue word (khata/udhaar/naam/ji/seth…) and a strong match; otherwise the cart shows "Customer?" chips. A bare first name can still be heard as an item (being fixed). A suggested customer keeps a WhatsApp draft at PENDING_CLARIFICATION.
+19. **Bill PDF is made on the phone** (`apps/mobile/src/print/billHtml.ts`, expo-print); the thermal page height is fixed (164×1400pt), so very long bills may cut off and short ones leave blank paper. Not verified on a device.
 
 When you fix one of these, update this list.
 
