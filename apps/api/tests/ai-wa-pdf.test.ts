@@ -254,13 +254,14 @@ describe('GeminiService — Hindi/Mewari Audio, Photo & Kacha Bill parsing', () 
     // All 5 lines must resolve cleanly via @kirana/shared deterministic engines!
     expect(result.draftLines).toHaveLength(5);
 
-    // Line 1: 2 Fortune Oil 1L
+    // Line 1: "2 packet forchun tel" on the Ltr item. The spoken unit (packet) differs from the item's
+    // unit, so it is kept as said with no price (owner rule, AGENTS.md section 6 item 13 superseded).
     expect(result.draftLines[0]).toMatchObject({
       itemId: 'item-fortune-oil-1l',
       qty: 2,
-      unit: 'Ltr',
+      unit: 'Pkt',
       baseQty: 2,
-      rate: 145,
+      rate: 0,
     });
 
     // Line 2: ek pao cheeni -> 0.25 Kg

@@ -1219,20 +1219,6 @@ const MEASURE_UNITS: Readonly<Record<string, MeasureUnit | undefined>> = {
   milliliter: { family: 'VOLUME', toBase: 0.001 },
 };
 
-/** Size printed in a product name, e.g. "10Kg" -> 10 Kg, "250 ml" -> 0.25 Ltr. */
-const PRODUCT_SIZE_RE =
-  /(\d+(?:\.\d+)?)\s*(kgs?|kilos?|g|gms?|grams?|ltrs?|litres?|liters?|lt|l|ml|millilitre|milliliter)(?![a-z])/i;
-
-function packSizeFromName(name: string | undefined): { family: MeasureUnit['family']; base: number; label: string } | undefined {
-  if (!name) return undefined;
-  const m = PRODUCT_SIZE_RE.exec(name);
-  if (!m) return undefined;
-  const measure = MEASURE_UNITS[m[2]!.toLowerCase()];
-  const n = Number(m[1]);
-  if (!measure || !(n > 0)) return undefined;
-  return { family: measure.family, base: n * measure.toBase, label: `${m[1]}${m[2]}` };
-}
-
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
@@ -1286,16 +1272,38 @@ function findSpokenPackAlternate(item: StockItem, text: string): AlternateUnit |
   return undefined;
 }
 
-/** A shop loose item (sold by weight/volume) for the same product word, e.g. "Atta Loose". */
-function findLooseItemForWord(itemText: string, items: readonly StockItem[], excludeId: string): StockItem | undefined {
-  const word = spokenTokens(itemText)[0];
-  if (!word || word.length < 3) return undefined;
-  return items.find(
-    (i) =>
-      i.isLooseItem &&
-      i.id !== excludeId &&
-      [i.name, ...i.aliases].some((label) => spokenTokens(label).includes(word)),
-  );
+/** Display spelling of a unit the speaker named ("kilo" -> "Kg", "bori" -> "Bag", "carton" -> "Carton"). */
+const SPOKEN_UNIT_NAMES: Readonly<Record<string, string>> = {
+  kg: 'Kg', kgs: 'Kg', kilo: 'Kg', kilos: 'Kg', kilogram: 'Kg', kilograms: 'Kg',
+  g: 'g', gm: 'g', gms: 'g', gram: 'g', grams: 'g',
+  ltr: 'Ltr', ltrs: 'Ltr', l: 'Ltr', lt: 'Ltr', litre: 'Ltr', litres: 'Ltr', liter: 'Ltr', liters: 'Ltr',
+  ml: 'ml', pkt: 'Pkt', packet: 'Pkt', pcs: 'Pcs', pc: 'Pcs', piece: 'Pcs', pieces: 'Pcs',
+  box: 'Box', boxes: 'Box', carton: 'Carton', cartons: 'Carton', peti: 'Peti', dabba: 'Dabba',
+  bag: 'Bag', bags: 'Bag', bori: 'Bag', bora: 'Bag', katta: 'Bag', katte: 'Bag',
+};
+
+function spokenUnitDisplay(unit: string): string {
+  const word = unit.trim();
+  const w = word.toLowerCase();
+  const known = SPOKEN_UNIT_NAMES[w];
+  if (known) return known;
+  const group = packGroupOf(w);
+  if (group === 'BAG') return 'Bag';
+  if (group === 'BOX') return 'Box';
+  return word ? word.charAt(0).toUpperCase() + word.slice(1) : unit;
+}
+
+/**
+ * True when the spoken unit is not the item's base unit, one of its alternate units, or a metric
+ * sub-unit of the same family ("500 gm" on a Kg item). Such a unit is kept as spoken, never converted.
+ */
+function spokenUnitDiffersFromItem(unit: string, item: StockItem): boolean {
+  const key = spokenUnitDisplay(unit).toLowerCase();
+  if (key === spokenUnitDisplay(item.baseUnit).toLowerCase()) return false;
+  if ((item.alternateUnits ?? []).some((a) => spokenUnitDisplay(a.unit).toLowerCase() === key)) return false;
+  const spoken = MEASURE_UNITS[unit.trim().toLowerCase()];
+  const base = MEASURE_UNITS[item.baseUnit.trim().toLowerCase()];
+  return !(spoken && base && spoken.family === base.family);
 }
 
 /** Pack-word linkers Hindi speakers put before a pack word: "parle g ka carton" -> "parle g". */
@@ -1968,31 +1976,13 @@ function postProcessRawLines(
       guessedFromAmbiguous = `${itemText} (qty not said, 1 ${requestedUnit} at ₹${unitRate})`;
     }
 
-    // A metric measure ("5 kilo atta") on a pack item ("Atta 10Kg", base Bag) cannot be billed as
-    // that many packs. Loose item first, then the pack size; a non-whole pack count is a flagged guess.
-    const spokenMeasure = unitWasExplicit && unit ? MEASURE_UNITS[unit.toLowerCase()] : undefined;
-    if (!ownAlt && spokenMeasure && !MEASURE_UNITS[matchedItem.baseUnit.toLowerCase()]) {
-      const loose = findLooseItemForWord(itemText ?? '', ctx.items, matchedItem.id);
-      const looseMeasure = loose ? MEASURE_UNITS[loose.baseUnit.toLowerCase()] : undefined;
-      const size = packSizeFromName(matchedItem.name) ?? packSizeFromName(matchedItem.tallyName);
-      if (loose && looseMeasure && looseMeasure.family === spokenMeasure.family) {
-        matchedItem = loose;
-        finalQty = round3((finalQty * spokenMeasure.toBase) / looseMeasure.toBase);
-        requestedUnit = loose.baseUnit;
-      } else if (!size || size.family !== spokenMeasure.family) {
-        guessedFromAmbiguous = `${itemText} (${matchedItem.baseUnit} size not set)`;
-        finalQty = 1;
-        requestedUnit = matchedItem.baseUnit;
-      } else {
-        // Whole sealed packs only: "half a 10Kg bag" is billed at the exact fraction but checked.
-        const packs = (finalQty * spokenMeasure.toBase) / size.base;
-        const isWhole = Math.abs(packs - Math.round(packs)) < 1e-9;
-        finalQty = isWhole ? Math.round(packs) : round3(packs);
-        requestedUnit = matchedItem.baseUnit;
-        if (!isWhole) {
-          guessedFromAmbiguous = `${itemText} (${size.label} pack)`;
-        }
-      }
+    // The speaker named a unit the item does not sell in ("1 bori cheeni" on a Kg item, "5 kilo atta"
+    // on a 10Kg Bag item). The owner's rule: that unit is kept as said and the line is checked. No
+    // conversion to a pack, a pack size or another unit, and no loose-item swap.
+    const spokenUnitMismatch =
+      unitWasExplicit && unit !== undefined && !ownAlt && spokenUnitDiffersFromItem(unit, matchedItem);
+    if (spokenUnitMismatch) {
+      guessedFromAmbiguous = `${itemText} (unit differs from the item's unit)`;
     }
 
     // Spoken pack word the item has no alternate for ("2 carton" of a Kg item): flag, do not drop.
@@ -2011,26 +2001,32 @@ function postProcessRawLines(
     let convFactor = 1;
     let baseQty = finalQty;
 
-    try {
-      const conv = toBaseUnits(finalQty, requestedUnit, matchedItem);
-      convQty = conv.qty;
-      convUnit = conv.unit;
-      convFactor = conv.conversionFactor;
-      baseQty = conv.baseQty;
-    } catch {
-      // Unrecognized spoken unit (e.g. "packet" on an item whose baseUnit is "Pcs") -> use baseUnit safely
-      const conv = toBaseUnits(finalQty, matchedItem.baseUnit, matchedItem);
-      convQty = conv.qty;
-      convUnit = conv.unit;
-      convFactor = conv.conversionFactor;
-      baseQty = conv.baseQty;
+    if (spokenUnitMismatch && unit) {
+      // Kept as spoken (qty, unit); no stock conversion is known, so baseQty equals qty and the line is checked.
+      convUnit = spokenUnitDisplay(unit);
+    } else {
+      try {
+        const conv = toBaseUnits(finalQty, requestedUnit, matchedItem);
+        convQty = conv.qty;
+        convUnit = conv.unit;
+        convFactor = conv.conversionFactor;
+        baseQty = conv.baseQty;
+      } catch {
+        // Unrecognized spoken unit (e.g. "packet" on an item whose baseUnit is "Pcs") -> use baseUnit safely
+        const conv = toBaseUnits(finalQty, matchedItem.baseUnit, matchedItem);
+        convQty = conv.qty;
+        convUnit = conv.unit;
+        convFactor = conv.conversionFactor;
+        baseQty = conv.baseQty;
+      }
     }
 
     // A rate per a unit the speaker named ("1 kilo kela 50 rupe") is restated per the unit the line
     // bills in. A unit that cannot be converted to the billed unit blocks the line (total 0, Check).
+    // A kept-as-spoken unit takes the spoken rate as it is.
     let rateUnitBlock: string | undefined;
     let lineUnitRate = unitRate;
-    if (unitRate !== undefined && rateUnit) {
+    if (unitRate !== undefined && rateUnit && !spokenUnitMismatch) {
       lineUnitRate = rateInUnit(unitRate, rateUnit, convUnit);
       if (lineUnitRate === undefined) {
         rateUnitBlock = `Rate is per ${rateUnit} but item is sold per ${convUnit}`;
@@ -2048,6 +2044,9 @@ function postProcessRawLines(
       if (round2(convQty * rate) !== round2(spokenAmount)) {
         overrideLineTotal = round2(spokenAmount);
       }
+    } else if (spokenUnitMismatch) {
+      // No catalog price exists for the spoken unit: the owner sets it (a shop/global suggestion may fill it below).
+      rate = 0;
     } else {
       try {
         const resolved = resolveUnitPrice(
