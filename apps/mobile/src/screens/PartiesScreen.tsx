@@ -1,105 +1,145 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, ScrollView, Text, View } from 'react-native';
+import { Modal, ScrollView, SectionList, Text, View } from 'react-native';
 import type { PartyRole, ReceiptPaymentMode } from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
-import { colors, spacing } from '../theme/colors';
+import {
+  OTHER_GROUP,
+  daysSince,
+  groupPartiesByVillage,
+  lastBillDateByParty,
+  limitSections,
+  partyMatchesQuery,
+  receivableSummary,
+  recentCustomers,
+} from '../store/partyGroups';
+import { fontFamily, spacing, typography, wallet } from '../theme';
 import type { PartyWithLive } from '../types';
 import { Button, Card, Chip, EmptyState, Field, Row, ui } from './ui';
 import { DismissKeyboard } from '../components/DismissKeyboard';
+import { MergeDuplicatesPill } from '../components/parties/MergeDuplicatesPill';
+import { PartyRow } from '../components/parties/PartyRow';
+import { RecentCustomersStrip, UdhaarTotalCard } from '../components/parties/PartiesHeaderParts';
 
 type Filter = 'ALL' | 'CUSTOMER' | 'SUPPLIER';
+
+/** Rows shown at first and added each time the list reaches its end (never all ~800 at once). */
+const PAGE_SIZE = 30;
 
 function fmt(n: number): string {
   return Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
 export function PartiesScreen() {
-  const { t, parties, isWritable } = useKiranStore();
+  const { t, parties, invoices, isWritable } = useKiranStore();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [limit, setLimit] = useState(PAGE_SIZE);
   const [addOpen, setAddOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [receiptParty, setReceiptParty] = useState<PartyWithLive | null>(null);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return parties
-      .filter((p) => filter === 'ALL' || p.role === filter || p.role === 'BOTH')
-      .filter(
-        (p) =>
-          !q ||
-          p.name.toLowerCase().includes(q) ||
-          (p.phone ?? '').includes(q) ||
-          (p.gstin ?? '').toLowerCase().includes(q) ||
-          (p.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
-      );
-  }, [parties, search, filter]);
+  const lastBills = useMemo(() => lastBillDateByParty(invoices), [invoices]);
+  const recent = useMemo(() => recentCustomers(parties, invoices, 4), [parties, invoices]);
+  const udhaar = useMemo(() => receivableSummary(parties), [parties]);
 
-  const totalLena = parties.reduce((s, p) => s + Math.max(0, p.liveBalance), 0);
-  const totalDena = parties.reduce((s, p) => s + Math.max(0, -p.liveBalance), 0);
+  const sections = useMemo(
+    () =>
+      groupPartiesByVillage(
+        parties.filter(
+          (p) => (filter === 'ALL' || p.role === filter || p.role === 'BOTH') && partyMatchesQuery(p, search),
+        ),
+      ),
+    [parties, filter, search],
+  );
+  const groupCounts = useMemo(() => new Map(sections.map((s) => [s.title, s.data.length])), [sections]);
+  const totalMatches = useMemo(() => sections.reduce((n, s) => n + s.data.length, 0), [sections]);
+  const visibleSections = useMemo(() => limitSections(sections, limit), [sections, limit]);
+
+  const openReceipt = (party: PartyWithLive) => {
+    if (isWritable && party.liveBalance !== 0) setReceiptParty(party);
+  };
+  // A new search or filter starts again from the first page.
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setLimit(PAGE_SIZE);
+  };
+  const changeFilter = (value: Filter) => {
+    setFilter(value);
+    setLimit(PAGE_SIZE);
+  };
+  const loadMore = () => {
+    if (limit < totalMatches) setLimit((n) => n + PAGE_SIZE);
+  };
+
+  const header = (
+    <View style={{ gap: spacing.lg }}>
+      <View style={ui.spread}>
+        <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.title, color: wallet.ink }}>
+          {t('partiesCustomersTitle')}
+        </Text>
+        <MergeDuplicatesPill onPress={() => setMergeOpen(true)} />
+      </View>
+
+      <Field
+        placeholder={t('partiesSearchPlaceholder')}
+        value={search}
+        onChangeText={changeSearch}
+        accessibilityLabel={t('partiesSearchPlaceholder')}
+        style={{ minHeight: 56, borderRadius: 18, borderColor: wallet.cardBorder }}
+      />
+
+      <Row>
+        <Chip label={t('filterAll')} active={filter === 'ALL'} onPress={() => changeFilter('ALL')} />
+        <Chip label={t('filterCustomers')} active={filter === 'CUSTOMER'} onPress={() => changeFilter('CUSTOMER')} />
+        <Chip label={t('filterSuppliers')} active={filter === 'SUPPLIER'} onPress={() => changeFilter('SUPPLIER')} />
+        {isWritable && <Button small label={t('addPartyBtn')} onPress={() => setAddOpen(true)} />}
+      </Row>
+
+      <RecentCustomersStrip customers={recent} onPick={openReceipt} />
+      <UdhaarTotalCard total={udhaar.total} count={udhaar.count} />
+    </View>
+  );
 
   return (
     <View style={ui.screen}>
       <DismissKeyboard>
-        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
-        <Text style={ui.sectionTitle}>{t('partiesTitle')}</Text>
-        <Row>
-          <Card style={{ flex: 1, minWidth: 140 }}>
-            <Text style={ui.muted}>{t('totalReceivableLabel')}</Text>
-            <Text style={[ui.sectionTitle, { color: colors.secondaryDark }]}>₹{fmt(totalLena)}</Text>
-          </Card>
-          <Card style={{ flex: 1, minWidth: 140 }}>
-            <Text style={ui.muted}>{t('totalPayableLabel')}</Text>
-            <Text style={[ui.sectionTitle, { color: colors.danger }]}>₹{fmt(totalDena)}</Text>
-          </Card>
-        </Row>
-
-        <Field placeholder={t('partiesSearchPlaceholder')} value={search} onChangeText={setSearch} />
-        <Row>
-          <Chip label={t('filterAll')} active={filter === 'ALL'} onPress={() => setFilter('ALL')} />
-          <Chip label={t('filterCustomers')} active={filter === 'CUSTOMER'} onPress={() => setFilter('CUSTOMER')} />
-          <Chip label={t('filterSuppliers')} active={filter === 'SUPPLIER'} onPress={() => setFilter('SUPPLIER')} />
-        </Row>
-        {isWritable && (
-          <Row>
-            <Button small label={t('addPartyBtn')} onPress={() => setAddOpen(true)} />
-            <Button small variant="outline" label={t('mergePartiesBtn')} onPress={() => setMergeOpen(true)} />
-          </Row>
-        )}
-
-        {filtered.length === 0 ? (
-          <EmptyState title={t('search')} />
-        ) : (
-          filtered.map((p) => (
-            <Card key={p.id}>
-              <View style={ui.spread}>
-                <Text style={[ui.strong, { flex: 1 }]}>{p.name}</Text>
-                <Text
-                  style={[
-                    ui.strong,
-                    {
-                      color:
-                        p.liveBalance > 0 ? colors.secondaryDark : p.liveBalance < 0 ? colors.danger : colors.textMuted,
-                    },
-                  ]}
-                >
-                  {p.liveBalance > 0
-                    ? t('balanceReceivable', { amount: fmt(p.liveBalance) })
-                    : p.liveBalance < 0
-                      ? t('balancePayable', { amount: fmt(p.liveBalance) })
-                      : t('balanceSettled')}
-                </Text>
-              </View>
-              <Text style={ui.muted}>
-                {[p.phone, p.gstin, ...(p.aliases ?? [])].filter(Boolean).join(' · ')}
+        <SectionList
+          sections={visibleSections}
+          keyExtractor={(party) => party.id}
+          ListHeaderComponent={header}
+          renderSectionHeader={({ section }) => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md, paddingBottom: spacing.sm }}>
+              <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.body, color: wallet.ink }}>
+                {section.title === OTHER_GROUP ? t('partiesOtherGroup') : section.title}
               </Text>
-              {isWritable && p.liveBalance !== 0 && (
-                <Button small variant="secondary" label={t('recordPaymentBtn')} onPress={() => setReceiptParty(p)} />
-              )}
-            </Card>
-          ))
-        )}
-      </ScrollView>
+              <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary }}>
+                {t('partiesGroupCountLabel', { count: String(groupCounts.get(section.title) ?? 0) })}
+              </Text>
+            </View>
+          )}
+          renderItem={({ item }) => (
+            <PartyRow
+              party={item}
+              lastBillLabel={lastBillLabel(t, lastBills.get(item.id))}
+              onPress={isWritable && item.liveBalance !== 0 ? () => openReceipt(item) : undefined}
+            />
+          )}
+          ListEmptyComponent={<EmptyState title={t('search')} />}
+          ListFooterComponent={
+            limit < totalMatches ? (
+              <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary, paddingVertical: spacing.md }}>
+                {t('partiesLoadingMore')}
+              </Text>
+            ) : null
+          }
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.5}
+          initialNumToRender={PAGE_SIZE}
+          stickySectionHeadersEnabled={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xl * 2 }}
+        />
       </DismissKeyboard>
 
       <AddPartyModal visible={addOpen} onClose={() => setAddOpen(false)} />
@@ -107,6 +147,13 @@ export function PartiesScreen() {
       <ReceiptModal party={receiptParty} onClose={() => setReceiptParty(null)} />
     </View>
   );
+}
+
+function lastBillLabel(t: ReturnType<typeof useKiranStore>['t'], iso: string | undefined): string {
+  const days = daysSince(iso);
+  if (days === null) return t('partiesLastBillNone');
+  if (days === 0) return t('partiesLastBillToday');
+  return t('partiesLastBillDays', { days });
 }
 
 function AddPartyModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
