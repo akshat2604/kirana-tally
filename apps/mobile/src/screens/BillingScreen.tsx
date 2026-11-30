@@ -540,8 +540,6 @@ export function BillingScreen() {
         {cart.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyMic}>🎤</Text>
-            <Text style={styles.body}>{t('billEmptyHint')}</Text>
-            <Text style={styles.small}>{t('billEmptyOr')}</Text>
           </View>
         ) : (
           <View style={styles.list}>
