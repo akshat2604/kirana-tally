@@ -6,7 +6,7 @@ import { transliterateDevanagari } from './matching.js';
  */
 
 /** KACHA = sold but kept off the pakka (GST) bill; a real selling price, and the "not on pakka bill" signal. */
-export type PriceObservationSource = 'COUNTER' | 'WHATSAPP' | 'PURCHASE' | 'KACHA';
+export type PriceObservationSource = 'COUNTER' | 'WHATSAPP' | 'PURCHASE' | 'KACHA' | 'TALLY_SALE';
 
 export interface PriceObservation {
   id: string;
@@ -21,6 +21,8 @@ export interface PriceObservation {
   source: PriceObservationSource;
   invoiceId: string;
   observedAt: string;
+  /** Customer on the sale, when known (Tally import and later sales). */
+  partyId?: string;
 }
 
 export interface RobustPriceStats {

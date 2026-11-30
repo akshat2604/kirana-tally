@@ -57,6 +57,13 @@
       "when": 1795978610600,
       "tag": "0007_soft_mandarin",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796063404707,
+      "tag": "0008_watery_junta",
+      "breakpoints": true
     }
   ]
 }

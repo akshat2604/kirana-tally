@@ -92,6 +92,10 @@ function mapShopRow(row: typeof shops.$inferSelect): ShopRecord {
     tallyCashMode: row.tallyCashMode as TallyCashMode,
     phone: row.phone,
     ...(row.address ? { address: row.address } : {}),
+    ...(row.tallyProfile ? { tallyProfile: row.tallyProfile } : {}),
+    ...(row.tallySendEnabled !== null && row.tallySendEnabled !== undefined
+      ? { tallySendEnabled: row.tallySendEnabled }
+      : {}),
     authorizedWhatsappPhones: row.authorizedWhatsappPhones ?? [],
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -179,6 +183,7 @@ function mapPartyRow(row: typeof parties.$inferSelect): Party {
     ...(row.stateCode ? { stateCode: row.stateCode } : {}),
     ...(row.stateName ? { stateName: row.stateName } : {}),
     aliases: row.aliases ?? [],
+    ...(row.group ? { group: row.group } : {}),
     openingBalance: row.openingBalance,
   };
 }
@@ -222,6 +227,10 @@ function mapDraftRow(row: typeof draftBills.$inferSelect): DraftBillRecord {
       ? { deductStockOnKacha: row.deductStockOnKacha }
       : {}),
     ...(row.stockDeductedOnKacha ? { stockDeductedOnKacha: true } : {}),
+    ...(row.inputSource ? { inputSource: row.inputSource as DraftBillRecord['inputSource'] } : {}),
+    ...(row.batchId ? { batchId: row.batchId } : {}),
+    ...(row.capturedAt ? { capturedAt: row.capturedAt } : {}),
+    ...(row.mediaRef ? { mediaRef: row.mediaRef } : {}),
     ...(row.kachaBillResult ? { kachaBillResult: row.kachaBillResult } : {}),
     ...(row.clarificationMeta ? { clarificationMeta: row.clarificationMeta } : {}),
     ...(row.sourcePhone ? { sourcePhone: row.sourcePhone } : {}),
@@ -263,6 +272,7 @@ function mapInvoiceRow(row: typeof invoices.$inferSelect): FinalizedInvoice {
     ...(row.narration ? { narration: row.narration } : {}),
     clientEventId: row.clientEventId,
     tallyGuid: row.tallyGuid,
+    ...(row.tallyVoucherNumber ? { tallyVoucherNumber: row.tallyVoucherNumber } : {}),
     createdAt: row.createdAt,
   };
 }
@@ -349,6 +359,7 @@ function mapPriceObservationRow(
     qtyBase: row.qtyBase,
     source: row.source as PriceObservationSource,
     invoiceId: row.invoiceId,
+    ...(row.partyId ? { partyId: row.partyId } : {}),
     observedAt: row.observedAt,
   };
 }
@@ -473,6 +484,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
       tallyCashMode: shop.tallyCashMode,
       phone: shop.phone,
       address: shop.address ?? null,
+      tallyProfile: shop.tallyProfile ?? null,
+      tallySendEnabled: shop.tallySendEnabled ?? null,
       authorizedWhatsappPhones: shop.authorizedWhatsappPhones,
       createdAt: shop.createdAt,
       updatedAt: shop.updatedAt,
@@ -505,6 +518,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
         tallyCashMode: merged.tallyCashMode,
         phone: merged.phone,
         address: merged.address ?? null,
+        tallyProfile: merged.tallyProfile ?? null,
+        tallySendEnabled: merged.tallySendEnabled ?? null,
         authorizedWhatsappPhones: merged.authorizedWhatsappPhones,
         updatedAt: merged.updatedAt,
       })
@@ -933,6 +948,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
         stateCode: party.stateCode ?? null,
         stateName: party.stateName ?? null,
         aliases: party.aliases,
+        group: party.group ?? null,
         openingBalance: party.openingBalance,
         createdAt: now,
         updatedAt: now,
@@ -951,6 +967,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
           stateCode: party.stateCode ?? null,
           stateName: party.stateName ?? null,
           aliases: party.aliases,
+          group: party.group ?? null,
           openingBalance: party.openingBalance,
           updatedAt: now,
         },
@@ -1157,6 +1174,10 @@ class PostgresStoreOperations implements KiranStoreOperations {
         status: draft.status,
         documentKind: draft.documentKind ?? null,
         deductStockOnKacha: draft.deductStockOnKacha ?? null,
+        inputSource: draft.inputSource ?? null,
+        batchId: draft.batchId ?? null,
+        capturedAt: draft.capturedAt ?? null,
+        mediaRef: draft.mediaRef ?? null,
         stockDeductedOnKacha: draft.stockDeductedOnKacha ?? null,
         kachaBillResult: draft.kachaBillResult ?? null,
         clarificationMeta: draft.clarificationMeta ?? null,
@@ -1183,6 +1204,10 @@ class PostgresStoreOperations implements KiranStoreOperations {
           status: draft.status,
           documentKind: draft.documentKind ?? null,
           deductStockOnKacha: draft.deductStockOnKacha ?? null,
+          inputSource: draft.inputSource ?? null,
+          batchId: draft.batchId ?? null,
+          capturedAt: draft.capturedAt ?? null,
+          mediaRef: draft.mediaRef ?? null,
           stockDeductedOnKacha: draft.stockDeductedOnKacha ?? null,
           kachaBillResult: draft.kachaBillResult ?? null,
           clarificationMeta: draft.clarificationMeta ?? null,
@@ -1356,6 +1381,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
       narration: invoice.narration ?? null,
       clientEventId: invoice.clientEventId,
       tallyGuid: invoice.tallyGuid,
+      tallyVoucherNumber: invoice.tallyVoucherNumber ?? null,
       createdAt: invoice.createdAt,
     });
     return invoice;
@@ -1497,6 +1523,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
         qtyBase: obs.qtyBase,
         source: obs.source,
         invoiceId: obs.invoiceId,
+        partyId: obs.partyId ?? null,
         observedAt: obs.observedAt,
       })),
     );
