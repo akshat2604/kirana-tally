@@ -1206,3 +1206,33 @@ describe('photo drafts in a batch', () => {
     }
   });
 });
+
+describe('voice drafts in a batch', () => {
+  it('makes no draft when nothing was heard, so an empty recording does not fill the batch', async () => {
+    const { app } = await buildServer({
+      config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined, geminiApiKey: undefined },
+      logger: false,
+    });
+    await app.ready();
+    try {
+      const counterToken = await loginToApp(app, 'batch-voice-empty', 'PRIMARY_COUNTER');
+      const base = `/api/shops/${DEMO_SHOP_ID}`;
+      const before = (await app.inject({ method: 'GET', url: `${base}/drafts`, headers: { authorization: `Bearer ${counterToken}` } })).json();
+      const countBefore = (Array.isArray(before) ? before : before.drafts).length;
+
+      const res = await app.inject({
+        method: 'POST',
+        url: `${base}/ai/parse-voice`,
+        headers: { authorization: `Bearer ${counterToken}` },
+        payload: { text: '...', asDraft: true, batchId: 'b-empty', capturedAt: '2026-12-01T10:00:00Z' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ draft: null, nothingHeard: true });
+
+      const after = (await app.inject({ method: 'GET', url: `${base}/drafts`, headers: { authorization: `Bearer ${counterToken}` } })).json();
+      expect((Array.isArray(after) ? after : after.drafts).length).toBe(countBefore);
+    } finally {
+      await app.close();
+    }
+  });
+});

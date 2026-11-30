@@ -8,7 +8,7 @@ import { ledger } from '../theme/colors';
 import { useVoiceRecorder } from '../components/useVoiceRecorder';
 import { KiranApiClient } from '../services/api';
 import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
-import { changeLineUnit, draftVerificationChecks, unitChipsForItem } from '../store/billingLogic';
+import { changeLineUnit, draftVerificationChecks, formatRecordingTime, unitChipsForItem } from '../store/billingLogic';
 import { CURRENT_GST_SLABS, sameUnit } from '@kirana/shared';
 import {
   MAX_CAPTURE_TRIES,
@@ -28,10 +28,16 @@ import { Badge, Button, Card, Chip, EmptyState, Row, ui } from './ui';
 type Session = NonNullable<ReturnType<typeof useKiranStore>['session']>;
 type DraftLine = MobileDraft['lines'][number];
 
-/** Sends one queued photo or recording to the server as a draft of this batch. */
-async function sendCapture(session: Session, capture: PendingCapture): Promise<boolean> {
+/**
+ * Sends one queued photo or recording to the server as a draft of this batch.
+ * 'nothing' = the server heard no items (silence, a mis-tap) and made no draft.
+ */
+async function sendCapture(
+  session: Session,
+  capture: PendingCapture,
+): Promise<'sent' | 'nothing' | 'failed'> {
   const base64 = await readFileBase64(capture.uri);
-  if (!base64) return false;
+  if (!base64) return 'failed';
   const client = new KiranApiClient({ baseUrl: session.apiBaseUrl, token: session.token });
   const batch = { batchId: capture.batchId, capturedAt: capture.capturedAt };
   try {
@@ -42,15 +48,16 @@ async function sendCapture(session: Session, capture: PendingCapture): Promise<b
         batch,
       );
     } else {
-      await client.parseVoice(
+      const res = await client.parseVoice(
         session.shopId,
         { audioBase64: base64, mimeType: audioMimeTypeForUri(capture.uri) },
         { ...batch, asDraft: true },
       );
+      if (!res.draft) return 'nothing';
     }
-    return true;
+    return 'sent';
   } catch {
-    return false;
+    return 'failed';
   }
 }
 
@@ -84,6 +91,10 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
   } = useKiranStore();
   const recorder = useVoiceRecorder();
   const voiceStartedAt = useRef('');
+  // One mic action at a time: taps while the mic is starting or stopping are ignored.
+  const micBusyRef = useRef(false);
+  const [micBusy, setMicBusy] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   // Failed sends this sitting (the stored try count is not changed here).
   const [failures, setFailures] = useState<Record<string, number>>({});
@@ -111,21 +122,23 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
     const capture = pendingCaptures.find((c) => c.id === next.id);
     if (!capture) return;
     sendingRef.current = true;
-    void sendCapture(session, capture).then((ok) => {
+    void sendCapture(session, capture).then((outcome) => {
       sendingRef.current = false;
-      if (ok) {
+      if (outcome !== 'failed') {
         removePendingCapture(capture.id);
         setFailures((f) => withoutKey(f, capture.id));
-        void syncNow();
+        if (outcome === 'nothing') showToast(t('voiceNothingHeard'));
+        else void syncNow();
       } else {
         setFailures((f) => ({ ...f, [capture.id]: (f[capture.id] ?? 0) + 1 }));
       }
       setTick((n) => n + 1);
     });
-  }, [pendingCaptures, failures, tick, session, removePendingCapture, syncNow]);
+  }, [pendingCaptures, failures, tick, session, removePendingCapture, syncNow, showToast, t]);
 
   const takePhotos = async () => {
-    if (!isWritable || isDemo) return;
+    if (!isWritable || isDemo || cameraOpen || recorder.isRecording) return;
+    setCameraOpen(true);
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
@@ -143,21 +156,33 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('errorGeneric'));
+    } finally {
+      setCameraOpen(false);
     }
   };
 
   const onBolo = async () => {
-    if (!isWritable || isDemo) return;
-    if (!recorder.isRecording) {
-      voiceStartedAt.current = new Date().toISOString();
-      const result = await recorder.start();
-      if (result === 'denied') showToast(t('micPermissionDenied'));
-      else if (result === 'error') showToast(t('micStartError'));
-      return;
-    }
-    const uri = await recorder.stop();
-    if (uri) {
-      addPendingCapture({ kind: 'VOICE', uri, capturedAt: voiceStartedAt.current || undefined });
+    if (!isWritable || isDemo || cameraOpen || micBusyRef.current) return;
+    micBusyRef.current = true;
+    setMicBusy(true);
+    try {
+      if (!recorder.isRecording) {
+        voiceStartedAt.current = new Date().toISOString();
+        const result = await recorder.start();
+        if (result === 'denied') showToast(t('micPermissionDenied'));
+        else if (result === 'error') {
+          const detail = recorder.lastStartError();
+          showToast(detail ? `${t('micStartError')} (${detail})` : t('micStartError'));
+        }
+        return;
+      }
+      const uri = await recorder.stop();
+      if (uri) {
+        addPendingCapture({ kind: 'VOICE', uri, capturedAt: voiceStartedAt.current || undefined });
+      }
+    } finally {
+      micBusyRef.current = false;
+      setMicBusy(false);
     }
   };
 
@@ -174,7 +199,7 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
       t('kachaBatchApproveAll', { count: readyIds.length }),
       t('kachaBatchApproveAllConfirm', { count: readyIds.length }),
       [
-        { text: t('kachaBatchStop'), style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         { text: t('kachaBatchApprove'), onPress: () => void approveDrafts(readyIds) },
       ],
     );
@@ -202,14 +227,24 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
 
       <Row>
         <View style={styles.grow}>
-          <Button label={t('kachaBatchPhoto')} onPress={() => void takePhotos()} disabled={!isWritable || isDemo} />
+          <Button
+            label={t('kachaBatchPhoto')}
+            onPress={() => void takePhotos()}
+            loading={cameraOpen}
+            disabled={!isWritable || isDemo || cameraOpen || recorder.isRecording || micBusy}
+          />
         </View>
         <View style={styles.grow}>
           <Button
-            variant="outline"
-            label={recorder.isRecording ? t('kachaBatchStop') : t('kachaBatchSpeak')}
+            variant={recorder.isRecording ? 'primary' : 'outline'}
+            label={
+              recorder.isRecording
+                ? `${t('kachaBatchStop')} ${formatRecordingTime(recorder.elapsedSec)}`
+                : t('kachaBatchSpeak')
+            }
             onPress={() => void onBolo()}
-            disabled={!isWritable || isDemo}
+            loading={micBusy}
+            disabled={!isWritable || isDemo || cameraOpen || micBusy}
           />
         </View>
       </Row>

@@ -399,6 +399,16 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
 
       if (parsedInput.data.asDraft) {
         // Batch dictation: a draft in the batch, not cart lines.
+        if (parsed.draftLines.length === 0) {
+          // Nothing billable was heard (silence, a mis-tap): no empty draft in the batch.
+          await recordGeminiUsage(ctx.adminStore, usages, { shopId, channel: 'COUNTER_APP', voiceLogId });
+          return reply.code(200).send({
+            parsed: withoutRawModelOutput(parsed),
+            draft: null,
+            nothingHeard: true,
+            voiceLogId,
+          });
+        }
         const capturedAt = parsedInput.data.capturedAt ?? new Date().toISOString();
         const plan = await planSlipDraft(ctx, shopId, shopCtx, parsed, {
           slipDate: parsedInput.data.invoiceDate ?? null,

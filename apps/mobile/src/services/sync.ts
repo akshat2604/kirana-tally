@@ -95,6 +95,44 @@ export function mergeInvoicesById(
   );
 }
 
+/**
+ * Puts a finished sync on top of the app's current state. A sync starts from `base` and returns
+ * `synced`; meanwhile the app may have moved on to `latest` (a capture sent, a bill queued).
+ * Fields the sync changed come from `synced`; every other field keeps `latest`. Queue entries
+ * added while the sync ran (in `latest`, not in `base`) are kept, so nothing new is lost and
+ * nothing already removed comes back.
+ */
+export function mergeSyncedSnapshot(
+  base: AppPersistedSnapshot,
+  synced: AppPersistedSnapshot,
+  latest: AppPersistedSnapshot,
+): AppPersistedSnapshot {
+  const b = base as unknown as Record<string, unknown>;
+  const s = synced as unknown as Record<string, unknown>;
+  const merged = { ...latest } as unknown as Record<string, unknown>;
+  for (const key of Object.keys(s)) {
+    if (s[key] !== b[key]) merged[key] = s[key];
+  }
+  const keepAdded = <T>(key: string, idOf: (entry: T) => string) => {
+    if (s[key] === b[key]) return; // sync left it alone: `latest` already won
+    const before = new Set(((b[key] as T[] | undefined) ?? []).map(idOf));
+    const added = ((latest as unknown as Record<string, T[] | undefined>)[key] ?? []).filter(
+      (entry) => !before.has(idOf(entry)),
+    );
+    if (added.length === 0) return;
+    const current = (merged[key] as T[] | undefined) ?? [];
+    const present = new Set(current.map(idOf));
+    merged[key] = [...current, ...added.filter((entry) => !present.has(idOf(entry)))];
+  };
+  keepAdded<{ clientEventId: string }>('pendingInvoices', (e) => e.clientEventId);
+  keepAdded<{ clientEventId: string }>('pendingReceipts', (e) => e.clientEventId);
+  keepAdded<{ id: string }>('pendingAiQueue', (e) => e.id);
+  keepAdded<{ id: string }>('pendingParties', (e) => e.id);
+  keepAdded<{ clientEventId: string }>('invoices', (e) => e.clientEventId);
+  keepAdded<{ id: string }>('parties', (e) => e.id);
+  return merged as unknown as AppPersistedSnapshot;
+}
+
 function unsentParties(
   snapshot: AppPersistedSnapshot,
   serverParties: readonly PartyWithLive[],

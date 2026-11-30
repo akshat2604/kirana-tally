@@ -40,7 +40,7 @@ import {
 } from '../i18n';
 import { KiranApiClient } from '../services/api';
 import type { PendingCapture } from './kachaBatch';
-import { mergeInvoicesById, runOfflineSync } from '../services/sync';
+import { mergeInvoicesById, mergeSyncedSnapshot, runOfflineSync } from '../services/sync';
 import type {
   AppPersistedSnapshot,
   AppTab,
@@ -464,28 +464,32 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
   // --- Sync Engine ---
   const syncNow = useCallback(async () => {
-    if (!snapshot.session || snapshot.session.isDemoMode) {
+    // Start from the current state, not this render's copy: a stale copy written back after the
+    // sync used to restore removed captures and resend them in a loop.
+    const base = snapshotRef.current;
+    if (!base.session || base.session.isDemoMode) {
       setIsOnline(false);
       return;
     }
     setIsSyncing(true);
     setLastSyncError(undefined);
     try {
-      apiRef.current.setBaseUrl(snapshot.session.apiBaseUrl);
-      apiRef.current.setAuthToken(snapshot.session.token);
+      apiRef.current.setBaseUrl(base.session.apiBaseUrl);
+      apiRef.current.setAuthToken(base.session.token);
       const res = await runOfflineSync({
-        snapshot,
+        snapshot: base,
         apiClient: apiRef.current,
         storage: storageRef.current,
         readFileBase64,
       });
-      setSnapshot(res.snapshot);
+      // Changes made while the sync ran (captures sent, bills queued) are kept.
+      persistSnapshot(mergeSyncedSnapshot(base, res.snapshot, snapshotRef.current));
       setIsOnline(res.isOnline);
       // Replayed recordings from the bill that is still open join it as checks; other late results stay in Orders.
       const openSession = billSessionRef.current;
       const joining = (res.report.aiResults ?? []).filter(
         (entry) =>
-          snapshot.pendingAiQueue.find((q) => q.id === entry.queuedId)?.cartSessionId ===
+          base.pendingAiQueue.find((q) => q.id === entry.queuedId)?.cartSessionId ===
           openSession,
       );
       if (joining.length > 0) {
@@ -501,7 +505,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     } finally {
       setIsSyncing(false);
     }
-  }, [snapshot]);
+  }, [persistSnapshot]);
 
   // --- Auth ---
   const requestOtp = useCallback(async (phone: string, apiBaseUrl: string) => {
@@ -1240,7 +1244,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           storage: storageRef.current,
           readFileBase64,
         }).then((syncRes) => {
-          setSnapshot(syncRes.snapshot);
+          persistSnapshot(mergeSyncedSnapshot(next, syncRes.snapshot, snapshotRef.current));
           setIsOnline(syncRes.isOnline);
         });
       }
