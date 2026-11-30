@@ -22,8 +22,8 @@ import {
   round3,
   todayIsoDate,
 } from './billing/common.js';
+import { draftVerificationChecks } from './billing/draftChecks.js';
 import {
-  type DraftLineWithGst,
   type DraftStoredLine,
   carryGstApprovals,
   resolveDraftGst,
@@ -57,7 +57,6 @@ import {
   getInvoiceSeriesForChannel,
   isProvisionalItemId,
   isValidGstInvoiceNumber,
-  linesNeedingVerification,
   parseInvoiceNumber,
   phoneticSkeleton,
   round2,
@@ -66,6 +65,7 @@ import {
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { randomUUID } from 'node:crypto';
 
+export { draftVerificationChecks } from './billing/draftChecks.js';
 export { approveDraftLineGst, draftWithGst, resolveDraftGst, resolveDraftLineGst } from './billing/draftGst.js';
 export type { DraftGstSource, DraftLineWithGst, DraftStoredLine } from './billing/draftGst.js';
 export { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR, formatDraftShortRef } from './billing/draftRefs.js';
@@ -87,29 +87,6 @@ async function provisionalStockItem(
     return { ...item, gstSlab: slab.data, gstPending: false };
   }
   return item;
-}
-
-/** Human-readable list of what still needs a person's check on a draft (empty = ready). */
-export function draftVerificationChecks(
-  draft: Pick<DraftBillRecord, 'lines' | 'clarificationMeta' | 'partyId'>,
-): string[] {
-  const checks: string[] = [];
-  const meta = draft.clarificationMeta;
-  const unclear = meta?.lineClarifications?.length ?? 0;
-  if (unclear > 0) checks.push(`${unclear} unclear item${unclear === 1 ? '' : 's'} to pick`);
-  if (meta?.rawPartyText && !draft.partyId) checks.push(`customer "${meta.rawPartyText}" to confirm`);
-  for (const issue of linesNeedingVerification(draft.lines)) {
-    checks.push(
-      issue.reason === 'NEW_ITEM' ? `${issue.itemName} (new item)` : `${issue.itemName} (no price)`,
-    );
-  }
-  for (const line of draft.lines as DraftStoredLine[]) {
-    const gst = line as Partial<DraftLineWithGst>;
-    if (gst.gstSource && gst.gstSource !== 'ITEM' && gst.gstApproved !== true) {
-      checks.push(`GST not approved: ${line.itemName}`);
-    }
-  }
-  return checks;
 }
 
 /**
