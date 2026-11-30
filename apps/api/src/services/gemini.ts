@@ -23,6 +23,8 @@ import {
   transliterateDevanagari,
   parseIndianQuantity,
   canonicalPriceKey,
+  canonicalUnitSpelling,
+  sameUnit,
   phoneticSkeleton,
   reconcileKachaBillLines,
   reconcileQtyRateAmount,
@@ -1272,35 +1274,22 @@ function findSpokenPackAlternate(item: StockItem, text: string): AlternateUnit |
   return undefined;
 }
 
-/** Display spelling of a unit the speaker named ("kilo" -> "Kg", "bori" -> "Bag", "carton" -> "Carton"). */
-const SPOKEN_UNIT_NAMES: Readonly<Record<string, string>> = {
-  kg: 'Kg', kgs: 'Kg', kilo: 'Kg', kilos: 'Kg', kilogram: 'Kg', kilograms: 'Kg',
-  g: 'g', gm: 'g', gms: 'g', gram: 'g', grams: 'g',
-  ltr: 'Ltr', ltrs: 'Ltr', l: 'Ltr', lt: 'Ltr', litre: 'Ltr', litres: 'Ltr', liter: 'Ltr', liters: 'Ltr',
-  ml: 'ml', pkt: 'Pkt', packet: 'Pkt', pcs: 'Pcs', pc: 'Pcs', piece: 'Pcs', pieces: 'Pcs',
-  box: 'Box', boxes: 'Box', carton: 'Carton', cartons: 'Carton', peti: 'Peti', dabba: 'Dabba',
-  bag: 'Bag', bags: 'Bag', bori: 'Bag', bora: 'Bag', katta: 'Bag', katte: 'Bag',
-};
-
+/** Display spelling of a unit the speaker named ("kilo" -> "Kg", "bori" -> "Bag"); unknown words keep their text. */
 function spokenUnitDisplay(unit: string): string {
   const word = unit.trim();
-  const w = word.toLowerCase();
-  const known = SPOKEN_UNIT_NAMES[w];
-  if (known) return known;
-  const group = packGroupOf(w);
-  if (group === 'BAG') return 'Bag';
-  if (group === 'BOX') return 'Box';
-  return word ? word.charAt(0).toUpperCase() + word.slice(1) : unit;
+  return canonicalUnitSpelling(word) ?? (word ? word.charAt(0).toUpperCase() + word.slice(1) : unit);
 }
+
+/** Generic count words: with no price said, the item's selling price is suggested (flagged). */
+const GENERIC_COUNT_UNITS: ReadonlySet<string> = new Set(['Pkt', 'Pcs', 'Bottle']);
 
 /**
  * True when the spoken unit is not the item's base unit, one of its alternate units, or a metric
  * sub-unit of the same family ("500 gm" on a Kg item). Such a unit is kept as spoken, never converted.
  */
 function spokenUnitDiffersFromItem(unit: string, item: StockItem): boolean {
-  const key = spokenUnitDisplay(unit).toLowerCase();
-  if (key === spokenUnitDisplay(item.baseUnit).toLowerCase()) return false;
-  if ((item.alternateUnits ?? []).some((a) => spokenUnitDisplay(a.unit).toLowerCase() === key)) return false;
+  if (sameUnit(unit, item.baseUnit)) return false;
+  if ((item.alternateUnits ?? []).some((a) => sameUnit(unit, a.unit))) return false;
   const spoken = MEASURE_UNITS[unit.trim().toLowerCase()];
   const base = MEASURE_UNITS[item.baseUnit.trim().toLowerCase()];
   return !(spoken && base && spoken.family === base.family);
@@ -2045,8 +2034,10 @@ function postProcessRawLines(
         overrideLineTotal = round2(spokenAmount);
       }
     } else if (spokenUnitMismatch) {
-      // No catalog price exists for the spoken unit: the owner sets it (a shop/global suggestion may fill it below).
-      rate = 0;
+      // A generic count word ("packet", "piece", "bottle") takes the item's selling price as a flagged
+      // suggestion. A size unit (Kg, Bag, Box) has no price for it: 0, the owner sets it (or a suggestion fills it below).
+      const countWord = GENERIC_COUNT_UNITS.has(spokenUnitDisplay(unit ?? ''));
+      rate = countWord ? matchedItem.sellingPrice : 0;
     } else {
       try {
         const resolved = resolveUnitPrice(
