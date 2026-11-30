@@ -2,8 +2,10 @@
  * Kacha to pakka batch: the phone's view of one sitting of photographed slips and dictated bills.
  * Pure functions only, so the screen and the store share one definition of READY / CHECK / DONE.
  */
-import { calculateGstInvoice, type FinalizedInvoice } from '@kirana/shared';
+import { calculateGstInvoice, isProvisionalItemId, type FinalizedInvoice } from '@kirana/shared';
 import type { MobileDraft } from '../types';
+
+type DraftLine = MobileDraft['lines'][number];
 import { draftVerificationChecks } from './billingLogic';
 
 /** A capture (photo or recording) is retried at most this many times, then waits for the owner. */
@@ -121,4 +123,40 @@ export function nextCaptureToSend(queue: PendingCapture[]): PendingCapture | und
   return queue
     .filter((capture) => capture.tries < MAX_CAPTURE_TRIES)
     .sort((a, b) => (a.capturedAt < b.capturedAt ? -1 : a.capturedAt > b.capturedAt ? 1 : 0))[0];
+}
+
+/** A line whose GST came from knowledge or a suggestion and still needs the owner's approval. */
+export function gstApprovalNeeded(line: DraftLine): boolean {
+  const gst = line as DraftLine & { gstSource?: string; gstApproved?: boolean };
+  // DEFAULT/HINT/GIVEN are counter-ask provisional sources, not draft sources (see draftVerificationChecks).
+  const provisional = ['DEFAULT', 'HINT', 'GIVEN'].includes(String(gst.gstSource));
+  return Boolean(gst.gstSource) && !provisional && gst.gstSource !== 'ITEM' && gst.gstApproved !== true;
+}
+
+/**
+ * The owner named a new item's catalog entry (already saved on the server under `itemId`) and
+ * picked its GST. The line takes the real item id, so no `new_` check remains, and is approved.
+ */
+export function verifyNewItemLine(
+  lines: MobileDraft['lines'],
+  lineIndex: number,
+  verified: { itemId: string; name: string; gstSlab: number },
+): MobileDraft['lines'] {
+  return lines.map((line, i) => {
+    if (i !== lineIndex) return line;
+    return {
+      ...line,
+      itemId: verified.itemId,
+      itemName: verified.name,
+      gstSlab: verified.gstSlab,
+      gstSource: 'ITEM',
+      gstApproved: true,
+      needsCheck: false,
+    } as DraftLine;
+  });
+}
+
+/** True when the line still has a provisional (not yet saved) item id. */
+export function isNewItemLine(line: DraftLine): boolean {
+  return isProvisionalItemId(line.itemId);
 }

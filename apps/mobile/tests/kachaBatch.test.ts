@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
 import type { MobileDraft } from '../src/types';
-import { draftVerificationChecks } from '../src/store/billingLogic';
+import { approveDraftLineGstLocally, draftVerificationChecks } from '../src/store/billingLogic';
 import {
+  gstApprovalNeeded,
+  isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
   readyToApprove,
   summarizeBatch,
+  verifyNewItemLine,
   type PendingCapture,
 } from '../src/store/kachaBatch';
 
@@ -160,5 +163,30 @@ describe('markLineChecked', () => {
     expect(before).toBe(1);
     expect(markLineChecked(d, 0, { qty: 1, rate: 0 })).toBeUndefined();
     expect(draftVerificationChecks(d).length).toBe(before);
+  });
+});
+
+describe('verifying a new-item line and approving GST clears the draft', () => {
+  it('a draft with one new item becomes READY after verify and GST approval', () => {
+    const newLine = line({ itemId: 'new_kurkure_masala', itemName: 'Kurkure Masala', gstSlab: 5 });
+    const knownLine = { ...line({ itemId: 'item-maggi', itemName: 'Maggi', gstSlab: 12 }), gstSource: 'KNOWLEDGE', gstApproved: false };
+    const before = draft({ lines: [newLine, knownLine] as InvoiceLineInput[], status: 'READY' });
+
+    expect(draftVerificationChecks(before).map((c) => c.kind).sort()).toEqual(['GST_NOT_APPROVED', 'NEW_ITEM']);
+    expect(summarizeBatch([before], [])[0]?.status).toBe('CHECK');
+
+    const verified = verifyNewItemLine(before.lines, 0, { itemId: 'item_server_1', name: 'Kurkure Masala', gstSlab: 18 });
+    const approved = approveDraftLineGstLocally({ ...before, lines: verified }, 1, 12);
+
+    expect(draftVerificationChecks(approved)).toEqual([]);
+    expect(summarizeBatch([approved], [])[0]?.status).toBe('READY');
+    expect(approved.lines[0]).toMatchObject({ itemId: 'item_server_1', gstSlab: 18 });
+    expect(gstApprovalNeeded(approved.lines[1]!)).toBe(false);
+  });
+
+  it('a new item line keeps its check until the owner has saved it', () => {
+    const before = draft({ lines: [line({ itemId: 'new_tea', itemName: 'Tea' })] });
+    expect(draftVerificationChecks(before)).toHaveLength(1);
+    expect(isNewItemLine(before.lines[0]!)).toBe(true);
   });
 });
