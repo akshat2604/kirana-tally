@@ -34,6 +34,7 @@ import { buildClarificationMetaFromParseResult } from './whatsapp/clarificationM
 import { choicePrompt, compactPaymentLabel, compactRupees, draftHeaderParts, draftSummaryMessage, itemChoicePrompt, lineAmount, partyChoicePrompt, type PromptChoices } from './whatsapp/messages.js';
 import { loadShopContext, type WhatsappContext } from './whatsapp/context.js';
 import { rememberBotMessageIds, sendChoices, sendDraftPrompt, sendDraftSummary } from './whatsapp/send.js';
+import { detectImageMode, handleAudioMessage, handleImageMessage, handleTextMessage, persistParsedDraft } from './whatsapp/handlers/inbound.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
@@ -172,11 +173,11 @@ export class WhatsappBotService {
     }
 
     if (msg.type === 'audio' && msg.audio?.id) {
-      return this.handleAudioMessage(shop, from, msg.audio.id, msg.audio.mime_type, msg.id);
+      return handleAudioMessage(this.wa, shop, from, msg.audio.id, msg.audio.mime_type, msg.id);
     }
 
     if (msg.type === 'image' && msg.image?.id) {
-      return this.handleImageMessage(
+      return handleImageMessage(this.wa,
         shop,
         from,
         msg.image.id,
@@ -187,7 +188,7 @@ export class WhatsappBotService {
     }
 
     if (msg.type === 'text' && msg.text?.body) {
-      return this.handleTextMessage(shop, from, msg.text.body, msg.id);
+      return handleTextMessage(this.wa, shop, from, msg.text.body, msg.id);
     }
 
     await this.transport.sendText(
@@ -199,135 +200,6 @@ export class WhatsappBotService {
       from,
       shopId: shop.id,
       action: 'UNSUPPORTED',
-    };
-  }
-
-  private async persistParsedDraft(
-    shop: ShopRecord,
-    from: string,
-    parsed: AiParseResult,
-  ): Promise<DraftBillRecord> {
-    const clarificationMeta = buildClarificationMetaFromParseResult(parsed);
-    const resolvedParty =
-      parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party : undefined;
-
-    return this.ctx.billingService.createDraft(shop.id, {
-      channel: 'WHATSAPP_BOT',
-      voucherType: parsed.voucherType,
-      invoiceDate: parsed.invoiceDate,
-      ...(resolvedParty
-        ? {
-            partyId: resolvedParty.id,
-            partyName: resolvedParty.name,
-            ...(resolvedParty.gstin ? { partyGstin: resolvedParty.gstin } : {}),
-            ...(resolvedParty.stateCode
-              ? { partyStateCode: resolvedParty.stateCode }
-              : {}),
-          }
-        : {}),
-      paymentMode: parsed.paymentMode,
-      lines: parsed.draftLines,
-      rawInputText: parsed.transcript,
-      status: parsed.draftStatus,
-      ...(parsed.kachaBillResult ? { kachaBillResult: parsed.kachaBillResult } : {}),
-      ...(clarificationMeta ? { clarificationMeta } : {}),
-      sourcePhone: from,
-    });
-  }
-
-  private async handleAudioMessage(
-    shop: ShopRecord,
-    from: string,
-    mediaId: string,
-    mimeType: string | undefined,
-    messageId?: string,
-  ): Promise<WhatsappHandledEvent> {
-    const media = await this.transport.downloadMedia(mediaId);
-    const shopCtx = await loadShopContext(this.wa, shop);
-
-    const parsed = await this.gemini.parseVoiceOrder(
-      {
-        audioBase64: media.buffer.toString('base64'),
-        mimeType: mimeType ?? media.mimeType ?? 'audio/ogg',
-      },
-      shopCtx,
-    );
-
-    const draft = await this.persistParsedDraft(shop, from, parsed);
-    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
-
-    return {
-      messageId,
-      from,
-      shopId: shop.id,
-      action: 'VOICE_DRAFT',
-      draftId: draft.id,
-    };
-  }
-
-  private async handleTextMessage(
-    shop: ShopRecord,
-    from: string,
-    body: string,
-    messageId?: string,
-  ): Promise<WhatsappHandledEvent> {
-    const shopCtx = await loadShopContext(this.wa, shop);
-    const parsed = await this.gemini.parseVoiceOrder({ text: body }, shopCtx);
-    const draft = await this.persistParsedDraft(shop, from, parsed);
-    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
-
-    return {
-      messageId,
-      from,
-      shopId: shop.id,
-      action: 'TEXT_DRAFT',
-      draftId: draft.id,
-    };
-  }
-
-  private detectImageMode(caption?: string): BillImageMode {
-    const text = (caption ?? '').trim();
-    if (/\b(?:purchase|kharid|wholesaler|supplier|stock\s*in|inward)\b|खरीद/i.test(text)) {
-      return 'PURCHASE';
-    }
-    if (/\b(?:order|grocery\s*list|customer\s*list)\b/i.test(text)) {
-      return 'ORDER';
-    }
-    // Default for rough photos sent on WhatsApp is KACHA_BILL so the shopkeeper gets an instant grand total immediately
-    return 'KACHA_BILL';
-  }
-
-  private async handleImageMessage(
-    shop: ShopRecord,
-    from: string,
-    mediaId: string,
-    mimeType: string | undefined,
-    caption: string | undefined,
-    messageId?: string,
-  ): Promise<WhatsappHandledEvent> {
-    const media = await this.transport.downloadMedia(mediaId);
-    const shopCtx = await loadShopContext(this.wa, shop);
-    const mode = this.detectImageMode(caption);
-
-    const parsed = await this.gemini.parseBillImage(
-      {
-        imageBase64: media.buffer.toString('base64'),
-        mimeType: mimeType ?? media.mimeType ?? 'image/jpeg',
-        mode,
-        ...(caption ? { caption } : {}),
-      },
-      shopCtx,
-    );
-
-    const draft = await this.persistParsedDraft(shop, from, parsed);
-    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
-
-    return {
-      messageId,
-      from,
-      shopId: shop.id,
-      action: 'IMAGE_DRAFT',
-      draftId: draft.id,
     };
   }
 
