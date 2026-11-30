@@ -259,6 +259,8 @@ export interface AppPersistedSnapshot {
   failedAiInputs?: PendingAiInput[];
   /** Optional for older snapshots. */
   pendingParties?: PendingSyncParty[];
+  /** "Not the same" customer pairs, as sorted ids joined by `|` (see store/duplicates). Optional for older snapshots. */
+  dismissedDuplicatePairs?: string[];
   /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
   kachaSlips?: KachaSlip[];
   /** Kacha to pakka: photos and recordings waiting to be read by the server. Optional for older snapshots. */

@@ -17,7 +17,9 @@ import type { PartyWithLive } from '../types';
 import { Button, Card, Chip, EmptyState, Field, Row, ui } from './ui';
 import { DismissKeyboard } from '../components/DismissKeyboard';
 import { MergeDuplicatesPill } from '../components/parties/MergeDuplicatesPill';
+import { MergeDuplicatesModal } from '../components/parties/MergeDuplicatesModal';
 import { PartyRow } from '../components/parties/PartyRow';
+import { billCountsByParty, findDuplicateParties } from '../store/duplicates';
 import { RecentCustomersStrip, UdhaarTotalCard } from '../components/parties/PartiesHeaderParts';
 
 type Filter = 'ALL' | 'CUSTOMER' | 'SUPPLIER';
@@ -30,7 +32,7 @@ function fmt(n: number): string {
 }
 
 export function PartiesScreen() {
-  const { t, parties, invoices, isWritable } = useKiranStore();
+  const { t, parties, invoices, isWritable, dismissedDuplicatePairs } = useKiranStore();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('ALL');
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -41,6 +43,11 @@ export function PartiesScreen() {
   const lastBills = useMemo(() => lastBillDateByParty(invoices), [invoices]);
   const recent = useMemo(() => recentCustomers(parties, invoices, 4), [parties, invoices]);
   const udhaar = useMemo(() => receivableSummary(parties), [parties]);
+  const billCounts = useMemo(() => billCountsByParty(invoices), [invoices]);
+  const duplicatePairs = useMemo(
+    () => findDuplicateParties(parties, { billCounts, dismissed: new Set(dismissedDuplicatePairs) }),
+    [parties, billCounts, dismissedDuplicatePairs],
+  );
 
   const sections = useMemo(
     () =>
@@ -77,7 +84,7 @@ export function PartiesScreen() {
         <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.title, color: wallet.ink }}>
           {t('partiesCustomersTitle')}
         </Text>
-        <MergeDuplicatesPill onPress={() => setMergeOpen(true)} />
+        <MergeDuplicatesPill onPress={() => setMergeOpen(true)} count={duplicatePairs.length} />
       </View>
 
       <Field
@@ -143,7 +150,12 @@ export function PartiesScreen() {
       </DismissKeyboard>
 
       <AddPartyModal visible={addOpen} onClose={() => setAddOpen(false)} />
-      <MergePartiesModal visible={mergeOpen} onClose={() => setMergeOpen(false)} />
+      <MergeDuplicatesModal
+        visible={mergeOpen}
+        onClose={() => setMergeOpen(false)}
+        pairs={duplicatePairs}
+        billCounts={billCounts}
+      />
       <ReceiptModal party={receiptParty} onClose={() => setReceiptParty(null)} />
     </View>
   );
@@ -257,56 +269,3 @@ function ReceiptModal({ party, onClose }: { party: PartyWithLive | null; onClose
   );
 }
 
-function MergePartiesModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { t, parties, mergeDuplicateParties } = useKiranStore();
-  const [primaryId, setPrimaryId] = useState<string | null>(null);
-  const [duplicateId, setDuplicateId] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const onMerge = async () => {
-    if (!primaryId || !duplicateId) return;
-    setBusy(true);
-    const ok = await mergeDuplicateParties(primaryId, duplicateId);
-    setBusy(false);
-    if (ok) {
-      setPrimaryId(null);
-      setDuplicateId(null);
-      onClose();
-    }
-  };
-
-  return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <DismissKeyboard>
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]}>
-        <Text style={ui.sectionTitle}>{t('mergePartiesTitle')}</Text>
-        <Text style={ui.fieldLabel}>{t('mergePartyPrimaryLabel')}</Text>
-        <Row>
-          {parties.map((p) => (
-            <Chip key={p.id} label={p.name} active={primaryId === p.id} onPress={() => setPrimaryId(p.id)} />
-          ))}
-        </Row>
-        <Text style={ui.fieldLabel}>{t('mergePartyDuplicateLabel')}</Text>
-        <Row>
-          {parties
-            .filter((p) => p.id !== primaryId)
-            .map((p) => (
-              <Chip key={p.id} label={p.name} active={duplicateId === p.id} onPress={() => setDuplicateId(p.id)} />
-            ))}
-        </Row>
-        <Text style={ui.muted}>{t('mergePartyWarning')}</Text>
-        <Row>
-          <Button
-            variant="danger"
-            label={t('mergePartyConfirmBtn')}
-            disabled={!primaryId || !duplicateId || primaryId === duplicateId}
-            loading={busy}
-            onPress={onMerge}
-          />
-          <Button variant="outline" label={t('cancel')} onPress={onClose} />
-        </Row>
-      </ScrollView>
-      </DismissKeyboard>
-    </Modal>
-  );
-}
