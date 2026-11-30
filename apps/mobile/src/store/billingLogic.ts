@@ -1,25 +1,6 @@
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, isProvisionalItemId, getIndianFinancialYear, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, mergeParties, mergeStockItems, nextInvoiceNumber, parseIndianQuantity, reconcileKachaBillLines, round2, toBaseUnits } from '@kirana/shared';
-import type { FinalizedInvoice, InvoiceChannel, InvoiceLineInput, KachaBillPriceHint, MergeRecord, Party, PaymentMode, ReceiptVoucher, Shop, StockItem, TallySyncEvent } from '@kirana/shared';
-import type { BillingFinalizeOptions, CartLine, ClarificationRequest, CreateItemPayload, CreatePartyPayload, DeviceRole, KachaSlip, LocalCounterSequence, MobileDraft, PartyWithLive, PendingSyncInvoice, PendingSyncReceipt, RecordReceiptPayload, StockItemWithLive } from '../types';
-import { assertCanWrite } from './billing/permissions';
-import { round3, makeClientId, getTodayIso } from './billing/ids';
-import { buildCartLineFromItem, invoiceLineToCartLine, addMissingItemsForBill, cartPakkaLines, cartKachaLines, cartKachaTotal, cartLinesToInvoiceInputs, computeCartTotals } from './billing/cartLines';
-import { aliasToTeach, draftVerificationChecks } from './billing/verification';
-import { normalizePartyText, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
-import { CREDIT_MODE_RE, UPI_MODE_RE, PAYMENT_ONLY_WORD_RE, OFFLINE_DIMENSION_RE, OFFLINE_WEIGHT_OR_PACK_RE, movePackCountFirst } from './billing/quickOrder/clauseText';
-import type { QuickOrderParseResult } from './billing/quickOrder/types';
-import { finalizeOfflineInvoice } from './billing/finalize';
-import type { FinalizeInvoiceResult } from './billing/finalize';
-export { generateOfflineMastersXmlPreview, generateOfflineVouchersXmlPreview } from './billing/tallyPreview';
-export { createItemLocally, resolveItemGstLocally, applyStockInLocally, addItemAliasLocally, createPartyLocally, addPartyAliasLocally, applyReceiptLocally, applyMergeItemsLocally, applyMergePartiesLocally } from './billing/localMasters';
-export { draftToCartLines, applyKachaHintToDraft, resolveDraftParty, confirmDraftLocally, saveCartAsKachaSlipLocally, reverseKachaStockLocally, buildLocalKachaDraftFromText } from './billing/drafts';
-export type { ConfirmDraftResult, SaveKachaSlipResult } from './billing/drafts';
-export { applyInvoiceStockAndPartyDeltas, applyKachaSlipDeltas, finalizeOfflineInvoice } from './billing/finalize';
-export type { FinalizeInvoiceResult } from './billing/finalize';
-export { parseQuickOrderText } from './billing/quickOrder/parseQuickOrderText';
-export type { QuickOrderParseResult, QuickOrderResult } from './billing/quickOrder/types';
-export { AUTO_PARTY_SCORE, PARTY_CUE_RE, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
-export type { QuickPartyDecision } from './billing/quickOrder/partyDecision';
+// Barrel for the offline billing logic. The code lives in store/billing/ (Phase 4 refactor);
+// this file keeps the old import path working for every caller and test.
+// Pure logic only: no React Native imports, so it is testable under vitest.
 
 export { ReadOnlyStaffError, canWrite, assertCanWrite } from './billing/permissions';
 export { makeClientId } from './billing/ids';
@@ -30,11 +11,26 @@ export type { VoiceCartChange } from './billing/voiceCart';
 export { chooseCatalogItemForLine, newProductForCartLine } from './billing/productPicker';
 export { formatInrAmount, lineMathText, formatWhatsAppBillText, formatRecordingTime } from './billing/format';
 export { unitWord, UNIT_DIFFERS_CHECK_REASON, changeLineUnit, unitChipsForItem } from './billing/units';
+export type { UnitEditableLine } from './billing/units';
 export { verifyCartLine, aliasToTeach, cartLinesNeedingVerification, canMakeBill, draftGstSourceKey, approveDraftLineGstLocally, draftVerificationChecks } from './billing/verification';
 export type { DraftCheck, DraftGstSource, DraftLineGstFields } from './billing/verification';
-export type { UnitEditableLine } from './billing/units';
 export type { BarcodeMatchResult } from './billing/barcode';
 export { findItemByBarcode } from './billing/barcode';
 export { newCustomerChipName, needsCustomerChoice, walkInAllowed } from './billing/customer';
 export type { TodayTotals } from './billing/todayTotals';
 export { todayTotals } from './billing/todayTotals';
+
+export type { QuickOrderParseResult, QuickOrderResult } from './billing/quickOrder/types';
+export { AUTO_PARTY_SCORE, PARTY_CUE_RE, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
+export type { QuickPartyDecision } from './billing/quickOrder/partyDecision';
+export { parseQuickOrderText } from './billing/quickOrder/parseQuickOrderText';
+
+export type { FinalizeInvoiceResult } from './billing/finalize';
+export { applyInvoiceStockAndPartyDeltas, applyKachaSlipDeltas, finalizeOfflineInvoice } from './billing/finalize';
+
+export type { ConfirmDraftResult, SaveKachaSlipResult } from './billing/drafts';
+export { draftToCartLines, applyKachaHintToDraft, resolveDraftParty, confirmDraftLocally, saveCartAsKachaSlipLocally, reverseKachaStockLocally, buildLocalKachaDraftFromText } from './billing/drafts';
+
+export { createItemLocally, resolveItemGstLocally, applyStockInLocally, addItemAliasLocally, createPartyLocally, addPartyAliasLocally, applyReceiptLocally, applyMergeItemsLocally, applyMergePartiesLocally } from './billing/localMasters';
+
+export { generateOfflineMastersXmlPreview, generateOfflineVouchersXmlPreview } from './billing/tallyPreview';
