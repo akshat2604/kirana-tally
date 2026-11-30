@@ -503,6 +503,16 @@ export const en = {
   customerSetToast: 'Customer: {name}',
   customerSuggestToast: 'Suggested customer: {name}',
   paymentModeSetToast: 'Payment mode: {mode}',
+  // Bill details view (wallet style)
+  billInTally: 'In Tally · #{n}',
+  billNotInTally: 'Not in Tally yet',
+  billGstBadge: 'GST bill',
+  billSourceWhatsApp: 'WhatsApp',
+  billSourceCounter: 'counter',
+  billOwesNow: 'now owes {amount}',
+  billNotOnGstBill: 'not on GST bill',
+  billShareWhatsApp: 'Share bill on WhatsApp',
+  billShareTextLink: 'Send as text',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1012,6 +1022,16 @@ export const hi: Record<TranslationKey, string> = {
   customerSetToast: 'ग्राहक: {name}',
   customerSuggestToast: 'ग्राहक सुझाव: {name}',
   paymentModeSetToast: 'भुगतान तरीका: {mode}',
+  // Bill details view (wallet style)
+  billInTally: 'टैली में · #{n}',
+  billNotInTally: 'अभी टैली में नहीं',
+  billGstBadge: 'GST बिल',
+  billSourceWhatsApp: 'व्हाट्सऐप',
+  billSourceCounter: 'काउंटर',
+  billOwesNow: 'अब {amount} बकाया',
+  billNotOnGstBill: 'GST बिल पर नहीं',
+  billShareWhatsApp: 'WhatsApp पर बिल भेजें',
+  billShareTextLink: 'टेक्स्ट में भेजें',
 };
 
 export const translations = {
