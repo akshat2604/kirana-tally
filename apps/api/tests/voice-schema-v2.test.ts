@@ -158,7 +158,7 @@ describe('AI reports meaning: rateUnit and verbatim names (spec 4.1, 4.3)', () =
     expect(result.estimatedTotal).toBe(150);
   });
 
-  it('a rate per kilo for an item sold per piece with no weight: total 0 and CLARIFY', async () => {
+  it('a rate per kilo for an item sold per piece: 2 Kg kept as said at the spoken rate, CLARIFY', async () => {
     const result = await parseReply(
       {
         transcript: '2 kilo anda, 50 rupe kilo',
@@ -177,8 +177,9 @@ describe('AI reports meaning: rateUnit and verbatim names (spec 4.1, 4.3)', () =
     );
     const line = result.lines[0]!;
     expect(line.status).toBe('CLARIFY');
-    expect(line.reason).toContain('Rate is per Kg but item is sold per Pcs');
-    expect(result.estimatedTotal).toBe(0);
+    // Kg is not the item's unit (Pcs): the unit is kept as said and the spoken rate applies to it; checked.
+    expect(line.reason).toContain("unit differs from the item's unit");
+    expect(result.estimatedTotal).toBe(100);
   });
 
   it('a reply whose itemText is as heard keeps the AI qty when the phrase says otherwise', async () => {

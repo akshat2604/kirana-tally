@@ -254,14 +254,16 @@ describe('GeminiService — Hindi/Mewari Audio, Photo & Kacha Bill parsing', () 
     // All 5 lines must resolve cleanly via @kirana/shared deterministic engines!
     expect(result.draftLines).toHaveLength(5);
 
-    // Line 1: 2 Fortune Oil 1L
+    // Line 1: "2 packet forchun tel" on the Ltr item. "packet" is a generic count word, so the unit is
+    // kept as said (Pkt) and the item's selling price is suggested; the line is flagged for check.
     expect(result.draftLines[0]).toMatchObject({
       itemId: 'item-fortune-oil-1l',
       qty: 2,
-      unit: 'Ltr',
+      unit: 'Pkt',
       baseQty: 2,
       rate: 145,
     });
+    expect(result.lines[0]?.reason).toMatch(/unit differs from the item's unit/);
 
     // Line 2: ek pao cheeni -> 0.25 Kg
     expect(result.draftLines[1]).toMatchObject({

@@ -429,31 +429,55 @@ describe('voice bill: spoken weight vs pack items and alternate units', () => {
     return { line: res.lines[0]!, draft: res.draftLines[0]! };
   }
 
-  it('never bills "5 kilo" as 5 Bag of a 10Kg atta bag; half a sealed bag is checked', async () => {
+  it('keeps a spoken "5 kilo" as 5 Kg on a 10Kg atta bag (Bag item), checked, never 0.5 Bag', async () => {
     const { line, draft } = await parseOne('atta 5 kilo');
-    expect(draft).toMatchObject({ itemName: 'Aashirvaad Shudh Chakki Atta 10Kg', qty: 0.5, unit: 'Bag', baseQty: 0.5 });
+    expect(draft).toMatchObject({ itemName: 'Aashirvaad Shudh Chakki Atta 10Kg', qty: 5, unit: 'Kg', conversionFactor: 1, baseQty: 5, baseUnit: 'Bag' });
     expect(line.status).toBe('CLARIFY');
-    expect(line.reason).toMatch(/10Kg pack/);
+    expect(line.reason).toMatch(/unit differs from the item's unit/);
   });
 
-  it('bills "20 kilo" of a 10Kg bag as 2 Bag', async () => {
+  it('keeps "20 kilo" of the 10Kg atta bag as 20 Kg, checked, never 2 Bag', async () => {
     const { line, draft } = await parseOne('atta 20 kilo');
-    expect(draft).toMatchObject({ qty: 2, unit: 'Bag', baseQty: 2, rate: 420 });
-    expect(line.status).toBe('AUTO_MATCH');
-  });
-
-  it('flags a non-whole pack result (3 kilo of a 10Kg bag) as a best guess naming the pack size', async () => {
-    const { line, draft } = await parseOne('atta 3 kilo');
-    expect(draft.unit).toBe('Bag');
-    expect(draft.qty).toBeCloseTo(0.3);
+    expect(draft).toMatchObject({ qty: 20, unit: 'Kg', conversionFactor: 1, baseQty: 20 });
     expect(line.status).toBe('CLARIFY');
-    expect(line.reason).toContain('10Kg');
   });
 
-  it('bills "2 kilo" of a 1Kg pack as 2 Pkt', async () => {
+  it('keeps "3 kilo" of the atta bag as 3 Kg, checked', async () => {
+    const { line, draft } = await parseOne('atta 3 kilo');
+    expect(draft).toMatchObject({ qty: 3, unit: 'Kg', conversionFactor: 1, baseQty: 3 });
+    expect(line.status).toBe('CLARIFY');
+  });
+
+  it('keeps "2 kilo" of the 1Kg Surf pack as 2 Kg, checked, never 2 Pkt', async () => {
     const { line, draft } = await parseOne('surf 2 kilo');
-    expect(draft).toMatchObject({ itemName: 'Surf Excel Easy Wash 1Kg', qty: 2, unit: 'Pkt', baseQty: 2 });
-    expect(line.status).toBe('AUTO_MATCH');
+    expect(draft).toMatchObject({ itemName: 'Surf Excel Easy Wash 1Kg', qty: 2, unit: 'Kg', conversionFactor: 1, baseQty: 2 });
+    expect(line.status).toBe('CLARIFY');
+  });
+
+  it('keeps a spoken bori as Bag on a Kg item with no Bag alternate: "1 bori cheeni"', async () => {
+    const ctx = await demoCtx();
+    // Strip alternates from Kg items so the Kg item has no Bag unit of its own.
+    ctx.items = ctx.items.map((i) => (i.baseUnit === 'Kg' ? { ...i, alternateUnits: [] } : i));
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: '1 bori cheeni', fillUnresolvedLines: true },
+      ctx,
+    );
+    const draft = res.draftLines[0]!;
+    expect(draft).toMatchObject({ qty: 1, unit: 'Bag', conversionFactor: 1, baseQty: 1, baseUnit: 'Kg' });
+    expect(res.lines[0]?.status).toBe('CLARIFY');
+    expect(res.lines[0]?.reason).toMatch(/unit differs from the item's unit/);
+  });
+
+  it("bills \"2 box maggi\" at the item's own Box alternate price (unchanged)", async () => {
+    const ctx = await demoCtx();
+    const item = ctx.items.find((i) => i.alternateUnits?.some((a) => a.unit === 'Box'))!;
+    const box = item.alternateUnits!.find((a) => a.unit === 'Box')!;
+    const res = await new GeminiService({ apiKey: '' }).parseVoiceOrder(
+      { text: `2 box ${item.name.split(' ')[0]}`, fillUnresolvedLines: true },
+      ctx,
+    );
+    expect(res.draftLines[0]).toMatchObject({ qty: 2, unit: 'Box', conversionFactor: box.conversionFactor, baseUnit: item.baseUnit });
+    expect(res.lines[0]?.status).toBe('AUTO_MATCH');
   });
 
   it('uses the item\'s Carton alternate (1 Carton = 48 Pkt) for "ek parle g carton"', async () => {
