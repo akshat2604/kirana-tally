@@ -7,14 +7,15 @@ import {
 } from '@kirana/knowledge';
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, fromPaise, inferPricingFromSpokenAmount, provisionalItemIdFor, matchCatalogItem, matchParty, parseIndianQuantity, canonicalPriceKey, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type DraftBillStatus, type GlobalPriceBenchmark, type GstSlab, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type KachaBillResult, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, canonicalPriceKey, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type DraftBillStatus, type GlobalPriceBenchmark, type GstSlab, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type KachaBillResult, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { EXPLICIT_RUPEE_RE, todayIsoDate, normalizeMewariQuantityText, stripMewariLinkers, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { EXPLICIT_UNIT_TOKEN_RE, WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, stripTrailingPackPhrase, rateInUnit } from './voice/units.js';
 import { looksLikeCatalogItem, stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically, looksLikePartyNotItem } from './voice/party.js';
-import { dropCrossScriptDuplicates } from './voice/crossScript.js';
+import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
+export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
 export { estimateGeminiCostInr } from './voice/cost.js';
@@ -81,49 +82,6 @@ function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
 // ---------------------------------------------------------------------------
 // Deterministic Offline Hindi / Mewari Fallback Parser
 // ---------------------------------------------------------------------------
-
-const REMOVE_PHRASE_RE =
-  /\s*(?:\b(?:hata\s*(?:do|de|dena|diya|dijiye)|hatao|nikal\s*(?:do|de|dena)|nikalo|cancel(?:\s*karo?)?|remove|rehne\s*do|rahne\s*do|mat\s*(?:do|dena|dalo|daalo))\b|हटा\s*(?:दो|दे|दीजिए)|निकाल\s*(?:दो|दे)|रहने\s*दो|मत\s*(?:दो|डालो)|नहीं\s*चाहिए)\s*/giu;
-const TRAILING_NO_RE = /\s+(?:nahi|nahin|nhi|नहीं)\s*$/iu;
-const SET_SUFFIX_RE = /\s+(?:(?:kar|kr)\s*(?:do|de|dena|dijiye|dijie)|karo|कर\s*(?:दो|दे|दीजिए))\s*$/iu;
-const CORRECTION_PREFIX_RE =
-  /^(?:(?:nahi|nahin|nhi|na|galat|sorry|matlab|balki|nahi\s+nahi|नहीं|गलत|मतलब)[\s,.!।-]*)+/iu;
-const INSTEAD_OF_RE = /\b\d+(?:\.\d+)?\s*(?:[a-z]+\s+)?(?:ki|ke|की|के)\s+(?:jagah|jagha|जगह)\s+/iu;
-
-/**
- * Spots spoken corrections in one comma/aur-separated segment and strips the correction words.
- * REMOVE: "maggi hata do", "tel cancel", "sabun nahi". SET: "cheeni 3 kilo kar do",
- * "atta 2 ki jagah 5", "nahi, 3 kilo".
- */
-export function detectSpokenCorrection(segment: string): {
-  text: string;
-  action?: VoiceLineAction;
-  onlyCorrectionWords: boolean;
-} {
-  let text = segment.trim();
-  let action: VoiceLineAction | undefined;
-
-  if (REMOVE_PHRASE_RE.test(text) || TRAILING_NO_RE.test(text)) {
-    action = 'REMOVE';
-    text = text.replace(REMOVE_PHRASE_RE, ' ').replace(TRAILING_NO_RE, ' ');
-  }
-  REMOVE_PHRASE_RE.lastIndex = 0;
-
-  if (!action && CORRECTION_PREFIX_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(CORRECTION_PREFIX_RE, '');
-  }
-  if (!action && INSTEAD_OF_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(INSTEAD_OF_RE, ' ');
-  }
-  if (!action && SET_SUFFIX_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(SET_SUFFIX_RE, ' ');
-  }
-  text = text.replace(/\s+/g, ' ').trim();
-  return { text, ...(action ? { action } : {}), onlyCorrectionWords: Boolean(action) && !text };
-}
 
 /** A length/size word after a number: 16 mm, 2 inch, 3 ft, 10 cm. */
 const DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
@@ -1292,67 +1250,6 @@ function postProcessRawLines(
   // draftLines/totalPaise above are rebuilt after corrections are applied.
   const consolidated = consolidateLineActions(resolutions);
   return detectedPartyText ? { ...consolidated, detectedPartyText } : consolidated;
-}
-
-function lineAmountPaise(r: ParsedLineResolution): number {
-  if (r.draftLine) {
-    const l = r.draftLine;
-    return toPaise(l.overrideLineTotal ?? round2(l.qty * l.rate));
-  }
-  return r.spokenAmount !== undefined ? toPaise(r.spokenAmount) : 0;
-}
-
-function resolutionItemKey(r: ParsedLineResolution): string | undefined {
-  return (
-    r.draftLine?.itemId ??
-    r.matchedItem?.id ??
-    (r.itemText ? provisionalItemIdFor(r.itemText) : undefined)
-  );
-}
-
-/**
- * Applies spoken corrections inside one recording, in order:
- * - SET replaces the earlier line for the same item ("2 kilo cheeni... nahi, 3 kilo");
- * - REMOVE drops earlier lines for the item ("maggi rehne do").
- * A SET/REMOVE with no earlier line in this recording is kept: it refers to the cart from an
- * earlier recording, and the counter app applies it there (a draft just treats SET as a line).
- */
-export function consolidateLineActions(input: readonly ParsedLineResolution[]): {
-  lines: ParsedLineResolution[];
-  draftLines: InvoiceLineInput[];
-  estimatedTotal: number;
-} {
-  const kept: ParsedLineResolution[] = [];
-  for (const r of input) {
-    const key = resolutionItemKey(r);
-    const withTarget: ParsedLineResolution = key ? { ...r, targetItemId: key } : r;
-    if (r.action === 'ADD' || !key) {
-      kept.push(r.action === 'ADD' ? withTarget : { ...withTarget, action: 'ADD' });
-      continue;
-    }
-    const earlier = kept.filter((k) => k.targetItemId === key);
-    for (const e of earlier) kept.splice(kept.indexOf(e), 1);
-    if (r.action === 'REMOVE') {
-      if (earlier.length === 0) {
-        // Refers to the cart; nothing to bill from this line.
-        const { draftLine: _drop, ...rest } = withTarget;
-        void _drop;
-        kept.push({ ...rest, status: 'AUTO_MATCH' });
-      }
-      continue;
-    }
-    // SET: corrected line replaces what was said earlier in this recording.
-    kept.push(earlier.length > 0 ? { ...withTarget, action: 'ADD' } : withTarget);
-  }
-
-  const lines = dropCrossScriptDuplicates(kept).map((r, i) => ({ ...r, lineIndex: r.lineIndex ?? i }));
-  const draftLines = lines
-    .filter((r) => r.action !== 'REMOVE' && r.draftLine)
-    .map((r) => r.draftLine!);
-  const totalPaise = lines
-    .filter((r) => r.action !== 'REMOVE')
-    .reduce((sum, r) => sum + lineAmountPaise(r), 0);
-  return { lines, draftLines, estimatedTotal: fromPaise(totalPaise) };
 }
 
 /**
