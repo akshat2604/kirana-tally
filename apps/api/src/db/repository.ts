@@ -119,6 +119,7 @@ export interface KiranStoreOperations {
   ): Promise<GlobalPriceBenchmark>;
 
   // Append-Only Selling-Price Observations (price database)
+  /** Appends observations; an id already stored is skipped. Returns how many were newly added. */
   addPriceObservations(observations: PriceObservation[]): Promise<number>;
   listPriceObservations(query?: PriceObservationQuery): Promise<PriceObservation[]>;
 

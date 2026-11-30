@@ -22,6 +22,7 @@
     "generate:sample-xml": "npm run build --workspace=@kirana/shared && npm run generate:sample --workspace=@kirana/tally-xml",
     "tally:mock": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run build --workspace=@kirana/knowledge && npm run tally:mock --workspace=@kirana/api",
     "generate:demo-tally": "tsx scripts/generate-demo-tally.ts",
+    "tally:import-history": "npm run build --workspace=@kirana/shared --workspace=@kirana/tally-xml && npx tsx apps/api/scripts/import-tally-history.ts",
     "replay:live": "npm run replay:live --workspace=@kirana/api",
     "replay:pull": "npm run replay:pull --workspace=@kirana/api --"
   },
