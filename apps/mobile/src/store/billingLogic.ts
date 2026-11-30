@@ -1,16 +1,16 @@
 import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, defaultOnPakkaBill, extractSpokenRate, isProvisionalItemId, linesNeedingVerification, getIndianFinancialYear, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, mergeParties, mergeStockItems, nextInvoiceNumber, parseIndianQuantity, reconcileKachaBillLines, round2, toBaseUnits } from '@kirana/shared';
 import type { FinalizedInvoice, InvoiceChannel, InvoiceLineInput, KachaBillPriceHint, MergeRecord, Party, PaymentMode, ReceiptVoucher, Shop, StockItem, TallySyncEvent } from '@kirana/shared';
-import type { BillingFinalizeOptions, CartLine, ClarificationRequest, CreateItemPayload, CreatePartyPayload, DeviceRole, KachaSlip, Language, LocalCounterSequence, MobileDraft, PartyWithLive, PendingSyncInvoice, PendingSyncReceipt, RecordReceiptPayload, StockItemWithLive, UnreadNote } from '../types';
+import type { BillingFinalizeOptions, CartLine, ClarificationRequest, CreateItemPayload, CreatePartyPayload, DeviceRole, KachaSlip, LocalCounterSequence, MobileDraft, PartyWithLive, PendingSyncInvoice, PendingSyncReceipt, RecordReceiptPayload, StockItemWithLive, UnreadNote } from '../types';
 import type { ParseAiResponse, VoiceCartContextLine, VoiceLineResult } from '../services/api';
 import { assertCanWrite } from './billing/permissions';
 import { round3, makeClientId, getTodayIso } from './billing/ids';
-import { buildCartLineFromItem, upsertCartLine, invoiceLineToCartLine, addMissingItemsForBill, cartLineAmount, cartPakkaLines, cartKachaLines, cartKachaTotal, cartLinesToInvoiceInputs, computeCartTotals } from './billing/cartLines';
-import { unitWord } from './billing/units';
+import { buildCartLineFromItem, upsertCartLine, invoiceLineToCartLine, addMissingItemsForBill, cartPakkaLines, cartKachaLines, cartKachaTotal, cartLinesToInvoiceInputs, computeCartTotals } from './billing/cartLines';
 
 export { ReadOnlyStaffError, canWrite, assertCanWrite } from './billing/permissions';
 export { makeClientId } from './billing/ids';
 export type { BuildCartLineOptions } from './billing/cartLines';
 export { buildCartLineFromItem, upsertCartLine, invoiceLineToCartLine, setCartLineRate, setCartLineQty, setCartLineTotal, setCartLineGst, cartLinesMissingPrice, addMissingItemsForBill, updateCartLineQty, removeCartLine, setCartLineOnPakkaBill, cartLineAmount, cartPakkaLines, cartKachaLines, cartKachaTotal, cartLinesToInvoiceInputs, computeCartTotals } from './billing/cartLines';
+export { formatInrAmount, lineMathText, formatWhatsAppBillText, formatRecordingTime } from './billing/format';
 export { unitWord, UNIT_DIFFERS_CHECK_REASON, changeLineUnit, unitChipsForItem } from './billing/units';
 export type { UnitEditableLine } from './billing/units';
 
@@ -211,38 +211,6 @@ export function newProductForCartLine(
     );
     return { ...fresh, verified: true };
   });
-}
-
-/** Indian digit grouping for whole rupees: 1000 -> 1,000; 100000 -> 1,00,000. */
-function groupIndianDigits(intPart: string): string {
-  if (intPart.length <= 3) return intPart;
-  const head = intPart.slice(0, -3);
-  const tail = intPart.slice(-3);
-  return `${head.replace(/\B(?=(\d{2})+(?!\d))/g, ',')},${tail}`;
-}
-
-/** `₹10,000`, `₹1,00,000`, `₹49.5` -> `₹49.50`. Two decimals only when there are paise. */
-export function formatInrAmount(amount: number): string {
-  const safe = Number.isFinite(amount) ? amount : 0;
-  const sign = safe < 0 ? '-' : '';
-  const abs = Math.abs(round2(safe));
-  const whole = Math.floor(abs);
-  const paise = Math.round((abs - whole) * 100);
-  const wholeText = groupIndianDigits(String(whole));
-  const paiseText = paise === 0 ? '' : `.${String(paise).padStart(2, '0')}`;
-  return `${sign}₹${wholeText}${paiseText}`;
-}
-
-/**
- * The line's sum in one row, e.g. `2 kg × ₹5,000/kg = ₹10,000`. Quantity keeps up to three
- * decimals; the amount is the line's own amount (so a loose rupee line shows its typed total).
- */
-export function lineMathText(line: CartLine, lang: Language = 'en'): string {
-  const unit = unitWord(line.unit, lang);
-  const qty = String(round3(line.qty));
-  const rate = formatInrAmount(line.rate);
-  const amount = formatInrAmount(cartLineAmount(line));
-  return `${qty} ${unit} × ${rate}/${unit} = ${amount}`;
 }
 
 /** Shopkeeper looked at a New / Check line and accepts it as it is. */
@@ -1701,46 +1669,6 @@ export function generateOfflineVouchersXmlPreview(
   ].join('\n');
 }
 
-export function formatWhatsAppBillText(
-  shop: Shop,
-  invoice: FinalizedInvoice,
-  language: Language,
-): string {
-  const header =
-    language === 'hi'
-      ? `*${shop.name}*\nबिल नं.: ${invoice.invoiceNumber} | दिनांक: ${invoice.invoiceDate}`
-      : `*${shop.name}*\nBill No: ${invoice.invoiceNumber} | Date: ${invoice.invoiceDate}`;
-
-  const gstLine = shop.gstin ? `GSTIN: ${shop.gstin}` : '';
-  const partyLine =
-    language === 'hi'
-      ? `ग्राहक: ${invoice.partyName} (${invoice.paymentMode})`
-      : `Customer: ${invoice.partyName} (${invoice.paymentMode})`;
-
-  const itemLines = invoice.lines
-    .map(
-      (l, idx) =>
-        `${idx + 1}. ${l.itemName} — ${l.qty} ${l.unit} × ₹${l.rate} = ₹${l.lineTotal.toFixed(2)}`,
-    )
-    .join('\n');
-
-  const taxSummary =
-    invoice.totalIgst > 0
-      ? `IGST: ₹${invoice.totalIgst.toFixed(2)}`
-      : invoice.totalCgst + invoice.totalSgst > 0
-        ? `CGST: ₹${invoice.totalCgst.toFixed(2)} | SGST: ₹${invoice.totalSgst.toFixed(2)}`
-        : '';
-
-  const totalLine =
-    language === 'hi'
-      ? `*कुल राशि: ₹${invoice.grandTotal.toFixed(2)}*`
-      : `*Grand Total: ₹${invoice.grandTotal.toFixed(2)}*`;
-
-  return [header, gstLine, partyLine, '---', itemLines, '---', taxSummary, totalLine, '_Powered by Kiran_']
-    .filter(Boolean)
-    .join('\n');
-}
-
 export function buildLocalKachaDraftFromText(
   shopId: string,
   rawText: string,
@@ -1836,12 +1764,6 @@ export function needsCustomerChoice({
 /** Udhaar (CREDIT) always needs a named customer, so the walk-in option is not offered for it. */
 export function walkInAllowed(paymentMode: PaymentMode): boolean {
   return paymentMode !== 'CREDIT';
-}
-
-/** "0:07" style timer for the recording banner. */
-export function formatRecordingTime(totalSec: number): string {
-  const s = Math.max(0, Math.floor(totalSec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 export interface TodayTotals {
