@@ -74,6 +74,94 @@ function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
 // Deterministic Post-Processing Engine (shared by Gemini + Fallback!)
 // ---------------------------------------------------------------------------
 
+/** Run-wide state shared by every line stage and the cross-line stages (refactor Phase 3b). */
+interface PostProcessState {
+  ctx: ShopCatalogContext;
+  options: {
+    voucherType?: InvoiceVoucherType;
+    fillUnresolved?: boolean;
+    partyText?: string | null;
+    trustAiFields?: boolean;
+  };
+  isPurchase: boolean;
+  normTargetPartyKey: string;
+  resolutions: ParsedLineResolution[];
+  draftLines: InvoiceLineInput[];
+  totalPaise: number;
+  detectedPartyText: string | undefined;
+}
+
+/**
+ * One raw line's working state. Stages read and write it in call order; a field is filled by the
+ * stage that owns it (see the stage comments), so a later stage can rely on an earlier one.
+ */
+interface LineContext {
+  idx: number;
+  raw: RawExtractedLine;
+  action: VoiceLineAction;
+  /** Why this line is a checked guess (qty x rate mismatch, unusual new-item price). */
+  lineFlag: string | undefined;
+  guessedFromAmbiguous: string | undefined;
+  rawText: string;
+  itemText: string | undefined;
+  qty: number | undefined;
+  unit: string | undefined;
+  spokenAmount: number | undefined;
+  unitRate: number | undefined;
+  rateUnit: string | undefined;
+  trust: boolean;
+  extractedHsnCode: string | undefined;
+  extractedGstSlab: ReturnType<typeof normalizeExtractedGstSlab>;
+  unitWasExplicit: boolean;
+  spokenRate: NonNullable<ReturnType<typeof extractSpokenRate>> | undefined;
+  rateRemainder: string | undefined;
+  rateOnlyGuess: boolean;
+  itemMatch: ReturnType<typeof matchCatalogItem>;
+  itemCandidates: ItemCandidateSummary[];
+  looseVsPacketGuard: boolean;
+  topScore: number;
+  hasStrongItemMatch: boolean;
+  decision: MatchDecision;
+  matchedItem: StockItem;
+  benchmark: GlobalPriceBenchmark | undefined;
+  spokenPackText: string;
+  ownAlt: ReturnType<typeof findSpokenPackAlternate>;
+  spokenUnitMismatch: boolean;
+  finalQty: number;
+  requestedUnit: string;
+  convQty: number;
+  convUnit: string;
+  convFactor: number;
+  baseQty: number;
+  rateUnitBlock: string | undefined;
+  lineUnitRate: number | undefined;
+  rate: number;
+  overrideLineTotal: number | undefined;
+}
+
+/** Adds one resolved line. Verbatim from the old closure `pushRes`. */
+function pushResolution(
+  state: PostProcessState,
+  line: LineContext,
+  r: Omit<ParsedLineResolution, 'action'>,
+): void {
+  const resolved: ParsedLineResolution = { ...r, action: line.action };
+  if (line.guessedFromAmbiguous && resolved.status === 'AUTO_MATCH') {
+    resolved.status = 'CLARIFY';
+    resolved.clarificationType = 'ITEM_AMBIGUOUS';
+    resolved.reason = `Best guess for "${line.guessedFromAmbiguous}": ${resolved.reason}`;
+  }
+  if (line.lineFlag) {
+    // A flagged line is still billed; it is a checked guess until the owner confirms it.
+    if (resolved.status !== 'CLARIFY') {
+      resolved.status = 'CLARIFY';
+      resolved.clarificationType = resolved.clarificationType ?? 'PRICING_AMBIGUOUS';
+    }
+    resolved.reason = `${line.lineFlag}. ${resolved.reason}`;
+  }
+  state.resolutions.push(resolved);
+}
+
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
   ctx: ShopCatalogContext,
@@ -93,178 +181,179 @@ function postProcessRawLines(
   estimatedTotal: number;
   detectedPartyText?: string;
 } {
-  const isPurchase = options.voucherType === 'PURCHASE';
-  const resolutions: ParsedLineResolution[] = [];
-  const draftLines: InvoiceLineInput[] = [];
-  let totalPaise = 0;
-  let lineAction: VoiceLineAction = 'ADD';
-  let guessedFromAmbiguous: string | undefined;
-  /** Why this line is a checked guess (qty x rate mismatch, unusual new-item price). */
-  let lineFlag: string | undefined;
-  let detectedPartyText: string | undefined;
-  const normTargetPartyKey = options.partyText
-    ? normalizePartyKey(stripPartyLabels(options.partyText).name)
-    : '';
-  const pushRes = (r: Omit<ParsedLineResolution, 'action'>): void => {
-    const resolved: ParsedLineResolution = { ...r, action: lineAction };
-    if (guessedFromAmbiguous && resolved.status === 'AUTO_MATCH') {
-      resolved.status = 'CLARIFY';
-      resolved.clarificationType = 'ITEM_AMBIGUOUS';
-      resolved.reason = `Best guess for "${guessedFromAmbiguous}": ${resolved.reason}`;
-    }
-    if (lineFlag) {
-      // A flagged line is still billed; it is a checked guess until the owner confirms it.
-      if (resolved.status !== 'CLARIFY') {
-        resolved.status = 'CLARIFY';
-        resolved.clarificationType = resolved.clarificationType ?? 'PRICING_AMBIGUOUS';
-      }
-      resolved.reason = `${lineFlag}. ${resolved.reason}`;
-    }
-    resolutions.push(resolved);
+  const state: PostProcessState = {
+    ctx,
+    options,
+    isPurchase: options.voucherType === 'PURCHASE',
+    normTargetPartyKey: options.partyText
+      ? normalizePartyKey(stripPartyLabels(options.partyText).name)
+      : '',
+    resolutions: [],
+    draftLines: [],
+    totalPaise: 0,
+    detectedPartyText: undefined,
   };
 
   for (let idx = 0; idx < rawLines.length; idx++) {
     const raw = rawLines[idx];
-    lineAction = raw.action ?? 'ADD';
-    guessedFromAmbiguous = undefined;
-    lineFlag = undefined;
-    const rawText = (raw.rawText || raw.itemText || '').trim();
-    let itemText = raw.itemText?.trim() || undefined;
-    let qty = raw.qty ?? undefined;
-    let unit = raw.unit?.trim() || undefined;
-    let spokenAmount = raw.spokenAmount ?? undefined;
-    let unitRate = raw.unitRate ?? undefined;
-    const rateUnit = raw.rateUnit?.trim() || undefined;
-    const trust = Boolean(options.trustAiFields);
-    const extractedHsnCode = isPurchase ? normalizeExtractedHsn(raw.hsnCode) : undefined;
-    const extractedGstSlab = isPurchase ? normalizeExtractedGstSlab(raw.gstSlab) : undefined;
-    let unitWasExplicit = Boolean(unit);
+    // @@stage intake
+    const line = {
+      idx,
+      raw,
+      action: raw.action ?? 'ADD',
+      lineFlag: undefined,
+      guessedFromAmbiguous: undefined,
+      rawText: (raw.rawText || raw.itemText || '').trim(),
+      itemText: raw.itemText?.trim() || undefined,
+      qty: raw.qty ?? undefined,
+      unit: raw.unit?.trim() || undefined,
+      spokenAmount: raw.spokenAmount ?? undefined,
+      unitRate: raw.unitRate ?? undefined,
+      rateUnit: raw.rateUnit?.trim() || undefined,
+      trust: Boolean(options.trustAiFields),
+      extractedHsnCode: state.isPurchase ? normalizeExtractedHsn(raw.hsnCode) : undefined,
+      extractedGstSlab: state.isPurchase ? normalizeExtractedGstSlab(raw.gstSlab) : undefined,
+      unitWasExplicit: Boolean(raw.unit?.trim()),
+    } as LineContext;
 
+    // @@stage applySpokenRate
     // A per-unit rate spoken with the item ("kaju 250 gram 1000 rupaye kilo") is a rate, not an
     // amount, and never part of the name. Looked for in the item text first, then the utterance.
-    const aiRateGiven = trust && unitRate !== undefined;
-    const rateInItem = itemText && !aiRateGiven ? extractSpokenRate(itemText) : undefined;
-    const spokenRate = aiRateGiven ? undefined : (rateInItem ?? extractSpokenRate(rawText));
-    const rateRemainder = rateInItem ? rateInItem.remainingText : undefined;
-    if (spokenRate) {
-      if (unitRate === undefined) unitRate = spokenRate.rate;
-      if (spokenAmount !== undefined && spokenAmount === spokenRate.rate) spokenAmount = undefined;
-      if (spokenRate.perUnit && !unit) {
-        unit = spokenRate.perUnit;
-        unitWasExplicit = true;
+    const aiRateGiven = line.trust && line.unitRate !== undefined;
+    const rateInItem =
+      line.itemText && !aiRateGiven ? extractSpokenRate(line.itemText) : undefined;
+    line.spokenRate = aiRateGiven ? undefined : (rateInItem ?? extractSpokenRate(line.rawText));
+    line.rateRemainder = rateInItem ? rateInItem.remainingText : undefined;
+    if (line.spokenRate) {
+      if (line.unitRate === undefined) line.unitRate = line.spokenRate.rate;
+      if (line.spokenAmount !== undefined && line.spokenAmount === line.spokenRate.rate) {
+        line.spokenAmount = undefined;
       }
-      if (rateInItem) itemText = rateRemainder || undefined;
+      if (line.spokenRate.perUnit && !line.unit) {
+        line.unit = line.spokenRate.perUnit;
+        line.unitWasExplicit = true;
+      }
+      if (rateInItem) line.itemText = line.rateRemainder || undefined;
     }
 
+    // @@stage indianQuantityProbe
     // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
     const probeText = normalizeMewariQuantityText(
-      spokenRate ? spokenRate.remainingText : rawText || itemText || '',
+      line.spokenRate ? line.spokenRate.remainingText : line.rawText || line.itemText || '',
     );
-    const probeNeeded = trust
-      ? qty === undefined && spokenAmount === undefined
-      : (qty === undefined && spokenAmount === undefined) ||
-        Boolean(unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(unit));
+    const probeNeeded = line.trust
+      ? line.qty === undefined && line.spokenAmount === undefined
+      : (line.qty === undefined && line.spokenAmount === undefined) ||
+        Boolean(line.unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(line.unit));
     if (probeText && probeNeeded) {
       const pq = parseIndianQuantity(probeText);
       if (pq) {
-        if (pq.rupeeAmount !== undefined && spokenAmount === undefined) {
-          spokenAmount = pq.rupeeAmount;
+        if (pq.rupeeAmount !== undefined && line.spokenAmount === undefined) {
+          line.spokenAmount = pq.rupeeAmount;
           const rem = stripMewariLinkers(pq.remainingText);
-          if (rem) itemText = rem;
+          if (rem) line.itemText = rem;
         } else if (pq.qty > 0 && pq.unit !== 'INR') {
-          if (qty === undefined || (!trust && unit && pq.rawUnit)) {
-            qty = pq.qty;
+          if (line.qty === undefined || (!line.trust && line.unit && pq.rawUnit)) {
+            line.qty = pq.qty;
             if (pq.rawUnit) {
-              unit = pq.unit;
-              unitWasExplicit = true;
+              line.unit = pq.unit;
+              line.unitWasExplicit = true;
             }
           }
           const rem = stripMewariLinkers(pq.remainingText);
           // An item name that is just the whole phrase (the AI gave no name) is replaced by what is left.
-          if (rem && (!itemText || itemText === rawText || itemText === rateRemainder)) {
-            itemText = rem;
+          if (rem && (!line.itemText || line.itemText === line.rawText || line.itemText === line.rateRemainder)) {
+            line.itemText = rem;
           }
         }
       }
     }
+
+    // @@stage cleanSpokenItemName
     // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
     // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
     // A size ("16 mm area") keeps its number: the number is part of the product name.
-    if (itemText && (DIMENSION_RE.test(rawText) || PACK_SIZE_THEN_COUNT_RE.test(rawText))) {
-      itemText = itemText.replace(/\s+/g, ' ').trim();
-    } else if (itemText) {
+    if (line.itemText && (DIMENSION_RE.test(line.rawText) || PACK_SIZE_THEN_COUNT_RE.test(line.rawText))) {
+      line.itemText = line.itemText.replace(/\s+/g, ' ').trim();
+    } else if (line.itemText) {
       // Name cleanup only strips quantity and rate words from the name; it never changes qty or rate.
-      const cleaned = cleanSpokenItemName(itemText);
-      if (cleaned !== itemText && matchCatalogItem(itemText, ctx.items).decision !== 'AUTO_MATCH') {
-        itemText = cleaned;
+      const cleaned = cleanSpokenItemName(line.itemText);
+      if (cleaned !== line.itemText && matchCatalogItem(line.itemText, ctx.items).decision !== 'AUTO_MATCH') {
+        line.itemText = cleaned;
       }
     }
+
+    // @@stage normalizeQtyUnit
     // A rate with no quantity and no amount: one unit at that rate, flagged for the owner to check.
-    const rateOnlyGuess = Boolean(spokenRate) && qty === undefined && spokenAmount === undefined;
+    line.rateOnlyGuess = Boolean(line.spokenRate) && line.qty === undefined && line.spokenAmount === undefined;
 
     // Also normalize if Gemini supplied `qty: 250, unit: "gm"` or `qty: 1, unit: "pao"`
-    if (qty !== undefined && unit) {
-      const unitCheck = parseIndianQuantity(`${qty} ${unit}`);
+    if (line.qty !== undefined && line.unit) {
+      const unitCheck = parseIndianQuantity(`${line.qty} ${line.unit}`);
       if (unitCheck && unitCheck.qty > 0 && unitCheck.unit !== 'INR' && unitCheck.rawUnit) {
         // Keep alternate pack units (Box/Pkt/Bag) intact, convert metric/pao/darjan cleanly
-        const lowerU = unit.toLowerCase();
+        const lowerU = line.unit.toLowerCase();
         if (
           /^(?:g|gm|gms|grm|gram|grams|ml|pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|doz|dz)$/.test(
             lowerU,
           )
         ) {
-          qty = unitCheck.qty;
-          unit = unitCheck.unit;
-          unitWasExplicit = true;
+          line.qty = unitCheck.qty;
+          line.unit = unitCheck.unit;
+          line.unitWasExplicit = true;
         }
       }
     }
 
+    // @@stage reconcileQtyRate
     // Spoken qty x rate must equal the spoken amount. A mismatch keeps qty and rate (the total
     // follows them) and flags the line. A missing qty comes from amount / rate.
-    const qtyRate = reconcileQtyRateAmount({ qty, unitRate, amount: spokenAmount });
+    const qtyRate = reconcileQtyRateAmount({ qty: line.qty, unitRate: line.unitRate, amount: line.spokenAmount });
     if (qtyRate.mismatch) {
-      lineFlag = qtyRate.mismatch;
-      unitRate = qtyRate.rate;
-      spokenAmount = qtyRate.total;
-    } else if (qty === undefined && unitRate !== undefined && qtyRate.qty !== undefined) {
-      qty = qtyRate.qty;
+      line.lineFlag = qtyRate.mismatch;
+      line.unitRate = qtyRate.rate;
+      line.spokenAmount = qtyRate.total;
+    } else if (line.qty === undefined && line.unitRate !== undefined && qtyRate.qty !== undefined) {
+      line.qty = qtyRate.qty;
     }
 
-    if (!itemText) {
-      pushRes({
+    // @@stage requireItemText
+    if (!line.itemText) {
+      pushResolution(state, line, {
         lineIndex: idx,
-        rawText,
+        rawText: line.rawText,
         status: 'UNKNOWN',
         clarificationType: 'UNKNOWN_ITEM',
-        reason: spokenAmount
-          ? `Price-only entry (₹${spokenAmount}) with no item name`
+        reason: line.spokenAmount
+          ? `Price-only entry (₹${line.spokenAmount}) with no item name`
           : 'No item name detected',
         itemCandidates: [],
-        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
+        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
       });
-      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
       continue;
     }
 
+    // @@stage dropCustomerNameLine
     // Gemini sometimes returns a customer's name as an item line. A strong party match that is not an
     // exact item name (name, alias or whole word) becomes a customer suggestion, never an item.
-    if (looksLikePartyNotItem(itemText, ctx.items, ctx.parties)) {
-      if (!options.partyText && !detectedPartyText) {
-        detectedPartyText = itemText;
+    if (looksLikePartyNotItem(line.itemText, ctx.items, ctx.parties)) {
+      if (!state.options.partyText && !state.detectedPartyText) {
+        state.detectedPartyText = line.itemText;
       }
       continue;
     }
 
-    let itemMatch = matchCatalogItem(itemText, ctx.items);
+    // @@stage matchItem
+    line.itemMatch = matchCatalogItem(line.itemText, ctx.items);
     // A spoken weight or volume ("2 Kg", "2 Ltr") is loose goods. A packet item that only shares
     // a word or sounds alike is never matched for it: a loose candidate that scores well wins,
     // otherwise the line becomes a new loose item with the packet offered as a candidate.
-    const spokenWeightOrVolume = [raw.unit, unit, rateUnit].some(
+    const spokenWeightOrVolume = [line.raw.unit, line.unit, line.rateUnit].some(
       (u) => typeof u === 'string' && WEIGHT_VOLUME_UNIT_RE.test(u.trim()),
     );
-    const topMatch = itemMatch.candidates[0];
-    const looseVsPacketGuard =
+    const topMatch = line.itemMatch.candidates[0];
+    line.looseVsPacketGuard =
       spokenWeightOrVolume &&
       topMatch !== undefined &&
       !topMatch.item.isLooseItem &&
@@ -272,22 +361,22 @@ function postProcessRawLines(
       // ("aloo" against "aloo bhujia") or a look-alike does not.
       topMatch.matchedOn !== 'identifier' &&
       topMatch.matchedText.trim().toLowerCase().replace(/\s+/g, ' ') !==
-        (itemText ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (looseVsPacketGuard) {
-      const looseWinner = itemMatch.candidates
+        (line.itemText ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+    if (line.looseVsPacketGuard) {
+      const looseWinner = line.itemMatch.candidates
         .filter((c) => c.item.isLooseItem && c.score >= LOOSE_WINS_OVER_PACKET_SCORE)
         .sort((a, b) => b.score - a.score)[0];
-      itemMatch = looseWinner
-        ? { decision: 'AUTO_MATCH', bestMatch: looseWinner.item, candidates: itemMatch.candidates }
-        : { decision: 'UNKNOWN', candidates: itemMatch.candidates };
+      line.itemMatch = looseWinner
+        ? { decision: 'AUTO_MATCH', bestMatch: looseWinner.item, candidates: line.itemMatch.candidates }
+        : { decision: 'UNKNOWN', candidates: line.itemMatch.candidates };
       if (!looseWinner) {
-        lineFlag = joinFlags(
-          lineFlag,
-          `Spoken weight "${itemText}" only resembles packet item "${topMatch.item.name}"`,
+        line.lineFlag = joinFlags(
+          line.lineFlag,
+          `Spoken weight "${line.itemText}" only resembles packet item "${topMatch.item.name}"`,
         );
       }
     }
-    const itemCandidates: ItemCandidateSummary[] = itemMatch.candidates.map((c) => ({
+    line.itemCandidates = line.itemMatch.candidates.map((c) => ({
       itemId: c.item.id,
       itemName: c.item.name,
       score: c.score,
@@ -297,78 +386,80 @@ function postProcessRawLines(
     }));
 
     // A weak fuzzy guess ("chocolate" ~ "Colgate") is worse than a new item the owner can rename.
-    const topScore = itemMatch.candidates[0]?.score ?? 0;
-    const hasStrongItemMatch =
-      itemMatch.decision === 'AUTO_MATCH' || topScore >= MIN_GUESS_SCORE;
+    line.topScore = line.itemMatch.candidates[0]?.score ?? 0;
+    line.hasStrongItemMatch =
+      line.itemMatch.decision === 'AUTO_MATCH' || line.topScore >= MIN_GUESS_SCORE;
 
+    // @@stage dropBareCustomerLine
     // Drop spurious customer/party lines before creating a provisional item or weak match.
     const isBareNameLine =
-      spokenAmount === undefined &&
-      unitRate === undefined &&
-      !unitWasExplicit &&
-      (qty === undefined || qty === 1);
-    if (isBareNameLine && !hasStrongItemMatch) {
-      const cleanLineParty = stripPartyLabels(itemText).name;
+      line.spokenAmount === undefined &&
+      line.unitRate === undefined &&
+      !line.unitWasExplicit &&
+      (line.qty === undefined || line.qty === 1);
+    if (isBareNameLine && !line.hasStrongItemMatch) {
+      const cleanLineParty = stripPartyLabels(line.itemText).name;
       const linePartyKey = normalizePartyKey(cleanLineParty);
       const matchesPartyText = Boolean(
-        normTargetPartyKey && linePartyKey && linePartyKey === normTargetPartyKey,
+        state.normTargetPartyKey && linePartyKey && linePartyKey === state.normTargetPartyKey,
       );
       const partyProbe = matchParty(cleanLineParty, ctx.parties);
       const partyTopScore = partyProbe.candidates[0]?.score ?? 0;
       const matchesKnownParty =
         partyProbe.decision !== 'UNKNOWN' && partyTopScore >= MIN_GUESS_SCORE;
       if (matchesPartyText || matchesKnownParty) {
-        if (!options.partyText && !detectedPartyText) {
-          detectedPartyText = itemText;
+        if (!state.options.partyText && !state.detectedPartyText) {
+          state.detectedPartyText = line.itemText;
         }
         continue;
       }
     }
 
-    const decision: MatchDecision =
-      options.fillUnresolved && itemMatch.decision === 'CLARIFY' && topScore < MIN_GUESS_SCORE
+    // @@stage newItemLine
+    line.decision =
+      state.options.fillUnresolved && line.itemMatch.decision === 'CLARIFY' && line.topScore < MIN_GUESS_SCORE
         ? 'UNKNOWN'
-        : itemMatch.decision;
+        : line.itemMatch.decision;
 
-    if (decision === 'UNKNOWN') {
-      const gstHint = suggestKiranaHsnGst(itemText);
-      const provisionalUnit = canonicalProvisionalUnit(unitWasExplicit ? unit : undefined);
-      const qtyForRate = qty !== undefined && qty > 0 ? qty : 1;
+    if (line.decision === 'UNKNOWN') {
+      const gstHint = suggestKiranaHsnGst(line.itemText);
+      const provisionalUnit = canonicalProvisionalUnit(line.unitWasExplicit ? line.unit : undefined);
+      const qtyForRate = line.qty !== undefined && line.qty > 0 ? line.qty : 1;
       const spokenRatePaise =
-        unitRate !== undefined && unitRate >= 0
-          ? toPaise(unitRate)
-          : spokenAmount !== undefined && spokenAmount > 0
-            ? toPaise(spokenAmount / qtyForRate)
+        line.unitRate !== undefined && line.unitRate >= 0
+          ? toPaise(line.unitRate)
+          : line.spokenAmount !== undefined && line.spokenAmount > 0
+            ? toPaise(line.spokenAmount / qtyForRate)
             : undefined;
       const perUnitRate =
-        unitRate !== undefined
-          ? unitRate
-          : spokenAmount !== undefined && spokenAmount > 0
-            ? spokenAmount / qtyForRate
+        line.unitRate !== undefined
+          ? line.unitRate
+          : line.spokenAmount !== undefined && line.spokenAmount > 0
+            ? line.spokenAmount / qtyForRate
             : undefined;
-      lineFlag = joinFlags(
-        lineFlag,
-        newItemPriceFlag(itemText, provisionalUnit, perUnitRate, ctx.benchmarks),
+      line.lineFlag = joinFlags(
+        line.lineFlag,
+        newItemPriceFlag(line.itemText, provisionalUnit, perUnitRate, ctx.benchmarks),
       );
       const recoRes = computeLineRecommendation({
-        itemName: itemText,
+        itemName: line.itemText,
         baseUnit: provisionalUnit,
         convFactor: 1,
         spokenRatePaise,
-        extractedGstSlab,
+        extractedGstSlab: line.extractedGstSlab,
         applyRecoGstToLine: true,
         shopKnowledge: ctx.shopKnowledge,
         globalKnowledge: ctx.globalKnowledge,
       });
 
-      const provisionalLine = options.fillUnresolved
+      const provisionalLine = state.options.fillUnresolved
         ? buildProvisionalInvoiceLine({
-            spokenName: itemText,
-            ...(qty !== undefined ? { qty } : {}),
-            unit: unitWasExplicit ? unit : undefined,
-            ...(unitRate !== undefined ? { unitRate } : {}),
-            ...(spokenAmount !== undefined ? { spokenAmount } : {}),
-            ...(extractedHsnCode ? { hsnCode: extractedHsnCode } : {}),
+            spokenName: line.itemText,
+            ...(line.qty !== undefined ? { qty: line.qty } : {}),
+            unit: line.unitWasExplicit ? line.unit : undefined,
+            ...(line.unitRate !== undefined ? { unitRate: line.unitRate } : {}),
+            ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+            ...(line.extractedHsnCode ? { hsnCode: line.extractedHsnCode } : {}),
             ...(recoRes.effectiveGstSlab !== undefined ? { gstSlab: recoRes.effectiveGstSlab } : {}),
           })
         : undefined;
@@ -381,22 +472,22 @@ function postProcessRawLines(
       }
       const recoFields = recoFieldsForResolution(recoRes);
       const resolvedSuggestedGstSlab = recoRes.recoGstSlab ?? gstHint?.gstSlab;
-      pushRes({
+      pushResolution(state, line, {
         ...(provisionalLine
           ? { draftLine: provisionalLine, isNewItem: true, targetItemId: provisionalLine.itemId }
           : {}),
         lineIndex: idx,
-        rawText,
-        itemText,
+        rawText: line.rawText,
+        itemText: line.itemText,
         status: 'UNKNOWN',
         clarificationType: 'UNKNOWN_ITEM',
-        reason: `Item "${itemText}" not found in shop catalog`,
-        itemCandidates: looseVsPacketGuard ? itemCandidates : [],
-        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
-        ...(qty !== undefined ? { parsedQty: qty } : {}),
-        ...(unit !== undefined ? { parsedUnit: unit } : {}),
-        ...(extractedHsnCode ? { extractedHsnCode } : {}),
-        ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+        reason: `Item "${line.itemText}" not found in shop catalog`,
+        itemCandidates: line.looseVsPacketGuard ? line.itemCandidates : [],
+        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+        ...(line.qty !== undefined ? { parsedQty: line.qty } : {}),
+        ...(line.unit !== undefined ? { parsedUnit: line.unit } : {}),
+        ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
+        ...(line.extractedGstSlab !== undefined ? { extractedGstSlab: line.extractedGstSlab } : {}),
         ...(gstHint
           ? {
               suggestedHsnCode: gstHint.hsnCode,
@@ -409,81 +500,84 @@ function postProcessRawLines(
           ? { suggestedGstSlab: resolvedSuggestedGstSlab }
           : {}),
       });
-      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
       continue;
     }
 
-    if (decision === 'CLARIFY' && options.fillUnresolved && itemMatch.candidates[0]) {
-      guessedFromAmbiguous = itemText;
-    } else if (decision === 'CLARIFY') {
-      pushRes({
+    // @@stage ambiguousMatchLine
+    if (line.decision === 'CLARIFY' && state.options.fillUnresolved && line.itemMatch.candidates[0]) {
+      line.guessedFromAmbiguous = line.itemText;
+    } else if (line.decision === 'CLARIFY') {
+      pushResolution(state, line, {
         lineIndex: idx,
-        rawText,
-        itemText,
+        rawText: line.rawText,
+        itemText: line.itemText,
         status: 'CLARIFY',
         clarificationType: 'ITEM_AMBIGUOUS',
-        reason: `Multiple catalog matches for "${itemText}": ${itemCandidates
+        reason: `Multiple catalog matches for "${line.itemText}": ${line.itemCandidates
           .slice(0, 3)
           .map((c) => c.itemName)
           .join(', ')}`,
-        itemCandidates,
-        ...(spokenAmount !== undefined ? { spokenAmount } : {}),
-        ...(qty !== undefined ? { parsedQty: qty } : {}),
-        ...(unit !== undefined ? { parsedUnit: unit } : {}),
-        ...(extractedHsnCode ? { extractedHsnCode } : {}),
-        ...(extractedGstSlab !== undefined ? { extractedGstSlab } : {}),
+        itemCandidates: line.itemCandidates,
+        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+        ...(line.qty !== undefined ? { parsedQty: line.qty } : {}),
+        ...(line.unit !== undefined ? { parsedUnit: line.unit } : {}),
+        ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
+        ...(line.extractedGstSlab !== undefined ? { extractedGstSlab: line.extractedGstSlab } : {}),
       });
-      if (spokenAmount !== undefined) totalPaise += toPaise(spokenAmount);
+      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
       continue;
     }
 
+    // @@stage spokenUnitAndPack
     // itemMatch.decision === 'AUTO_MATCH'
-    let matchedItem = guessedFromAmbiguous
-      ? itemMatch.candidates[0]!.item
-      : itemMatch.bestMatch!;
-    const benchmark = findBenchmarkForItem(matchedItem, ctx.benchmarks);
+    line.matchedItem = line.guessedFromAmbiguous
+      ? line.itemMatch.candidates[0]!.item
+      : line.itemMatch.bestMatch!;
+    line.benchmark = findBenchmarkForItem(line.matchedItem, ctx.benchmarks);
 
     // "one sugar ₹500": for loose goods, "one" with a rupee amount is just an article, so the
     // quantity comes from the amount. A spoken measure ("1 kilo sugar 500") is respected.
-    const pack = analyzeSpokenPack(`${rawText} ${raw.unit ?? ''}`);
-    const spokenPackText = `${rawText} ${raw.unit ?? ''}`;
-    const ownAlt = findSpokenPackAlternate(matchedItem, spokenPackText);
-    if (ownAlt) {
+    const pack = analyzeSpokenPack(`${line.rawText} ${line.raw.unit ?? ''}`);
+    line.spokenPackText = `${line.rawText} ${line.raw.unit ?? ''}`;
+    line.ownAlt = findSpokenPackAlternate(line.matchedItem, line.spokenPackText);
+    if (line.ownAlt) {
       // "ek parle g carton": bill the item's own Carton (1 Carton = 48 Pkt) at its alternate rate.
-      unit = ownAlt.unit;
-      unitWasExplicit = true;
+      line.unit = line.ownAlt.unit;
+      line.unitWasExplicit = true;
     } else if (
-      matchedItem.isLooseItem &&
-      spokenAmount !== undefined &&
-      unitRate === undefined &&
+      line.matchedItem.isLooseItem &&
+      line.spokenAmount !== undefined &&
+      line.unitRate === undefined &&
       !pack.hasMeasure &&
-      (qty === undefined || qty === 1)
+      (line.qty === undefined || line.qty === 1)
     ) {
-      qty = undefined;
-      unit = undefined;
-      unitWasExplicit = false;
+      line.qty = undefined;
+      line.unit = undefined;
+      line.unitWasExplicit = false;
       // A bag/box this item has no size for: bill by amount and ask the shopkeeper to check.
-      if (pack.packUnit) guessedFromAmbiguous = `${itemText} (${pack.packUnit} size not set)`;
+      if (pack.packUnit) line.guessedFromAmbiguous = `${line.itemText} (${pack.packUnit} size not set)`;
     }
 
+    // @@stage pricedByAmount
     // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
-    if (spokenAmount !== undefined && qty === undefined) {
+    if (line.spokenAmount !== undefined && line.qty === undefined) {
       const pricing = inferPricingFromSpokenAmount({
-        item: matchedItem,
-        spokenAmount,
-        globalBenchmark: benchmark,
-        hintedUnit: unitWasExplicit ? unit : undefined,
+        item: line.matchedItem,
+        spokenAmount: line.spokenAmount,
+        globalBenchmark: line.benchmark,
+        hintedUnit: line.unitWasExplicit ? line.unit : undefined,
       });
 
       if (pricing.decision === 'AUTO_INFER' && pricing.selected) {
         const sel = pricing.selected;
         const recoRes = computeLineRecommendation({
-          itemId: matchedItem.id,
-          itemName: matchedItem.name,
-          baseUnit: matchedItem.baseUnit,
+          itemId: line.matchedItem.id,
+          itemName: line.matchedItem.name,
+          baseUnit: line.matchedItem.baseUnit,
           convFactor: sel.conversionFactor,
-          extractedGstSlab,
-          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          extractedGstSlab: line.extractedGstSlab,
+          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
           shopKnowledge: ctx.shopKnowledge,
           globalKnowledge: ctx.globalKnowledge,
         });
@@ -491,94 +585,94 @@ function postProcessRawLines(
         const rate = isLoose ? sel.referenceRate : sel.effectiveRate;
         const needsOverride = isLoose || round2(sel.qty * rate) !== sel.total;
         const draftLine = buildInvoiceLineInputFromItem({
-          item: matchedItem,
+          item: line.matchedItem,
           qty: sel.qty,
           unit: sel.unit,
           conversionFactor: sel.conversionFactor,
           baseQty: sel.baseQty,
           rate,
           ...(needsOverride ? { overrideLineTotal: sel.total } : {}),
-          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
           ...(recoRes.effectiveGstSlab !== undefined
             ? { extractedGstSlab: recoRes.effectiveGstSlab }
             : {}),
         });
-        draftLines.push(draftLine);
-        totalPaise += toPaise(sel.total);
+        state.draftLines.push(draftLine);
+        state.totalPaise += toPaise(sel.total);
 
-        pushRes({
+        pushResolution(state, line, {
           lineIndex: idx,
-          rawText,
-          itemText,
+          rawText: line.rawText,
+          itemText: line.itemText,
           status: 'AUTO_MATCH',
-          reason: `Matched ${matchedItem.name}: ${sel.reason}`,
-          matchedItem,
+          reason: `Matched ${line.matchedItem.name}: ${sel.reason}`,
+          matchedItem: line.matchedItem,
           draftLine,
-          itemCandidates,
+          itemCandidates: line.itemCandidates,
           pricingInference: pricing,
-          spokenAmount,
+          spokenAmount: line.spokenAmount,
           parsedQty: sel.qty,
           parsedUnit: sel.unit,
-          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
           ...(recoRes.effectiveGstSlab !== undefined
             ? { extractedGstSlab: recoRes.effectiveGstSlab }
             : {}),
           ...recoFieldsForResolution(recoRes),
         });
-      } else if (options.fillUnresolved) {
+      } else if (state.options.fillUnresolved) {
         const best = pricing.candidates[0];
         const recoRes = computeLineRecommendation({
-          itemId: matchedItem.id,
-          itemName: matchedItem.name,
-          baseUnit: matchedItem.baseUnit,
+          itemId: line.matchedItem.id,
+          itemName: line.matchedItem.name,
+          baseUnit: line.matchedItem.baseUnit,
           convFactor: best?.conversionFactor ?? 1,
-          extractedGstSlab,
-          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          extractedGstSlab: line.extractedGstSlab,
+          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
           shopKnowledge: ctx.shopKnowledge,
           globalKnowledge: ctx.globalKnowledge,
         });
         const draftLine = best
           ? buildInvoiceLineInputFromItem({
-              item: matchedItem,
+              item: line.matchedItem,
               qty: best.qty,
               unit: best.unit,
               conversionFactor: best.conversionFactor,
               baseQty: best.baseQty,
               rate: best.effectiveRate,
-              ...(round2(best.qty * best.effectiveRate) !== round2(spokenAmount)
-                ? { overrideLineTotal: spokenAmount }
+              ...(round2(best.qty * best.effectiveRate) !== round2(line.spokenAmount)
+                ? { overrideLineTotal: line.spokenAmount }
                 : {}),
-              ...(extractedHsnCode ? { extractedHsnCode } : {}),
+              ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
               ...(recoRes.effectiveGstSlab !== undefined
                 ? { extractedGstSlab: recoRes.effectiveGstSlab }
                 : {}),
             })
           : buildInvoiceLineInputFromItem({
-              item: matchedItem,
+              item: line.matchedItem,
               qty: 1,
-              unit: matchedItem.baseUnit,
+              unit: line.matchedItem.baseUnit,
               conversionFactor: 1,
               baseQty: 1,
-              rate: spokenAmount,
-              ...(extractedHsnCode ? { extractedHsnCode } : {}),
+              rate: line.spokenAmount,
+              ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
               ...(recoRes.effectiveGstSlab !== undefined
                 ? { extractedGstSlab: recoRes.effectiveGstSlab }
                 : {}),
             });
-        totalPaise += toPaise(spokenAmount);
-        pushRes({
+        state.totalPaise += toPaise(line.spokenAmount);
+        pushResolution(state, line, {
           lineIndex: idx,
-          rawText,
-          itemText,
+          rawText: line.rawText,
+          itemText: line.itemText,
           status: 'CLARIFY',
           clarificationType: 'PRICING_AMBIGUOUS',
-          reason: `Matched ${matchedItem.name}, guessed ${draftLine.qty} ${draftLine.unit} for ₹${spokenAmount}`,
-          matchedItem,
+          reason: `Matched ${line.matchedItem.name}, guessed ${draftLine.qty} ${draftLine.unit} for ₹${line.spokenAmount}`,
+          matchedItem: line.matchedItem,
           draftLine,
-          itemCandidates,
+          itemCandidates: line.itemCandidates,
           pricingInference: pricing,
-          spokenAmount,
-          ...(extractedHsnCode ? { extractedHsnCode } : {}),
+          spokenAmount: line.spokenAmount,
+          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
           ...(recoRes.effectiveGstSlab !== undefined
             ? { extractedGstSlab: recoRes.effectiveGstSlab }
             : {}),
@@ -587,185 +681,190 @@ function postProcessRawLines(
       } else {
         // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
         const recoRes = computeLineRecommendation({
-          itemId: matchedItem.id,
-          itemName: matchedItem.name,
-          baseUnit: matchedItem.baseUnit,
+          itemId: line.matchedItem.id,
+          itemName: line.matchedItem.name,
+          baseUnit: line.matchedItem.baseUnit,
           convFactor: 1,
-          extractedGstSlab,
-          applyRecoGstToLine: Boolean(matchedItem.gstPending),
+          extractedGstSlab: line.extractedGstSlab,
+          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
           shopKnowledge: ctx.shopKnowledge,
           globalKnowledge: ctx.globalKnowledge,
         });
-        totalPaise += toPaise(spokenAmount);
-        pushRes({
+        state.totalPaise += toPaise(line.spokenAmount);
+        pushResolution(state, line, {
           lineIndex: idx,
-          rawText,
-          itemText,
+          rawText: line.rawText,
+          itemText: line.itemText,
           status: 'CLARIFY',
           clarificationType: 'PRICING_AMBIGUOUS',
-          reason: `Matched ${matchedItem.name}, confirm qty/pack for ₹${spokenAmount}`,
-          matchedItem,
-          itemCandidates,
+          reason: `Matched ${line.matchedItem.name}, confirm qty/pack for ₹${line.spokenAmount}`,
+          matchedItem: line.matchedItem,
+          itemCandidates: line.itemCandidates,
           pricingInference: pricing,
-          spokenAmount,
+          spokenAmount: line.spokenAmount,
           ...recoFieldsForResolution(recoRes),
         });
       }
       continue;
     }
 
+    // @@stage spokenUnitCheck
     // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
-    let finalQty = qty !== undefined && qty > 0 ? qty : 1;
-    let requestedUnit = unitWasExplicit && unit ? unit : matchedItem.baseUnit;
-    if (rateOnlyGuess) {
-      guessedFromAmbiguous = `${itemText} (qty not said, 1 ${requestedUnit} at ₹${unitRate})`;
+    line.finalQty = line.qty !== undefined && line.qty > 0 ? line.qty : 1;
+    line.requestedUnit = line.unitWasExplicit && line.unit ? line.unit : line.matchedItem.baseUnit;
+    if (line.rateOnlyGuess) {
+      line.guessedFromAmbiguous = `${line.itemText} (qty not said, 1 ${line.requestedUnit} at ₹${line.unitRate})`;
     }
 
     // The speaker named a unit the item does not sell in ("1 bori cheeni" on a Kg item, "5 kilo atta"
     // on a 10Kg Bag item). The owner's rule: that unit is kept as said and the line is checked. No
     // conversion to a pack, a pack size or another unit, and no loose-item swap.
-    const spokenUnitMismatch =
-      unitWasExplicit && unit !== undefined && !ownAlt && spokenUnitDiffersFromItem(unit, matchedItem);
-    if (spokenUnitMismatch) {
-      guessedFromAmbiguous = `${itemText} (unit differs from the item's unit)`;
+    line.spokenUnitMismatch =
+      line.unitWasExplicit && line.unit !== undefined && !line.ownAlt && spokenUnitDiffersFromItem(line.unit, line.matchedItem);
+    if (line.spokenUnitMismatch) {
+      line.guessedFromAmbiguous = `${line.itemText} (unit differs from the item's unit)`;
     }
 
     // Spoken pack word the item has no alternate for ("2 carton" of a Kg item): flag, do not drop.
-    const spokenWord = spokenPackWord(spokenPackText);
+    const spokenWord = spokenPackWord(line.spokenPackText);
     if (
       spokenWord &&
-      !ownAlt &&
-      !guessedFromAmbiguous &&
-      packGroupOf(matchedItem.baseUnit) !== spokenWord.group
+      !line.ownAlt &&
+      !line.guessedFromAmbiguous &&
+      packGroupOf(line.matchedItem.baseUnit) !== spokenWord.group
     ) {
-      guessedFromAmbiguous = `${itemText} (${spokenWord.word} size not set)`;
+      line.guessedFromAmbiguous = `${line.itemText} (${spokenWord.word} size not set)`;
     }
 
-    let convQty = finalQty;
-    let convUnit = matchedItem.baseUnit;
-    let convFactor = 1;
-    let baseQty = finalQty;
+    // @@stage convertToBaseUnit
+    line.convQty = line.finalQty;
+    line.convUnit = line.matchedItem.baseUnit;
+    line.convFactor = 1;
+    line.baseQty = line.finalQty;
 
-    if (spokenUnitMismatch && unit) {
+    if (line.spokenUnitMismatch && line.unit) {
       // Kept as spoken (qty, unit); no stock conversion is known, so baseQty equals qty and the line is checked.
-      convUnit = spokenUnitDisplay(unit);
+      line.convUnit = spokenUnitDisplay(line.unit);
     } else {
       try {
-        const conv = toBaseUnits(finalQty, requestedUnit, matchedItem);
-        convQty = conv.qty;
-        convUnit = conv.unit;
-        convFactor = conv.conversionFactor;
-        baseQty = conv.baseQty;
+        const conv = toBaseUnits(line.finalQty, line.requestedUnit, line.matchedItem);
+        line.convQty = conv.qty;
+        line.convUnit = conv.unit;
+        line.convFactor = conv.conversionFactor;
+        line.baseQty = conv.baseQty;
       } catch {
         // Unrecognized spoken unit (e.g. "packet" on an item whose baseUnit is "Pcs") -> use baseUnit safely
-        const conv = toBaseUnits(finalQty, matchedItem.baseUnit, matchedItem);
-        convQty = conv.qty;
-        convUnit = conv.unit;
-        convFactor = conv.conversionFactor;
-        baseQty = conv.baseQty;
+        const conv = toBaseUnits(line.finalQty, line.matchedItem.baseUnit, line.matchedItem);
+        line.convQty = conv.qty;
+        line.convUnit = conv.unit;
+        line.convFactor = conv.conversionFactor;
+        line.baseQty = conv.baseQty;
       }
     }
 
+    // @@stage resolveLineRate
     // A rate per a unit the speaker named ("1 kilo kela 50 rupe") is restated per the unit the line
     // bills in. A unit that cannot be converted to the billed unit blocks the line (total 0, Check).
     // A kept-as-spoken unit takes the spoken rate as it is.
     let rateUnitBlock: string | undefined;
-    let lineUnitRate = unitRate;
-    if (unitRate !== undefined && rateUnit && !spokenUnitMismatch) {
-      lineUnitRate = rateInUnit(unitRate, rateUnit, convUnit);
-      if (lineUnitRate === undefined) {
-        rateUnitBlock = `Rate is per ${rateUnit} but item is sold per ${convUnit}`;
-        lineUnitRate = 0;
+    line.lineUnitRate = line.unitRate;
+    if (line.unitRate !== undefined && line.rateUnit && !line.spokenUnitMismatch) {
+      line.lineUnitRate = rateInUnit(line.unitRate, line.rateUnit, line.convUnit);
+      if (line.lineUnitRate === undefined) {
+        rateUnitBlock = `Rate is per ${line.rateUnit} but item is sold per ${line.convUnit}`;
+        line.lineUnitRate = 0;
       }
     }
+    line.rateUnitBlock = rateUnitBlock;
 
-    let rate = matchedItem.sellingPrice;
-    let overrideLineTotal: number | undefined;
+    line.rate = line.matchedItem.sellingPrice;
+    line.overrideLineTotal = undefined;
 
-    if (lineUnitRate !== undefined && lineUnitRate >= 0) {
-      rate = round2(lineUnitRate);
-    } else if (spokenAmount !== undefined && spokenAmount > 0) {
-      rate = round2(spokenAmount / convQty);
-      if (round2(convQty * rate) !== round2(spokenAmount)) {
-        overrideLineTotal = round2(spokenAmount);
+    if (line.lineUnitRate !== undefined && line.lineUnitRate >= 0) {
+      line.rate = round2(line.lineUnitRate);
+    } else if (line.spokenAmount !== undefined && line.spokenAmount > 0) {
+      line.rate = round2(line.spokenAmount / line.convQty);
+      if (round2(line.convQty * line.rate) !== round2(line.spokenAmount)) {
+        line.overrideLineTotal = round2(line.spokenAmount);
       }
-    } else if (spokenUnitMismatch) {
+    } else if (line.spokenUnitMismatch) {
       // A generic count word ("packet", "piece", "bottle") takes the item's selling price as a flagged
       // suggestion. A size unit (Kg, Bag, Box) has no price for it: 0, the owner sets it (or a suggestion fills it below).
-      const countWord = GENERIC_COUNT_UNITS.has(spokenUnitDisplay(unit ?? ''));
-      rate = countWord ? matchedItem.sellingPrice : 0;
+      const countWord = GENERIC_COUNT_UNITS.has(spokenUnitDisplay(line.unit ?? ''));
+      line.rate = countWord ? line.matchedItem.sellingPrice : 0;
     } else {
       try {
         const resolved = resolveUnitPrice(
-          matchedItem,
-          convUnit,
-          matchedItem === itemMatch.bestMatch ? benchmark : findBenchmarkForItem(matchedItem, ctx.benchmarks),
+          line.matchedItem,
+          line.convUnit,
+          line.itemMatch.bestMatch === line.matchedItem ? line.benchmark : findBenchmarkForItem(line.matchedItem, ctx.benchmarks),
         );
-        rate =
+        line.rate =
           resolved.catalogPrice > 0 ? resolved.catalogPrice : resolved.referencePrice;
       } catch {
-        rate = round2(matchedItem.sellingPrice * convFactor);
+        line.rate = round2(line.matchedItem.sellingPrice * line.convFactor);
       }
     }
 
+    // @@stage buildPricedLine
     const spokenRatePaise =
-      lineUnitRate !== undefined && lineUnitRate >= 0
-        ? toPaise(lineUnitRate / (convFactor || 1))
-        : spokenAmount !== undefined && spokenAmount > 0
-          ? toPaise(spokenAmount / (baseQty || 1))
+      line.lineUnitRate !== undefined && line.lineUnitRate >= 0
+        ? toPaise(line.lineUnitRate / (line.convFactor || 1))
+        : line.spokenAmount !== undefined && line.spokenAmount > 0
+          ? toPaise(line.spokenAmount / (line.baseQty || 1))
           : undefined;
     const recoRes = computeLineRecommendation({
-      itemId: matchedItem.id,
-      itemName: matchedItem.name,
-      baseUnit: matchedItem.baseUnit,
-      convFactor,
+      itemId: line.matchedItem.id,
+      itemName: line.matchedItem.name,
+      baseUnit: line.matchedItem.baseUnit,
+      convFactor: line.convFactor,
       spokenRatePaise,
-      extractedGstSlab,
-      applyRecoGstToLine: Boolean(matchedItem.gstPending),
+      extractedGstSlab: line.extractedGstSlab,
+      applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
       shopKnowledge: ctx.shopKnowledge,
       globalKnowledge: ctx.globalKnowledge,
     });
 
     let filledRateFromReco = false;
-    if (!rateUnitBlock && rate <= 0 && recoRes.suggestedRate !== undefined) {
-      rate = recoRes.suggestedRate;
+    if (!line.rateUnitBlock && line.rate <= 0 && recoRes.suggestedRate !== undefined) {
+      line.rate = recoRes.suggestedRate;
       filledRateFromReco = true;
     }
-    if (rateUnitBlock) lineFlag = joinFlags(lineFlag, rateUnitBlock);
+    if (line.rateUnitBlock) line.lineFlag = joinFlags(line.lineFlag, line.rateUnitBlock);
 
     const draftLine = buildInvoiceLineInputFromItem({
-      item: matchedItem,
-      qty: convQty,
-      unit: convUnit,
-      conversionFactor: convFactor,
-      baseQty,
-      rate,
-      ...(overrideLineTotal !== undefined ? { overrideLineTotal } : {}),
-      ...(extractedHsnCode ? { extractedHsnCode } : {}),
+      item: line.matchedItem,
+      qty: line.convQty,
+      unit: line.convUnit,
+      conversionFactor: line.convFactor,
+      baseQty: line.baseQty,
+      rate: line.rate,
+      ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
+      ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
       ...(recoRes.effectiveGstSlab !== undefined
         ? { extractedGstSlab: recoRes.effectiveGstSlab }
         : {}),
     });
-    draftLines.push(draftLine);
-    const lineAmount = overrideLineTotal ?? round2(convQty * rate);
-    totalPaise += toPaise(lineAmount);
+    state.draftLines.push(draftLine);
+    const lineAmount = line.overrideLineTotal ?? round2(line.convQty * line.rate);
+    state.totalPaise += toPaise(lineAmount);
 
-    pushRes({
+    pushResolution(state, line, {
       lineIndex: idx,
-      rawText,
-      itemText,
+      rawText: line.rawText,
+      itemText: line.itemText,
       status: filledRateFromReco ? 'CLARIFY' : 'AUTO_MATCH',
       ...(filledRateFromReco ? { clarificationType: 'PRICING_AMBIGUOUS' as const } : {}),
       reason: filledRateFromReco
-        ? `Matched ${matchedItem.name}: suggested rate ₹${rate}/${convUnit} from ${recoRes.reco.source === 'SHOP' ? 'shop' : 'global'} history (verify price)`
-        : `Matched ${matchedItem.name}: ${convQty} ${convUnit} (${baseQty} ${matchedItem.baseUnit}) @ ₹${rate}/${convUnit}`,
-      matchedItem,
+        ? `Matched ${line.matchedItem.name}: suggested rate ₹${line.rate}/${line.convUnit} from ${recoRes.reco.source === 'SHOP' ? 'shop' : 'global'} history (verify price)`
+        : `Matched ${line.matchedItem.name}: ${line.convQty} ${line.convUnit} (${line.baseQty} ${line.matchedItem.baseUnit}) @ ₹${line.rate}/${line.convUnit}`,
+      matchedItem: line.matchedItem,
       draftLine,
-      itemCandidates,
-      ...(spokenAmount !== undefined ? { spokenAmount } : {}),
-      parsedQty: convQty,
-      parsedUnit: convUnit,
-      ...(extractedHsnCode ? { extractedHsnCode } : {}),
+      itemCandidates: line.itemCandidates,
+      ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+      parsedQty: line.convQty,
+      parsedUnit: line.convUnit,
+      ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
       ...(recoRes.effectiveGstSlab !== undefined
         ? { extractedGstSlab: recoRes.effectiveGstSlab }
         : {}),
@@ -773,9 +872,11 @@ function postProcessRawLines(
     });
   }
 
+  // @@stage consolidateCorrections
   // draftLines/totalPaise above are rebuilt after corrections are applied.
-  const consolidated = consolidateLineActions(resolutions);
-  return detectedPartyText ? { ...consolidated, detectedPartyText } : consolidated;
+  const consolidated = consolidateLineActions(state.resolutions);
+  // @@stage attachDetectedParty
+  return state.detectedPartyText ? { ...consolidated, detectedPartyText: state.detectedPartyText } : consolidated;
 }
 
 /**
