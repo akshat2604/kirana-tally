@@ -18,50 +18,8 @@ export { unitWord, UNIT_DIFFERS_CHECK_REASON, changeLineUnit, unitChipsForItem }
 export { verifyCartLine, aliasToTeach, cartLinesNeedingVerification, canMakeBill, draftGstSourceKey, approveDraftLineGstLocally, draftVerificationChecks } from './billing/verification';
 export type { DraftCheck, DraftGstSource, DraftLineGstFields } from './billing/verification';
 export type { UnitEditableLine } from './billing/units';
-
-// ---------------------------------------------------------------------------
-// Barcode Matching (Primary + Alternate Pack Barcodes)
-// ---------------------------------------------------------------------------
-
-export interface BarcodeMatchResult {
-  item: StockItemWithLive;
-  unit: string;
-  conversionFactor: number;
-  rate: number;
-}
-
-export function findItemByBarcode(
-  rawCode: string,
-  items: readonly StockItemWithLive[],
-): BarcodeMatchResult | null {
-  const code = rawCode.trim().toLowerCase();
-  if (!code) return null;
-
-  for (const item of items) {
-    if (item.barcode && item.barcode.trim().toLowerCase() === code) {
-      return {
-        item,
-        unit: item.baseUnit,
-        conversionFactor: 1,
-        rate: item.sellingPrice,
-      };
-    }
-
-    const matchedAlt = item.alternateUnits?.find(
-      (alt) => alt.barcode && alt.barcode.trim().toLowerCase() === code,
-    );
-    if (matchedAlt) {
-      return {
-        item,
-        unit: matchedAlt.unit,
-        conversionFactor: matchedAlt.conversionFactor,
-        rate: matchedAlt.sellingPrice,
-      };
-    }
-  }
-
-  return null;
-}
+export type { BarcodeMatchResult } from './billing/barcode';
+export { findItemByBarcode } from './billing/barcode';
 
 // ---------------------------------------------------------------------------
 // On-Device Hindi / Mewari Voice & Quick Text Parser (Offline Capable!)
