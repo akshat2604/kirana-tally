@@ -65,6 +65,12 @@ export interface BillImageInput {
   /** Optional pre-structured kacha lines for deterministic testing/dev fallback. */
   rawKachaLines?: KachaBillLineInput[];
   invoiceDate?: string;
+  /**
+   * Counter app sets true: a named slip line the shop does not stock (KACHA_BILL, UNKNOWN_ITEM)
+   * becomes a provisional new item priced at the slip amount, for review in the cart. Price-only
+   * lines are never converted. WhatsApp leaves this unset/false and asks instead.
+   */
+  fillUnresolvedLines?: boolean;
 }
 
 export interface PartyCandidateSummary {
@@ -187,4 +193,10 @@ export interface RawGeminiExtraction {
   unreadText?: string[];
   /** The model's reply exactly as received (for the voice training log). */
   rawReply?: unknown;
+}
+
+/** What the parse orchestrators need from the Gemini client: whether a key is set, and one JSON call. */
+export interface GeminiJsonTransport {
+  readonly isConfigured: boolean;
+  callGeminiJson(parts: Array<Record<string, unknown>>, shopId?: string): Promise<RawGeminiExtraction>;
 }
