@@ -29,6 +29,7 @@ import {
 } from '@kirana/shared';
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
+import type { CorrectionLogStore } from './correctionLog.js';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
@@ -252,6 +253,7 @@ export class BillingServiceImpl implements BillingService {
     private readonly repo: KiranRepository,
     private readonly voiceLog?: VoiceLogStore,
     private readonly adminStore: AdminStore = new MemoryAdminStore(),
+    private readonly correctionLog?: CorrectionLogStore,
   ) {}
 
   private async ensureShop(

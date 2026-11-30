@@ -100,7 +100,7 @@ export function createAppContext(
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
-    billingService: new BillingServiceImpl(repo, voiceLog, adminStore),
+    billingService: new BillingServiceImpl(repo, voiceLog, adminStore, correctionLog),
     tallyService: new TallyService(repo),
     ...(voiceLog ? { voiceLog } : {}),
     ...(correctionLog ? { correctionLog } : {}),
