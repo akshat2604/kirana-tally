@@ -32,19 +32,23 @@ import {
 import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './billing/draftRefs.js';
 import { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
 import { provisionalStockItem } from './billing/provisionalItem.js';
+import {
+  labelAndLogDraftSafely,
+  labelVoiceLogsSafely,
+  recordPricesSafely,
+  updatePriceIntelligence,
+} from './billing/sideEffects.js';
 import { logItemCreatedAtCounter } from './correctionEvents.js';
-import { type CorrectionLogStore, recordCorrection } from './correctionLog.js';
-import { type ConfirmedDraftLine, diffConfirmedLines } from './lineCorrections.js';
+import { type CorrectionLogStore } from './correctionLog.js';
+import { type ConfirmedDraftLine } from './lineCorrections.js';
 import { resolvePhoneParty } from './phoneParty.js';
-import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
-import { type VoiceLogFinalLine, type VoiceLogStore, labelFromFinalBill } from '@kirana/knowledge';
+import { recordKachaPrices } from './priceStats.js';
+import { type VoiceLogFinalLine, type VoiceLogStore } from '@kirana/knowledge';
 import {
   type DraftBillStatus,
   type FinalizedInvoice,
-  type GlobalPriceBenchmark,
   type InvoiceChannel,
   type InvoiceLineInput,
-  type InvoiceLineItem,
   type InvoiceVoucherType,
   type Party,
   type PaymentMode,
@@ -57,7 +61,6 @@ import {
   isProvisionalItemId,
   isValidGstInvoiceNumber,
   parseInvoiceNumber,
-  phoneticSkeleton,
   round2,
   toBaseUnits,
 } from '@kirana/shared';
@@ -148,84 +151,6 @@ export class BillingServiceImpl implements BillingService {
     return { enriched, itemMap };
   }
 
-  private async updatePriceIntelligence(
-    tx: KiranStoreOperations,
-    item: StockItem,
-    line: InvoiceLineItem,
-    now: string,
-  ): Promise<void> {
-    if (line.lineTotal <= 0 || line.qty <= 0) return;
-    const observedUnitPrice = round2(line.lineTotal / line.qty);
-    if (observedUnitPrice <= 0) return;
-
-    const canonicalKey = phoneticSkeleton(item.name) || item.name.trim().toLowerCase();
-    const existingBench = await tx.findGlobalPriceBenchmark({
-      ...(item.barcode && (line.conversionFactor ?? 1) === 1
-        ? { barcode: item.barcode }
-        : {}),
-      canonicalKey,
-      unit: line.unit,
-    });
-
-    let updatedBenchmark: GlobalPriceBenchmark;
-    if (existingBench) {
-      const nextSamples = existingBench.sampleCount + 1;
-      const nextAvg = round2(
-        (existingBench.avgSellingPrice * existingBench.sampleCount + observedUnitPrice) /
-          nextSamples,
-      );
-      updatedBenchmark = {
-        ...existingBench,
-        avgSellingPrice: nextAvg,
-        minPrice: round2(Math.min(existingBench.minPrice, observedUnitPrice)),
-        maxPrice: round2(Math.max(existingBench.maxPrice, observedUnitPrice)),
-        sampleCount: nextSamples,
-        updatedAt: now,
-      };
-    } else {
-      updatedBenchmark = {
-        id: `bench_${randomUUID()}`,
-        ...(item.barcode && (line.conversionFactor ?? 1) === 1
-          ? { barcode: item.barcode }
-          : {}),
-        canonicalKey,
-        ...(item.hsnCode ? { hsnCode: item.hsnCode } : {}),
-        unit: line.unit,
-        avgSellingPrice: observedUnitPrice,
-        minPrice: observedUnitPrice,
-        maxPrice: observedUnitPrice,
-        shopCount: 1,
-        sampleCount: 1,
-        updatedAt: now,
-      };
-    }
-    await tx.upsertGlobalPriceBenchmark(updatedBenchmark);
-
-    // Update per-shop rolling priceStats for base-unit sales
-    const isBaseUnitSale =
-      (line.conversionFactor ?? 1) === 1 &&
-      line.unit.trim().toLowerCase() === item.baseUnit.trim().toLowerCase();
-
-    if (isBaseUnitSale) {
-      const prevSamples = item.priceStats?.sampleCount ?? 0;
-      const prevAvg = item.priceStats?.shopAvgSellingPrice ?? item.sellingPrice;
-      const nextSamples = prevSamples + 1;
-      const nextShopAvg =
-        prevSamples > 0
-          ? round2((prevAvg * prevSamples + observedUnitPrice) / nextSamples)
-          : observedUnitPrice;
-
-      await tx.upsertStockItem({
-        ...item,
-        priceStats: {
-          shopAvgSellingPrice: nextShopAvg,
-          shopLastSellingPrice: observedUnitPrice,
-          globalAvgSellingPrice: updatedBenchmark.avgSellingPrice,
-          sampleCount: nextSamples,
-        },
-      });
-    }
-  }
 
   private async finalizeInvoiceInTx(
     tx: KiranStoreOperations,
@@ -379,7 +304,7 @@ export class BillingServiceImpl implements BillingService {
       }
 
       if (params.voucherType === 'SALES' && catalogItem) {
-        await this.updatePriceIntelligence(tx, catalogItem, line, now);
+        await updatePriceIntelligence(tx, catalogItem, line, now);
       } else if (params.voucherType === 'PURCHASE' && catalogItem) {
         const shouldLearnHsn = Boolean(line.hsnCode && line.hsnCode !== catalogItem.hsnCode);
         const shouldClearPending = Boolean(catalogItem.gstPending);
@@ -559,8 +484,8 @@ export class BillingServiceImpl implements BillingService {
       if (outcome.status === 'CREATED') {
         syncedCount += 1;
         if (outcome.invoice) {
-          await this.recordPricesSafely(shopId, outcome.invoice);
-          await this.labelVoiceLogsSafely(shopId, input.voiceLogIds, outcome.invoice);
+          await recordPricesSafely(this.deps, shopId, outcome.invoice);
+          await labelVoiceLogsSafely(this.deps, shopId, input.voiceLogIds, outcome.invoice);
         }
         if (input.kachaLines && input.kachaLines.length > 0 && (input.voucherType ?? 'SALES') === 'SALES') {
           try {
@@ -870,68 +795,8 @@ export class BillingServiceImpl implements BillingService {
     });
   }
 
-  /**
-   * Price database write after a bill is committed. Never fails the billing call:
-   * errors are logged and the bill stands.
-   */
-  private async recordPricesSafely(shopId: string, invoice: FinalizedInvoice): Promise<void> {
-    try {
-      await recordInvoicePrices(this.repo, { id: shopId }, invoice);
-    } catch (err) {
-      console.error('[price-stats] failed to record prices for invoice', invoice.id, err);
-      return;
-    }
-    // Cross-shop benchmarks follow the observations. Runs after the bill's transaction has
-    // committed (never inside it) and is isolated so a benchmark failure cannot fail the bill.
-    try {
-      await refreshGlobalBenchmarks(this.repo);
-    } catch (err) {
-      console.error('[price-stats] failed to refresh global benchmarks after invoice', invoice.id, err);
-    }
-  }
 
-  /**
-   * Labels the voice-log records behind a synced bill with the final lines the owner approved.
-   * A record already labeled (by an earlier bill) is left alone. Never fails the billing call.
-   */
-  private async labelVoiceLogsSafely(
-    shopId: string,
-    voiceLogIds: string[] | undefined,
-    invoice: FinalizedInvoice,
-  ): Promise<void> {
-    const finalLines = invoice.lines.map((l) => ({
-      itemId: l.itemId,
-      itemName: l.itemName,
-      qty: l.qty,
-      unit: l.unit,
-      rate: l.rate,
-      lineTotal: l.lineTotal,
-    }));
-    await this.labelVoiceRecordsSafely(shopId, voiceLogIds, finalLines, {
-      invoiceId: invoice.id,
-      invoiceNumber: invoice.invoiceNumber,
-    });
-  }
 
-  /** Writes the final-bill label onto each voice-log record that has none yet. Never throws. */
-  private async labelVoiceRecordsSafely(
-    shopId: string,
-    voiceLogIds: string[] | undefined,
-    finalLines: VoiceLogFinalLine[],
-    meta: { invoiceId: string; invoiceNumber: string },
-  ): Promise<void> {
-    if (!this.voiceLog || !voiceLogIds?.length) return;
-    for (const id of new Set(voiceLogIds)) {
-      try {
-        const record = await this.voiceLog.get(shopId, id);
-        if (!record || record.label) continue;
-        const label = labelFromFinalBill(record, finalLines, meta);
-        await this.voiceLog.attachLabel(shopId, id, label);
-      } catch (err) {
-        console.error('[voice-log] failed to label record', id, 'for invoice', meta.invoiceId, err);
-      }
-    }
-  }
 
   async confirmDraft(
     shopId: string,
@@ -1114,58 +979,14 @@ export class BillingServiceImpl implements BillingService {
     });
 
     if (!result.alreadyFinalized && result.invoice) {
-      await this.recordPricesSafely(shopId, result.invoice);
+      await recordPricesSafely(this.deps, shopId, result.invoice);
     }
     if (!result.alreadyFinalized && confirmedForLog) {
-      await this.labelAndLogDraftSafely(shopId, result.draft, result.invoice?.id, result.invoice?.invoiceNumber, confirmedForLog);
+      await labelAndLogDraftSafely(this.deps, shopId, result.draft, result.invoice?.id, result.invoice?.invoiceNumber, confirmedForLog);
     }
     return result;
   }
 
-  /**
-   * Confirm of a draft made from a voice or photo: labels its voice-log record with the final
-   * lines, and logs each line the owner corrected against the parser's first proposal.
-   * Never fails the confirm.
-   */
-  private async labelAndLogDraftSafely(
-    shopId: string,
-    draft: DraftBillRecord,
-    invoiceId: string | undefined,
-    invoiceNumber: string | undefined,
-    confirmed: { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] },
-  ): Promise<void> {
-    if (!draft.mediaRef) return;
-    await this.labelVoiceRecordsSafely(shopId, [draft.mediaRef], confirmed.labelLines, {
-      invoiceId: invoiceId ?? '',
-      invoiceNumber: invoiceNumber ?? '',
-    });
-    try {
-      const diff = diffConfirmedLines(draft.aiLines, confirmed.lines);
-      const context = { draftId: draft.id, mediaRef: draft.mediaRef, invoiceId: invoiceId ?? null };
-      for (const c of diff.corrected) {
-        await recordCorrection({ correctionLog: this.correctionLog }, {
-          shopId,
-          kind: 'LINE_CORRECTED',
-          entity: { type: 'draft_line', id: `${draft.id}:${c.lineIndex}` },
-          before: c.before,
-          after: c.after,
-          context,
-        });
-      }
-      for (const t of diff.pakkaToggled) {
-        await recordCorrection({ correctionLog: this.correctionLog }, {
-          shopId,
-          kind: 'LINE_PAKKA_TOGGLED',
-          entity: { type: 'draft_line', id: `${draft.id}:${t.lineIndex}` },
-          before: t.before,
-          after: t.after,
-          context,
-        });
-      }
-    } catch (err) {
-      console.error('[correction-log] failed to log corrections for draft', draft.id, err);
-    }
-  }
 
   // -------------------------------------------------------------------------
   // Invoices & Receipts
