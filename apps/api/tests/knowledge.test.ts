@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
+import type { ShopTallyProfile } from '@kirana/shared';
 import { buildServer } from '../src/server.js';
 import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
 import type { KiranRepository } from '../src/db/repository.js';
@@ -103,6 +104,44 @@ describe('Voucher Register parser', () => {
     expect(lines.some((l) => l.stockItemName === 'Parle-G Biscuit 100g' && l.gstSlab === 5)).toBe(true);
     expect(lines.some((l) => /\bLoose\b/i.test(l.stockItemName))).toBe(false);
     expect(lines.every((l) => l.taxablePaise > 0 && l.qty > 0)).toBe(true);
+  });
+
+  it('reads shop-specific sales voucher types only when the shop profile names them', () => {
+    // Synthetic fixture: no ledger carries a slab, so the slab comes from the line's RATEDETAILS GSTRATE.
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><DATA><TALLYMESSAGE>
+<VOUCHER VCHTYPE="Sales Gst All" ACTION="Create">
+  <VOUCHERTYPENAME>Sales Gst All</VOUCHERTYPENAME>
+  <GUID>G-SHOP-TYPE-1</GUID>
+  <VOUCHERNUMBER>921</VOUCHERNUMBER>
+  <DATE>20261001</DATE>
+  <PARTYLEDGERNAME>Cash</PARTYLEDGERNAME>
+  <ALLINVENTORYENTRIES.LIST>
+    <STOCKITEMNAME>Synthetic Biscuit</STOCKITEMNAME>
+    <ACTUALQTY> 2 Pkt</ACTUALQTY>
+    <AMOUNT>20.00</AMOUNT>
+    <RATEDETAILS.LIST><GSTRATEDUTYHEAD>IGST</GSTRATEDUTYHEAD><GSTRATE> 5</GSTRATE></RATEDETAILS.LIST>
+  </ALLINVENTORYENTRIES.LIST>
+</VOUCHER>
+</TALLYMESSAGE></DATA></BODY></ENVELOPE>`;
+    expect(parseVoucherRegisterXml(xml, 'shop-x')).toEqual([]);
+
+    const profile: ShopTallyProfile = {
+      salesVoucherTypes: ['Sales Gst All'],
+      purchaseVoucherTypes: [],
+      salesVoucherTypeForExport: 'Sales Gst All',
+      salesLedger: 'Sales GST',
+      cashLedger: 'Cash',
+    };
+    const lines = parseVoucherRegisterXml(xml, 'shop-x', profile);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      voucherGuid: 'G-SHOP-TYPE-1',
+      voucherNumber: '921',
+      stockItemName: 'Synthetic Biscuit',
+      gstSlab: 5,
+      qty: 2,
+    });
   });
 });
 

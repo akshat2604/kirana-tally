@@ -20,6 +20,7 @@ import {
 } from '@kirana/tally-xml';
 import type { KiranRepository } from '../db/repository.js';
 import { createKnowledgeService } from './knowledge.js';
+import { linkTallyVoucherNumbers } from './tallyNumberLink.js';
 
 export interface TallyHistoryImportResult {
   parties: { created: number; updated: number };
@@ -274,6 +275,7 @@ export async function importTallyHistory(
   const priceObservations = await repo.addPriceObservations(observations);
   await repo.updateShop(shopId, { tallyProfile: profile });
   await createKnowledgeService({ repo }).refreshShopKnowledge(shopId);
+  await linkTallyVoucherNumbers(repo, shopId, usable);
 
   return {
     parties: { created: partiesCreated, updated: partiesUpdated },

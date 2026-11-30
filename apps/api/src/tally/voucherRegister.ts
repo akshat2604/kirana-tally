@@ -16,6 +16,7 @@ import {
   parseTallyQuantity,
   parseTallyXmlTree,
 } from '@kirana/tally-xml';
+import type { ShopTallyProfile } from '@kirana/shared';
 import type { TallyVoucherLine } from '@kirana/knowledge';
 
 type Node = Record<string, unknown>;
@@ -43,14 +44,32 @@ function voucherGstFallback(voucher: Node): number | undefined {
   return slabs.size === 1 ? [...slabs][0] : undefined;
 }
 
-/** Parses the reply. Non-sales vouchers and vouchers with unreadable dates are skipped. */
-export function parseVoucherRegisterXml(xml: string, shopId: string): TallyVoucherLine[] {
+/** Slab from a line's RATEDETAILS GSTRATE (the total slab, as Tally prints it). */
+function slabFromRateDetails(inv: Node): number | undefined {
+  for (const detail of asArray<Node>(inv['RATEDETAILS.LIST'] as Node | Node[] | undefined)) {
+    const rate = Number(cleanTallyText(detail['GSTRATE']));
+    if (Number.isFinite(rate) && cleanTallyText(detail['GSTRATE']) !== '') return rate;
+  }
+  return undefined;
+}
+
+/**
+ * Parses the reply. A voucher is a sale when its type is "sales" or one of the shop's
+ * `profile.salesVoucherTypes` (case-insensitive). Without a profile only "sales" counts.
+ * Non-sales vouchers and vouchers with unreadable dates are skipped.
+ */
+export function parseVoucherRegisterXml(
+  xml: string,
+  shopId: string,
+  profile?: ShopTallyProfile,
+): TallyVoucherLine[] {
   const tree = parseTallyXmlTree(xml);
   const out: TallyVoucherLine[] = [];
+  const salesTypes = new Set<string>(['sales', ...(profile?.salesVoucherTypes ?? []).map((t) => t.toLowerCase())]);
 
   for (const voucher of findTallyNodes(tree, 'VOUCHER')) {
     const vtype = (cleanTallyText(voucher['VOUCHERTYPENAME']) || cleanTallyText(voucher['@_VCHTYPE'])).toLowerCase();
-    if (vtype !== 'sales') continue;
+    if (!salesTypes.has(vtype)) continue;
 
     let voucherDate: string;
     try {
@@ -73,7 +92,7 @@ export function parseVoucherRegisterXml(xml: string, shopId: string): TallyVouch
       const alloc = asArray<Node>(inv['ACCOUNTINGALLOCATIONS.LIST'] as Node | Node[] | undefined)[0];
       const ledgerSlab = slabFromSalesLedger(cleanTallyText(alloc?.['LEDGERNAME']));
       const taxablePaise = Math.round(Math.abs(parseTallyAmount(inv['AMOUNT'])) * 100);
-      const gstSlab = ledgerSlab ?? fallbackSlab;
+      const gstSlab = ledgerSlab ?? slabFromRateDetails(inv) ?? fallbackSlab;
       out.push({
         shopId,
         voucherGuid: guid,
