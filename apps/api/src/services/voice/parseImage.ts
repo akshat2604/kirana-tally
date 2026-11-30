@@ -1,4 +1,4 @@
-import { reconcileKachaBillLines, round2, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode } from '@kirana/shared';
+import { buildProvisionalInvoiceLine, reconcileKachaBillLines, round2, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode } from '@kirana/shared';
 import { todayIsoDate } from './text.js';
 import { type ShopCatalogContext, type BillImageInput, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawGeminiExtraction, type GeminiJsonTransport } from './types.js';
 import { extractPartyAndCleanUtterance, resolvePartyDeterministically } from './party.js';
@@ -180,6 +180,26 @@ export async function executeParseBillImage(
             ? 'UNKNOWN'
             : 'CLARIFY';
 
+        // Counter app: a named item the shop does not stock is billed as a provisional new item.
+        // PRICE_ONLY lines are never converted (no name to bill).
+        const rawKacha = kachaInputs[kl.lineIndex];
+        let provisionalLine: ReturnType<typeof buildProvisionalInvoiceLine> | undefined;
+        if (
+          Boolean(input.fillUnresolvedLines) &&
+          kl.status === 'UNKNOWN_ITEM' &&
+          Boolean(kl.itemText?.trim())
+        ) {
+          provisionalLine = buildProvisionalInvoiceLine({
+            spokenName: kl.itemText!.trim(),
+            ...(rawKacha?.qty !== undefined ? { qty: rawKacha.qty } : {}),
+            ...(rawKacha?.unit ? { unit: rawKacha.unit } : {}),
+            spokenAmount: kl.amount,
+            ...(kl.suggestedHsnCode ? { hsnCode: kl.suggestedHsnCode } : {}),
+            ...(kl.suggestedGstSlab !== undefined ? { gstSlab: kl.suggestedGstSlab } : {}),
+          });
+          draftLines.push(provisionalLine);
+        }
+
         lines.push({
           lineIndex: kl.lineIndex,
           action: 'ADD',
@@ -199,6 +219,15 @@ export async function executeParseBillImage(
           ...(kl.suggestedHsnCode ? { suggestedHsnCode: kl.suggestedHsnCode } : {}),
           ...(kl.suggestedGstSlab !== undefined
             ? { suggestedGstSlab: kl.suggestedGstSlab }
+            : {}),
+          ...(provisionalLine
+            ? {
+                draftLine: provisionalLine,
+                isNewItem: true,
+                targetItemId: provisionalLine.itemId,
+                ...(rawKacha?.qty !== undefined ? { parsedQty: rawKacha.qty } : {}),
+                ...(rawKacha?.unit ? { parsedUnit: rawKacha.unit } : {}),
+              }
             : {}),
         });
       }

@@ -540,6 +540,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
           fallbackText: parsedInput.data.fallbackText,
           rawKachaLines: parsedInput.data.rawKachaLines,
           invoiceDate: parsedInput.data.invoiceDate,
+          fillUnresolvedLines: true,
         },
         shopCtx,
       );
