@@ -63,7 +63,7 @@ Key files:
 | API composition / startup | `apps/api/src/server.ts` (`buildServer`), `apps/api/src/index.ts` |
 | Core REST routes | `apps/api/src/routes/core.ts` |
 | AI / WhatsApp / PDF routes | `apps/api/src/routes/{ai,whatsapp,pdf}.ts` |
-| Voice/photo parsing | `apps/api/src/services/voice/` (stages of `postProcessRawLines`, fallback parser, party, units); `gemini.ts` still holds `GeminiService` (Phase 3c pending) |
+| Voice/photo parsing | `apps/api/src/services/voice/` (`client.ts`, `parseVoice.ts`, `parseImage.ts`, `prompts.ts`, stages of `postProcessRawLines`, fallback parser, party, units; `gemini.ts` is a 6-line barrel) |
 | Billing service | `apps/api/src/services/billing/` (`billing.ts` is wiring) |
 | WhatsApp bot | `apps/api/src/services/whatsapp/` (handlers, messages, transport; `whatsapp.ts` is a barrel) |
 | Service contracts & types | `apps/api/src/types.ts` |
@@ -71,7 +71,7 @@ Key files:
 | Demo seed (API) | `apps/api/src/db/seed.ts` (+ mock Tally masters: `apps/api/src/services/tallyMasterSource.ts`) |
 | Mobile entry & navigation | `apps/mobile/App.tsx` (tab switch, no router library) |
 | Mobile screens | `apps/mobile/src/screens/*.tsx` (+ shared primitives in `ui.tsx`) |
-| Mobile state / actions | `apps/mobile/src/store/useKiranStore.ts` (React context) |
+| Mobile state / actions | `apps/mobile/src/store/{actions,hooks}/` (`useKiranStore.ts` is 117-line KiranProvider wiring) |
 | Mobile pure billing logic | `apps/mobile/src/store/billing/*.ts` (`billingLogic.ts` re-exports them; testable without React Native) |
 | Mobile offline demo data | `apps/mobile/src/data/demoShop.ts` |
 | Hindi/English strings | `apps/mobile/src/i18n/translations.ts` (add every new string to **both** `en` and `hi`) |
@@ -98,7 +98,7 @@ npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # o
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 124 shared + 51 tally-xml + 35 knowledge + 24 admin + 520 api + 389 mobile = **1143 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 133 shared + 51 tally-xml + 35 knowledge + 24 admin + 526 api + 463 mobile = **1232 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -242,7 +242,9 @@ When you fix one of these, update this list.
 
 37. **Wallet-style redesign** (2026-12-01, not verified on a device; mockups `docs/design/wallet-style/`): Poppins (`@expo-google-fonts/poppins`, loaded in App.tsx; only `ui.tsx` primitives, tab bar, Bill, Customers and Merge use it, other screens still use the system font), new `wallet` tokens, restyled tab bar (tabs stay Bill/Orders/Khata/Stock/More), Bill tab hero (today's sales = invoices plus kacha slips; Find item reveals inline search, no separate sheet), Customers grouped by village with paged SectionList and "Total udhaar to collect" (the Record Payment button and payable card are gone; tap a row with a balance to receive payment), duplicate-customer finder (`store/duplicates.ts`, dismissals in `dismissedDuplicatePairs`) with a Merge duplicates screen and by-hand merge. Gaps: old `mergeParties*` translation keys unused; no merge success toast; Hindi strings for new keys unreviewed; the ledger teal tokens still exist for leftover Bill components; the check-row circle border is hard-coded.
 
-39. **Hotspot refactor, part 1** (2026-12-01; design `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md`, handover checkpoint 11). Behaviour-preserving split: `billing.ts` → `apps/api/src/services/billing/`, `whatsapp.ts` → `apps/api/src/services/whatsapp/`, most of `gemini.ts` → `apps/api/src/services/voice/` (the `postProcessRawLines` stages are there too), `billingLogic.ts` → `apps/mobile/src/store/billing/`. The old files are barrels, so import paths are unchanged. Golden harnesses `apps/api/tests/voice-golden*` and `apps/mobile/tests/offline-golden*` must not change in a refactor (update them only in a deliberate behaviour-change commit). **Still to do:** Phase 3c (`GeminiService`, `parseVoiceOrder`, `parseBillImage` out of `gemini.ts`), Phase 5 (`useKiranStore.ts`, no tests), Phase 6 (server/phone drift report). Bugs seen during the moves, not fixed: `docs/refactor/drift-bug-list.md`. Known drift: the phone's `draftVerificationChecks` checks untagged kacha lines and skips provisional GST sources; the server's does neither. Open bug waiting on 3c: a kacha slip line whose item is not in the catalog gives no draft line (fix owned by session kirana-tally-13).
+39. **Hotspot refactor, complete** (2026-12-01; design `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md`, handover checkpoints 11-13). Behaviour-preserving split of all 5 hotspot files to < 300 lines each: `billing.ts` (137 lines of wiring) → `apps/api/src/services/billing/`, `whatsapp.ts` (8-line barrel) → `apps/api/src/services/whatsapp/`, `gemini.ts` (6-line barrel) → `apps/api/src/services/voice/` (`client.ts`, `prompts.ts`, `parseVoice.ts`, `parseImage.ts`, stages of `postProcessRawLines`), `billingLogic.ts` (36-line barrel) → `apps/mobile/src/store/billing/`, and `useKiranStore.ts` (117-line KiranProvider wiring) → `apps/mobile/src/store/actions/` (pure state updates + 74 tests) and `apps/mobile/src/store/hooks/` (domain hooks). Phase 6 drift report in `docs/refactor/server-phone-drift.md` and identical rules moved to `@kirana/shared/shared-rules`. Golden harnesses `apps/api/tests/voice-golden*` (127/127) and `apps/mobile/tests/offline-golden*` (6/6) passed byte-for-byte. Bugs seen during moves recorded in `docs/refactor/drift-bug-list.md`.
+**Kacha unknown-item fix landed:** A handwritten slip / kacha bill line whose item is not in the catalog now generates a provisional draft line when `fillUnresolvedLines` is true (`tests/kacha-unknown-item.test.ts` 6/6), unblocking `docs/FUTURE_DISCUSSIONS.md` pointer 6.
+**Phase 5 simulator checklist (not verified on a device):** bill by voice, finalize, kacha slip, batch approve, receipt, merge, sync.
 
 ## 7. Working together (multi-agent rules)
 

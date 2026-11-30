@@ -69,3 +69,24 @@ Found while moving code verbatim into `apps/mobile/src/store/billing/`. Behaviou
 3. **Notes for review (not defects).** The stage split computes the pure clause facts (`analyzeClause`) once per clause, before the stages that used to compute them later. These are pure functions of the clause text, so outputs are unchanged, but they now run for clauses that a party or payment stage ends early. `parseQuickOrderText.ts` is 380 lines and `drafts.ts` 372 lines, both under the 400 cap; `billing/cartLines.ts` (first half) is 404 lines.
 4. **Moved helpers are exported.** The move script exports every moved declaration, so `normalizePartyText`, the regex constants in `clauseText.ts`, `PARTY_FILLER_RE`, `ITEM_LIKE_SCORE` and `escapeXml` are exported from their new modules. The barrel exports the same 88 names as before (checked by name); the extra exports are only visible inside `billing/`.
 5. **Header comments still say "Moved verbatim from store/billingLogic.ts".** Cosmetic; the barrel header and this list are the record of the split.
+
+## Phase 3c (GeminiService split & kacha fix) findings, not fixed
+
+Found while moving code into `apps/api/src/services/voice/` and adding kacha unknown-item tests. Behaviour is unchanged; golden snapshots unchanged.
+
+1. `callGeminiJson` changed private→public so `GeminiService` satisfies `GeminiJsonTransport` (needed by spec).
+2. Env: worktree had no `node_modules`, so repo-root `node_modules` was symlinked from `~/.gemini/antigravity/scratch/kirana-tally` (git-excluded, not committed).
+3. Test (a)-(e) name must avoid generic words: "zorbazing masala" fuzzy-matched Everest Garam Masala → `NEEDS_CLARIFICATION`, not `UNKNOWN_ITEM`, so fix doesn't apply there (existing behaviour, a fuzzy-clarify kacha line still yields no `draftLine` under `fillUnresolvedLines`).
+4. `BillImageInput.fillUnresolvedLines` was missing from `types.ts` (`VoiceOrderInput` already had it); added. WhatsApp inbound untouched.
+
+## Phase 5 (useKiranStore actions & hooks) findings, not fixed
+
+Found while extracting pure action transitions and domain hooks in `apps/mobile/src/store/`. Behaviour is preserved verbatim.
+
+1. `confirmDraft` offline branch (`useDraftActions.ts` / `applyConfirmDraftOffline`): spreads render-time `snapshot` for untouched fields while reading updated invoice/outbox/counter fields from `snapshotRef.current` (`current`), and `snapshot` is omitted from `confirmDraft`'s `useCallback` deps.
+2. `syncNow` (`useSyncAndAuth.ts`): uses `showToast` and `t` inside the callback without listing them in its `useCallback` deps (`[persistSnapshot]`).
+3. `verifyOtp`, `startOfflineDemo`, `logout` (`useSyncAndAuth.ts`): reset `cart`, `voiceLogIds`, `selectedParty`, `suggestedParties`, `suggestedCustomerName`, and `paymentMode`, but do NOT reset `unreadNotes` or `billSessionRef`.
+4. Draft-persistence `useEffect` (`useStoreCore.ts`): lists `snapshot.draftCart`, `snapshot.draftVoiceLogIds`, `snapshot.draftPartyId`, `snapshot.draftPaymentMode` in deps, omitting `snapshot.draftUnreadNotes`.
+5. `audioFile.ts` imports `expo-file-system/legacy` (which fails in Vitest without `expo-modules-core`), so `buildQueuedVoiceInput` (`actions/voice.ts`) and `buildLocalPhotoDraft` (`actions/drafts.ts`) accept `mimeType`/`imageMimeType` from the hooks to keep `actions/*.ts` RN-free.
+6. Env note: symlinked `node_modules` and `apps/mobile/node_modules` from `~/.gemini/antigravity/scratch/kirana-tally` in the worktree (untracked, not committed).
+

@@ -2,6 +2,29 @@
 
 Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental checkpoints so either agent can resume immediately if tokens run out.
 
+## Checkpoint 13: Hotspot refactor complete (Phases 3c, 5, 6) & Kacha unknown-item fix (2026-12-01)
+
+- **What:** Completed full hotspot refactor per `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md`:
+  - **Phase 3c:** Extracted `GeminiService` HTTP client/retry to `apps/api/src/services/voice/client.ts`, prompts to `prompts.ts`, voice/image orchestration to `parseVoice.ts`/`parseImage.ts`, and turned `gemini.ts` into a clean 6-line barrel.
+  - **Kacha unknown-item fix:** Handwritten slip lines whose item is not in the catalog now generate provisional draft lines with `fillUnresolvedLines: true` (`apps/api/tests/kacha-unknown-item.test.ts` 6/6 pass).
+  - **Phase 5:** Refactored `apps/mobile/src/store/useKiranStore.ts` into pure action transitions under `apps/mobile/src/store/actions/` (tested with 74 new unit tests across 3 files: `store-actions-cart-voice.test.ts`, `store-actions-drafts-batch.test.ts`, `store-actions-masters-parties-tally.test.ts`), extracted domain hooks under `apps/mobile/src/store/hooks/`, and reduced `useKiranStore.ts` from 2239 lines to 117 lines of clean wiring.
+  - **Phase 6:** Documented server/phone rules drift in `docs/refactor/server-phone-drift.md` and moved identical rules (`AUTO_PARTY_SCORE`, `PARTY_CUE_RE`, `todayIsoDate`, `round3`, `normalizePartyKey`) to `@kirana/shared/shared-rules`.
+  - **All 5 hotspot files are now < 300 lines:** `gemini.ts` (6), `billing.ts` (137), `whatsapp.ts` (8), `billingLogic.ts` (36), `useKiranStore.ts` (117) — total 304 lines across all five.
+- **Verification & Test counts:**
+  - `npm run typecheck`: clean (0 errors) across all 6 workspaces.
+  - `npm test`: **1232 tests** total (133 shared, 51 tally-xml, 35 knowledge, 24 admin, 526 api, 463 mobile).
+  - All 16 failures in sandbox are `connect EPERM 127.0.0.1` loopback tests (`admin-store.test.ts`, `postgres.test.ts`, `knowledge.test.ts`, `tally-live.test.ts`); outside sandbox all 43/43 API test files and 526/526 tests pass 100%.
+  - Golden harnesses preserved byte-for-byte: `apps/api/tests/voice-golden*` (127/127) and `apps/mobile/tests/offline-golden*` (6/6).
+- **Simulator checklist (Phase 5, not verified on a real device):**
+  - Bill by voice: dictate bill, inspect cart lines.
+  - Finalize: generate pakka invoice.
+  - Kacha slip: record kacha slip, verify separation.
+  - Batch approve: approve drafts in Kacha batch.
+  - Receipt: record customer payment / receipt.
+  - Merge: duplicate customer finder and merge.
+  - Sync: push and pull counter sync.
+- **Unblocked:** `docs/FUTURE_DISCUSSIONS.md` pointer 6 (`resolveLine(rawLine, shopCtx, policy)`) is now fully unblocked.
+
 ## Checkpoint 12: Kacha → Pakka pilot build, redesign, correction log (2026-11-30 → 12-01, session kirana-tally-13)
 
 - **Pilot goal (owner):** turn handwritten kacha slips (or a dictated bill) into Tally sales vouchers in a weekly batch; only GST-backed items go to Tally; Kiran keeps its own invoice series and links each bill to its Tally voucher number. Spec `docs/superpowers/specs/2026-11-30-kacha-to-pakka-design.md`, plan `docs/superpowers/plans/2026-11-30-kacha-to-pakka.md` (all 12 tasks merged).

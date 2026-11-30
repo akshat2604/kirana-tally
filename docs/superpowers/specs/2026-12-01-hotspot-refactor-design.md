@@ -2,19 +2,19 @@
 
 Owner request: "as new features keep coming in the way code was initially designed … refactor code to make future changes more easy, heavily rely on test cases so we cover all cases" → "go with all". Rule: AGENTS.md §7 rule 9.
 
-## Status (2026-12-01, paused at the owner's token budget; main `791f118`, 1143 tests green)
+## Status (2026-12-01, all phases complete; all 5 hotspot files < 300 lines)
 
 | Phase | State |
 |---|---|
 | 0 Safety net | ✅ done |
 | 1 `billing.ts` | ✅ done (137 lines of wiring) |
-| 2 `whatsapp.ts` | ✅ done (barrel) |
+| 2 `whatsapp.ts` | ✅ done (barrel, 8 lines) |
 | 3a voice leaf modules | ✅ done |
-| 3b `postProcessRawLines` stages | ✅ done (`gemini.ts` now 818 lines) |
-| 3c client / parseVoice / parseImage | ⏳ not started; kacha slip fix by session kirana-tally-13 waits on it |
-| 4 `billingLogic.ts` | ✅ done (barrel) |
-| 5 `useKiranStore.ts` | ⏳ not started (2244 lines, no tests) |
-| 6 server/phone drift report + shared moves | ⏳ not started |
+| 3b `postProcessRawLines` stages | ✅ done |
+| 3c client / parseVoice / parseImage | ✅ done (`gemini.ts` barrel 6 lines; kacha unknown-item fix landed) |
+| 4 `billingLogic.ts` | ✅ done (barrel, 36 lines) |
+| 5 `useKiranStore.ts` | ✅ done (117 lines; pure action transitions + domain hooks + 74 unit tests) |
+| 6 server/phone drift report + shared moves | ✅ done (`docs/refactor/server-phone-drift.md` + `@kirana/shared/shared-rules`) |
 
 Findings are in `docs/refactor/drift-bug-list.md`. Follow-up `resolveLine` work belongs to session kirana-tally-13 (`docs/FUTURE_DISCUSSIONS.md` pointer 6).
 
