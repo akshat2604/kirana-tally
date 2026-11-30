@@ -1,4 +1,5 @@
-import { extractSpokenRate } from '@kirana/shared';
+import { extractSpokenRate, parseIndianQuantity } from '@kirana/shared';
+import { normalizeMewariQuantityText, stripMewariLinkers } from '../text.js';
 import { type LineContext, type PostProcessState } from './context.js';
 
 export function applySpokenRate(line: LineContext, state: PostProcessState): 'done' | void {
@@ -19,5 +20,39 @@ export function applySpokenRate(line: LineContext, state: PostProcessState): 'do
       line.unitWasExplicit = true;
     }
     if (rateInItem) line.itemText = line.rateRemainder || undefined;
+  }
+}
+
+export function indianQuantityProbe(line: LineContext, state: PostProcessState): 'done' | void {
+  // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
+  const probeText = normalizeMewariQuantityText(
+    line.spokenRate ? line.spokenRate.remainingText : line.rawText || line.itemText || '',
+  );
+  const probeNeeded = line.trust
+    ? line.qty === undefined && line.spokenAmount === undefined
+    : (line.qty === undefined && line.spokenAmount === undefined) ||
+      Boolean(line.unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(line.unit));
+  if (probeText && probeNeeded) {
+    const pq = parseIndianQuantity(probeText);
+    if (pq) {
+      if (pq.rupeeAmount !== undefined && line.spokenAmount === undefined) {
+        line.spokenAmount = pq.rupeeAmount;
+        const rem = stripMewariLinkers(pq.remainingText);
+        if (rem) line.itemText = rem;
+      } else if (pq.qty > 0 && pq.unit !== 'INR') {
+        if (line.qty === undefined || (!line.trust && line.unit && pq.rawUnit)) {
+          line.qty = pq.qty;
+          if (pq.rawUnit) {
+            line.unit = pq.unit;
+            line.unitWasExplicit = true;
+          }
+        }
+        const rem = stripMewariLinkers(pq.remainingText);
+        // An item name that is just the whole phrase (the AI gave no name) is replaced by what is left.
+        if (rem && (!line.itemText || line.itemText === line.rawText || line.itemText === line.rateRemainder)) {
+          line.itemText = rem;
+        }
+      }
+    }
   }
 }

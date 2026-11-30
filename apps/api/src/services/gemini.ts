@@ -2,7 +2,7 @@ import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
 import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
-import { todayIsoDate, normalizeMewariQuantityText, stripMewariLinkers, stripCodeFences, normalizePartyKey } from './voice/text.js';
+import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
@@ -12,7 +12,7 @@ import { CREDIT_HINT_RE, UPI_HINT_RE, DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE, det
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem } from './voice/postProcess/context.js';
-import { applySpokenRate } from './voice/postProcess/lineIntake.js';
+import { applySpokenRate, indianQuantityProbe } from './voice/postProcess/lineIntake.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -112,38 +112,7 @@ function postProcessRawLines(
 
     applySpokenRate(line, state);
 
-    // @@stage indianQuantityProbe
-    // Deterministically parse Indian quantities / rupee phrases if Gemini left them raw
-    const probeText = normalizeMewariQuantityText(
-      line.spokenRate ? line.spokenRate.remainingText : line.rawText || line.itemText || '',
-    );
-    const probeNeeded = line.trust
-      ? line.qty === undefined && line.spokenAmount === undefined
-      : (line.qty === undefined && line.spokenAmount === undefined) ||
-        Boolean(line.unit && /^(?:pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|gm|gram|grams|ml)$/i.test(line.unit));
-    if (probeText && probeNeeded) {
-      const pq = parseIndianQuantity(probeText);
-      if (pq) {
-        if (pq.rupeeAmount !== undefined && line.spokenAmount === undefined) {
-          line.spokenAmount = pq.rupeeAmount;
-          const rem = stripMewariLinkers(pq.remainingText);
-          if (rem) line.itemText = rem;
-        } else if (pq.qty > 0 && pq.unit !== 'INR') {
-          if (line.qty === undefined || (!line.trust && line.unit && pq.rawUnit)) {
-            line.qty = pq.qty;
-            if (pq.rawUnit) {
-              line.unit = pq.unit;
-              line.unitWasExplicit = true;
-            }
-          }
-          const rem = stripMewariLinkers(pq.remainingText);
-          // An item name that is just the whole phrase (the AI gave no name) is replaced by what is left.
-          if (rem && (!line.itemText || line.itemText === line.rawText || line.itemText === line.rateRemainder)) {
-            line.itemText = rem;
-          }
-        }
-      }
-    }
+    indianQuantityProbe(line, state);
 
     // @@stage cleanSpokenItemName
     // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
