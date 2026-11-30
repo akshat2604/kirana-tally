@@ -1,93 +1,10 @@
-import {
-  analyzeSpokenPack,
-  buildProvisionalInvoiceLine,
-  buildStockItemFromLine,
-  calculateGstInvoice,
-  type GstSlab,
-  type ProvisionalGstSource,
-  cleanSpokenItemName,
-  defaultOnPakkaBill,
-  extractSpokenRate,
-  isProvisionalItemId,
-  linesNeedingVerification,
-  convertRupeeAmountToQty,
-  getIndianFinancialYear,
-  inferPricingFromSpokenAmount,
-  matchCatalogItem,
-  matchParty,
-  mergeParties,
-  mergeStockItems,
-  nextInvoiceNumber,
-  parseIndianQuantity,
-  reconcileKachaBillLines,
-  resolveUnitPrice,
-  round2,
-  toBaseUnits,
-  type FinalizedInvoice,
-  type GstInvoiceCalculationResult,
-  type InvoiceChannel,
-  type InvoiceLineInput,
-  type KachaBillPriceHint,
-  type MergeRecord,
-  type Party,
-  type PaymentMode,
-  type ReceiptVoucher,
-  type Shop,
-  type StockItem,
-  type TallySyncEvent,
-  COMMON_UNITS,
-  canonicalUnitSpelling,
-  sameUnit,
-} from '@kirana/shared';
-import type {
-  BillingFinalizeOptions,
-  CartLine,
-  ClarificationRequest,
-  CreateItemPayload,
-  CreatePartyPayload,
-  DeviceRole,
-  KachaSlip,
-  Language,
-  LocalCounterSequence,
-  MobileDraft,
-  PartyWithLive,
-  PendingSyncInvoice,
-  PendingSyncReceipt,
-  RecordReceiptPayload,
-  StockItemWithLive,
-  UnreadNote,
-} from '../types';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, calculateGstInvoice, cleanSpokenItemName, defaultOnPakkaBill, extractSpokenRate, isProvisionalItemId, linesNeedingVerification, convertRupeeAmountToQty, getIndianFinancialYear, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, mergeParties, mergeStockItems, nextInvoiceNumber, parseIndianQuantity, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, COMMON_UNITS, canonicalUnitSpelling, sameUnit } from '@kirana/shared';
+import type { ProvisionalGstSource, FinalizedInvoice, GstInvoiceCalculationResult, InvoiceChannel, InvoiceLineInput, KachaBillPriceHint, MergeRecord, Party, PaymentMode, ReceiptVoucher, Shop, StockItem, TallySyncEvent } from '@kirana/shared';
+import type { BillingFinalizeOptions, CartLine, ClarificationRequest, CreateItemPayload, CreatePartyPayload, DeviceRole, KachaSlip, Language, LocalCounterSequence, MobileDraft, PartyWithLive, PendingSyncInvoice, PendingSyncReceipt, RecordReceiptPayload, StockItemWithLive, UnreadNote } from '../types';
 import type { ParseAiResponse, VoiceCartContextLine, VoiceLineResult } from '../services/api';
+import { assertCanWrite } from './billing/permissions';
 
-// ---------------------------------------------------------------------------
-// Read-Only Staff Role Guard
-// ---------------------------------------------------------------------------
-
-export class ReadOnlyStaffError extends Error {
-  readonly code = 'READ_ONLY_FORBIDDEN';
-
-  constructor(
-    message = 'Read-Only Staff devices cannot create or modify bills, stock, drafts, or khata.',
-  ) {
-    super(message);
-    this.name = 'ReadOnlyStaffError';
-  }
-}
-
-/**
- * Returns true only for the shop's single Primary Counter device.
- * Unlimited Read-Only Staff devices may search stock, prices, and udhaar balances
- * but are strictly prevented from writing or confirming bills.
- */
-export function canWrite(role: DeviceRole | null | undefined): boolean {
-  return role === 'PRIMARY_COUNTER';
-}
-
-export function assertCanWrite(role: DeviceRole | null | undefined): void {
-  if (!canWrite(role)) {
-    throw new ReadOnlyStaffError();
-  }
-}
+export { ReadOnlyStaffError, canWrite, assertCanWrite } from './billing/permissions';
 
 // ---------------------------------------------------------------------------
 // ID & Rounding Utilities
@@ -1026,6 +943,7 @@ export type QuickOrderResult = QuickOrderParseResult;
 
 /** Same strength the server uses for an automatic customer (see gemini.ts AUTO_PARTY_SCORE). */
 export const AUTO_PARTY_SCORE = 0.85;
+
 /** Same bar the server uses to call a spoken word "an item" (see gemini.ts looksLikeCatalogItem). */
 const ITEM_LIKE_SCORE = 0.7;
 
@@ -1039,7 +957,9 @@ const PARTY_FILLER_RE =
 
 const CREDIT_MODE_RE =
   /\b(?:udhaar|udhar|khata|khate|baaki|baki|credit)\b|उधार|खाता|खाते|बाकी/i;
+
 const UPI_MODE_RE = /\b(?:upi|phonepe|gpay|google\s*pay|paytm)\b/i;
+
 const PAYMENT_ONLY_WORD_RE =
   /^(?:udhaar|udhar|khata|khate|khaate|baaki|baki|credit|upi|phonepe|gpay|google|pay|paytm|cash|nakad|mein|me|men|par|pe|se|ko|ka|ki|ke|likho|likh|karo|kardo|kar|do|de|dena|lo|mode|payment|उधार|खाता|खाते|बाकी|में|पर|से|नकद)$/iu;
 
@@ -1115,9 +1035,11 @@ export function resolveQuickOrderParty(
 
 /** A size such as "16 mm area" keeps its number in the name. Mirrors DIMENSION_RE in apps/api gemini.ts. */
 const OFFLINE_DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
+
 /** Weight or pack words: a number next to one of these is a quantity, not a size. Mirrors the server. */
 const OFFLINE_WEIGHT_OR_PACK_RE =
   /\b(?:kg|kilo|gram|gm|g|ml|ltr|l|litre|liter|pcs|pc|packet|pkt|box|bag|bottle|dozen|darjan)\b/i;
+
 /** "fortune tel 2 peti": a count right after a pack word at the end of the clause. */
 const TRAILING_PACK_COUNT_RE =
   /^(?:(?:ek|ik|एक)\s+)?(.*\S)\s+(\d+(?:\.\d+)?)\s+(peti|pet|box|dabba|pkt|packet|pack|bag|bori|carton|dozen|darjan|bottle)\s*$/i;
