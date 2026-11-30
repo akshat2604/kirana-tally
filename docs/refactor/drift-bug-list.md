@@ -42,3 +42,15 @@ Found while moving code verbatim into `apps/mobile/src/store/billing/`. Behaviou
 
 12. **Invoice and voucher dates use the UTC calendar day.** `getTodayIso()` (`billing/ids.ts`) is `new Date().toISOString().slice(0, 10)`, and it supplies the default `invoiceDate` (counter finalize, draft confirm) and `voucherDate` (receipts). For an IST shop, bills made between 00:00 and 05:30 IST get the previous day's date. Owner or code review should decide whether this should use the local date. (`billing/ids.ts` `getTodayIso`; callers in `billingLogic.ts`.)
 13. **Unit-differs check reason is English only.** `UNIT_DIFFERS_CHECK_REASON` (`billing/units.ts`) is a plain English string with no `hi` entry, already noted in AGENTS.md section 6 item 34. (`billing/units.ts`.)
+
+## Phase 3b: postProcessRawLines pipeline (2026-12-01, found while moving code; not fixed)
+
+Behaviour is unchanged by the refactor. Each item below is the current behaviour, flagged for the owner to decide.
+
+- **Price-only fill-unresolved lines are not in `draftLines`.** In `pricing.ts` `pricedByAmount`, the `fillUnresolved` branch (qty undefined, amount known, no inferred pricing) adds `totalPaise` and returns a resolution with a `draftLine`, but does not `state.draftLines.push` (the AUTO_INFER branch does). Check whether callers read `draftLines` or `lines[].draftLine` for these.
+- **A flagged UNKNOWN line becomes CLARIFY.** `pushResolution` (`voice/postProcess/context.ts`) turns any line with `lineFlag` into `status: CLARIFY` when it is not already CLARIFY, including UNKNOWN new-item lines (the clarificationType stays `UNKNOWN_ITEM`). Intended? (The UNKNOWN label is lost in the status field.)
+- **Spec order vs code order.** Phase 3b lists "match item -> spoken unit/pack -> qty/rate/total reconcile -> price/new-item flags -> build". The code calls qty/rate reconcile before item match (and item match before new-item flags). The extraction keeps the code order; the spec list is descriptive.
+- **Not moved: duplicates, totals and status.** The spec also names duplicates, totals/status as cross-line stages. In `postProcessRawLines` only corrections and detected party exist. Totals and draft status live in the callers (`deriveDraftStatus`, `estimatedTotal`), so they stay there.
+- **Type-only gate.** After `requireItemText` the loop narrows `line` with `hasItemText(line)` (a type guard); later stages take `LineWithItem`. No runtime change.
+- **Intake object is a cast.** The loop's intake object literal is `as LineContext` because the later-stage fields are filled by stages in order. A `readRawLine` function would make that explicit (not done).
+- **Size exceptions.** `pricedByAmount` (`pricing.ts`) is 149 lines (target ~120); it was not split (its AUTO_INFER / fillUnresolved / ambiguous branches are one if-else chain). `postProcessRawLines` is 95 lines: the intake literal, state setup and the 17-stage call list.
