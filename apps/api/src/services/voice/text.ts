@@ -1,9 +1,9 @@
+import { todayIsoDate } from '@kirana/shared';
+
 export const EXPLICIT_RUPEE_RE =
   /₹|\/-|\b(?:rs\.?|inr|rupee|rupees|rupaye|rupay|rupya|rupiya|rupiye)\b|रुपये|रुपए|रुपया|रु\b/i;
 
-export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+export { todayIsoDate };
 
 /**
  * Normalizes Mewari / Marwari postpositions (`ra`, `ri`, `re`, `रा`, `री`, `रे`) into
