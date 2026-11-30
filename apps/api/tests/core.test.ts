@@ -90,6 +90,36 @@ describe('Kiran core API', () => {
     expect(res.json().code).toBe('VALIDATION_ERROR');
   });
 
+  it('lets the owner switch Tally sending on via PATCH, and rejects non-boolean values', async () => {
+    const bad = await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { tallySendEnabled: 'yes' },
+    });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().code).toBe('VALIDATION_ERROR');
+
+    const on = await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { tallySendEnabled: true },
+    });
+    expect(on.statusCode).toBe(200);
+    const after = await app.inject({ method: 'GET', url: base, headers: auth(counterToken) });
+    expect(after.json().shop.tallySendEnabled).toBe(true);
+
+    // Restore: false is the same as unset for outbox routing (anything but true is practice mode).
+    const off = await app.inject({
+      method: 'PATCH',
+      url: base,
+      headers: auth(counterToken),
+      payload: { tallySendEnabled: false },
+    });
+    expect(off.statusCode).toBe(200);
+  });
+
   it('rejects malformed counter invoice lines with 400, not 500', async () => {
     const res = await app.inject({
       method: 'POST',

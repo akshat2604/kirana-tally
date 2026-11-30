@@ -287,6 +287,7 @@ export interface UpdateShopInput {
   phone?: string;
   address?: string;
   authorizedWhatsappPhones?: string[];
+  tallySendEnabled?: boolean;
 }
 
 export interface CounterSyncInvoiceInput {

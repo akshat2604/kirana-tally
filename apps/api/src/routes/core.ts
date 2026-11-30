@@ -38,6 +38,7 @@ const InvoiceParams = ShopParams.extend({ invoiceId: z.string().min(1) });
 const SearchQuery = z.object({ search: z.string().optional(), q: z.string().optional() });
 /** `source: 'VERIFY'` marks a word the owner taught by verifying a voice line (a knowledge change). */
 const AliasBody = z.object({ alias: z.string().trim().min(1), source: z.literal('VERIFY').optional() });
+const ShopPatchBody = z.object({ tallySendEnabled: z.boolean().optional() });
 const MergeBody = z.object({
   primaryId: z.string().min(1),
   duplicateId: z.string().min(1),
@@ -152,7 +153,15 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.patch('/api/shops/:shopId', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);
-    return { shop: await catalogService.updateShop(shopId, body<UpdateShopInput>(request.body)) };
+    const raw = body<UpdateShopInput>(request.body);
+    // Only these flags are patchable here; tallyProfile is set by the Tally import/mapping, not by PATCH.
+    const flags = ShopPatchBody.parse(raw);
+    return {
+      shop: await catalogService.updateShop(shopId, {
+        ...raw,
+        ...(flags.tallySendEnabled !== undefined ? { tallySendEnabled: flags.tallySendEnabled } : {}),
+      }),
+    };
   });
 
   // ---------------- Stock Items ----------------

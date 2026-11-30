@@ -158,6 +158,7 @@ export class CatalogService implements CatalogServiceInterface {
       ...(patch.tallyCashMode !== undefined ? { tallyCashMode: patch.tallyCashMode } : {}),
       ...(patch.phone !== undefined ? { phone: patch.phone.trim() } : {}),
       ...(patch.address !== undefined ? { address: patch.address.trim() || undefined } : {}),
+      ...(patch.tallySendEnabled !== undefined ? { tallySendEnabled: patch.tallySendEnabled } : {}),
       authorizedWhatsappPhones,
       updatedAt: new Date().toISOString(),
     };
