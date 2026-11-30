@@ -268,7 +268,8 @@ export class TallyConnector {
     const xml = await this.post(
       VOUCHER_REGISTER_ENVELOPE(toTallyDate(range.from), toTallyDate(range.to)),
     );
-    return parseVoucherRegisterXml(xml, shopId);
+    const shop = await this.opts.repo.getShop(shopId);
+    return parseVoucherRegisterXml(xml, shopId, shop?.tallyProfile);
   }
 
   async pendingCount(shopId: string): Promise<number> {

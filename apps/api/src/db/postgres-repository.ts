@@ -1353,6 +1353,17 @@ class PostgresStoreOperations implements KiranStoreOperations {
     return row ? mapInvoiceRow(row) : null;
   }
 
+  async setInvoiceTallyVoucherNumber(
+    shopId: string,
+    invoiceId: string,
+    voucherNumber: string,
+  ): Promise<void> {
+    await this.db
+      .update(invoices)
+      .set({ tallyVoucherNumber: voucherNumber })
+      .where(and(eq(invoices.shopId, shopId), eq(invoices.id, invoiceId)));
+  }
+
   async insertInvoice(invoice: FinalizedInvoice): Promise<FinalizedInvoice> {
     await this.db.insert(invoices).values({
       id: invoice.id,

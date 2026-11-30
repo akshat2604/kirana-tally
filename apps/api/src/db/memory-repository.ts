@@ -702,6 +702,17 @@ class MemoryStoreOperations implements KiranStoreOperations {
     return null;
   }
 
+  async setInvoiceTallyVoucherNumber(
+    shopId: string,
+    invoiceId: string,
+    voucherNumber: string,
+  ): Promise<void> {
+    const key = `${shopId}::${invoiceId}`;
+    const inv = this.s.invoices.get(key);
+    if (!inv) return;
+    this.s.invoices.set(key, { ...inv, tallyVoucherNumber: voucherNumber });
+  }
+
   async insertInvoice(invoice: FinalizedInvoice): Promise<FinalizedInvoice> {
     const copy = structuredClone(invoice);
     this.s.invoices.set(`${copy.shopId}::${copy.id}`, copy);

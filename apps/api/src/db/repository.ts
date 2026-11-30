@@ -165,6 +165,12 @@ export interface KiranStoreOperations {
     invoiceNumber: string,
   ): Promise<FinalizedInvoice | null>;
   insertInvoice(invoice: FinalizedInvoice): Promise<FinalizedInvoice>;
+  /** Records the Tally voucher number (e.g. "921") of a Kiran invoice once it is matched in Tally. */
+  setInvoiceTallyVoucherNumber(
+    shopId: string,
+    invoiceId: string,
+    voucherNumber: string,
+  ): Promise<void>;
 
   // Receipts & Payments
   listReceipts(shopId: string, filter?: ReceiptListFilter): Promise<ReceiptVoucher[]>;
