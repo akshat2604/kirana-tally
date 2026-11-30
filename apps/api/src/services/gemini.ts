@@ -1,11 +1,11 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildStockItemFromLine, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { buildStockItemFromLine, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
-import { packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
+import { packGroupOf, spokenPackWord, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
@@ -15,6 +15,7 @@ import { type LineContext, type PostProcessState, pushResolution, findBenchmarkF
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
+import { spokenUnitAndPack } from './voice/postProcess/spokenUnit.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -137,35 +138,7 @@ function postProcessRawLines(
 
     if (ambiguousMatchLine(line, state) === 'done') continue;
 
-    // @@stage spokenUnitAndPack
-    // itemMatch.decision === 'AUTO_MATCH'
-    line.matchedItem = line.guessedFromAmbiguous
-      ? line.itemMatch.candidates[0]!.item
-      : line.itemMatch.bestMatch!;
-    line.benchmark = findBenchmarkForItem(line.matchedItem, ctx.benchmarks);
-
-    // "one sugar ₹500": for loose goods, "one" with a rupee amount is just an article, so the
-    // quantity comes from the amount. A spoken measure ("1 kilo sugar 500") is respected.
-    const pack = analyzeSpokenPack(`${line.rawText} ${line.raw.unit ?? ''}`);
-    line.spokenPackText = `${line.rawText} ${line.raw.unit ?? ''}`;
-    line.ownAlt = findSpokenPackAlternate(line.matchedItem, line.spokenPackText);
-    if (line.ownAlt) {
-      // "ek parle g carton": bill the item's own Carton (1 Carton = 48 Pkt) at its alternate rate.
-      line.unit = line.ownAlt.unit;
-      line.unitWasExplicit = true;
-    } else if (
-      line.matchedItem.isLooseItem &&
-      line.spokenAmount !== undefined &&
-      line.unitRate === undefined &&
-      !pack.hasMeasure &&
-      (line.qty === undefined || line.qty === 1)
-    ) {
-      line.qty = undefined;
-      line.unit = undefined;
-      line.unitWasExplicit = false;
-      // A bag/box this item has no size for: bill by amount and ask the shopkeeper to check.
-      if (pack.packUnit) line.guessedFromAmbiguous = `${line.itemText} (${pack.packUnit} size not set)`;
-    }
+    spokenUnitAndPack(line, state);
 
     // @@stage pricedByAmount
     // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
