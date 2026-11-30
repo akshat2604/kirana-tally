@@ -416,6 +416,9 @@ export const en = {
 
   // Knowledge hints & Customer UI
   usualRateHint: 'Usual {rate}',
+  unitLabel: 'Unit',
+  unitOtherPlaceholder: 'Other unit (type)',
+  altUnitPriceHint: '{unit} {rate}',
   addNewCustomerOption: '+ Add "{name}"',
   newCustomerChip: '+ New customer: {name}',
   heardLabel: 'Heard: {text}',
@@ -856,6 +859,9 @@ export const hi: Record<TranslationKey, string> = {
 
   // Knowledge hints & Customer UI
   usualRateHint: 'आम भाव {rate}',
+  unitLabel: 'इकाई',
+  unitOtherPlaceholder: 'दूसरी इकाई (लिखें)',
+  altUnitPriceHint: '{unit} {rate}',
   addNewCustomerOption: '+ "{name}" जोड़ें',
   newCustomerChip: '+ नया ग्राहक: {name}',
   heardLabel: 'सुना: {text}',

@@ -8,8 +8,8 @@ import { ledger } from '../theme/colors';
 import { useVoiceRecorder } from '../components/useVoiceRecorder';
 import { KiranApiClient } from '../services/api';
 import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
-import { draftVerificationChecks } from '../store/billingLogic';
-import { CURRENT_GST_SLABS } from '@kirana/shared';
+import { changeLineUnit, draftVerificationChecks, unitChipsForItem } from '../store/billingLogic';
+import { CURRENT_GST_SLABS, sameUnit } from '@kirana/shared';
 import {
   MAX_CAPTURE_TRIES,
   gstApprovalNeeded,
@@ -322,7 +322,10 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
    * Saves a checked line. A new item is first saved to the catalog (server id, GST picked in the
    * editor), then the line takes that id, so its NEW_ITEM check goes.
    */
-  const saveLine = async (index: number, edit: { qty: number; rate: number; name: string; gstSlab?: number }) => {
+  const saveLine = async (
+    index: number,
+    edit: { qty: number; rate: number; name: string; gstSlab?: number; unit?: string; conversionFactor?: number; baseQty?: number },
+  ) => {
     const current = draft.lines[index];
     if (!current) return false;
     const checked = markLineChecked(draft, index, edit);
@@ -532,12 +535,22 @@ function LineEditor({
 }: {
   line: DraftLine;
   onCancel: () => void;
-  onSave: (edit: { qty: number; rate: number; name: string; gstSlab?: number }) => Promise<boolean>;
+  onSave: (edit: { qty: number; rate: number; name: string; gstSlab?: number; unit?: string; conversionFactor?: number; baseQty?: number }) => Promise<boolean>;
 }) {
-  const { t } = useKiranStore();
+  const { t, items } = useKiranStore();
   const isNew = isNewItemLine(line);
+  const item = items.find((i) => i.id === line.itemId);
   const [qtyText, setQtyText] = useState(String(line.qty));
   const [rateText, setRateText] = useState(String(line.rate));
+  // Unit row: changeLineUnit keeps the qty; an alternate unit takes its own price.
+  const [unitLine, setUnitLine] = useState<DraftLine>(line);
+  const [unitDraft, setUnitDraft] = useState('');
+  const pickUnit = (text: string) => {
+    const next = changeLineUnit(unitLine, text, item);
+    setUnitLine(next);
+    setRateText(String(next.rate));
+    setUnitDraft('');
+  };
   const [nameText, setNameText] = useState(line.itemName);
   // A new item has no GST until the owner picks one here; nothing is preselected.
   const [gstSlab, setGstSlab] = useState<number | undefined>(undefined);
@@ -549,10 +562,15 @@ function LineEditor({
   const save = async () => {
     if (!canSave) return;
     setBusy(true);
+    const qty = Number(qtyText);
+    const conversionFactor = unitLine.conversionFactor ?? 1;
     const ok = await onSave({
-      qty: Number(qtyText),
+      qty,
       rate: Number(rateText),
       name: nameText,
+      unit: unitLine.unit,
+      conversionFactor,
+      baseQty: qty * conversionFactor,
       ...(isNew ? { gstSlab } : {}),
     });
     setBusy(false);
@@ -608,6 +626,35 @@ function LineEditor({
             keyboardType="decimal-pad"
             accessibilityLabel={t('kachaBatchRate')}
           />
+
+          <Text style={ui.fieldLabel}>{t('unitLabel')}</Text>
+          <Row>
+            {unitChipsForItem(item).map((u) => (
+              <Chip key={u} label={u} active={sameUnit(unitLine.unit, u)} onPress={() => pickUnit(u)} />
+            ))}
+          </Row>
+          <TextInput
+            style={styles.numberInput}
+            value={unitDraft}
+            placeholder={t('unitOtherPlaceholder')}
+            onChangeText={setUnitDraft}
+            onEndEditing={() => {
+              if (unitDraft.trim()) pickUnit(unitDraft);
+            }}
+            accessibilityLabel={t('unitOtherPlaceholder')}
+          />
+          {(item?.alternateUnits ?? []).length > 0 ? (
+            <Row>
+              {(item?.alternateUnits ?? []).map((a) => (
+                <Chip
+                  key={a.unit}
+                  label={t('altUnitPriceHint', { unit: a.unit, rate: formatRupees(a.sellingPrice) })}
+                  active={false}
+                  onPress={() => pickUnit(a.unit)}
+                />
+              ))}
+            </Row>
+          ) : null}
 
           {error ? <Text style={styles.dangerText}>{t('kachaBatchPriceRequired')}</Text> : null}
 
