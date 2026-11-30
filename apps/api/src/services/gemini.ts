@@ -6,7 +6,7 @@ import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.j
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
-import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
+import { detectSpokenCorrection } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
@@ -17,6 +17,7 @@ import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js'
 import { spokenUnitAndPack, spokenUnitCheck } from './voice/postProcess/spokenUnit.js';
 import { pricedByAmount } from './voice/postProcess/pricing.js';
 import { convertToBaseUnit, resolveLineRate, buildPricedLine } from './voice/postProcess/buildLine.js';
+import { attachDetectedParty, consolidateCorrections } from './voice/postProcess/crossLine.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -150,14 +151,10 @@ function postProcessRawLines(
     resolveLineRate(line, state);
 
     buildPricedLine(line, state);
-
   }
 
-  // @@stage consolidateCorrections
   // draftLines/totalPaise above are rebuilt after corrections are applied.
-  const consolidated = consolidateLineActions(state.resolutions);
-  // @@stage attachDetectedParty
-  return state.detectedPartyText ? { ...consolidated, detectedPartyText: state.detectedPartyText } : consolidated;
+  return attachDetectedParty(consolidateCorrections(state), state);
 }
 
 /**
