@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -12,7 +12,7 @@ import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallback
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem } from './voice/postProcess/context.js';
-import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit } from './voice/postProcess/lineIntake.js';
+import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -118,17 +118,7 @@ function postProcessRawLines(
 
     normalizeQtyUnit(line, state);
 
-    // @@stage reconcileQtyRate
-    // Spoken qty x rate must equal the spoken amount. A mismatch keeps qty and rate (the total
-    // follows them) and flags the line. A missing qty comes from amount / rate.
-    const qtyRate = reconcileQtyRateAmount({ qty: line.qty, unitRate: line.unitRate, amount: line.spokenAmount });
-    if (qtyRate.mismatch) {
-      line.lineFlag = qtyRate.mismatch;
-      line.unitRate = qtyRate.rate;
-      line.spokenAmount = qtyRate.total;
-    } else if (line.qty === undefined && line.unitRate !== undefined && qtyRate.qty !== undefined) {
-      line.qty = qtyRate.qty;
-    }
+    reconcileQtyRate(line, state);
 
     // @@stage requireItemText
     if (!line.itemText) {

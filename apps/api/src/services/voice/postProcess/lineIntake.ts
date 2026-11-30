@@ -1,4 +1,4 @@
-import { cleanSpokenItemName, extractSpokenRate, matchCatalogItem, parseIndianQuantity } from '@kirana/shared';
+import { cleanSpokenItemName, extractSpokenRate, matchCatalogItem, parseIndianQuantity, reconcileQtyRateAmount } from '@kirana/shared';
 import { normalizeMewariQuantityText, stripMewariLinkers } from '../text.js';
 import { DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE } from '../fallbackParser.js';
 import { type LineContext, type PostProcessState } from './context.js';
@@ -93,5 +93,18 @@ export function normalizeQtyUnit(line: LineContext, state: PostProcessState): 'd
         line.unitWasExplicit = true;
       }
     }
+  }
+}
+
+export function reconcileQtyRate(line: LineContext, state: PostProcessState): 'done' | void {
+  // Spoken qty x rate must equal the spoken amount. A mismatch keeps qty and rate (the total
+  // follows them) and flags the line. A missing qty comes from amount / rate.
+  const qtyRate = reconcileQtyRateAmount({ qty: line.qty, unitRate: line.unitRate, amount: line.spokenAmount });
+  if (qtyRate.mismatch) {
+    line.lineFlag = qtyRate.mismatch;
+    line.unitRate = qtyRate.rate;
+    line.spokenAmount = qtyRate.total;
+  } else if (line.qty === undefined && line.unitRate !== undefined && qtyRate.qty !== undefined) {
+    line.qty = qtyRate.qty;
   }
 }
