@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildStockItemFromLine, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -9,11 +9,12 @@ import { packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
-import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
+import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, computeLineRecommendation, recoFieldsForResolution, joinFlags } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
+import { newItemLine } from './voice/postProcess/newItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -132,94 +133,7 @@ function postProcessRawLines(
 
     if (dropBareCustomerLine(line, state) === 'done') continue;
 
-    // @@stage newItemLine
-    line.decision =
-      state.options.fillUnresolved && line.itemMatch.decision === 'CLARIFY' && line.topScore < MIN_GUESS_SCORE
-        ? 'UNKNOWN'
-        : line.itemMatch.decision;
-
-    if (line.decision === 'UNKNOWN') {
-      const gstHint = suggestKiranaHsnGst(line.itemText);
-      const provisionalUnit = canonicalProvisionalUnit(line.unitWasExplicit ? line.unit : undefined);
-      const qtyForRate = line.qty !== undefined && line.qty > 0 ? line.qty : 1;
-      const spokenRatePaise =
-        line.unitRate !== undefined && line.unitRate >= 0
-          ? toPaise(line.unitRate)
-          : line.spokenAmount !== undefined && line.spokenAmount > 0
-            ? toPaise(line.spokenAmount / qtyForRate)
-            : undefined;
-      const perUnitRate =
-        line.unitRate !== undefined
-          ? line.unitRate
-          : line.spokenAmount !== undefined && line.spokenAmount > 0
-            ? line.spokenAmount / qtyForRate
-            : undefined;
-      line.lineFlag = joinFlags(
-        line.lineFlag,
-        newItemPriceFlag(line.itemText, provisionalUnit, perUnitRate, ctx.benchmarks),
-      );
-      const recoRes = computeLineRecommendation({
-        itemName: line.itemText,
-        baseUnit: provisionalUnit,
-        convFactor: 1,
-        spokenRatePaise,
-        extractedGstSlab: line.extractedGstSlab,
-        applyRecoGstToLine: true,
-        shopKnowledge: ctx.shopKnowledge,
-        globalKnowledge: ctx.globalKnowledge,
-      });
-
-      const provisionalLine = state.options.fillUnresolved
-        ? buildProvisionalInvoiceLine({
-            spokenName: line.itemText,
-            ...(line.qty !== undefined ? { qty: line.qty } : {}),
-            unit: line.unitWasExplicit ? line.unit : undefined,
-            ...(line.unitRate !== undefined ? { unitRate: line.unitRate } : {}),
-            ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-            ...(line.extractedHsnCode ? { hsnCode: line.extractedHsnCode } : {}),
-            ...(recoRes.effectiveGstSlab !== undefined ? { gstSlab: recoRes.effectiveGstSlab } : {}),
-          })
-        : undefined;
-      if (
-        provisionalLine &&
-        provisionalLine.rate === 0 &&
-        recoRes.suggestedRate !== undefined
-      ) {
-        provisionalLine.rate = recoRes.suggestedRate;
-      }
-      const recoFields = recoFieldsForResolution(recoRes);
-      const resolvedSuggestedGstSlab = recoRes.recoGstSlab ?? gstHint?.gstSlab;
-      pushResolution(state, line, {
-        ...(provisionalLine
-          ? { draftLine: provisionalLine, isNewItem: true, targetItemId: provisionalLine.itemId }
-          : {}),
-        lineIndex: idx,
-        rawText: line.rawText,
-        itemText: line.itemText,
-        status: 'UNKNOWN',
-        clarificationType: 'UNKNOWN_ITEM',
-        reason: `Item "${line.itemText}" not found in shop catalog`,
-        itemCandidates: line.looseVsPacketGuard ? line.itemCandidates : [],
-        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-        ...(line.qty !== undefined ? { parsedQty: line.qty } : {}),
-        ...(line.unit !== undefined ? { parsedUnit: line.unit } : {}),
-        ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-        ...(line.extractedGstSlab !== undefined ? { extractedGstSlab: line.extractedGstSlab } : {}),
-        ...(gstHint
-          ? {
-              suggestedHsnCode: gstHint.hsnCode,
-              suggestedGstCategory: gstHint.category,
-              suggestedGstConfidence: gstHint.confidence,
-            }
-          : {}),
-        ...recoFields,
-        ...(resolvedSuggestedGstSlab !== undefined
-          ? { suggestedGstSlab: resolvedSuggestedGstSlab }
-          : {}),
-      });
-      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
-      continue;
-    }
+    if (newItemLine(line, state) === 'done') continue;
 
     // @@stage ambiguousMatchLine
     if (line.decision === 'CLARIFY' && state.options.fillUnresolved && line.itemMatch.candidates[0]) {
