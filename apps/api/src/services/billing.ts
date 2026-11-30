@@ -56,10 +56,6 @@ export class BillingServiceImpl implements BillingService {
     };
   }
 
-
-
-
-
   // -------------------------------------------------------------------------
   // Counter Offline Batch Sync (Idempotent on clientEventId)
   // -------------------------------------------------------------------------
@@ -70,7 +66,6 @@ export class BillingServiceImpl implements BillingService {
   ): Promise<CounterSyncBatchResult> {
     return syncCounterInvoices(this.deps, shopId, invoicesInput);
   }
-
 
   // -------------------------------------------------------------------------
   // Draft Bills CRUD & Atomic Finalization
@@ -103,9 +98,6 @@ export class BillingServiceImpl implements BillingService {
     return deleteDraft(this.deps, shopId, draftId);
   }
 
-
-
-
   async confirmDraft(
     shopId: string,
     draftId: string,
@@ -113,7 +105,6 @@ export class BillingServiceImpl implements BillingService {
   ): Promise<ConfirmDraftResult> {
     return confirmDraft(this.deps, shopId, draftId, options);
   }
-
 
   // -------------------------------------------------------------------------
   // Invoices & Receipts
