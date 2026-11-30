@@ -121,6 +121,8 @@ async function confirm(s: Started, draftId: string, payload: Record<string, unkn
 describe('draft confirm splits pakka and kacha lines', () => {
   it('mixed draft: pakka line to the invoice, kacha line to a held kacha slip', async () => {
     const s = await start();
+    // Practice mode: the bill is kept as HELD_PRACTICE, never sent to Tally.
+    await s.ctx.repo.updateShop(DEMO_SHOP_ID, { tallySendEnabled: false });
     const [pakka, kacha] = await items(s);
     const draftId = await draftWith(s, [lineFor(pakka!), lineFor(kacha!, { onPakkaBill: false })]);
 
@@ -214,6 +216,7 @@ describe('draft confirm splits pakka and kacha lines', () => {
 
   it('tally export with only a held row exports no vouchers', async () => {
     const s = await start();
+    await s.ctx.repo.updateShop(DEMO_SHOP_ID, { tallySendEnabled: false });
     const [pakka] = await items(s);
     const draftId = await draftWith(s, [lineFor(pakka!)]);
     await confirm(s, draftId);

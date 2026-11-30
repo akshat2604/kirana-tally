@@ -110,12 +110,13 @@ describe('Kiran core API', () => {
     const after = await app.inject({ method: 'GET', url: base, headers: auth(counterToken) });
     expect(after.json().shop.tallySendEnabled).toBe(true);
 
-    // Restore: false is the same as unset for outbox routing (anything but true is practice mode).
+    // Restore to the demo shop's live setting: anything but true is practice mode, and later tests
+    // expect bills to reach the outbox as PENDING.
     const off = await app.inject({
       method: 'PATCH',
       url: base,
       headers: auth(counterToken),
-      payload: { tallySendEnabled: false },
+      payload: { tallySendEnabled: true },
     });
     expect(off.statusCode).toBe(200);
   });

@@ -33,6 +33,8 @@ export async function seedDemoKiranaShop(repo: KiranRepository): Promise<ShopRec
     stateName: 'Rajasthan',
     gstMode: 'REGULAR',
     tallyCashMode: 'INDIVIDUAL',
+    // The demo shop is not in practice: its bills go to the outbox as PENDING.
+    tallySendEnabled: true,
     phone: DEMO_OWNER_PHONE,
     address: 'Bapu Bazar, Udaipur, Rajasthan 313001',
     authorizedWhatsappPhones: [DEMO_OWNER_PHONE],

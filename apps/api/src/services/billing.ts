@@ -231,6 +231,14 @@ function stripDraftGstFields(line: DraftStoredLine): InvoiceLineInput {
 }
 
 /** Stock/party ledger clientEventId for a kacha part of a counter sync item (distinct from the invoice id). */
+/**
+ * Tally outbox status for a finalized bill or receipt written on the counter path. Practice mode
+ * (tallySendEnabled not true) keeps the row but never sends it to TallyPrime.
+ */
+export function outboxStatusForShop(shop: { tallySendEnabled?: boolean }): 'PENDING' | 'HELD_PRACTICE' {
+  return shop.tallySendEnabled === true ? 'PENDING' : 'HELD_PRACTICE';
+}
+
 export function kachaLedgerEventId(clientEventId: string): string {
   return `kacha:${clientEventId}`;
 }
@@ -603,7 +611,7 @@ export class BillingServiceImpl implements BillingService {
       entityType: 'INVOICE',
       entityId: invoice.id,
       tallyGuid: invoice.tallyGuid,
-      status: params.outboxStatus ?? 'PENDING',
+      status: params.outboxStatus ?? outboxStatusForShop(params.shop),
       payload: {
         invoiceNumber: invoice.invoiceNumber,
         voucherType: invoice.voucherType,
@@ -1213,7 +1221,7 @@ export class BillingServiceImpl implements BillingService {
               clientEventId,
               skipStockDeduction,
               // Practice mode (tally send off) keeps the Tally row but never sends it to TallyPrime.
-              outboxStatus: shop.tallySendEnabled === true ? 'PENDING' : 'HELD_PRACTICE',
+              outboxStatus: outboxStatusForShop(shop),
             })
           : undefined;
 
@@ -1355,7 +1363,7 @@ export class BillingServiceImpl implements BillingService {
         entityType: input.voucherType,
         entityId: receipt.id,
         tallyGuid: receipt.tallyGuid,
-        status: 'PENDING',
+        status: outboxStatusForShop(shop),
         payload: {
           voucherNumber: receipt.voucherNumber,
           voucherDate: receipt.voucherDate,
