@@ -947,7 +947,7 @@ export interface QuickOrderParseResult {
 export type QuickOrderResult = QuickOrderParseResult;
 
 /** Same strength the server uses for an automatic customer (see gemini.ts AUTO_PARTY_SCORE). */
-const AUTO_PARTY_SCORE = 0.85;
+export const AUTO_PARTY_SCORE = 0.85;
 /** Same bar the server uses to call a spoken word "an item" (see gemini.ts looksLikeCatalogItem). */
 const ITEM_LIKE_SCORE = 0.7;
 

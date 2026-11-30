@@ -82,6 +82,8 @@ export interface CartLine {
   heardText?: string;
   /** Why a voice line is flagged for a check (shown with the Check badge). */
   checkReason?: string;
+  /** New item made from the first phrase of a voice order that no bill line used. "Use as customer" can turn it into the customer. */
+  unreadPhrase?: boolean;
   /** Advisory rate (in rupees) from shop/global knowledge recommendations. */
   suggestedRate?: number;
   /** Source of the advisory rate recommendation. */

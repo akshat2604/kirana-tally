@@ -111,6 +111,12 @@ import {
   newCustomerChipName,
 } from './billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
+import {
+  applyUseAsCustomer,
+  firstUnreadPhrase,
+  firstUnreadPhraseLine,
+  strongPartyForName,
+} from './unreadFirst';
 import { createVoiceSubmitGuard } from './voiceSubmitGuard';
 import { decideVoiceNoItemsOutcome, type VoiceNoItemsOutcome } from './voiceNoItemsOutcome';
 import Constants from 'expo-constants';
@@ -180,6 +186,11 @@ export interface KiranStoreValue {
   dismissUnreadNote: (id: string) => void;
   /** Turns a note into a new item line (opens for pricing) and removes the note. Returns the line id. */
   addUnreadNoteAsItem: (id: string) => string | undefined;
+  /**
+   * "Use as customer" for a Not-understood row or a first-phrase line: removes it and selects the
+   * matching customer, or adds the name as a new customer (queued for upload).
+   */
+  useUnreadAsCustomer: (id: string) => Promise<void>;
   addItemToCart: (
     item: StockItemWithLive,
     options?: { qty?: number; unit?: string; rupeeAmount?: number; rateOverride?: number },
@@ -810,11 +821,23 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         });
         const draft = res.draft;
         // Words no line used: each becomes a "Not understood" row that blocks the bill.
-        const heardUnread: UnreadNote[] = (res.unreadText ?? []).map((text) => ({
-          id: makeClientId('unread'),
-          text,
-        }));
+        // The FIRST thing said, if it is not understood, becomes a new-item line (the customer's name
+        // is typically first). Other unread words stay "Not understood" rows that block the bill.
+        const unreadTexts = (res.unreadText ?? []).filter((text) => text.trim() !== '');
+        const firstPhrase = firstUnreadPhrase(
+          res.transcript ?? '',
+          unreadTexts,
+          (res.voiceLines ?? []).filter((v) => v.line).map((v) => ({ heardText: v.rawText })),
+        );
+        const heardUnread: UnreadNote[] = unreadTexts
+          .filter((text) => text !== firstPhrase)
+          .map((text) => ({ id: makeClientId('unread'), text }));
+        const unreadCount = unreadTexts.length;
         if (heardUnread.length > 0) setUnreadNotes((prev) => [...prev, ...heardUnread]);
+        if (firstPhrase) {
+          setCart((prev) => upsertCartLine(prev, firstUnreadPhraseLine(firstPhrase)));
+          addedCount += 1;
+        }
 
         // Always apply customer and payment mode from the parse, even if 0 item lines came back.
         let onlineCustomerOrPayment = false;
@@ -913,7 +936,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
         const transcript = res.transcript?.trim() ?? '';
         if (transcript.startsWith('[Offline dev mode')) {
           showToast(t('voiceServerNoAi'));
-        } else if (heardUnread.length > 0) {
+        } else if (unreadCount > 0) {
           // The "Not understood" rows say what was heard: no toast or card on top of them.
         } else if (options?.quietNoItems) {
           // The mic button shows the "didn't catch that" card instead of a toast.
@@ -927,7 +950,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           queuedOffline: false,
           customerOrPaymentApplied: false,
           transcript,
-          unreadAdded: heardUnread.length,
+          unreadAdded: unreadCount,
         };
       } catch {
         queueForLater();
@@ -1807,6 +1830,26 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [createParty, setSelectedParty, showToast, t],
   );
 
+  const useUnreadAsCustomer = useCallback(
+    async (id: string): Promise<void> => {
+      if (!guardWrite() || selectedParty) return;
+      const applied = applyUseAsCustomer(cart, unreadNotes, id);
+      if (!applied.name) return;
+      setCart(applied.cart);
+      setUnreadNotes(applied.notes);
+      const party = strongPartyForName(applied.name, snapshot.parties);
+      if (party) {
+        setSelectedParty(party);
+        setSuggestedParties([]);
+        setSuggestedCustomerName(null);
+        showToast(t('customerSetToast', { name: party.name }));
+        return;
+      }
+      await quickAddCustomer(applied.name);
+    },
+    [cart, guardWrite, quickAddCustomer, selectedParty, setSelectedParty, showToast, snapshot.parties, t, unreadNotes],
+  );
+
   const addPartyAlias = useCallback(
     async (partyId: string, alias: string): Promise<boolean> => {
       if (!guardWrite()) return false;
@@ -2080,6 +2123,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     unreadNotes,
     dismissUnreadNote,
     addUnreadNoteAsItem,
+    useUnreadAsCustomer,
     addItemToCart,
     scanBarcodeToCart,
     applyVoiceOrQuickText,
