@@ -11,7 +11,7 @@ import {
 import type { MobileDraft } from '../types';
 
 type DraftLine = MobileDraft['lines'][number];
-import { draftVerificationChecks } from './billingLogic';
+import { draftVerificationChecks, needsCustomerChoice } from './billingLogic';
 
 /** A capture (photo or recording) is retried at most this many times, then waits for the owner. */
 export const MAX_CAPTURE_TRIES = 3;
@@ -58,14 +58,13 @@ function batchSource(draft: MobileDraft): 'PHOTO' | 'VOICE' {
   return draft.kachaBillResult ? 'PHOTO' : 'VOICE';
 }
 
-/** A bill needs a named customer or an explicit walk-in choice before it can be approved. */
-export function needsCustomer(draft: Pick<MobileDraft, 'partyId' | 'partyName' | 'walkIn'>): boolean {
-  return !draft.partyId && !draft.partyName && !draft.walkIn;
-}
-
-/** Walk-in (no named customer) is offered for cash bills only: udhaar needs a named customer. */
-export function walkInAllowed(draft: Pick<MobileDraft, 'paymentMode'>): boolean {
-  return draft.paymentMode !== 'CREDIT';
+/** Same rule as the Bill tab's Make bill (billingLogic): no party and no walk-in choice. */
+export function needsCustomer(draft: Pick<MobileDraft, 'partyId' | 'walkIn' | 'paymentMode'>): boolean {
+  return needsCustomerChoice({
+    party: draft.partyId ? { id: draft.partyId } : null,
+    walkInChosen: draft.walkIn === true,
+    paymentMode: draft.paymentMode,
+  });
 }
 
 function sortKey(draft: MobileDraft): string {

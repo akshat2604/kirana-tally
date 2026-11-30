@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
 import type { MobileDraft } from '../src/types';
-import { approveDraftLineGstLocally, draftVerificationChecks } from '../src/store/billingLogic';
+import { approveDraftLineGstLocally, draftVerificationChecks, walkInAllowed } from '../src/store/billingLogic';
 import {
   gstApprovalNeeded,
   isNewItemLine,
@@ -11,7 +11,6 @@ import {
   readyToApprove,
   summarizeBatch,
   verifyNewItemLine,
-  walkInAllowed,
   type PendingCapture,
 } from '../src/store/kachaBatch';
 
@@ -36,6 +35,7 @@ function draft(overrides: Partial<MobileDraft> = {}): MobileDraft {
     voucherType: 'SALES',
     invoiceDate: '2026-10-05',
     paymentMode: 'CASH',
+    partyId: 'party-ramesh',
     partyName: 'Ramesh Sharma',
     lines: [line()],
     status: 'READY',
@@ -227,11 +227,11 @@ describe('customer rule on the batch screen', () => {
   });
 
   it('a CREDIT draft gets no walk-in option, a CASH draft does', () => {
-    expect(walkInAllowed({ paymentMode: 'CREDIT' })).toBe(false);
-    expect(walkInAllowed({ paymentMode: 'CASH' })).toBe(true);
+    expect(walkInAllowed('CREDIT')).toBe(false);
+    expect(walkInAllowed('CASH')).toBe(true);
     const [row] = summarizeBatch([noCustomer({ id: 'udhaar', paymentMode: 'CREDIT' })], []);
     expect(row).toMatchObject({ needsCustomer: true, paymentMode: 'CREDIT' });
-    expect(walkInAllowed(row)).toBe(false);
+    expect(walkInAllowed(row.paymentMode)).toBe(false);
   });
 
   it('needsCustomer is false once walkIn is set or a party is named', () => {
