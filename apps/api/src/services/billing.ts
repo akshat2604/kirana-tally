@@ -31,6 +31,7 @@ import {
 } from './billing/draftGst.js';
 import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './billing/draftRefs.js';
 import { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
+import { provisionalStockItem } from './billing/provisionalItem.js';
 import { logItemCreatedAtCounter } from './correctionEvents.js';
 import { type CorrectionLogStore, recordCorrection } from './correctionLog.js';
 import { type ConfirmedDraftLine, diffConfirmedLines } from './lineCorrections.js';
@@ -41,7 +42,6 @@ import {
   type DraftBillStatus,
   type FinalizedInvoice,
   type GlobalPriceBenchmark,
-  GstSlabSchema,
   type InvoiceChannel,
   type InvoiceLineInput,
   type InvoiceLineItem,
@@ -50,9 +50,7 @@ import {
   type PaymentMode,
   type ReceiptVoucher,
   type StockItem,
-  buildStockItemFromLine,
   calculateGstInvoice,
-  canonicalPriceKey,
   formatInvoiceNumber,
   getIndianFinancialYear,
   getInvoiceSeriesForChannel,
@@ -71,25 +69,6 @@ export { approveDraftLineGst, draftWithGst, resolveDraftGst, resolveDraftLineGst
 export type { DraftGstSource, DraftLineWithGst, DraftStoredLine } from './billing/draftGst.js';
 export { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR, formatDraftShortRef } from './billing/draftRefs.js';
 export { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
-
-/**
- * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
- * knows the item with at least MEDIUM confidence (GST is then not pending); otherwise the line's
- * own slab is kept and GST stays pending for the Tally preflight.
- */
-async function provisionalStockItem(
-  tx: KiranStoreOperations,
-  shopId: string,
-  line: InvoiceLineInput,
-): Promise<StockItem> {
-  const item = buildStockItemFromLine(shopId, line);
-  const [global] = await tx.listGlobalKnowledge([canonicalPriceKey(line.itemName, line.baseUnit ?? line.unit)]);
-  const slab = GstSlabSchema.safeParse(global?.usualGstSlab);
-  if (global && slab.success && global.confidence !== 'LOW') {
-    return { ...item, gstSlab: slab.data, gstPending: false };
-  }
-  return item;
-}
 
 export class BillingServiceImpl implements BillingService {
   private readonly deps: BillingDeps;
