@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ApiError, get } from '../api';
 import { formatInr } from '../format';
+import { ExportPanel } from './ExportPanel';
 
 // Read-only views of a shop's data (spec 4.4 page 4). Field names match the API shapes in
 // apps/api/src/routes/admin.ts and packages/shared/src/schemas.ts.
@@ -84,6 +85,7 @@ export function Shops() {
     <section>
       <h2>Shops</h2>
       <Status state={state} />
+      {state.status === 'ready' && state.data.length > 0 ? <ExportPanel shops={state.data} /> : null}
       {state.status === 'ready' ? (
         <div className="table-wrap">
           <table aria-label="Shop list">
