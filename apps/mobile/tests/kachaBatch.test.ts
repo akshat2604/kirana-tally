@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
 import type { MobileDraft } from '../src/types';
-import { approveDraftLineGstLocally, draftVerificationChecks } from '../src/store/billingLogic';
+import { approveDraftLineGstLocally, draftVerificationChecks, walkInAllowed } from '../src/store/billingLogic';
 import {
   gstApprovalNeeded,
   isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
+  needsCustomer,
   readyToApprove,
   summarizeBatch,
   verifyNewItemLine,
   type PendingCapture,
+  searchBatchCustomers,
 } from '../src/store/kachaBatch';
 
 function line(overrides: Partial<InvoiceLineInput> = {}): InvoiceLineInput {
@@ -34,6 +36,8 @@ function draft(overrides: Partial<MobileDraft> = {}): MobileDraft {
     voucherType: 'SALES',
     invoiceDate: '2026-10-05',
     paymentMode: 'CASH',
+    partyId: 'party-ramesh',
+    partyName: 'Ramesh Sharma',
     lines: [line()],
     status: 'READY',
     inputSource: 'PHOTO',
@@ -188,5 +192,71 @@ describe('verifying a new-item line and approving GST clears the draft', () => {
     const before = draft({ lines: [line({ itemId: 'new_tea', itemName: 'Tea' })] });
     expect(draftVerificationChecks(before)).toHaveLength(1);
     expect(isNewItemLine(before.lines[0]!)).toBe(true);
+  });
+});
+
+describe('customer rule on the batch screen', () => {
+  const noCustomer = (overrides: Partial<MobileDraft> = {}) =>
+    draft({ partyName: undefined, partyId: undefined, ...overrides });
+
+  it('a draft with no party and no walk-in choice is CHECK with one customer check', () => {
+    const [row] = summarizeBatch([noCustomer({ id: 'nc' })], []);
+    expect(row).toMatchObject({ draftId: 'nc', status: 'CHECK', checks: 1, needsCustomer: true });
+  });
+
+  it('a walk-in draft or a named-party draft is READY', () => {
+    const rows = summarizeBatch(
+      [noCustomer({ id: 'walk', walkIn: true }), draft({ id: 'named', partyId: 'party-1' })],
+      [],
+    );
+    const byId = Object.fromEntries(rows.map((r) => [r.draftId, r]));
+    expect(byId.walk).toMatchObject({ status: 'READY', needsCustomer: false });
+    expect(byId.named).toMatchObject({ status: 'READY', needsCustomer: false });
+  });
+
+  it('readyToApprove skips a no-customer draft', () => {
+    const rows = summarizeBatch([noCustomer({ id: 'nc' }), draft({ id: 'ok' })], []);
+    expect(readyToApprove(rows)).toEqual(['ok']);
+  });
+
+  it('a draft with ambiguous candidates is not counted twice', () => {
+    const [row] = summarizeBatch(
+      [noCustomer({ id: 'amb', partyCandidateIds: ['p1', 'p2'], partyClarificationQuery: 'Suresh' })],
+      [],
+    );
+    expect(row.checks).toBe(1);
+  });
+
+  it('a CREDIT draft gets no walk-in option, a CASH draft does', () => {
+    expect(walkInAllowed('CREDIT')).toBe(false);
+    expect(walkInAllowed('CASH')).toBe(true);
+    const [row] = summarizeBatch([noCustomer({ id: 'udhaar', paymentMode: 'CREDIT' })], []);
+    expect(row).toMatchObject({ needsCustomer: true, paymentMode: 'CREDIT' });
+    expect(walkInAllowed(row.paymentMode)).toBe(false);
+  });
+
+  it('needsCustomer is false once walkIn is set or a party is named', () => {
+    expect(needsCustomer(noCustomer({ walkIn: true }))).toBe(false);
+    expect(needsCustomer(draft())).toBe(false);
+    expect(needsCustomer(noCustomer())).toBe(true);
+  });
+});
+
+describe('searchBatchCustomers', () => {
+  const parties = [
+    { name: 'Nishant Kirana', role: 'CUSTOMER', aliases: ['nishu'] },
+    { name: 'Jain Marketing', role: 'CUSTOMER', phone: '9800000001' },
+    { name: 'Wholesale Supplier', role: 'SUPPLIER' },
+    ...Array.from({ length: 20 }, (_, i) => ({ name: `Village Shop ${i}`, role: 'CUSTOMER' })),
+  ];
+  it('finds a customer by name, alias or phone and never lists suppliers', () => {
+    expect(searchBatchCustomers(parties, 'jain').map((p) => p.name)).toEqual(['Jain Marketing']);
+    expect(searchBatchCustomers(parties, 'NISHU').map((p) => p.name)).toEqual(['Nishant Kirana']);
+    expect(searchBatchCustomers(parties, '98000').map((p) => p.name)).toEqual(['Jain Marketing']);
+    expect(searchBatchCustomers(parties, 'supplier')).toEqual([]);
+  });
+  it('caps the list so hundreds of customers never render at once', () => {
+    expect(searchBatchCustomers(parties, '')).toHaveLength(8);
+    expect(searchBatchCustomers(parties, 'village', 5)).toHaveLength(5);
   });
 });

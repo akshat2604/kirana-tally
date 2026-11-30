@@ -2,11 +2,16 @@
  * Kacha to pakka batch: the phone's view of one sitting of photographed slips and dictated bills.
  * Pure functions only, so the screen and the store share one definition of READY / CHECK / DONE.
  */
-import { calculateGstInvoice, isProvisionalItemId, type FinalizedInvoice } from '@kirana/shared';
+import {
+  calculateGstInvoice,
+  isProvisionalItemId,
+  type FinalizedInvoice,
+  type PaymentMode,
+} from '@kirana/shared';
 import type { MobileDraft } from '../types';
 
 type DraftLine = MobileDraft['lines'][number];
-import { draftVerificationChecks } from './billingLogic';
+import { draftVerificationChecks, needsCustomerChoice } from './billingLogic';
 
 /** A capture (photo or recording) is retried at most this many times, then waits for the owner. */
 export const MAX_CAPTURE_TRIES = 3;
@@ -19,8 +24,11 @@ export interface BatchRow {
   /** Pakka total in paise. Kacha lines are excluded. */
   totalPaise: number;
   status: 'READY' | 'CHECK' | 'DONE';
-  /** Number of open verification checks (mirror of `draftVerificationChecks`). */
+  /** Number of open verification checks (mirror of `draftVerificationChecks`, plus the customer check). */
   checks: number;
+  /** No party is named and the owner has not chosen a walk-in: the row shows "Customer?". */
+  needsCustomer: boolean;
+  paymentMode: PaymentMode;
   source: 'PHOTO' | 'VOICE';
   /** Tally voucher number of the linked invoice, once the draft is finalized. */
   tallyNumber?: string;
@@ -50,6 +58,15 @@ function batchSource(draft: MobileDraft): 'PHOTO' | 'VOICE' {
   return draft.kachaBillResult ? 'PHOTO' : 'VOICE';
 }
 
+/** Same rule as the Bill tab's Make bill (billingLogic): no party and no walk-in choice. */
+export function needsCustomer(draft: Pick<MobileDraft, 'partyId' | 'walkIn' | 'paymentMode'>): boolean {
+  return needsCustomerChoice({
+    party: draft.partyId ? { id: draft.partyId } : null,
+    walkInChosen: draft.walkIn === true,
+    paymentMode: draft.paymentMode,
+  });
+}
+
 function sortKey(draft: MobileDraft): string {
   return draft.capturedAt ?? draft.createdAt;
 }
@@ -72,7 +89,11 @@ export function summarizeBatch(
     .filter((draft) => draft.status !== 'CANCELLED')
     .sort((a, b) => (sortKey(a) < sortKey(b) ? 1 : sortKey(a) > sortKey(b) ? -1 : 0))
     .map((draft) => {
-      const checks = draftVerificationChecks(draft).length;
+      const openChecks = draftVerificationChecks(draft);
+      const missingCustomer = needsCustomer(draft);
+      // A draft with ambiguous candidates already carries a CUSTOMER check; never count it twice.
+      const hasCustomerCheck = openChecks.some((check) => check.kind === 'CUSTOMER');
+      const checks = openChecks.length + (missingCustomer && !hasCustomerCheck ? 1 : 0);
       const linkedId = (draft as MobileDraft & { finalizedInvoiceId?: string }).finalizedInvoiceId;
       const invoice = (linkedId ? invoiceById.get(linkedId) : undefined) ?? invoiceByDraftId.get(draft.id);
       const status: BatchRow['status'] =
@@ -84,6 +105,8 @@ export function summarizeBatch(
         totalPaise: pakkaTotalPaise(draft),
         status,
         checks,
+        needsCustomer: missingCustomer,
+        paymentMode: draft.paymentMode,
         source: batchSource(draft),
         ...(status === 'DONE' && invoice?.tallyVoucherNumber
           ? { tallyNumber: invoice.tallyVoucherNumber }
@@ -165,4 +188,24 @@ export function verifyNewItemLine(
 /** True when the line still has a provisional (not yet saved) item id. */
 export function isNewItemLine(line: DraftLine): boolean {
   return isProvisionalItemId(line.itemId);
+}
+
+/**
+ * Customers for the batch detail's customer field: suppliers are left out; with a query, names,
+ * aliases and phones are matched (case-insensitive). At most `limit` results.
+ */
+export function searchBatchCustomers<
+  P extends { name: string; role: string; phone?: string; aliases?: string[] },
+>(parties: readonly P[], query: string, limit = 8): P[] {
+  const q = query.trim().toLowerCase();
+  return parties
+    .filter((p) => p.role !== 'SUPPLIER')
+    .filter(
+      (p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.phone ?? '').includes(q) ||
+        (p.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
+    )
+    .slice(0, limit);
 }

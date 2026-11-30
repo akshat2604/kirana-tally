@@ -325,6 +325,8 @@ export const DraftBillSchema = z.object({
   partyGstin: GstinSchema.optional(),
   partyStateCode: StateCodeSchema.optional(),
   paymentMode: PaymentModeSchema.default('CASH'),
+  /** The owner chose a walk-in (no named customer) for this bill; approval needs a party or this flag. */
+  walkIn: z.boolean().optional(),
   lines: z.array(InvoiceLineInputSchema),
   rawInputText: z.string().optional(),
   narration: z.string().optional(),

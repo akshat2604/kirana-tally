@@ -1,0 +1,1 @@
+ALTER TABLE "draft_bills" ADD COLUMN "walk_in" boolean;

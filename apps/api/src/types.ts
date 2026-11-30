@@ -359,6 +359,7 @@ export interface UpdateDraftInput {
   partyGstin?: string | null;
   partyStateCode?: string | null;
   paymentMode?: PaymentMode;
+  walkIn?: boolean;
   lines?: InvoiceLineInput[];
   rawInputText?: string;
   narration?: string;

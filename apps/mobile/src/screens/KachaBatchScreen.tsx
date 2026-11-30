@@ -8,7 +8,14 @@ import { ledger } from '../theme/colors';
 import { useVoiceRecorder } from '../components/useVoiceRecorder';
 import { KiranApiClient } from '../services/api';
 import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
-import { changeLineUnit, draftVerificationChecks, formatRecordingTime, unitChipsForItem } from '../store/billingLogic';
+import {
+  changeLineUnit,
+  draftVerificationChecks,
+  formatRecordingTime,
+  unitChipsForItem,
+  walkInAllowed,
+} from '../store/billingLogic';
+import { CustomerChoiceSheet } from '../components/bill/CustomerChoiceSheet';
 import { CURRENT_GST_SLABS, sameUnit } from '@kirana/shared';
 import {
   MAX_CAPTURE_TRIES,
@@ -16,7 +23,9 @@ import {
   isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
+  needsCustomer,
   readyToApprove,
+  searchBatchCustomers,
   summarizeBatch,
   verifyNewItemLine,
   type BatchRow,
@@ -85,6 +94,7 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
     retryPendingCapture,
     approveDrafts,
     startNewKachaBatch,
+    updateDraftFields,
     isWritable,
     showToast,
     syncNow,
@@ -277,7 +287,13 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
       ) : null}
 
       {rows.map((row) => (
-        <BatchRowCard key={row.draftId} row={row} onOpen={() => setOpenId(row.draftId)} />
+        <BatchRowCard
+          key={row.draftId}
+          row={row}
+          onOpen={() => setOpenId(row.draftId)}
+          writable={isWritable}
+          onWalkIn={() => updateDraftFields(row.draftId, { walkIn: true, paymentMode: 'CASH' })}
+        />
       ))}
 
       {rows.length > 0 ? (
@@ -293,7 +309,17 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
+function BatchRowCard({
+  row,
+  onOpen,
+  writable,
+  onWalkIn,
+}: {
+  row: BatchRow;
+  onOpen: () => void;
+  writable: boolean;
+  onWalkIn: () => void;
+}) {
   const { t } = useKiranStore();
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" style={styles.rowCard}>
@@ -310,7 +336,17 @@ function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
         {row.status === 'DONE' ? (
           <Badge label={t('kachaBatchTallyNumber', { number: row.tallyNumber ?? '' })} tone="info" />
         ) : null}
+        {row.needsCustomer ? <Badge label={t('kachaBatchCustomerNeeded')} tone="warning" /> : null}
       </View>
+      {row.needsCustomer && walkInAllowed(row.paymentMode) ? (
+        <Button
+          small
+          variant="outline"
+          label={t('customerChoiceWalkIn')}
+          disabled={!writable}
+          onPress={onWalkIn}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -330,6 +366,10 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
     showToast,
   } = useKiranStore();
   const [dateText, setDateText] = useState(draft.invoiceDate);
+  // Approve with no party and no walk-in choice opens this sheet (the bill is never approved silently).
+  const [pickingCustomer, setPickingCustomer] = useState(false);
+  // "Choose customer" in the sheet: the next party chip picked approves the bill.
+  const [approveAfterPick, setApproveAfterPick] = useState(false);
   useEffect(() => setDateText(draft.invoiceDate), [draft.invoiceDate]);
   // Line whose quantity and price the owner is checking (opens LineEditor).
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -338,7 +378,9 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   const lines = draft.lines.map((line, index) => ({ line, index }));
   const pakkaLines = lines.filter((x) => x.line.onPakkaBill !== false);
   const kachaLines = lines.filter((x) => x.line.onPakkaBill === false);
-  const customers = parties.filter((p) => p.role !== 'SUPPLIER').slice(0, 6);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const customerInputRef = useRef<TextInput>(null);
+  const customers = searchBatchCustomers(parties, customerQuery);
   const kachaUrl = getKachaPdfUrl(draft.id);
 
   /** The line's GST came from knowledge or a suggestion: the owner approves the shown rate. */
@@ -406,10 +448,32 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
     }
   };
 
-  const onApprove = async () => {
-    if (checks > 0 || !isWritable) return;
+  const finishApprove = async () => {
     const result = await confirmDraft(draft.id);
     if (result) onDone();
+  };
+
+  const onApprove = async () => {
+    if (checks > 0 || !isWritable) return;
+    if (needsCustomer(draft)) {
+      setPickingCustomer(true);
+      return;
+    }
+    await finishApprove();
+  };
+
+  const pickParty = (party: { id: string; name: string }) => {
+    updateDraftFields(draft.id, { partyId: party.id, partyName: party.name });
+    if (approveAfterPick) {
+      setApproveAfterPick(false);
+      void finishApprove();
+    }
+  };
+
+  const chooseWalkIn = () => {
+    setPickingCustomer(false);
+    updateDraftFields(draft.id, { walkIn: true, paymentMode: 'CASH' });
+    void finishApprove();
   };
 
   const onDiscard = () => {
@@ -442,13 +506,26 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
       ) : null}
 
       <Text style={ui.fieldLabel}>{row.customer || t('kachaBatchNoCustomer')}</Text>
+      <TextInput
+        ref={customerInputRef}
+        style={styles.customerSearch}
+        placeholder={t('searchCustomerPlaceholder')}
+        placeholderTextColor={ledger.inkMuted}
+        value={customerQuery}
+        onChangeText={setCustomerQuery}
+        returnKeyType="done"
+        autoCorrect={false}
+      />
       <Row>
         {customers.map((p) => (
           <Chip
             key={p.id}
             label={p.name}
             active={draft.partyId === p.id}
-            onPress={() => updateDraftFields(draft.id, { partyId: p.id, partyName: p.name })}
+            onPress={() => {
+              setCustomerQuery('');
+              pickParty(p);
+            }}
           />
         ))}
       </Row>
@@ -545,6 +622,19 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         />
       </View>
       <Button variant="danger" label={t('kachaBatchDiscard')} onPress={onDiscard} disabled={!isWritable} />
+
+      <CustomerChoiceSheet
+        visible={pickingCustomer}
+        paymentMode={draft.paymentMode}
+        onChooseCustomer={() => {
+          setPickingCustomer(false);
+          setApproveAfterPick(true);
+          // Put the cursor in the customer search so the owner can type the name at once.
+          setTimeout(() => customerInputRef.current?.focus(), 300);
+        }}
+        onWalkIn={chooseWalkIn}
+        onClose={() => setPickingCustomer(false)}
+      />
 
       {editIndex !== null && draft.lines[editIndex] ? (
         <LineEditor
@@ -713,6 +803,15 @@ function formatDate(value: string): string {
 }
 
 const styles = StyleSheet.create({
+  customerSearch: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    fontSize: typography.body,
+    color: ledger.ink,
+  },
   back: { paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
   practice: {
     backgroundColor: ledger.checkPill,

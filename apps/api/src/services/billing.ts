@@ -951,6 +951,7 @@ export class BillingServiceImpl implements BillingService {
         ...(patch.voucherType !== undefined ? { voucherType: patch.voucherType } : {}),
         ...(patch.invoiceDate !== undefined ? { invoiceDate: patch.invoiceDate } : {}),
         ...(patch.paymentMode !== undefined ? { paymentMode: patch.paymentMode } : {}),
+        ...(patch.walkIn !== undefined ? { walkIn: patch.walkIn } : {}),
         ...(patch.lines !== undefined ? { lines: carryGstApprovals(existing.lines, patch.lines) } : {}),
         ...(patch.rawInputText !== undefined ? { rawInputText: patch.rawInputText } : {}),
         ...(patch.narration !== undefined ? { narration: patch.narration } : {}),
