@@ -379,7 +379,7 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   const pakkaLines = lines.filter((x) => x.line.onPakkaBill !== false);
   const kachaLines = lines.filter((x) => x.line.onPakkaBill === false);
   const [customerQuery, setCustomerQuery] = useState('');
-  const customerInputRef = useRef<TextInput>(null);
+  const customerInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const customers = searchBatchCustomers(parties, customerQuery);
   const kachaUrl = getKachaPdfUrl(draft.id);
 
