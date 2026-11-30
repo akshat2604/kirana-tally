@@ -25,7 +25,9 @@
     "tally:import-history": "npm run build --workspace=@kirana/shared --workspace=@kirana/tally-xml && npx tsx apps/api/scripts/import-tally-history.ts",
     "kacha:score": "npx tsx apps/api/scripts/kacha-score.ts",
     "replay:live": "npm run replay:live --workspace=@kirana/api",
-    "replay:pull": "npm run replay:pull --workspace=@kirana/api --"
+    "replay:pull": "npm run replay:pull --workspace=@kirana/api --",
+    "share:api": "cloudflared tunnel --no-autoupdate --url http://localhost:4000",
+    "share:mobile": "cd apps/mobile && npx expo start --tunnel"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
