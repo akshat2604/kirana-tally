@@ -2,7 +2,12 @@
  * Kacha to pakka batch: the phone's view of one sitting of photographed slips and dictated bills.
  * Pure functions only, so the screen and the store share one definition of READY / CHECK / DONE.
  */
-import { calculateGstInvoice, isProvisionalItemId, type FinalizedInvoice } from '@kirana/shared';
+import {
+  calculateGstInvoice,
+  isProvisionalItemId,
+  type FinalizedInvoice,
+  type PaymentMode,
+} from '@kirana/shared';
 import type { MobileDraft } from '../types';
 
 type DraftLine = MobileDraft['lines'][number];
@@ -19,8 +24,11 @@ export interface BatchRow {
   /** Pakka total in paise. Kacha lines are excluded. */
   totalPaise: number;
   status: 'READY' | 'CHECK' | 'DONE';
-  /** Number of open verification checks (mirror of `draftVerificationChecks`). */
+  /** Number of open verification checks (mirror of `draftVerificationChecks`, plus the customer check). */
   checks: number;
+  /** No party is named and the owner has not chosen a walk-in: the row shows "Customer?". */
+  needsCustomer: boolean;
+  paymentMode: PaymentMode;
   source: 'PHOTO' | 'VOICE';
   /** Tally voucher number of the linked invoice, once the draft is finalized. */
   tallyNumber?: string;
@@ -50,6 +58,16 @@ function batchSource(draft: MobileDraft): 'PHOTO' | 'VOICE' {
   return draft.kachaBillResult ? 'PHOTO' : 'VOICE';
 }
 
+/** A bill needs a named customer or an explicit walk-in choice before it can be approved. */
+export function needsCustomer(draft: Pick<MobileDraft, 'partyId' | 'partyName' | 'walkIn'>): boolean {
+  return !draft.partyId && !draft.partyName && !draft.walkIn;
+}
+
+/** Walk-in (no named customer) is offered for cash bills only: udhaar needs a named customer. */
+export function walkInAllowed(draft: Pick<MobileDraft, 'paymentMode'>): boolean {
+  return draft.paymentMode !== 'CREDIT';
+}
+
 function sortKey(draft: MobileDraft): string {
   return draft.capturedAt ?? draft.createdAt;
 }
@@ -72,7 +90,11 @@ export function summarizeBatch(
     .filter((draft) => draft.status !== 'CANCELLED')
     .sort((a, b) => (sortKey(a) < sortKey(b) ? 1 : sortKey(a) > sortKey(b) ? -1 : 0))
     .map((draft) => {
-      const checks = draftVerificationChecks(draft).length;
+      const openChecks = draftVerificationChecks(draft);
+      const missingCustomer = needsCustomer(draft);
+      // A draft with ambiguous candidates already carries a CUSTOMER check; never count it twice.
+      const hasCustomerCheck = openChecks.some((check) => check.kind === 'CUSTOMER');
+      const checks = openChecks.length + (missingCustomer && !hasCustomerCheck ? 1 : 0);
       const linkedId = (draft as MobileDraft & { finalizedInvoiceId?: string }).finalizedInvoiceId;
       const invoice = (linkedId ? invoiceById.get(linkedId) : undefined) ?? invoiceByDraftId.get(draft.id);
       const status: BatchRow['status'] =
@@ -84,6 +106,8 @@ export function summarizeBatch(
         totalPaise: pakkaTotalPaise(draft),
         status,
         checks,
+        needsCustomer: missingCustomer,
+        paymentMode: draft.paymentMode,
         source: batchSource(draft),
         ...(status === 'DONE' && invoice?.tallyVoucherNumber
           ? { tallyNumber: invoice.tallyVoucherNumber }

@@ -7,9 +7,11 @@ import {
   isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
+  needsCustomer,
   readyToApprove,
   summarizeBatch,
   verifyNewItemLine,
+  walkInAllowed,
   type PendingCapture,
 } from '../src/store/kachaBatch';
 
@@ -34,6 +36,7 @@ function draft(overrides: Partial<MobileDraft> = {}): MobileDraft {
     voucherType: 'SALES',
     invoiceDate: '2026-10-05',
     paymentMode: 'CASH',
+    partyName: 'Ramesh Sharma',
     lines: [line()],
     status: 'READY',
     inputSource: 'PHOTO',
@@ -188,5 +191,52 @@ describe('verifying a new-item line and approving GST clears the draft', () => {
     const before = draft({ lines: [line({ itemId: 'new_tea', itemName: 'Tea' })] });
     expect(draftVerificationChecks(before)).toHaveLength(1);
     expect(isNewItemLine(before.lines[0]!)).toBe(true);
+  });
+});
+
+describe('customer rule on the batch screen', () => {
+  const noCustomer = (overrides: Partial<MobileDraft> = {}) =>
+    draft({ partyName: undefined, partyId: undefined, ...overrides });
+
+  it('a draft with no party and no walk-in choice is CHECK with one customer check', () => {
+    const [row] = summarizeBatch([noCustomer({ id: 'nc' })], []);
+    expect(row).toMatchObject({ draftId: 'nc', status: 'CHECK', checks: 1, needsCustomer: true });
+  });
+
+  it('a walk-in draft or a named-party draft is READY', () => {
+    const rows = summarizeBatch(
+      [noCustomer({ id: 'walk', walkIn: true }), draft({ id: 'named', partyId: 'party-1' })],
+      [],
+    );
+    const byId = Object.fromEntries(rows.map((r) => [r.draftId, r]));
+    expect(byId.walk).toMatchObject({ status: 'READY', needsCustomer: false });
+    expect(byId.named).toMatchObject({ status: 'READY', needsCustomer: false });
+  });
+
+  it('readyToApprove skips a no-customer draft', () => {
+    const rows = summarizeBatch([noCustomer({ id: 'nc' }), draft({ id: 'ok' })], []);
+    expect(readyToApprove(rows)).toEqual(['ok']);
+  });
+
+  it('a draft with ambiguous candidates is not counted twice', () => {
+    const [row] = summarizeBatch(
+      [noCustomer({ id: 'amb', partyCandidateIds: ['p1', 'p2'], partyClarificationQuery: 'Suresh' })],
+      [],
+    );
+    expect(row.checks).toBe(1);
+  });
+
+  it('a CREDIT draft gets no walk-in option, a CASH draft does', () => {
+    expect(walkInAllowed({ paymentMode: 'CREDIT' })).toBe(false);
+    expect(walkInAllowed({ paymentMode: 'CASH' })).toBe(true);
+    const [row] = summarizeBatch([noCustomer({ id: 'udhaar', paymentMode: 'CREDIT' })], []);
+    expect(row).toMatchObject({ needsCustomer: true, paymentMode: 'CREDIT' });
+    expect(walkInAllowed(row)).toBe(false);
+  });
+
+  it('needsCustomer is false once walkIn is set or a party is named', () => {
+    expect(needsCustomer(noCustomer({ walkIn: true }))).toBe(false);
+    expect(needsCustomer(draft())).toBe(false);
+    expect(needsCustomer(noCustomer())).toBe(true);
   });
 });

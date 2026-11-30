@@ -298,7 +298,7 @@ export interface KiranStoreValue {
 
 /** Draft fields the phone may change directly (lines carry each line's pakka / not-in-Tally flag). */
 export type DraftFieldsPatch = Partial<
-  Pick<MobileDraft, 'lines' | 'lineClarifications' | 'partyId' | 'partyName' | 'paymentMode' | 'invoiceDate'>
+  Pick<MobileDraft, 'lines' | 'lineClarifications' | 'partyId' | 'partyName' | 'paymentMode' | 'walkIn' | 'invoiceDate'>
 >;
 
 const KiranStoreContext = createContext<KiranStoreValue | null>(null);
@@ -1411,6 +1411,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           await apiRef.current.updateDraft(current.session.shopId, draftId, {
             lines: draft.lines,
             ...(draft.partyId ? { partyId: draft.partyId, partyName: draft.partyName } : {}),
+            ...(draft.walkIn ? { walkIn: true } : {}),
             status: 'READY',
             clarificationMeta: {},
           } as Partial<MobileDraft>);

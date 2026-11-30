@@ -205,6 +205,7 @@ export const draftBills = pgTable(
     partyGstin: text('party_gstin'),
     partyStateCode: text('party_state_code'),
     paymentMode: text('payment_mode').notNull().default('CASH'),
+    walkIn: boolean('walk_in'),
     lines: jsonb('lines').$type<InvoiceLineInput[]>().notNull().default([]),
     rawInputText: text('raw_input_text'),
     narration: text('narration'),

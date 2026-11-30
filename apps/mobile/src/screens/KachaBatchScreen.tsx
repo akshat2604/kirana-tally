@@ -16,9 +16,11 @@ import {
   isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
+  needsCustomer,
   readyToApprove,
   summarizeBatch,
   verifyNewItemLine,
+  walkInAllowed,
   type BatchRow,
   type PendingCapture,
 } from '../store/kachaBatch';
@@ -85,6 +87,7 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
     retryPendingCapture,
     approveDrafts,
     startNewKachaBatch,
+    updateDraftFields,
     isWritable,
     showToast,
     syncNow,
@@ -277,7 +280,13 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
       ) : null}
 
       {rows.map((row) => (
-        <BatchRowCard key={row.draftId} row={row} onOpen={() => setOpenId(row.draftId)} />
+        <BatchRowCard
+          key={row.draftId}
+          row={row}
+          onOpen={() => setOpenId(row.draftId)}
+          writable={isWritable}
+          onWalkIn={() => updateDraftFields(row.draftId, { walkIn: true, paymentMode: 'CASH' })}
+        />
       ))}
 
       {rows.length > 0 ? (
@@ -293,7 +302,17 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
+function BatchRowCard({
+  row,
+  onOpen,
+  writable,
+  onWalkIn,
+}: {
+  row: BatchRow;
+  onOpen: () => void;
+  writable: boolean;
+  onWalkIn: () => void;
+}) {
   const { t } = useKiranStore();
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" style={styles.rowCard}>
@@ -310,7 +329,17 @@ function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
         {row.status === 'DONE' ? (
           <Badge label={t('kachaBatchTallyNumber', { number: row.tallyNumber ?? '' })} tone="info" />
         ) : null}
+        {row.needsCustomer ? <Badge label={t('kachaBatchCustomerNeeded')} tone="warning" /> : null}
       </View>
+      {row.needsCustomer && walkInAllowed({ paymentMode: row.paymentMode }) ? (
+        <Button
+          small
+          variant="outline"
+          label={t('kachaBatchWalkIn')}
+          disabled={!writable}
+          onPress={onWalkIn}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -330,6 +359,8 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
     showToast,
   } = useKiranStore();
   const [dateText, setDateText] = useState(draft.invoiceDate);
+  // Approve with no party and no walk-in choice opens this sheet (the bill is never approved silently).
+  const [pickingCustomer, setPickingCustomer] = useState(false);
   useEffect(() => setDateText(draft.invoiceDate), [draft.invoiceDate]);
   // Line whose quantity and price the owner is checking (opens LineEditor).
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -406,10 +437,30 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
     }
   };
 
-  const onApprove = async () => {
-    if (checks > 0 || !isWritable) return;
+  const finishApprove = async () => {
     const result = await confirmDraft(draft.id);
     if (result) onDone();
+  };
+
+  const onApprove = async () => {
+    if (checks > 0 || !isWritable) return;
+    if (needsCustomer(draft)) {
+      setPickingCustomer(true);
+      return;
+    }
+    await finishApprove();
+  };
+
+  const chooseCustomer = (party: { id: string; name: string }) => {
+    setPickingCustomer(false);
+    updateDraftFields(draft.id, { partyId: party.id, partyName: party.name });
+    void finishApprove();
+  };
+
+  const chooseWalkIn = () => {
+    setPickingCustomer(false);
+    updateDraftFields(draft.id, { walkIn: true, paymentMode: 'CASH' });
+    void finishApprove();
   };
 
   const onDiscard = () => {
@@ -545,6 +596,31 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         />
       </View>
       <Button variant="danger" label={t('kachaBatchDiscard')} onPress={onDiscard} disabled={!isWritable} />
+
+      <Modal
+        visible={pickingCustomer}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPickingCustomer(false)}
+      >
+        <Pressable style={styles.sheetBackdrop} onPress={() => setPickingCustomer(false)} />
+        <View style={styles.sheet}>
+          <Text style={ui.sectionTitle}>{t('kachaBatchCustomerQuestion')}</Text>
+          <ScrollView style={styles.sheetList}>
+            <Row>
+              {parties
+                .filter((p) => p.role !== 'SUPPLIER')
+                .map((p) => (
+                  <Chip key={p.id} label={p.name} onPress={() => chooseCustomer(p)} />
+                ))}
+            </Row>
+          </ScrollView>
+          {walkInAllowed(draft) ? (
+            <Button label={t('kachaBatchWalkIn')} onPress={chooseWalkIn} disabled={!isWritable} />
+          ) : null}
+          <Button variant="outline" label={t('kachaBatchStop')} onPress={() => setPickingCustomer(false)} />
+        </View>
+      </Modal>
 
       {editIndex !== null && draft.lines[editIndex] ? (
         <LineEditor
@@ -713,6 +789,9 @@ function formatDate(value: string): string {
 }
 
 const styles = StyleSheet.create({
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { padding: spacing.lg, gap: spacing.md, backgroundColor: ui.screen.backgroundColor },
+  sheetList: { maxHeight: 320 },
   back: { paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
   practice: {
     backgroundColor: ledger.checkPill,
