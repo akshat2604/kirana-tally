@@ -1,5 +1,5 @@
 import { type AdminStore, MemoryAdminStore } from '../db/adminStore.js';
-import { type KiranRepository, type KiranStoreOperations } from '../db/repository.js';
+import { type KiranRepository } from '../db/repository.js';
 import {
   AppError,
   type BillingService,
@@ -7,13 +7,11 @@ import {
   type ConfirmDraftResult,
   type CounterSyncBatchResult,
   type CounterSyncInvoiceInput,
-  type CounterSyncItemResult,
   type CreateDraftInput,
   type CreateReceiptInput,
   type DraftBillRecord,
   type InvoiceListFilter,
   type ReceiptListFilter,
-  type ShopRecord,
   type UpdateDraftInput,
 } from '../types.js';
 import {
@@ -22,6 +20,7 @@ import {
   round3,
   todayIsoDate,
 } from './billing/common.js';
+import { recordKachaSlipInTx, syncCounterInvoices } from './billing/counterSync.js';
 import { draftVerificationChecks } from './billing/draftChecks.js';
 import {
   type DraftStoredLine,
@@ -37,20 +36,16 @@ import {
   listInvoices,
 } from './billing/invoices.js';
 import { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
-import { labelAndLogDraftSafely, labelVoiceLogsSafely, recordPricesSafely } from './billing/sideEffects.js';
+import { labelAndLogDraftSafely, recordPricesSafely } from './billing/sideEffects.js';
 import { type CorrectionLogStore } from './correctionLog.js';
 import { type ConfirmedDraftLine } from './lineCorrections.js';
 import { resolvePhoneParty } from './phoneParty.js';
-import { recordKachaPrices } from './priceStats.js';
 import { type VoiceLogFinalLine, type VoiceLogStore } from '@kirana/knowledge';
 import {
   type DraftBillStatus,
   type FinalizedInvoice,
   type InvoiceChannel,
-  type InvoiceLineInput,
-  type InvoiceVoucherType,
   type Party,
-  type PaymentMode,
   type ReceiptVoucher,
   getIndianFinancialYear,
   round2,
@@ -92,205 +87,9 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     invoicesInput: CounterSyncInvoiceInput[],
   ): Promise<CounterSyncBatchResult> {
-    const results: CounterSyncItemResult[] = [];
-    let syncedCount = 0;
-    let duplicateCount = 0;
-    let failedCount = 0;
-
-    for (const input of invoicesInput) {
-      const pakkaLines = input.lines ?? [];
-      const kachaLines = input.kachaLines ?? [];
-      const save = this.repo.withShopTransaction(shopId, async (tx) => {
-        const shop = await ensureShop(tx, shopId);
-        const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
-        if (existing) {
-          return {
-            clientEventId: input.clientEventId,
-            status: 'DUPLICATE' as const,
-            invoice: existing,
-          };
-        }
-        if (pakkaLines.length === 0) {
-          // All-kacha bill: no invoice row exists, so dedupe on the kacha stock movements.
-          if (kachaLines.length === 0) {
-            throw new AppError(400, 'EMPTY_LINES', 'Bill must contain at least one line item');
-          }
-          if (await tx.hasStockLedgerClientEventId(shopId, kachaLedgerEventId(input.clientEventId))) {
-            return { clientEventId: input.clientEventId, status: 'DUPLICATE' as const };
-          }
-        }
-
-        const partyId = input.partyId
-          ? await resolvePhoneParty(tx, shop, {
-              partyId: input.partyId,
-              ...(input.partyName ? { partyName: input.partyName } : {}),
-              role: input.voucherType === 'PURCHASE' ? 'SUPPLIER' : 'CUSTOMER',
-              ...(input.partyGstin ? { gstin: input.partyGstin } : {}),
-              ...(input.partyStateCode ? { stateCode: input.partyStateCode } : {}),
-            }, this.correctionLog)
-          : undefined;
-
-        let created: FinalizedInvoice | undefined;
-        if (pakkaLines.length > 0) {
-          created = await finalizeInvoiceInTx(this.deps, tx, {
-            shop,
-            channel: 'COUNTER_APP',
-            voucherType: input.voucherType ?? 'SALES',
-            invoiceDate: input.invoiceDate,
-            ...(input.invoiceNumber ? { requestedInvoiceNumber: input.invoiceNumber } : {}),
-            ...(partyId ? { partyId } : {}),
-            ...(input.partyName ? { partyName: input.partyName } : {}),
-            ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
-            ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
-            paymentMode: input.paymentMode ?? 'CASH',
-            ...(input.creditAmount !== undefined ? { creditAmount: input.creditAmount } : {}),
-            lines: pakkaLines,
-            ...(input.narration ? { narration: input.narration } : {}),
-            ...(input.enableRoundOff !== undefined
-              ? { enableRoundOff: input.enableRoundOff }
-              : {}),
-            clientEventId: input.clientEventId,
-          });
-        }
-
-        if (kachaLines.length > 0) {
-          await this.recordKachaSlipInTx(tx, {
-            shop,
-            clientEventId: input.clientEventId,
-            voucherType: input.voucherType ?? 'SALES',
-            invoiceDate: input.invoiceDate,
-            ...(partyId ? { partyId } : {}),
-            paymentMode: input.paymentMode ?? 'CASH',
-            lines: kachaLines,
-          });
-        }
-
-        return {
-          clientEventId: input.clientEventId,
-          status: 'CREATED' as const,
-          ...(created ? { invoice: created } : {}),
-        };
-      });
-
-      let outcome: Awaited<typeof save>;
-      try {
-        outcome = await save;
-      } catch (err) {
-        // A bill the server refuses (its transaction rolled back) must not hold up the bills after it.
-        // Server faults still fail the request so the phone retries the batch.
-        if (!(err instanceof AppError) || err.statusCode >= 500) throw err;
-        failedCount += 1;
-        results.push({
-          clientEventId: input.clientEventId,
-          status: 'FAILED',
-          error: err.code,
-          message: err.message,
-        });
-        continue;
-      }
-
-      if (outcome.status === 'CREATED') {
-        syncedCount += 1;
-        if (outcome.invoice) {
-          await recordPricesSafely(this.deps, shopId, outcome.invoice);
-          await labelVoiceLogsSafely(this.deps, shopId, input.voiceLogIds, outcome.invoice);
-        }
-        if (input.kachaLines && input.kachaLines.length > 0 && (input.voucherType ?? 'SALES') === 'SALES') {
-          try {
-            await recordKachaPrices(this.repo, shopId, {
-              clientEventId: input.clientEventId,
-              lines: input.kachaLines,
-              observedAt: new Date().toISOString(),
-            });
-          } catch (err) {
-            console.error('[price-stats] failed to record kacha prices', input.clientEventId, err);
-          }
-        }
-      } else {
-        duplicateCount += 1;
-      }
-      results.push(outcome);
-    }
-
-    return { syncedCount, duplicateCount, failedCount, results };
+    return syncCounterInvoices(this.deps, shopId, invoicesInput);
   }
 
-  /**
-   * Kacha lines (sold but not on the GST bill): deduct stock in base units and record udhaar
-   * for a CREDIT sale with a party. No invoice number is allocated and NO Tally outbox row is
-   * written. Whether kacha sales are exported to Tally (e.g. as a daily cash summary) is an open
-   * CA decision (AGENTS.md section 6), so turnover must still be reported some other way.
-   * Cash is not a separate ledger in Kiran; it is implicit, as for invoices.
-   */
-  private async recordKachaSlipInTx(
-    tx: KiranStoreOperations,
-    params: {
-      shop: ShopRecord;
-      clientEventId: string;
-      voucherType: InvoiceVoucherType;
-      invoiceDate: string;
-      partyId?: string;
-      paymentMode: PaymentMode;
-      lines: readonly InvoiceLineInput[];
-      /** True when a kacha slip already deducted this stock (draft created with deductStockOnKacha). */
-      skipStockDeduction?: boolean;
-    },
-  ): Promise<string> {
-    const now = new Date().toISOString();
-    const slipId = `kacha_${randomUUID()}`;
-    const ledgerEventId = kachaLedgerEventId(params.clientEventId);
-    let party: Party | null = null;
-    if (params.partyId) {
-      party = await tx.getParty(params.shop.id, params.partyId);
-      if (!party) {
-        throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${params.partyId}" not found`);
-      }
-    }
-
-    const { enriched, itemMap } = await enrichLines(this.deps, tx, params.shop.id, params.lines);
-    let total = 0;
-    for (const line of enriched) {
-      const catalogItem = itemMap.get(line.itemId);
-      const cf = line.conversionFactor ?? 1;
-      const baseQty = line.baseQty ?? round3(line.qty * cf);
-      const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
-      const qtyDelta = params.voucherType === 'SALES' ? -baseQty : baseQty;
-      if (!params.skipStockDeduction) {
-        await tx.appendStockLedgerEntry({
-          id: `sle_${randomUUID()}`,
-          shopId: params.shop.id,
-          itemId: line.itemId,
-          channel: 'COUNTER_APP',
-          sourceType: params.voucherType,
-          sourceId: slipId,
-          qtyDelta: round3(qtyDelta),
-          unit: baseUnit,
-          rate: line.rate,
-          clientEventId: ledgerEventId,
-          createdAt: now,
-        });
-      }
-      total += line.overrideLineTotal ?? round2(line.qty * line.rate);
-    }
-
-    if (party && params.paymentMode === 'CREDIT') {
-      const amount = round2(total);
-      if (amount > 0) {
-        await tx.appendPartyLedgerEntry({
-          id: `ple_${randomUUID()}`,
-          shopId: params.shop.id,
-          partyId: party.id,
-          channel: 'COUNTER_APP',
-          sourceType: params.voucherType,
-          sourceId: slipId,
-          amountDelta: params.voucherType === 'SALES' ? amount : -amount,
-          clientEventId: ledgerEventId,
-          createdAt: now,
-        });
-      }
-    }
-    return slipId;
-  }
 
   // -------------------------------------------------------------------------
   // Draft Bills CRUD & Atomic Finalization
@@ -638,7 +437,7 @@ export class BillingServiceImpl implements BillingService {
 
       const kachaSlipId =
         kachaLines.length > 0
-          ? await this.recordKachaSlipInTx(tx, {
+          ? await recordKachaSlipInTx(this.deps, tx, {
               shop,
               clientEventId,
               voucherType: draft.voucherType,
