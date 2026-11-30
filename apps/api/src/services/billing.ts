@@ -22,6 +22,7 @@ import {
   round3,
   todayIsoDate,
 } from './billing/common.js';
+import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './billing/draftRefs.js';
 import { logItemCreatedAtCounter } from './correctionEvents.js';
 import { type CorrectionLogStore, recordCorrection } from './correctionLog.js';
 import { type UsualGstReading, readUsualGst } from './knowledge.js';
@@ -60,6 +61,8 @@ import {
 import { deterministicTallyGuid } from '@kirana/tally-xml';
 import { randomUUID } from 'node:crypto';
 
+export { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR, formatDraftShortRef } from './billing/draftRefs.js';
+
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
  * knows the item with at least MEDIUM confidence (GST is then not pending); otherwise the line's
@@ -77,15 +80,6 @@ async function provisionalStockItem(
     return { ...item, gstSlab: slab.data, gstPending: false };
   }
   return item;
-}
-
-/** Counter key for draft short references ("D-<n>"); not a real financial year, so it cannot clash with invoice counters. */
-export const DRAFT_REF_COUNTER_YEAR = 'DRAFT';
-
-export const DRAFT_REF_COUNTER_SERIES = 'D';
-
-export function formatDraftShortRef(shortRef: number | undefined): string | undefined {
-  return shortRef === undefined ? undefined : `D-${shortRef}`;
 }
 
 /** Human-readable list of what still needs a person's check on a draft (empty = ready). */
