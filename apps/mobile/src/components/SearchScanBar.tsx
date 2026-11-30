@@ -10,13 +10,15 @@ interface SearchScanBarProps {
   placeholder: string;
   onScanPress: () => void;
   onSubmit?: () => void;
+  /** Read-only staff: the field and the scan button are shown but cannot be used. */
+  disabled?: boolean;
 }
 
 /**
  * Item search field with a black square scan button on the right (BillV2).
  * Both controls are 56px. Submitting or pressing scan closes the keyboard.
  */
-export function SearchScanBar({ value, onChangeText, placeholder, onScanPress, onSubmit }: SearchScanBarProps) {
+export function SearchScanBar({ value, onChangeText, placeholder, onScanPress, onSubmit, disabled = false }: SearchScanBarProps) {
   const { t } = useKiranStore();
   return (
     <View style={styles.row}>
@@ -28,6 +30,7 @@ export function SearchScanBar({ value, onChangeText, placeholder, onScanPress, o
           placeholder={placeholder}
           placeholderTextColor={wallet.inactive}
           accessibilityLabel={placeholder}
+          editable={!disabled}
           style={styles.input}
           returnKeyType="search"
           autoCorrect={false}
@@ -40,11 +43,12 @@ export function SearchScanBar({ value, onChangeText, placeholder, onScanPress, o
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('scanButton')}
+        disabled={disabled}
         onPress={() => {
           Keyboard.dismiss();
           onScanPress();
         }}
-        style={({ pressed }) => [styles.scan, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [styles.scan, pressed && { opacity: 0.8 }, disabled && styles.disabled]}
       >
         <Ionicons name="scan" size={22} color={wallet.heroText} />
       </Pressable>
@@ -86,4 +90,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  disabled: { opacity: 0.5 },
 });

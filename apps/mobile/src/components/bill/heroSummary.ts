@@ -1,15 +1,6 @@
 // Pure helpers for the Bill tab hero card. No React Native imports, so they run under vitest.
 import { todayTotals } from '../../store/billingLogic';
 
-export type GreetingKey = 'greetingMorning' | 'greetingAfternoon' | 'greetingEvening';
-
-/** Greeting translation key for a local hour (0-23): morning before 12, afternoon before 17. */
-export function greetingKeyForHour(hour: number): GreetingKey {
-  if (hour < 12) return 'greetingMorning';
-  if (hour < 17) return 'greetingAfternoon';
-  return 'greetingEvening';
-}
-
 /**
  * Today's sales for the hero card: pakka invoices plus kacha slips (same split as the Past bills
  * summary), rounded to paise. Count is the number of bills and slips together.
