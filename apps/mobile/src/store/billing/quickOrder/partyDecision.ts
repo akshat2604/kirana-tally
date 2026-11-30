@@ -1,18 +1,13 @@
 // Customer decision for the offline quick-order parser (phone mirror of the server rule).
 // Moved verbatim from store/billingLogic.ts (Phase 4 refactor).
-import { matchCatalogItem, matchParty } from '@kirana/shared';
+import { matchCatalogItem, matchParty, AUTO_PARTY_SCORE, PARTY_CUE_RE } from '@kirana/shared';
 import type { StockItem } from '@kirana/shared';
 import type { PartyWithLive } from '../../../types';
 
-/** Same strength the server uses for an automatic customer (see gemini.ts AUTO_PARTY_SCORE). */
-export const AUTO_PARTY_SCORE = 0.85;
+export { AUTO_PARTY_SCORE, PARTY_CUE_RE };
 
 /** Same bar the server uses to call a spoken word "an item" (see gemini.ts looksLikeCatalogItem). */
 export const ITEM_LIKE_SCORE = 0.7;
-
-/** Cue words that say "this is a customer / khata" (Latin and Devanagari). Mirrors gemini.ts. */
-export const PARTY_CUE_RE =
-  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|customer|party|grahak|ग्राहक|खाता|खाते|उधार|नाम|जी)(?![\p{L}\p{M}])/iu;
 
 /** Words that carry no name when a customer clause is reduced to the name ("Ramesh ji ke khate mein"). */
 export const PARTY_FILLER_RE =

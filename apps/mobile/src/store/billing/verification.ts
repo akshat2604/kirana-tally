@@ -1,6 +1,6 @@
 // Verify, alias teaching and draft verification/GST checks.
 // Moved verbatim from store/billingLogic.ts (Phase 4 refactor).
-import { isProvisionalItemId, linesNeedingVerification } from '@kirana/shared';
+import { isProvisionalItemId, linesNeedingVerification, type DraftGstSource } from '@kirana/shared';
 import type { StockItem } from '@kirana/shared';
 import type { CartLine, MobileDraft, UnreadNote } from '../../types';
 import { normName } from './voiceCart';
@@ -57,8 +57,7 @@ export type DraftCheck =
   | { kind: 'NO_PRICE'; name: string }
   | { kind: 'GST_NOT_APPROVED'; name: string };
 
-/** Where a draft line's GST rate came from (set by the server on the drafts routes). */
-export type DraftGstSource = 'ITEM' | 'KNOWLEDGE' | 'SUGGESTED' | 'UNKNOWN';
+export type { DraftGstSource };
 
 /** GST fields the drafts routes add to each line (absent on offline cart-built drafts). */
 export interface DraftLineGstFields {

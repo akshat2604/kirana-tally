@@ -1,6 +1,7 @@
 import {
   getIndianFinancialYear,
   reconcileKachaBillLines,
+  todayIsoDate,
   type Shop,
 } from '@kirana/shared';
 import type {
@@ -12,9 +13,8 @@ import type {
 
 export const DEMO_SHOP_ID = 'shop_demo_rj_01';
 
-export function getTodayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+export const getTodayIsoDate = todayIsoDate;
+export { todayIsoDate };
 
 export function createDemoShop(): Shop {
   return {

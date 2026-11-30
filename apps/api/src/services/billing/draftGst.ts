@@ -2,10 +2,9 @@ import { type AdminStore } from '../../db/adminStore.js';
 import { type KiranRepository, type KiranStoreOperations } from '../../db/repository.js';
 import { AppError, type DraftBillRecord } from '../../types.js';
 import { type UsualGstReading, readUsualGst } from '../knowledge.js';
-import { type InvoiceLineInput, type StockItem, suggestKiranaHsnGst } from '@kirana/shared';
+import { type InvoiceLineInput, type StockItem, suggestKiranaHsnGst, type DraftGstSource } from '@kirana/shared';
 
-/** GST source of a draft line: ITEM = catalog item with its own GST (approved on read). */
-export type DraftGstSource = 'ITEM' | 'KNOWLEDGE' | 'SUGGESTED' | 'UNKNOWN';
+export type { DraftGstSource };
 
 /** A draft line as stored. `gstApproved` is set by the owner's approve-GST action. */
 export type DraftStoredLine = InvoiceLineInput & { gstApproved?: boolean };

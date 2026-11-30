@@ -3,6 +3,7 @@ import { type KiranRepository, type KiranStoreOperations } from '../../db/reposi
 import { AppError, type ShopRecord } from '../../types.js';
 import { type CorrectionLogStore } from '../correctionLog.js';
 import { type VoiceLogStore } from '@kirana/knowledge';
+import { round3, todayIsoDate } from '@kirana/shared';
 
 export interface BillingDeps {
   repo: KiranRepository;
@@ -11,15 +12,7 @@ export interface BillingDeps {
   correctionLog?: CorrectionLogStore;
 }
 
-export function round3(value: number): number {
-  const rounded =
-    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
-}
-
-export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+export { round3, todayIsoDate };
 
 export async function ensureShop(
   tx: KiranStoreOperations,

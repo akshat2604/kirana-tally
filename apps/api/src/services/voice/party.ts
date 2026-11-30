@@ -1,4 +1,4 @@
-import { type StockItem, type Party, matchCatalogItem, matchParty } from '@kirana/shared';
+import { type StockItem, type Party, matchCatalogItem, matchParty, AUTO_PARTY_SCORE, PARTY_CUE_RE } from '@kirana/shared';
 import { spokenWords, EXPLICIT_RUPEE_RE, normalizePartyKey } from './text.js';
 import { EXPLICIT_UNIT_TOKEN_RE } from './units.js';
 import { type ParsedPartyResolution } from './types.js';
@@ -205,14 +205,10 @@ export function extractPartyAndCleanUtterance(
   return { partyText, cleanedText: working };
 }
 
-/** Spoken cue words that say "this is a customer / khata" (Latin and Devanagari). */
-export const PARTY_CUE_RE =
-  /(?<![\p{L}\p{M}])(?:khata|khate|khaate|udhaar|udhar|naam|ke\s+liye|ka\s+bill|ji|bhai|bhaiya|seth|account|customer|party|grahak|खाता|खाते|उधार|नाम|जी|ग्राहक)(?![\p{L}\p{M}])/iu;
+export { PARTY_CUE_RE, AUTO_PARTY_SCORE };
 
 /** "for Ramesh" at the start of a spoken clause is a customer cue ("for" alone is not). */
 export const PARTY_CLAUSE_FOR_RE = /(?:^|[,;\n])\s*for\s+\p{L}/iu;
-
-export const AUTO_PARTY_SCORE = 0.85;
 
 /** Party look-alikes below this score are dropped from the suggestions (the spokenName is kept). */
 export const MIN_PARTY_CANDIDATE_SCORE = 0.6;
