@@ -11,8 +11,9 @@ import { detectSpokenCorrection, consolidateLineActions } from './voice/correcti
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
-import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem } from './voice/postProcess/context.js';
+import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
+import { requireItemText } from './voice/postProcess/matchItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -120,20 +121,8 @@ function postProcessRawLines(
 
     reconcileQtyRate(line, state);
 
-    // @@stage requireItemText
-    if (!line.itemText) {
-      pushResolution(state, line, {
-        lineIndex: idx,
-        rawText: line.rawText,
-        status: 'UNKNOWN',
-        clarificationType: 'UNKNOWN_ITEM',
-        reason: line.spokenAmount
-          ? `Price-only entry (₹${line.spokenAmount}) with no item name`
-          : 'No item name detected',
-        itemCandidates: [],
-        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-      });
-      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
+    if (!hasItemText(line)) {
+      requireItemText(line, state);
       continue;
     }
 

@@ -111,3 +111,10 @@ export function findBenchmarkForItem(
       b.unit.trim().toLowerCase() === item.baseUnit.trim().toLowerCase(),
   );
 }
+
+export type LineWithItem = LineContext & { itemText: string };
+
+/** True once the line has a spoken item name; the stages after the gate take a LineWithItem. */
+export function hasItemText(line: LineContext): line is LineWithItem {
+  return Boolean(line.itemText);
+}
