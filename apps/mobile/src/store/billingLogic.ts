@@ -3,27 +3,10 @@ import type { ProvisionalGstSource, FinalizedInvoice, GstInvoiceCalculationResul
 import type { BillingFinalizeOptions, CartLine, ClarificationRequest, CreateItemPayload, CreatePartyPayload, DeviceRole, KachaSlip, Language, LocalCounterSequence, MobileDraft, PartyWithLive, PendingSyncInvoice, PendingSyncReceipt, RecordReceiptPayload, StockItemWithLive, UnreadNote } from '../types';
 import type { ParseAiResponse, VoiceCartContextLine, VoiceLineResult } from '../services/api';
 import { assertCanWrite } from './billing/permissions';
+import { round3, makeClientId, getTodayIso } from './billing/ids';
 
 export { ReadOnlyStaffError, canWrite, assertCanWrite } from './billing/permissions';
-
-// ---------------------------------------------------------------------------
-// ID & Rounding Utilities
-// ---------------------------------------------------------------------------
-
-function round3(value: number): number {
-  const rounded =
-    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
-}
-
-export function makeClientId(prefix: string): string {
-  const rand = Math.random().toString(36).slice(2, 8);
-  return `${prefix}_${Date.now().toString(36)}_${rand}`;
-}
-
-function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+export { makeClientId } from './billing/ids';
 
 // ---------------------------------------------------------------------------
 // Cart, Multi-Pack UOM & Loose Rupee-to-Weight Billing Logic
