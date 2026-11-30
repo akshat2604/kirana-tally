@@ -22,19 +22,10 @@ import {
   billRowUnpriced,
   firstLineNeedingCheck,
   kachaSummary,
+  searchCatalogItems,
 } from '../components/bill/billRows';
 import { cartKachaLines, cartLinesNeedingVerification, cartPakkaLines } from '../store/billingLogic';
 import { ui } from './ui';
-
-function matchesSearch(item: StockItemWithLive, q: string): boolean {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return true;
-  return (
-    item.name.toLowerCase().includes(needle) ||
-    (item.barcode ?? '').includes(needle) ||
-    (item.aliases ?? []).some((a) => a.toLowerCase().includes(needle))
-  );
-}
 
 export function BillingScreen() {
   const {
@@ -98,7 +89,7 @@ export function BillingScreen() {
   const pakkaTotal = cartTotals?.grandTotal ?? 0;
   const amountToCollect = pakkaTotal + kacha.total;
   const results = useMemo(
-    () => (search.trim() ? items.filter((i) => matchesSearch(i, search)).slice(0, 8) : []),
+    () => searchCatalogItems(items, search),
     [items, search],
   );
   const trimmedPartySearch = partySearch.trim();
@@ -148,12 +139,26 @@ export function BillingScreen() {
     }
   };
 
+  // Anything on the bill, including text typed in the search or order box: then "Clear bill" shows.
   const billHasContent =
-    cart.length > 0 || unreadNotes.length > 0 || selectedParty !== null || paymentMode !== 'CASH';
+    cart.length > 0 ||
+    unreadNotes.length > 0 ||
+    selectedParty !== null ||
+    paymentMode !== 'CASH' ||
+    search.trim() !== '' ||
+    typedOrder.trim() !== '';
   const onNewBill = () => {
     Alert.alert(t('clearBillTitle'), undefined, [
       { text: t('clearBillKeep'), style: 'cancel' },
-      { text: t('clearBillConfirm'), style: 'destructive', onPress: clearCart },
+      {
+        text: t('clearBillConfirm'),
+        style: 'destructive',
+        onPress: () => {
+          setSearch('');
+          setTypedOrder('');
+          clearCart();
+        },
+      },
     ]);
   };
 
@@ -226,7 +231,8 @@ export function BillingScreen() {
 
   const isGst = shop?.gstMode === 'REGULAR';
   const gstTotal = cartTotals ? cartTotals.totalCgst + cartTotals.totalSgst + cartTotals.totalIgst : 0;
-  const customerName = selectedParty ? selectedParty.name : t('walkInCashCustomer');
+  // No cash walk-in shown by default: the card asks for a customer; payment still defaults to cash.
+  const customerName = selectedParty ? selectedParty.name : t('customerNotChosen');
 
   // Tax details and kacha controls live inside the payment sheet, behind a tap.
   const sheetExtra = (
@@ -278,7 +284,7 @@ export function BillingScreen() {
 
   const billTotal = kachaLines.length > 0 ? amountToCollect : pakkaTotal;
   const initials =
-    customerName
+    (selectedParty?.name ?? '')
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
@@ -304,7 +310,7 @@ export function BillingScreen() {
         <Text style={styles.title}>{t('tabBilling')}</Text>
         {billHasContent ? (
           <Pressable onPress={onNewBill} style={styles.newBillBtn} accessibilityRole="button">
-            <Text style={styles.newBillText}>+ {t('newBillHeaderBtn')}</Text>
+            <Text style={styles.newBillText}>{t('clearBillBtn')}</Text>
           </Pressable>
         ) : null}
       </View>

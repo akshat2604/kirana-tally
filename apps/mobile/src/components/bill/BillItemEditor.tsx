@@ -15,7 +15,7 @@ import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { colors, radius, spacing, typography } from '../../theme';
 import { unitWord } from '../../store/billingLogic';
-import type { CartLine } from '../../types';
+import type { CartLine, StockItemWithLive } from '../../types';
 import { Button } from '../../screens/ui';
 import {
   billRowAmount,
@@ -25,6 +25,7 @@ import {
   editorPriceSuggestions,
   editorRateFromTotal,
   editorTotalFromRate,
+  searchCatalogItems,
 } from './billRows';
 
 /** Bottom sheet that edits one cart line: qty, price, total, GST, verify, include, remove. */
@@ -86,6 +87,8 @@ function EditorSheet({
     verifyCartItem,
     removeCartItem,
     setLineOnPakkaBill,
+    pickCatalogItemForCartLine,
+    makeCartLineNewProduct,
   } = useKiranStore();
   const keyboardOpen = useKeyboardOpen();
   const amount = billRowAmount(line);
@@ -149,6 +152,32 @@ function EditorSheet({
     updateCartRate(line.lineId, rate);
   };
 
+  // Product: the name on the line can be swapped for a catalog item from the search, or the typed
+  // name can become a new product. Qty and the price typed here are kept either way.
+  const [productQuery, setProductQuery] = useState(line.itemName);
+  const [productOpen, setProductOpen] = useState(false);
+  const typedName = productQuery.trim();
+  const productMatches = productOpen ? searchCatalogItems(items, typedName) : [];
+  const typedIsExisting = items.some((i) => i.name.trim().toLowerCase() === typedName.toLowerCase());
+  const showAddAsNew =
+    productOpen &&
+    typedName.length > 0 &&
+    !typedIsExisting &&
+    typedName.toLowerCase() !== line.itemName.trim().toLowerCase();
+  const pickProduct = (picked: StockItemWithLive) => {
+    commit();
+    Keyboard.dismiss();
+    pickCatalogItemForCartLine(line.lineId, picked);
+    setProductQuery(picked.name);
+    setProductOpen(false);
+  };
+  const addAsNewProduct = () => {
+    commit();
+    Keyboard.dismiss();
+    makeCartLineNewProduct(line.lineId, typedName);
+    setProductOpen(false);
+  };
+
   return (
     <View style={styles.sheet}>
       <View style={styles.header}>
@@ -171,6 +200,48 @@ function EditorSheet({
       {flagged && line.needsCheck && line.checkReason ? (
         <Text style={[styles.small, styles.warn]}>{line.checkReason}</Text>
       ) : null}
+
+      <View style={styles.field}>
+        <Text style={styles.small}>{t('editorProductLabel')}</Text>
+        <TextInput
+          style={styles.input}
+          value={productQuery}
+          onChangeText={(text) => {
+            setProductQuery(text);
+            setProductOpen(true);
+          }}
+          onFocus={() => setProductOpen(true)}
+          selectTextOnFocus
+          autoCorrect={false}
+          editable={isWritable}
+          accessibilityLabel={t('editorProductLabel')}
+        />
+        {productOpen && typedName ? (
+          <View style={styles.dropdown}>
+            {productMatches.map((p) => (
+              <Pressable
+                key={p.id}
+                style={styles.dropRow}
+                onPress={() => pickProduct(p)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.body} numberOfLines={1}>
+                  {p.name}
+                </Text>
+                <Text style={styles.small}>{t('inStockLabel', { qty: p.liveStock, unit: p.baseUnit })}</Text>
+              </Pressable>
+            ))}
+            {showAddAsNew ? (
+              <Pressable style={styles.dropRow} onPress={addAsNewProduct} accessibilityRole="button">
+                <Text style={styles.linkText}>{t('editorAddAsNewProduct', { name: typedName })}</Text>
+              </Pressable>
+            ) : null}
+            {productMatches.length === 0 && !showAddAsNew ? (
+              <Text style={[styles.small, styles.dropRow]}>{t('billNoItemFound')}</Text>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
 
       <View style={styles.field}>
         <Text style={styles.small}>{t('qtyLabel')}</Text>
@@ -405,6 +476,22 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   pillText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.textPrimary },
+  dropdown: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  dropRow: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  linkText: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: colors.primary },
   rowBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
   checkBox: { width: 28, height: 28, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.primary },
   actions: { gap: spacing.sm, marginTop: spacing.sm },
