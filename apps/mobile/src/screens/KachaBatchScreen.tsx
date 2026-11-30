@@ -33,6 +33,7 @@ import {
 } from '../store/kachaBatch';
 import type { MobileDraft } from '../types';
 import { Badge, Button, Card, Chip, EmptyState, Row, ui } from './ui';
+import { DismissKeyboard } from '../components/DismissKeyboard';
 
 type Session = NonNullable<ReturnType<typeof useKiranStore>['session']>;
 type DraftLine = MobileDraft['lines'][number];
@@ -222,7 +223,8 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
+    <DismissKeyboard>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={ui.screen} contentContainerStyle={ui.scroll}>
       <Pressable onPress={onBack} style={styles.back} accessibilityRole="button">
         <Text style={ui.body}>‹ {t('moreTitle')}</Text>
       </Pressable>
@@ -306,6 +308,7 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
         </View>
       ) : null}
     </ScrollView>
+    </DismissKeyboard>
   );
 }
 
@@ -490,7 +493,8 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   };
 
   return (
-    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
+    <DismissKeyboard>
+      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={ui.screen} contentContainerStyle={ui.scroll}>
       <Pressable onPress={onDone} style={styles.back} accessibilityRole="button">
         <Text style={ui.body}>‹ {t('kachaBatchTitle')}</Text>
       </Pressable>
@@ -649,6 +653,7 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         />
       ) : null}
     </ScrollView>
+    </DismissKeyboard>
   );
 }
 
@@ -704,7 +709,7 @@ function LineEditor({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onCancel}>
-      <View style={styles.modalBackdrop}>
+      <DismissKeyboard style={styles.modalBackdrop}>
         <View style={styles.modalSheet}>
           <Text style={ui.sectionTitle}>{t('kachaBatchEditLine')}</Text>
           {isNew ? (
@@ -788,7 +793,7 @@ function LineEditor({
           </View>
           <Button variant="outline" label={t('kachaBatchCancel')} onPress={onCancel} />
         </View>
-      </View>
+      </DismissKeyboard>
     </Modal>
   );
 }

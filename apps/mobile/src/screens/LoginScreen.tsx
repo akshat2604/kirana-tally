@@ -6,6 +6,7 @@ import { useKiranStore } from '../store/useKiranStore';
 import { colors } from '../theme/colors';
 import type { DeviceRole } from '../types';
 import { Button, Card, Field, ui } from './ui';
+import { DismissKeyboard } from '../components/DismissKeyboard';
 
 // Same machine that serves the app's code in development (works for Simulator and phones on the same Wi-Fi).
 const DEFAULT_API_URL = apiUrlFromDevHost(Constants.expoConfig?.hostUri);
@@ -52,7 +53,8 @@ export function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={ui.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
         <View style={ui.spread}>
           <Text style={{ fontSize: 32, fontWeight: '900', color: colors.primaryDark }}>
             {t('appName')}
@@ -140,6 +142,7 @@ export function LoginScreen() {
           <Text style={ui.muted}>{t('tryDemoSubtext')}</Text>
         </Card>
       </ScrollView>
+      </DismissKeyboard>
     </KeyboardAvoidingView>
   );
 }

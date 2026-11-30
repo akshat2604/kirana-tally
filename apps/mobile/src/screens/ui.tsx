@@ -85,7 +85,12 @@ export function Field({ label, ...props }: TextInputProps & { label?: string }) 
   return (
     <View style={ui.field}>
       {label ? <Text style={ui.fieldLabel}>{label}</Text> : null}
-      <TextInput placeholderTextColor={colors.textMuted} {...props} style={[ui.input, props.style]} />
+      <TextInput
+        placeholderTextColor={colors.textMuted}
+        returnKeyType={props.multiline ? undefined : 'done'}
+        {...props}
+        style={[ui.input, props.style]}
+      />
     </View>
   );
 }

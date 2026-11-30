@@ -10,6 +10,7 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, shadow, spacing } from '../theme';
+import { DismissKeyboard } from './DismissKeyboard';
 
 interface BarcodeScannerModalProps {
   visible: boolean;
@@ -39,6 +40,7 @@ export function BarcodeScannerModal({ visible, onClose }: BarcodeScannerModalPro
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <DismissKeyboard>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <View style={styles.header}>
@@ -114,6 +116,7 @@ export function BarcodeScannerModal({ visible, onClose }: BarcodeScannerModalPro
           {statusMessage && <Text style={styles.status}>{statusMessage}</Text>}
         </View>
       </View>
+      </DismissKeyboard>
     </Modal>
   );
 }

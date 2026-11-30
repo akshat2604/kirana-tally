@@ -6,6 +6,7 @@ import { formatRupees } from '../i18n';
 import { colors, spacing } from '../theme/colors';
 import type { StockItemWithLive } from '../types';
 import { Badge, Button, Card, Chip, EmptyState, Field, Row, ui } from './ui';
+import { DismissKeyboard } from '../components/DismissKeyboard';
 
 const LOW_STOCK = 5;
 
@@ -30,7 +31,8 @@ export function InventoryScreen() {
 
   return (
     <View style={ui.screen}>
-      <ScrollView contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
         <Text style={ui.sectionTitle}>{t('inventoryTitle')}</Text>
         <Field placeholder={t('inventorySearchPlaceholder')} value={search} onChangeText={setSearch} />
         {isWritable && (
@@ -53,6 +55,7 @@ export function InventoryScreen() {
           ))
         )}
       </ScrollView>
+      </DismissKeyboard>
       <AddItemModal visible={addOpen} onClose={() => setAddOpen(false)} />
       <MergeItemsModal visible={mergeOpen} onClose={() => setMergeOpen(false)} />
     </View>
@@ -209,7 +212,8 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
         <Text style={ui.sectionTitle}>{t('addItemBtn')}</Text>
         <Field label={t('itemNameLabel')} value={name} onChangeText={setName} />
         <Field label={t('baseUnitLabel')} value={baseUnit} onChangeText={setBaseUnit} />
@@ -263,6 +267,7 @@ function AddItemModal({ visible, onClose }: { visible: boolean; onClose: () => v
           <Button variant="outline" label={t('cancel')} onPress={onClose} />
         </Row>
       </ScrollView>
+      </DismissKeyboard>
     </Modal>
   );
 }
@@ -287,7 +292,8 @@ function MergeItemsModal({ visible, onClose }: { visible: boolean; onClose: () =
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingTop: 48 }]}>
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]}>
         <Text style={ui.sectionTitle}>{t('mergeItemsTitle')}</Text>
         <Text style={ui.fieldLabel}>{t('mergePrimaryLabel')}</Text>
         <Row>
@@ -315,6 +321,7 @@ function MergeItemsModal({ visible, onClose }: { visible: boolean; onClose: () =
           <Button variant="outline" label={t('cancel')} onPress={onClose} />
         </Row>
       </ScrollView>
+      </DismissKeyboard>
     </Modal>
   );
 }

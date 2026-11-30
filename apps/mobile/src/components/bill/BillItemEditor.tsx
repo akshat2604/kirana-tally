@@ -27,6 +27,7 @@ import {
   editorTotalFromRate,
   searchCatalogItems,
 } from './billRows';
+import { DismissKeyboard } from '../DismissKeyboard';
 
 /** Bottom sheet that edits one cart line: qty, price, total, GST, verify, include, remove. */
 export function BillItemEditor({ lineId, onClose }: { lineId: string | null; onClose: () => void }) {
@@ -202,7 +203,8 @@ function EditorSheet({
           </Pressable>
         ) : null}
       </View>
-      <ScrollView
+      <DismissKeyboard>
+        <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -433,6 +435,7 @@ function EditorSheet({
       ) : null}
 
       </ScrollView>
+      </DismissKeyboard>
 
       <View style={styles.actions}>
         {awaiting ? (

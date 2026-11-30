@@ -33,6 +33,7 @@ import {
   needsCustomerChoice,
 } from '../store/billingLogic';
 import { ui } from './ui';
+import { DismissKeyboard } from '../components/DismissKeyboard';
 
 export function BillingScreen() {
   const {
@@ -358,7 +359,8 @@ export function BillingScreen() {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         {/* Customer box: avatar, label, name. Tap the name or Change to pick someone else. */}
         <View style={styles.customerCard}>
           <View style={styles.avatar}>
@@ -690,8 +692,10 @@ export function BillingScreen() {
           </View>
         )}
       </ScrollView>
+      </DismissKeyboard>
 
       {/* Fixed bottom: total bar (when there are items), then the typed-order field and the mic. */}
+      <DismissKeyboard style={{ flex: 0 }}>
       <View style={styles.bottom}>
         {cart.length > 0 && (
           <View style={styles.totalBar}>
@@ -735,6 +739,7 @@ export function BillingScreen() {
           <VoiceMicButton disabled={!isWritable} />
         </View>
       </View>
+      </DismissKeyboard>
 
       <BarcodeScannerModal visible={scanOpen} onClose={() => setScanOpen(false)} />
 
