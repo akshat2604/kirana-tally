@@ -59,6 +59,7 @@ export function BillingScreen() {
     unreadNotes,
     dismissUnreadNote,
     addUnreadNoteAsItem,
+    useUnreadAsCustomer,
     applyVoiceOrQuickText,
   } = useKiranStore();
 
@@ -531,6 +532,16 @@ export function BillingScreen() {
                     >
                       <Text style={styles.link}>{t('unreadNoteDismiss')}</Text>
                     </Pressable>
+                    {!selectedParty && (
+                      <Pressable
+                        onPress={() => void useUnreadAsCustomer(note.id)}
+                        disabled={!isWritable}
+                        accessibilityRole="button"
+                        style={styles.includeBtn}
+                      >
+                        <Text style={styles.link}>{t('unreadUseAsCustomer')}</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               </View>
@@ -571,6 +582,16 @@ export function BillingScreen() {
                       <Text style={styles.small} numberOfLines={1}>
                         {t('heardLabel', { text: line.heardText })}
                       </Text>
+                    ) : null}
+                    {line.unreadPhrase && !selectedParty ? (
+                      <Pressable
+                        onPress={() => void useUnreadAsCustomer(line.lineId)}
+                        disabled={!isWritable}
+                        accessibilityRole="button"
+                        style={styles.includeBtn}
+                      >
+                        <Text style={styles.link}>{t('unreadUseAsCustomer')}</Text>
+                      </Pressable>
                     ) : null}
                   </View>
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>
