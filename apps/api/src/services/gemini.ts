@@ -225,6 +225,10 @@ export interface AiParseResult {
   needsClarification: boolean;
   estimatedTotal: number;
   kachaBillResult?: KachaBillResult;
+  /** Date written on the slip (YYYY-MM-DD), or null when none was read. `invoiceDate` falls back to the request date. */
+  invoiceDateRead?: string | null;
+  /** Written payment mark on the slip, when one was read. */
+  paymentCue?: 'PAID' | 'CREDIT';
   /** The model's JSON after schema validation, for the voice training log. Never sent to clients. */
   rawModelOutput?: unknown;
   /** Heard words no line used; the phone shows them as blocking "Not understood" rows. */
@@ -261,6 +265,8 @@ export interface RawGeminiExtraction {
   partyText?: string | null;
   partyGstin?: string | null;
   invoiceDate?: string | null;
+  /** Written payment mark on a slip: paid/jama (PAID) or udhaar/baki (CREDIT); null when none. */
+  paymentCue?: 'PAID' | 'CREDIT' | null;
   lines: RawExtractedLine[];
   /** Parts the AI heard but could not turn into a line ("Not understood" rows). */
   unreadText?: string[];
@@ -270,6 +276,7 @@ export interface RawGeminiExtraction {
 
 const RAW_PAYMENT_MODES = ['CASH', 'UPI', 'CREDIT', 'MIXED'] as const;
 const RAW_VOUCHER_TYPES = ['SALES', 'PURCHASE'] as const;
+const RAW_PAYMENT_CUES = ['PAID', 'CREDIT'] as const;
 const RAW_LINE_ACTIONS = ['ADD', 'SET', 'REMOVE'] as const;
 
 function readText(value: unknown): string | null {
@@ -360,6 +367,7 @@ export function readGeminiExtraction(json: unknown): RawGeminiExtraction {
     partyText: readText(source.partyText),
     partyGstin: readText(source.partyGstin),
     invoiceDate: readIsoDate(source.invoiceDate),
+    paymentCue: readEnum(source.paymentCue, RAW_PAYMENT_CUES),
     lines,
     unreadText,
   };
@@ -2426,6 +2434,7 @@ export class GeminiService {
       '  "partyText": "party name if written or null",',
       '  "partyGstin": "15-char GSTIN if written or null",',
       '  "invoiceDate": "YYYY-MM-DD if written or null",',
+      '  "paymentCue": "PAID if the slip shows paid / jama / cash received, CREDIT if it shows udhaar / baki / khata / credit, else null",',
       '  "lines": [',
       '    {',
       '      "rawText": "exact handwritten/printed line",',
@@ -2697,7 +2706,7 @@ export class GeminiService {
               ? 'UPI'
               : 'CASH',
           partyText: extractPartyAndCleanUtterance(fallbackText, ctx.parties, ctx.items).partyText,
-          invoiceDate,
+          invoiceDate: input.invoiceDate ?? null,
           lines: kachaRawLines.map((kl) => ({
             rawText: kl.rawText ?? `${kl.itemText ?? ''} ${kl.amount}`.trim(),
             itemText: kl.itemText ?? null,
@@ -2869,6 +2878,8 @@ export class GeminiService {
         needsClarification,
         estimatedTotal: kachaBillResult.instantGrandTotal,
         kachaBillResult,
+        invoiceDateRead: rawExtraction.invoiceDate ?? null,
+        ...(rawExtraction.paymentCue ? { paymentCue: rawExtraction.paymentCue } : {}),
       };
     }
 
@@ -2895,6 +2906,8 @@ export class GeminiService {
       draftStatus,
       needsClarification,
       estimatedTotal,
+      invoiceDateRead: rawExtraction.invoiceDate ?? null,
+      ...(rawExtraction.paymentCue ? { paymentCue: rawExtraction.paymentCue } : {}),
     };
   }
 }

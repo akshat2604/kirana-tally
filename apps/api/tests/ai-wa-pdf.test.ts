@@ -15,6 +15,7 @@ import {
   seedDemoKiranaShop,
 } from '../src/db/index.js';
 import { GeminiService } from '../src/services/gemini.js';
+import { draftVerificationChecks } from '../src/services/billing.js';
 import {
   formatIndianNumber,
   generateA4GstInvoicePdf,
@@ -1114,6 +1115,90 @@ describe('Full Server Integration — AI Routes, WhatsApp Webhook Bot & PDF Rout
       expect(kachaPdf.statusCode).toBe(200);
       expect(kachaPdf.headers['content-type']).toContain('application/pdf');
       expect(kachaPdf.rawPayload.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('photo drafts in a batch', () => {
+  it('stamps batch fields, takes the capture day, suggests the usual rate and flags the line', async () => {
+    let oilUnit = 'Ltr';
+    const mockFetch = createMockGeminiFetch(() => ({
+      transcript: 'forchun tel 2',
+      voucherType: 'SALES',
+      paymentMode: 'CASH',
+      partyText: null,
+      invoiceDate: null,
+      lines: [{ rawText: 'forchun tel 2', itemText: 'forchun tel', qty: 2, unit: oilUnit }],
+    }));
+
+    const { app, ctx } = await buildServer({
+      config: {
+        nodeEnv: 'test',
+        seedDemoShop: true,
+        databaseUrl: undefined,
+        geminiApiKey: 'mock-gemini-key',
+      },
+      fetchImpl: mockFetch,
+      logger: false,
+    });
+    await app.ready();
+
+    try {
+      const oil = (await ctx.repo.listStockItems(DEMO_SHOP_ID)).find(
+        (i) => i.id === 'item-fortune-oil-1l',
+      );
+      expect(oil).toBeDefined();
+      oilUnit = oil!.baseUnit;
+      const unitKey = oil!.baseUnit.trim().toLowerCase();
+      for (const ratePaise of [10000, 10500, 11000]) {
+        await ctx.repo.addPriceObservations([
+          {
+            id: `seed-${ratePaise}`,
+            shopId: DEMO_SHOP_ID,
+            itemId: oil!.id,
+            canonicalKey: `seed-${oil!.id}`,
+            unit: unitKey,
+            ratePaise,
+            qtyBase: 1,
+            source: 'COUNTER',
+            invoiceId: `seed-inv-${ratePaise}`,
+            observedAt: '2026-11-01T00:00:00.000Z',
+          },
+        ]);
+      }
+
+      const counterToken = await loginToApp(app, 'batch-photo-1', 'PRIMARY_COUNTER');
+      const res = await app.inject({
+        method: 'POST',
+        url: `/api/shops/${DEMO_SHOP_ID}/ai/parse-image`,
+        headers: { authorization: `Bearer ${counterToken}` },
+        payload: {
+          imageBase64: Buffer.from('fake-slip-jpeg').toString('base64'),
+          mimeType: 'image/jpeg',
+          mode: 'ORDER',
+          batchId: 'b1',
+          capturedAt: '2026-12-03T18:40:00Z',
+        },
+      });
+      expect(res.statusCode).toBe(201);
+      const draft = res.json().draft;
+      expect(draft.batchId).toBe('b1');
+      expect(draft.inputSource).toBe('PHOTO');
+      expect(draft.capturedAt).toBe('2026-12-03T18:40:00Z');
+      // No date on the slip: the capture day in IST (18:40 UTC is already the next day).
+      expect(draft.invoiceDate).toBe('2026-12-04');
+
+      const line = draft.lines.find((l: { itemId: string }) => l.itemId === oil!.id);
+      expect(line).toBeDefined();
+      // Usual rate: median of 100, 105, 110 (rupees).
+      expect(line.rate).toBe(105);
+      expect(line.onPakkaBill).toBe(true);
+      expect(draft.clarificationMeta.lineClarifications).toEqual([
+        expect.objectContaining({ reason: 'SUGGESTED_RATE', status: 'CLARIFY' }),
+      ]);
+      expect(draftVerificationChecks(draft).length).toBeGreaterThan(0);
     } finally {
       await app.close();
     }
