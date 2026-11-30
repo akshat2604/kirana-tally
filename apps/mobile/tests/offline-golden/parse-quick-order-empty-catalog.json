@@ -1,0 +1,210 @@
+{
+  "2 maggi, Ramesh": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_maggi",
+          "itemName": "Maggi",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "spokenText": "maggi",
+          "tallyItemName": "Maggi",
+          "unit": "Pcs"
+        },
+        {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_ramesh",
+          "itemName": "Ramesh",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "spokenText": "Ramesh",
+          "tallyItemName": "Ramesh",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, Suresh ji ke khate mein": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_maggi",
+          "itemName": "Maggi",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "spokenText": "maggi",
+          "tallyItemName": "Maggi",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unknownPartyName": "Suresh",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, customer Rahul": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_maggi",
+          "itemName": "Maggi",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "spokenText": "maggi",
+          "tallyItemName": "Maggi",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "unknownPartyName": "Rahul",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, for Rahul": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_maggi",
+          "itemName": "Maggi",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "spokenText": "maggi",
+          "tallyItemName": "Maggi",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "unknownPartyName": "Rahul",
+      "unmatchedClauses": []
+    }
+  },
+  "50 rs ki cheeni": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_cheeni",
+          "itemName": "Cheeni",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 50,
+          "spokenText": "cheeni",
+          "tallyItemName": "Cheeni",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "do kilo cheeni": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_cheeni",
+          "itemName": "Cheeni",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "spokenText": "cheeni",
+          "tallyItemName": "Cheeni",
+          "unit": "Kg"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "khata mein": {
+    "ok": {
+      "clarifications": [],
+      "lines": [],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  },
+  "udhaar": {
+    "ok": {
+      "clarifications": [],
+      "lines": [],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  }
+}

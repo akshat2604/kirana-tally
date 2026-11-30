@@ -1,0 +1,927 @@
+{
+  "cash": {
+    "ok": {
+      "draft": {
+        "channel": "COUNTER_APP",
+        "createdAt": "<ts>",
+        "deductStockOnKacha": true,
+        "documentKind": "KACHA_SLIP",
+        "id": "kacha_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "lines": [
+          {
+            "baseQty": 2,
+            "baseUnit": "Kg",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "qty": 2,
+            "rate": 44,
+            "tallyItemName": "Loose Sugar",
+            "unit": "Kg"
+          },
+          {
+            "baseQty": 3,
+            "baseUnit": "Pkt",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "qty": 3,
+            "rate": 14,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "unit": "Pkt"
+          }
+        ],
+        "paymentMode": "CASH",
+        "shopId": "shop_demo_rj_01",
+        "sourceLabel": "KACHA_SLIP",
+        "status": "READY",
+        "stockDeductedOnKacha": true,
+        "updatedAt": "<ts>",
+        "voucherType": "SALES"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 118,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 93,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ]
+    }
+  },
+  "creditNoDeduct": {
+    "ok": {
+      "draft": {
+        "channel": "COUNTER_APP",
+        "createdAt": "<ts>",
+        "deductStockOnKacha": false,
+        "documentKind": "KACHA_SLIP",
+        "id": "kacha_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "lines": [
+          {
+            "baseQty": 2,
+            "baseUnit": "Kg",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "qty": 2,
+            "rate": 44,
+            "tallyItemName": "Loose Sugar",
+            "unit": "Kg"
+          },
+          {
+            "baseQty": 3,
+            "baseUnit": "Pkt",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "qty": 3,
+            "rate": 14,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "unit": "Pkt"
+          }
+        ],
+        "narration": "udhaar kacha",
+        "partyGstin": "08AAJPR2211C1Z2",
+        "partyId": "party_ramesh",
+        "partyName": "Ramesh Sharma",
+        "partyStateCode": "08",
+        "paymentMode": "CREDIT",
+        "shopId": "shop_demo_rj_01",
+        "sourceLabel": "KACHA_SLIP",
+        "status": "READY",
+        "updatedAt": "<ts>",
+        "voucherType": "SALES"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 96,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ]
+    }
+  },
+  "emptyCart": {
+    "error": "Cart is empty"
+  },
+  "nullParty": {
+    "ok": {
+      "draft": {
+        "channel": "COUNTER_APP",
+        "createdAt": "<ts>",
+        "deductStockOnKacha": true,
+        "documentKind": "KACHA_SLIP",
+        "id": "kacha_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "lines": [
+          {
+            "baseQty": 2,
+            "baseUnit": "Kg",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "qty": 2,
+            "rate": 44,
+            "tallyItemName": "Loose Sugar",
+            "unit": "Kg"
+          },
+          {
+            "baseQty": 3,
+            "baseUnit": "Pkt",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "qty": 3,
+            "rate": 14,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "unit": "Pkt"
+          }
+        ],
+        "paymentMode": "UPI",
+        "shopId": "shop_demo_rj_01",
+        "sourceLabel": "KACHA_SLIP",
+        "status": "READY",
+        "stockDeductedOnKacha": true,
+        "updatedAt": "<ts>",
+        "voucherType": "SALES"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 118,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 93,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ]
+    }
+  },
+  "readOnly": {
+    "error": "Read-Only Staff devices cannot create or modify bills, stock, drafts, or khata."
+  }
+}

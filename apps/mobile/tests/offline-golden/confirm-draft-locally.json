@@ -1,0 +1,20 @@
+{
+  "cancelled": {
+    "error": "Draft draft_wa_demo_01 has been cancelled"
+  },
+  "draft:draft_kacha_demo_01": {
+    "error": "All price-only kacha lines must be tagged with an item before confirming as a GST pakka bill"
+  },
+  "draft:draft_wa_demo_01": {
+    "error": "Draft has lines to verify before billing"
+  },
+  "draftWithOverride": {
+    "error": "Draft has lines to verify before billing"
+  },
+  "finalized": {
+    "error": "Draft draft_wa_demo_01 is already finalized"
+  },
+  "readOnly": {
+    "error": "Read-Only Staff devices cannot create or modify bills, stock, drafts, or khata."
+  }
+}

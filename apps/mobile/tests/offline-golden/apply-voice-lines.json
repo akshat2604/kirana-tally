@@ -1,0 +1,474 @@
+{
+  "addLooseCheeni:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 0.5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "50 ki cheeni",
+          "isTaxInclusive": true,
+          "itemId": "item_cheeni",
+          "itemName": "Loose Sugar (Cheeni)",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 0.5,
+          "rate": 60,
+          "tallyItemName": "Loose Sugar",
+          "unit": "Kg"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "addLooseCheeni:withCart": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        },
+        {
+          "baseQty": 0.5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "50 ki cheeni",
+          "isTaxInclusive": true,
+          "itemId": "item_cheeni",
+          "itemName": "Loose Sugar (Cheeni)",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 0.5,
+          "rate": 60,
+          "tallyItemName": "Loose Sugar",
+          "unit": "Kg"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "addMaggi:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "2 maggi",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "addMaggi:withCart": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        },
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "2 maggi",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "mixed:empty": {
+    "ok": {
+      "added": 2,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "1 atta",
+          "isTaxInclusive": true,
+          "itemId": "item_atta",
+          "itemName": "Aashirvaad Atta 10Kg",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "unit": "Bag"
+        }
+      ],
+      "newItems": 0,
+      "removed": 1,
+      "updated": 0
+    }
+  },
+  "mixed:withCart": {
+    "ok": {
+      "added": 2,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "1 atta",
+          "isTaxInclusive": true,
+          "itemId": "item_atta",
+          "itemName": "Aashirvaad Atta 10Kg",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "unit": "Bag"
+        }
+      ],
+      "newItems": 0,
+      "removed": 1,
+      "updated": 0
+    }
+  },
+  "newItem:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "heardText": "kurkure 2",
+          "hsnCode": "2106",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_kurkure",
+          "itemName": "Kurkure",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 10,
+          "tallyItemName": "Kurkure",
+          "unit": "Pcs"
+        }
+      ],
+      "newItems": 1,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "newItem:withCart": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        },
+        {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "heardText": "kurkure 2",
+          "hsnCode": "2106",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_kurkure",
+          "itemName": "Kurkure",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 10,
+          "tallyItemName": "Kurkure",
+          "unit": "Pcs"
+        }
+      ],
+      "newItems": 1,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "removeMaggi:empty": {
+    "ok": {
+      "added": 0,
+      "cart": [],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "removeMaggi:withCart": {
+    "ok": {
+      "added": 0,
+      "cart": [],
+      "newItems": 0,
+      "removed": 1,
+      "updated": 0
+    }
+  },
+  "setMaggi:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 3,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "3 maggi",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 3,
+          "rate": 0,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "setMaggi:withCart": {
+    "ok": {
+      "added": 0,
+      "cart": [
+        {
+          "baseQty": 3,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "3 maggi",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 3,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 1
+    }
+  },
+  "suggestedRate:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "recommendationReason": "Shop median ₹14",
+          "recommendationSource": "SHOP",
+          "suggestedRate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "suggestedRate:withCart": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        },
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 0,
+          "recommendationReason": "Shop median ₹14",
+          "recommendationSource": "SHOP",
+          "suggestedRate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "unitDiffers:empty": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "1 bori atta",
+          "isTaxInclusive": true,
+          "itemId": "item_atta",
+          "itemName": "Aashirvaad Atta 10Kg",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "unit": "Bag"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  },
+  "unitDiffers:withCart": {
+    "ok": {
+      "added": 1,
+      "cart": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 14,
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        },
+        {
+          "baseQty": 1,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "heardText": "1 bori atta",
+          "isTaxInclusive": true,
+          "itemId": "item_atta",
+          "itemName": "Aashirvaad Atta 10Kg",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "unit": "Bag"
+        }
+      ],
+      "newItems": 0,
+      "removed": 0,
+      "updated": 0
+    }
+  }
+}
