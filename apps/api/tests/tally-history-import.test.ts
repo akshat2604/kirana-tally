@@ -256,6 +256,33 @@ describe('importTallyHistory', () => {
     expect((await repo.listTallyVoucherLines(SHOP_ID)).length).toBe(linesBefore);
   });
 
+  it('shows clean names (no accountant markers or stray dots) but keeps the exact Tally name', async () => {
+    const repo = await freshRepo();
+    const marked = MASTERS_XML.replace(
+      '<LEDGER NAME="Test Village Debtor">',
+      '<LEDGER NAME="X..Test Marked Debtor"><PARENT>Sundry Debtors</PARENT></LEDGER>\n          <LEDGER NAME="Test Village Debtor">',
+    );
+    // Item names with stray dots: a raw-named item is cleaned; an owner rename is kept.
+    const dotted = TRANSACTIONS_XML.split('ZB POUCH SMALL MIX 5/-').join('ZB.POUCH SMALL MIX 5/-.');
+    const base = {
+      shopId: SHOP_ID, gstSlab: 5 as const, baseUnit: 'Pkt', sellingPrice: 10, isTaxInclusive: true,
+      isQuickItem: false, aliases: [], openingStock: 0,
+    };
+    await repo.upsertStockItem({ ...base, id: 'item-renamed', name: 'My Soap', tallyName: 'TEST SOAP BAR' });
+    await importTallyHistory(repo, SHOP_ID, { mastersXml: marked, transactionsXml: dotted });
+
+    const party = (await repo.listParties(SHOP_ID)).find((p) => p.tallyName === 'X..Test Marked Debtor');
+    expect(party?.name).toBe('Test Marked Debtor');
+    const pouch = (await repo.listStockItems(SHOP_ID)).find((i) => i.tallyName === 'ZB.POUCH SMALL MIX 5/-.');
+    expect(pouch?.name).toBe('ZB POUCH SMALL MIX 5/-');
+    expect((await repo.getStockItem(SHOP_ID, 'item-renamed'))?.name).toBe('My Soap');
+
+    // Re-import over a raw name left by an older import cleans it.
+    await repo.upsertStockItem({ ...pouch!, name: pouch!.tallyName });
+    await importTallyHistory(repo, SHOP_ID, { mastersXml: marked, transactionsXml: dotted });
+    expect((await repo.getStockItem(SHOP_ID, pouch!.id))?.name).toBe('ZB POUCH SMALL MIX 5/-');
+  });
+
   it('never overwrites an owner-set onPakkaBillByDefault of false', async () => {
     const repo = await freshRepo();
     await repo.upsertStockItem({

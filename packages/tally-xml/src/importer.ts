@@ -1,3 +1,4 @@
+import { cleanTallyDisplayName } from './display-name.js';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import {
   GST_SLABS,
@@ -832,7 +833,7 @@ export function toSharedParties(
   return importedParties.map((party, idx) => ({
     id: `party-${idx + 1}`,
     shopId,
-    name: party.name,
+    name: cleanTallyDisplayName(party.name),
     tallyName: party.tallyName,
     ...(party.tallyGuid ? { tallyGuid: party.tallyGuid } : {}),
     role: party.role,

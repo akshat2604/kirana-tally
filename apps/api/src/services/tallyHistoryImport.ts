@@ -11,6 +11,7 @@ import {
 } from '@kirana/shared';
 import type { TallyVoucherLine } from '@kirana/knowledge';
 import {
+  cleanTallyDisplayName,
   inferShopTallyProfile,
   parseTallyMastersXml,
   parseTallyTransactionsXml,
@@ -112,6 +113,8 @@ export async function importTallyHistory(
     if (existing) {
       const updated: Party = {
         ...existing,
+        // Clean the shown name only while it is still the raw Tally name (an owner rename wins).
+        ...(existing.name === existing.tallyName ? { name: imported.name } : {}),
         tallyName: imported.tallyName,
         ...(imported.tallyGuid ? { tallyGuid: imported.tallyGuid } : {}),
         role: existing.role === imported.role ? existing.role : 'BOTH',
@@ -175,6 +178,8 @@ export async function importTallyHistory(
     if (existing) {
       const item: StockItem = {
         ...existing,
+        // Clean the shown name only while it is still the raw Tally name (an owner rename wins).
+        ...(existing.name === existing.tallyName ? { name: cleanTallyDisplayName(name) } : {}),
         ...(hsnCode && !existing.hsnCode ? { hsnCode } : {}),
         ...(sellingPrice !== undefined && existing.sellingPrice <= 0
           ? { sellingPrice, isTaxInclusive: true }
@@ -191,7 +196,7 @@ export async function importTallyHistory(
       const item: StockItem = {
         id: `item_${randomUUID()}`,
         shopId,
-        name,
+        name: cleanTallyDisplayName(name),
         tallyName: name,
         ...(hsnCode ? { hsnCode } : {}),
         gstSlab,
