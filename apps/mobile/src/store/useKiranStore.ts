@@ -283,7 +283,9 @@ export interface KiranStoreValue {
 }
 
 /** Draft fields the phone may change directly (lines carry each line's pakka / not-in-Tally flag). */
-export type DraftFieldsPatch = Partial<Pick<MobileDraft, 'lines' | 'partyId' | 'partyName' | 'paymentMode' | 'invoiceDate'>>;
+export type DraftFieldsPatch = Partial<
+  Pick<MobileDraft, 'lines' | 'lineClarifications' | 'partyId' | 'partyName' | 'paymentMode' | 'invoiceDate'>
+>;
 
 const KiranStoreContext = createContext<KiranStoreValue | null>(null);
 

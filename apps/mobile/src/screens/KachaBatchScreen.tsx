@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
@@ -11,6 +11,7 @@ import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../ser
 import { draftVerificationChecks } from '../store/billingLogic';
 import {
   MAX_CAPTURE_TRIES,
+  markLineChecked,
   nextCaptureToSend,
   readyToApprove,
   summarizeBatch,
@@ -72,6 +73,7 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
     removePendingCapture,
     retryPendingCapture,
     approveDrafts,
+    startNewKachaBatch,
     isWritable,
     showToast,
     syncNow,
@@ -208,6 +210,14 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
         </View>
       </Row>
 
+      <Button
+        small
+        variant="outline"
+        label={t('kachaBatchNewSitting')}
+        onPress={startNewKachaBatch}
+        disabled={!isWritable}
+      />
+
       {queue.map((capture) => {
         const failed = (failures[capture.id] ?? 0) + capture.tries >= MAX_CAPTURE_TRIES;
         return (
@@ -271,6 +281,8 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   const { t, parties, isWritable, updateDraftFields, confirmDraft, discardDraft, getKachaPdfUrl } = useKiranStore();
   const [dateText, setDateText] = useState(draft.invoiceDate);
   useEffect(() => setDateText(draft.invoiceDate), [draft.invoiceDate]);
+  // Line whose quantity and price the owner is checking (opens LineEditor).
+  const [editIndex, setEditIndex] = useState<number | null>(null);
 
   const checks = draftVerificationChecks(draft).length;
   const lines = draft.lines.map((line, index) => ({ line, index }));
@@ -378,6 +390,13 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
           <Button
             small
             variant="outline"
+            label={t('kachaBatchEditLine')}
+            disabled={!isWritable}
+            onPress={() => setEditIndex(index)}
+          />
+          <Button
+            small
+            variant="outline"
             label={t('kachaBatchKeepOutOfTally')}
             disabled={!isWritable}
             onPress={() => setLineFlag(index, false)}
@@ -394,6 +413,13 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
               <Text style={ui.muted}>
                 {line.qty} {line.unit} × {formatRupees(line.rate)}
               </Text>
+              <Button
+                small
+                variant="outline"
+                label={t('kachaBatchEditLine')}
+                disabled={!isWritable}
+                onPress={() => setEditIndex(index)}
+              />
               <Button
                 small
                 variant="outline"
@@ -417,7 +443,80 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         />
       </View>
       <Button variant="danger" label={t('kachaBatchDiscard')} onPress={onDiscard} disabled={!isWritable} />
+
+      {editIndex !== null && draft.lines[editIndex] ? (
+        <LineEditor
+          line={draft.lines[editIndex]}
+          onCancel={() => setEditIndex(null)}
+          onSave={(edit) => {
+            const patch = markLineChecked(draft, editIndex, edit);
+            if (!patch) return false;
+            updateDraftFields(draft.id, patch);
+            setEditIndex(null);
+            return true;
+          }}
+        />
+      ) : null}
     </ScrollView>
+  );
+}
+
+/** Quantity and price of one draft line. Saving with a price above zero clears that line's checks. */
+function LineEditor({
+  line,
+  onCancel,
+  onSave,
+}: {
+  line: DraftLine;
+  onCancel: () => void;
+  onSave: (edit: { qty: number; rate: number }) => boolean;
+}) {
+  const { t } = useKiranStore();
+  const [qtyText, setQtyText] = useState(String(line.qty));
+  const [rateText, setRateText] = useState(String(line.rate));
+  const [error, setError] = useState(false);
+
+  const save = () => {
+    const qty = Number(qtyText);
+    const rate = Number(rateText);
+    const ok = onSave({ qty, rate });
+    setError(!ok);
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onCancel}>
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalSheet}>
+          <Text style={ui.sectionTitle}>{t('kachaBatchEditLine')}</Text>
+          <Text style={ui.body}>{line.itemName}</Text>
+
+          <Text style={ui.fieldLabel}>{t('kachaBatchQty')}</Text>
+          <TextInput
+            style={styles.numberInput}
+            value={qtyText}
+            onChangeText={setQtyText}
+            keyboardType="decimal-pad"
+            accessibilityLabel={t('kachaBatchQty')}
+          />
+
+          <Text style={ui.fieldLabel}>{t('kachaBatchRate')}</Text>
+          <TextInput
+            style={styles.numberInput}
+            value={rateText}
+            onChangeText={setRateText}
+            keyboardType="decimal-pad"
+            accessibilityLabel={t('kachaBatchRate')}
+          />
+
+          {error ? <Text style={styles.dangerText}>{t('kachaBatchPriceRequired')}</Text> : null}
+
+          <View style={styles.approveAll}>
+            <Button label={t('kachaBatchMarkChecked')} onPress={save} />
+          </View>
+          <Button variant="outline" label={t('kachaBatchCancel')} onPress={onCancel} />
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -465,4 +564,22 @@ const styles = StyleSheet.create({
   },
   lineName: { color: ledger.ink, fontSize: typography.body, fontWeight: typography.weight.semibold },
   approveAll: { paddingVertical: spacing.md },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  modalSheet: {
+    backgroundColor: ledger.white,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  numberInput: {
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    fontSize: typography.total,
+    color: ledger.ink,
+    backgroundColor: ledger.white,
+  },
 });

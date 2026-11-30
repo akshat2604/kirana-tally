@@ -58,6 +58,13 @@ describe('Hindi / English i18n translations parity (S14)', () => {
       'kachaBatchChecksLeft',
       'kachaBatchStop',
       'tallyHeldPractice',
+      'kachaBatchNewSitting',
+      'kachaBatchEditLine',
+      'kachaBatchQty',
+      'kachaBatchRate',
+      'kachaBatchMarkChecked',
+      'kachaBatchPriceRequired',
+      'kachaBatchCancel',
     ];
     for (const key of batchKeys) {
       expect(en[key], `en.${key}`).toBeTruthy();
