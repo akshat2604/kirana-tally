@@ -90,10 +90,21 @@ Each job should be re-runnable (idempotent, like `tally:import-history`), trigge
 server/admin tool, and schedulable (e.g. weekly Tally re-sync and knowledge refresh). Today these
 are manual scripts run by hand with the API stopped (PGlite single-process).
 
-### 4. App data for scale
-Owner needs the app's data for later scaling. To clarify: analytics across shops, training data
-(slip photos ↔ final bills, voice ↔ final bills), backups/export, or moving off PGlite to managed
-Postgres. Keep data structured and exportable meanwhile (voice log JSONL export exists).
+### 4. App data for scale: analytics + training data (owner answer, 1 Dec 2026)
+Capture and keep, structured and exportable, for **analytics** (sales, items, prices across shops)
+and **training** (improving slip/voice reading and matching). Specifically:
+- **Every correction the owner makes is a labelled example:** AI reading → final approved bill
+  (slip photo ↔ approved draft, voice ↔ final bill); item picked or renamed; unit/price/GST fixed;
+  "Use as customer"; customer chosen for a slip.
+- **Customer-name corrections:** duplicate merges and "Not the same" choices, renamed customers,
+  spoken/written name → chosen customer (aliases).
+- **Item list and its changes:** catalog over time, new items created at the counter, renames,
+  merges, aliases learned ("TB" → Telephone Beedi), pakka/kacha class.
+- Analytics: bills, lines, prices, udhaar, per shop and across shops (median-of-medians already
+  used for prices).
+Today: voice log (records + labels, JSONL export), price observations, knowledge rows, merge
+records exist; slip-photo corrections, customer-merge decisions and item renames are not yet logged
+as training examples. Privacy rules (FUTURE_DISCUSSIONS "Privacy") apply before data leaves the shop.
 
 ### 5. Keep the code clean as it grows (standing rule)
 Much has changed since the first commit. Refactor as part of normal work: when a file or function
