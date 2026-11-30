@@ -12,3 +12,10 @@ the refactor must not change behaviour. Each item is for the owner to decide.
 7. **`listReceipts` on an unknown shop** throws SHOP_NOT_FOUND, but the route layer also checks the shop first; the service check is the only one reached from tests. Not a bug, noted for the billing split. (`billing.ts` `listReceipts`.)
 8. **Golden snapshots capture current mis-parses as-is**, for example `16 mm area` and the `shrma`/`ra` Mewari spellings. They pin behaviour; they do not endorse it. Refactor steps must keep them unchanged; any intended fix is a separate, reviewed commit that updates the snapshot with the owner's approval.
 9. **Uncovered, not characterized:** `soundsLikeProvisional` (gemini.ts L2233, reached only through a private helper), `round3` (gemini.ts L1224), `truncateText` (whatsapp.ts L95), `downloadMedia` (whatsapp.ts L271), and `sendDocument`/`sendInteractiveList` transport paths. Left for later phases to avoid over-budget work.
+
+## Phase 1 (billing.ts split) findings, not fixed
+
+Found while moving code verbatim into `apps/api/src/services/billing/`. Behaviour is unchanged.
+
+10. **Receipt party-not-found message names the wrong id.** `createReceipt` throws `PARTY_NOT_FOUND` with `input.partyId`, which is undefined when the receipt names the party by name (`partyId` is then the resolved id, so the branch is rarely reached). The message would read `Party "undefined"`. (`billing/receipts.ts`, `createReceipt`.)
+11. **Two different keys for the same item's global data (check, may be intended).** `provisionalStockItem` looks up global GST knowledge with `canonicalPriceKey(name, unit)` (sorted tokens and sizes), while `updatePriceIntelligence` keys the global price benchmark with `phoneticSkeleton(item.name)`. If both tables are meant to describe one product, a new item can match knowledge but not its benchmark, or the reverse. Owner or code review should confirm which key each table uses. (`billing/provisionalItem.ts`, `billing/counterSync.ts`.)
