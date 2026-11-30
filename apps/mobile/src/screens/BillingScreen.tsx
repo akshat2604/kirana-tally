@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
-import { colors, radius, spacing, typography } from '../theme';
-import { ledger } from '../theme/colors';
+import { colors, fontFamily, radius, spacing, typography } from '../theme';
+import { wallet } from '../theme/colors';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, StockItemWithLive } from '../types';
 import { VoiceMicButton } from '../components/VoiceMicButton';
@@ -27,6 +27,11 @@ import {
 } from '../components/bill/billRows';
 import { itemCategoryFor } from '../components/bill/itemCategory';
 import {
+  greetingKeyForHour,
+  initialsFor,
+  todaySalesForHero,
+} from '../components/bill/heroSummary';
+import {
   cartKachaLines,
   cartLinesNeedingVerification,
   cartPakkaLines,
@@ -34,6 +39,7 @@ import {
 } from '../store/billingLogic';
 import { ui } from './ui';
 import { DismissKeyboard } from '../components/DismissKeyboard';
+import { localIsoDate } from '../store/billHistory';
 
 export function BillingScreen() {
   const {
@@ -43,6 +49,7 @@ export function BillingScreen() {
     items,
     parties,
     invoices,
+    kachaSlips,
     cart,
     cartTotals,
     selectedParty,
@@ -72,7 +79,11 @@ export function BillingScreen() {
 
   const [mode, setMode] = useState<'current' | 'past'>('current');
   const [search, setSearch] = useState('');
+  // The item search block shows when "Find item" is tapped (or while something is typed in it).
+  const [searchOpen, setSearchOpen] = useState(false);
   const [typedOrder, setTypedOrder] = useState('');
+  // Typed order field: hidden until the keyboard toggle is tapped (the mic is the main way).
+  const [typeOpen, setTypeOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [partySearch, setPartySearch] = useState('');
   const [showPartyPicker, setShowPartyPicker] = useState(false);
@@ -91,6 +102,8 @@ export function BillingScreen() {
   const [finalizing, setFinalizing] = useState(false);
   const [savingKacha, setSavingKacha] = useState(false);
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // Lines to check plus open "Not understood" rows: all of them block "Make bill".
   const unverifiedCount = useMemo(
@@ -107,6 +120,12 @@ export function BillingScreen() {
     () => searchCatalogItems(items, search),
     [items, search],
   );
+  // Hero card: today's sales (pakka + kacha) and the greeting for the current hour.
+  const todaySales = useMemo(
+    () => todaySalesForHero(invoices, kachaSlips, localIsoDate(new Date())),
+    [invoices, kachaSlips],
+  );
+  const greetingKey = greetingKeyForHour(new Date().getHours());
   const trimmedPartySearch = partySearch.trim();
   const partyResults = useMemo(() => {
     const q = trimmedPartySearch.toLowerCase();
@@ -127,15 +146,28 @@ export function BillingScreen() {
     return parties.some((p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle);
   }, [parties, trimmedPartySearch]);
 
-  // Search results are inline now (no modal), so a picked item opens its sheet straight away.
+  // Search results are inline, so a picked item opens its sheet straight away and the search closes.
   const onPickItem = (item: StockItemWithLive) => {
     setSearch('');
+    setSearchOpen(false);
     if (item.isLooseItem) return setRupeeItem(item);
     if (item.alternateUnits && item.alternateUnits.length > 0) return setPackItem(item);
     addItemToCart(item);
   };
 
-  // Typed order (bottom bar): same path as the ⌨ sheet used to take.
+  // "Find item" in the hero: scroll to the top, open the search and focus it.
+  const onFindItem = () => {
+    setSearchOpen(true);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    setTimeout(() => searchRef.current?.focus(), 150);
+  };
+
+  const onCloseSearch = () => {
+    setSearch('');
+    setSearchOpen(false);
+  };
+
+  // Typed order (keyboard toggle): same path as the mic's typed-text fallback.
   const onSendTypedOrder = async () => {
     const text = typedOrder.trim();
     if (!text || !isWritable) return;
@@ -170,6 +202,7 @@ export function BillingScreen() {
         style: 'destructive',
         onPress: () => {
           setSearch('');
+          setSearchOpen(false);
           setTypedOrder('');
           clearCart();
         },
@@ -177,6 +210,7 @@ export function BillingScreen() {
     ]);
   };
 
+  // "Scan slip" in the hero: camera (or photo library) into the kacha photo draft flow.
   const onKachaPhoto = async () => {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
@@ -325,14 +359,9 @@ export function BillingScreen() {
   );
 
   const billTotal = kachaLines.length > 0 ? amountToCollect : pakkaTotal;
-  const initials =
-    (selectedParty?.name ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join('')
-      .toUpperCase() || '?';
+  const itemCount = cart.length;
+  const initials = initialsFor(selectedParty?.name ?? '');
+  const shopInitials = initialsFor(shop?.name ?? '');
 
   if (mode === 'past') {
     return (
@@ -347,39 +376,164 @@ export function BillingScreen() {
 
   return (
     <View style={[ui.screen, styles.screen]}>
-      {/* Title row: "New bill" only when this bill has something on it. */}
-      <View style={styles.topBar}>
-        <Text style={styles.title} accessibilityRole="header" pointerEvents="none">
-          {t('tabBilling')}
-        </Text>
-        {billHasContent ? (
-          <Pressable onPress={onNewBill} style={styles.newBillBtn} accessibilityRole="button">
-            <Text style={styles.newBillText}>{t('clearBillBtn')}</Text>
-          </Pressable>
-        ) : null}
-      </View>
-
       <DismissKeyboard>
-        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Customer box: avatar, label, name. Tap the name or Change to pick someone else. */}
-        <View style={styles.customerCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
+        <ScrollView
+          ref={scrollRef}
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
+        {/* Black hero card: shop, greeting, today's sales, Past bills, and the two quick actions. */}
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <View style={styles.heroAvatar}>
+              <Text style={styles.heroAvatarText}>{shopInitials}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroGreeting}>{t(greetingKey)}</Text>
+              <Text style={styles.heroShop} numberOfLines={1}>
+                {shop?.name ?? ''}
+              </Text>
+            </View>
           </View>
-          <Pressable
-            style={styles.customerText}
-            onPress={() => setShowPartyPicker((v) => !v)}
-            accessibilityRole="button"
-          >
-            <Text style={styles.customerLabel}>{t('customerLabel')}</Text>
-            <Text style={selectedParty ? styles.customerName : styles.customerPrompt} numberOfLines={1}>
-              {customerName}
-            </Text>
-          </Pressable>
-          <Pressable onPress={() => setShowPartyPicker((v) => !v)} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.link}>{t('billChangeLink')}</Text>
-          </Pressable>
+          <View style={styles.heroDivider} />
+          <View style={styles.heroSalesRow}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.heroGreeting}>
+                {`${t('todaySalesLabel')} · ${t('heroBillsCount', { count: String(todaySales.count) })}`}
+              </Text>
+              <Text style={styles.heroAmount}>{formatRupees(todaySales.total)}</Text>
+            </View>
+            <Pressable onPress={() => setMode('past')} accessibilityRole="button" style={styles.heroLink}>
+              <Text style={styles.heroLinkText}>{t('billTabPast')}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.heroPill}>
+            <Pressable
+              onPress={() => void onKachaPhoto()}
+              disabled={!isWritable}
+              accessibilityRole="button"
+              style={[styles.heroPillBtn, !isWritable && styles.disabled]}
+            >
+              <Ionicons name="receipt-outline" size={20} color={wallet.ink} />
+              <Text style={styles.heroPillText}>{t('heroScanSlip')}</Text>
+            </Pressable>
+            <View style={styles.heroPillDivider} />
+            <Pressable onPress={onFindItem} accessibilityRole="button" style={styles.heroPillBtn}>
+              <Ionicons name="search" size={20} color={wallet.ink} />
+              <Text style={styles.heroPillText}>{t('heroFindItem')}</Text>
+            </Pressable>
+          </View>
         </View>
+
+        {!isWritable && (
+          <View style={ui.readOnlyBanner}>
+            <Text style={ui.readOnlyText}>{t('readOnlyBannerTitle')}</Text>
+          </View>
+        )}
+
+        {/* Inline item search (opened by "Find item"): results drop down under the field. */}
+        {searchOpen || search.trim() !== '' ? (
+          <View style={styles.searchBlock}>
+            <View style={styles.searchField}>
+              <Ionicons name="search" size={18} color={wallet.secondary} />
+              <TextInput
+                ref={searchRef}
+                style={styles.searchInput}
+                placeholder={t('billSearchPlaceholder')}
+                placeholderTextColor={wallet.secondary}
+                value={search}
+                onChangeText={setSearch}
+                autoCorrect={false}
+                editable={isWritable}
+              />
+              <Pressable
+                onPress={() => setScanOpen(true)}
+                disabled={!isWritable}
+                accessibilityRole="button"
+                accessibilityLabel={t('scanBarcodeBtn')}
+                style={[styles.iconBtn, !isWritable && styles.disabled]}
+              >
+                <Ionicons name="barcode-outline" size={22} color={wallet.ink} />
+              </Pressable>
+              <Pressable
+                onPress={() => void onKachaPhoto()}
+                disabled={!isWritable}
+                accessibilityRole="button"
+                accessibilityLabel={t('kachaPhotoBtn')}
+                style={[styles.iconBtn, !isWritable && styles.disabled]}
+              >
+                <Ionicons name="camera-outline" size={22} color={wallet.ink} />
+              </Pressable>
+              <Pressable onPress={onCloseSearch} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('close')} style={styles.iconBtn}>
+                <Ionicons name="close" size={20} color={wallet.secondary} />
+              </Pressable>
+            </View>
+            {search.trim() ? (
+              <View style={styles.resultsBox}>
+                {results.length === 0 ? <Text style={styles.small}>{t('billNoItemFound')}</Text> : null}
+                {results.map((item) => {
+                  const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+                  const category = itemCategoryFor(item.name);
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => onPickItem(item)}
+                      disabled={!isWritable}
+                      style={styles.resultRow}
+                      accessibilityRole="button"
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.body} numberOfLines={1}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.small}>
+                          {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
+                        </Text>
+                      </View>
+                      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                        <Text style={styles.small}>
+                          {usual !== undefined
+                            ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
+                            : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
+                        </Text>
+                        {category ? (
+                          <Text style={styles.categoryTag} numberOfLines={1}>
+                            {category.emoji} {language === 'hi' ? category.labelHi : category.labelEn}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Customer card (required; item 35): tap it or "change" to pick someone else. */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>{t('customerLabel')}</Text>
+          {!selectedParty ? <Text style={styles.small}>{t('customerRequiredTag')}</Text> : null}
+        </View>
+        <Pressable
+          style={styles.customerCard}
+          onPress={() => setShowPartyPicker((v) => !v)}
+          accessibilityRole="button"
+        >
+          <View style={styles.customerAvatar}>
+            {selectedParty ? (
+              <Text style={styles.customerAvatarText}>{initials}</Text>
+            ) : (
+              <Ionicons name="person-outline" size={18} color={wallet.softGreenText} />
+            )}
+          </View>
+          <Text style={selectedParty ? styles.customerName : styles.customerPrompt} numberOfLines={1}>
+            {customerName}
+          </Text>
+          <Text style={styles.link}>{t('billChangeLink')}</Text>
+          <Ionicons name="chevron-forward" size={16} color={wallet.chevron} />
+        </Pressable>
 
         {!selectedParty && suggestedParties.length > 0 && (
           <View style={styles.suggestRow}>
@@ -428,7 +582,7 @@ export function BillingScreen() {
             <TextInput
               style={styles.search}
               placeholder={t('searchCustomerPlaceholder')}
-              placeholderTextColor={ledger.inkMuted}
+              placeholderTextColor={wallet.secondary}
               value={partySearch}
               onChangeText={setPartySearch}
             />
@@ -451,7 +605,7 @@ export function BillingScreen() {
                 <Text
                   style={[
                     styles.body,
-                    (selectedParty?.id ?? null) === (p?.id ?? null) && { color: ledger.teal },
+                    (selectedParty?.id ?? null) === (p?.id ?? null) && { color: wallet.softGreenText },
                   ]}
                 >
                   {p ? p.name : t('walkInCashCustomer')}
@@ -479,87 +633,11 @@ export function BillingScreen() {
           </View>
         )}
 
-        {!isWritable && (
-          <View style={ui.readOnlyBanner}>
-            <Text style={ui.readOnlyText}>{t('readOnlyBannerTitle')}</Text>
-          </View>
-        )}
-
-        {/* Inline item search: results drop down under the field. Scan (photo) sits in the field. */}
-        <View style={styles.searchBlock}>
-          <View style={styles.searchField}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder={t('billSearchPlaceholder')}
-              placeholderTextColor={ledger.inkMuted}
-              value={search}
-              onChangeText={setSearch}
-              autoCorrect={false}
-              editable={isWritable}
-            />
-            <Pressable
-              onPress={() => setScanOpen(true)}
-              disabled={!isWritable}
-              accessibilityRole="button"
-              accessibilityLabel={t('scanBarcodeBtn')}
-              style={[styles.scanBtn, !isWritable && styles.disabled]}
-            >
-              <Ionicons name="barcode-outline" size={22} color={ledger.inkMuted} />
-            </Pressable>
-            <Pressable
-              onPress={() => void onKachaPhoto()}
-              disabled={!isWritable}
-              accessibilityRole="button"
-              accessibilityLabel={t('kachaPhotoBtn')}
-              style={[styles.scanBtn, !isWritable && styles.disabled]}
-            >
-              <Ionicons name="camera-outline" size={22} color={ledger.inkMuted} />
-            </Pressable>
-          </View>
-          {search.trim() ? (
-            <View style={styles.resultsBox}>
-              {results.length === 0 ? <Text style={styles.small}>{t('billNoItemFound')}</Text> : null}
-              {results.map((item) => {
-                const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
-                const category = itemCategoryFor(item.name);
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => onPickItem(item)}
-                    disabled={!isWritable}
-                    style={styles.resultRow}
-                    accessibilityRole="button"
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.body} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text style={styles.small}>
-                        {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
-                      </Text>
-                    </View>
-                    <Text style={styles.small}>
-                      {usual !== undefined
-                        ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
-                        : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
-                    </Text>
-                    {category ? (
-                      <Text style={styles.categoryTag} numberOfLines={1}>
-                        {category.emoji} {language === 'hi' ? category.labelHi : category.labelEn}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
-        </View>
-
         {/* "Not understood": words no line used. Fix (Add as item) or dismiss before billing. */}
         {unreadNotes.length > 0 && (
           <View style={styles.list}>
             {unreadNotes.map((note) => (
-              <View key={note.id} style={[styles.row, styles.rowCheck]} accessibilityRole="alert">
+              <View key={note.id} style={[styles.itemRow, styles.checkRow]} accessibilityRole="alert">
                 <View style={{ flex: 1, gap: 4 }}>
                   <Text style={styles.body}>⚠ {t('unreadNoteTitle', { text: note.text })}</Text>
                   <View style={styles.listFooter}>
@@ -596,24 +674,69 @@ export function BillingScreen() {
           </View>
         )}
 
-        {/* Item list: plain rows with dividers. */}
+        {/* "This bill": header with the order keyboard toggle and Clear, then one row per item. */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>{t('thisBillHeader')}</Text>
+          <View style={styles.sectionActions}>
+            <Pressable
+              onPress={() => setTypeOpen((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={t('typeOrderToggle')}
+              accessibilityState={{ selected: typeOpen }}
+              style={[styles.iconBtn, typeOpen && styles.iconBtnOn]}
+            >
+              <Ionicons name="create-outline" size={20} color={typeOpen ? wallet.money : wallet.ink} />
+            </Pressable>
+            {billHasContent ? (
+              <Pressable onPress={onNewBill} accessibilityRole="button" style={styles.clearBtn}>
+                <Text style={styles.small}>{t('clearBillBtn')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
+        {typeOpen ? (
+          <View style={styles.typeField}>
+            <TextInput
+              style={styles.typeInput}
+              placeholder={t('billTypeOrderPlaceholder')}
+              placeholderTextColor={wallet.secondary}
+              value={typedOrder}
+              onChangeText={setTypedOrder}
+              onSubmitEditing={() => void onSendTypedOrder()}
+              returnKeyType="send"
+              editable={isWritable}
+              accessibilityLabel={t('billTypeOrderPlaceholder')}
+            />
+          </View>
+        ) : null}
+
         {cart.length === 0 ? null : (
           <View style={styles.list}>
             {pakkaLines.map((line) => {
               const amount = billRowAmount(line);
               const check = billRowNeedsCheck(line);
               const unpriced = billRowUnpriced(line);
+              const category = itemCategoryFor(line.itemName);
               return (
                 <Pressable
                   key={line.lineId}
                   onPress={() => setEditLineId(line.lineId)}
                   accessibilityRole="button"
-                  style={[styles.row, check && styles.rowCheck]}
+                  style={[styles.itemRow, check && styles.checkRow]}
                 >
-                  <View style={{ flex: 1, gap: 4 }}>
+                  <View style={[styles.itemIcon, check ? styles.itemIconCheck : styles.itemIconPlain]}>
+                    {check ? (
+                      <Ionicons name="alert" size={20} color={wallet.checkText} />
+                    ) : category ? (
+                      <Text style={styles.itemEmoji}>{category.emoji}</Text>
+                    ) : (
+                      <Ionicons name="cube-outline" size={20} color={wallet.card} />
+                    )}
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
                     <View style={styles.nameLine}>
                       <Text style={styles.itemName} numberOfLines={1}>
-                        {check ? '⚠ ' : ''}
                         {line.itemName}
                       </Text>
                       {line.gstNeedsPick ? (
@@ -622,7 +745,7 @@ export function BillingScreen() {
                         </Text>
                       ) : null}
                     </View>
-                    <Text style={[styles.small, unpriced && styles.warnText]} numberOfLines={1}>
+                    <Text style={[styles.small, check && styles.checkText, unpriced && styles.warnText]} numberOfLines={1}>
                       {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
                     </Text>
                     {line.heardText ? (
@@ -641,6 +764,9 @@ export function BillingScreen() {
                       </Pressable>
                     ) : null}
                   </View>
+                  {check ? (
+                    <Text style={styles.checkPill}>{t('checkPillLabel')}</Text>
+                  ) : null}
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>
                 </Pressable>
               );
@@ -649,7 +775,7 @@ export function BillingScreen() {
             {kachaLines.length > 0 && (
               <>
                 <Pressable
-                  style={styles.row}
+                  style={styles.itemRow}
                   onPress={() => setKachaOpen((v) => !v)}
                   accessibilityRole="button"
                 >
@@ -664,7 +790,7 @@ export function BillingScreen() {
                       key={line.lineId}
                       onPress={() => setEditLineId(line.lineId)}
                       accessibilityRole="button"
-                      style={styles.row}
+                      style={styles.itemRow}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text style={styles.itemName} numberOfLines={1}>
@@ -694,48 +820,27 @@ export function BillingScreen() {
       </ScrollView>
       </DismissKeyboard>
 
-      {/* Fixed bottom: total bar (when there are items), then the typed-order field and the mic. */}
+      {/* Fixed bottom: black "Make bill" bar with the green total, and the 64 px green mic. */}
       <DismissKeyboard style={{ flex: 0 }}>
       <View style={styles.bottom}>
-        {cart.length > 0 && (
-          <View style={styles.totalBar}>
-            {unverifiedCount > 0 ? (
-              <Text style={styles.checkLine}>
-                {t('linesToCheckBeforeBill', { count: String(unverifiedCount) })}
+        <View style={styles.bottomRow}>
+          <Pressable
+            onPress={onMakeBill}
+            disabled={!isWritable || finalizing || itemCount === 0}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !isWritable || finalizing || itemCount === 0, busy: finalizing }}
+            style={[styles.makeBar, (!isWritable || finalizing || itemCount === 0) && styles.disabled]}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.makeBarSmall} numberOfLines={1}>
+                {unverifiedCount > 0
+                  ? t('makeBarSummary', { count: String(itemCount), check: String(unverifiedCount) })
+                  : t('makeBarItems', { count: String(itemCount) })}
               </Text>
-            ) : null}
-            <Pressable
-              onPress={onMakeBill}
-              disabled={!isWritable || finalizing}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !isWritable || finalizing, busy: finalizing }}
-              style={[
-                styles.makeBtn,
-                unverifiedCount > 0 && styles.makeBtnBlocked,
-                (!isWritable || finalizing) && styles.disabled,
-              ]}
-            >
-              <Text style={styles.makeBtnLabel} numberOfLines={1}>
-                {t('makeBillCount', { count: String(cart.length) })}
-              </Text>
-              <Text style={styles.makeBtnTotal}>{formatRupees(billTotal)}</Text>
-            </Pressable>
-          </View>
-        )}
-        <View style={styles.inputBar}>
-          <View style={styles.typeField}>
-            <TextInput
-              style={styles.typeInput}
-              placeholder={t('billTypeOrderPlaceholder')}
-              placeholderTextColor={ledger.inkMuted}
-              value={typedOrder}
-              onChangeText={setTypedOrder}
-              onSubmitEditing={() => void onSendTypedOrder()}
-              returnKeyType="send"
-              editable={isWritable}
-              accessibilityLabel={t('billTypeOrderPlaceholder')}
-            />
-          </View>
+              <Text style={styles.makeBarTotal}>{formatRupees(billTotal)}</Text>
+            </View>
+            <Text style={styles.makeBarBtn}>{t('makeBillBtn')}</Text>
+          </Pressable>
           <VoiceMicButton disabled={!isWritable} />
         </View>
       </View>
@@ -782,94 +887,150 @@ function TotalRow({ label, value }: { label: string; value: number }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: ledger.white },
-  topBar: {
-    height: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: ledger.divider,
+  screen: { backgroundColor: wallet.bg },
+  scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
+
+  // Hero card (black, 28 px radius).
+  hero: {
+    backgroundColor: wallet.hero,
+    borderRadius: 28,
+    padding: spacing.lg,
+    paddingBottom: spacing.md,
+    gap: spacing.lg,
   },
-  title: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 24, fontWeight: typography.weight.semibold, color: ledger.teal },
-  newBillBtn: {
-    minHeight: 40,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: ledger.border,
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: wallet.money,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  newBillText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.ink },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  heroAvatarText: { fontSize: 14, fontFamily: fontFamily.semibold, color: wallet.ink },
+  heroGreeting: { fontSize: typography.small, fontFamily: fontFamily.regular, color: wallet.heroLabel },
+  heroShop: { fontSize: typography.text, fontFamily: fontFamily.medium, color: wallet.heroText },
+  heroDivider: { height: 1, backgroundColor: wallet.heroDivider },
+  heroSalesRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.sm },
+  heroAmount: {
+    fontSize: typography.hero,
+    fontFamily: fontFamily.semibold,
+    color: wallet.money,
+    fontVariant: ['tabular-nums'],
+  },
+  heroLink: { minHeight: 44, justifyContent: 'center' },
+  heroLinkText: { fontSize: typography.small, fontFamily: fontFamily.medium, color: wallet.heroLink },
+  heroPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: wallet.card,
+    borderRadius: 20,
+    minHeight: 56,
+  },
+  heroPillBtn: {
+    flex: 1,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  heroPillDivider: { width: 1, height: 28, backgroundColor: wallet.cardBorder },
+  heroPillText: { fontSize: typography.text, fontFamily: fontFamily.medium, color: wallet.ink },
+
+  // Section headers ("Customer", "This bill").
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
+  sectionTitle: { fontSize: typography.body, fontFamily: fontFamily.semibold, color: wallet.ink },
+  sectionActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  clearBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
+  iconBtnOn: { backgroundColor: wallet.softGreen },
+
+  // Customer card.
   customerCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 64,
     borderWidth: 1,
-    borderColor: ledger.border,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    backgroundColor: ledger.white,
+    borderColor: wallet.cardBorder,
+    borderRadius: 20,
+    paddingHorizontal: spacing.md,
+    backgroundColor: wallet.card,
   },
-  avatar: {
+  customerAvatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: ledger.tealSoft,
+    backgroundColor: wallet.softGreen,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.tealDark },
-  customerText: { flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' },
-  customerLabel: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
-  categoryTag: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
-  customerPrompt: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
-  customerName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink },
+  customerAvatarText: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: wallet.softGreenText },
+  customerPrompt: { flex: 1, fontSize: typography.text, fontFamily: fontFamily.regular, color: wallet.secondary },
+  customerName: { flex: 1, fontSize: typography.text, fontFamily: fontFamily.medium, color: wallet.ink },
+
+  // Item search.
   searchBlock: { gap: spacing.xs },
   searchField: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
-    borderColor: ledger.border,
-    borderRadius: radius.lg,
+    borderColor: wallet.cardBorder,
+    borderRadius: 20,
+    backgroundColor: wallet.card,
     paddingLeft: spacing.md,
     paddingRight: spacing.xs,
     gap: spacing.sm,
   },
-  searchInput: { flex: 1, minHeight: 44, fontSize: typography.body, color: ledger.ink },
-  scanBtn: {
-    width: 40,
-    height: 40,
+  searchInput: { flex: 1, minHeight: 44, fontSize: typography.body, fontFamily: fontFamily.regular, color: wallet.ink },
+  resultsBox: {
+    borderWidth: 1,
+    borderColor: wallet.cardBorder,
     borderRadius: radius.md,
-    backgroundColor: ledger.panel,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: wallet.card,
+    paddingHorizontal: spacing.md,
   },
-  resultsBox: { gap: 0, borderWidth: 1, borderColor: ledger.divider, borderRadius: radius.md, backgroundColor: ledger.white, paddingHorizontal: spacing.md },
   resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
-  list: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ledger.divider },
-  row: {
+  categoryTag: { fontSize: typography.small, fontFamily: fontFamily.regular, color: wallet.secondary },
+
+  // Item rows ("This bill").
+  list: { gap: spacing.xs },
+  itemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 56,
+    gap: spacing.md,
+    minHeight: 64,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: ledger.divider,
   },
-  rowCheck: { backgroundColor: ledger.checkTint },
+  checkRow: {
+    backgroundColor: wallet.check,
+    borderRadius: radius.md,
+    marginHorizontal: -spacing.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  itemIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  itemIconPlain: { backgroundColor: wallet.hero },
+  itemIconCheck: { backgroundColor: wallet.card, borderWidth: 1, borderStyle: 'dashed', borderColor: '#C9A227' },
+  itemEmoji: { fontSize: 20 },
   nameLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
-  itemName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink, flexShrink: 1 },
+  itemName: { fontSize: typography.text, fontFamily: fontFamily.medium, color: wallet.ink, flexShrink: 1 },
+  checkPill: {
+    fontSize: typography.small,
+    fontFamily: fontFamily.semibold,
+    color: wallet.checkText,
+    backgroundColor: wallet.checkPill,
+    borderRadius: 12,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    overflow: 'hidden',
+  },
   pill: {
     fontSize: typography.small,
-    fontWeight: typography.weight.semibold,
-    color: ledger.checkText,
-    backgroundColor: ledger.checkPill,
+    fontFamily: fontFamily.semibold,
+    color: wallet.checkText,
+    backgroundColor: wallet.checkPill,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
@@ -878,56 +1039,58 @@ const styles = StyleSheet.create({
   amount: {
     minWidth: 72,
     textAlign: 'right',
-    fontSize: typography.body,
-    fontWeight: typography.weight.semibold,
-    color: ledger.ink,
+    fontSize: typography.text,
+    fontFamily: fontFamily.semibold,
+    color: wallet.ink,
     fontVariant: ['tabular-nums'],
   },
-  warnText: { color: colors.warning },
+  warnText: { color: wallet.checkText },
+  checkText: { color: wallet.checkText },
   listFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  chevron: { fontSize: typography.body, color: ledger.inkMuted, width: 16, textAlign: 'center' },
+  chevron: { fontSize: typography.body, color: wallet.chevron, width: 16, textAlign: 'center' },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
 
+  // Fixed bottom bar.
   bottom: {
-    backgroundColor: ledger.panel,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: ledger.border,
+    backgroundColor: wallet.bg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: spacing.lg,
     gap: spacing.sm,
   },
-  totalBar: { gap: spacing.xs, paddingHorizontal: spacing.sm },
-  checkLine: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.checkText },
-  makeBtn: {
-    minHeight: 56,
-    borderRadius: radius.lg,
-    backgroundColor: ledger.teal,
+  bottomRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  makeBar: {
+    flex: 1,
+    minHeight: 64,
+    borderRadius: 20,
+    backgroundColor: wallet.hero,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
     gap: spacing.md,
   },
-  makeBtnBlocked: { backgroundColor: ledger.tealSoft },
-  makeBtnLabel: { flexShrink: 1, fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.white },
-  makeBtnTotal: {
-    fontSize: typography.total,
-    fontWeight: typography.weight.semibold,
-    color: ledger.white,
+  makeBarSmall: { fontSize: typography.small, fontFamily: fontFamily.regular, color: wallet.heroLabel },
+  makeBarTotal: {
+    fontSize: typography.body,
+    fontFamily: fontFamily.semibold,
+    color: wallet.money,
     fontVariant: ['tabular-nums'],
   },
-  inputBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  makeBarBtn: { fontSize: typography.text, fontFamily: fontFamily.medium, color: wallet.heroText },
+
+  // Typed order field (keyboard toggle).
   typeField: {
-    flex: 1,
     minHeight: 48,
-    backgroundColor: ledger.white,
+    borderWidth: 1,
+    borderColor: wallet.cardBorder,
+    backgroundColor: wallet.card,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.lg,
     justifyContent: 'center',
   },
-  typeInput: { fontSize: typography.body, color: ledger.ink, minHeight: 44 },
+  typeInput: { fontSize: typography.body, fontFamily: fontFamily.regular, color: wallet.ink, minHeight: 44 },
 
   box: {
     backgroundColor: colors.surface,
@@ -937,9 +1100,9 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: ledger.ink, flexShrink: 1 },
-  small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted, flexShrink: 1 },
-  link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.teal },
+  body: { fontSize: typography.body, fontFamily: fontFamily.regular, color: wallet.ink, flexShrink: 1 },
+  small: { fontSize: typography.small, fontFamily: fontFamily.regular, color: wallet.secondary, flexShrink: 1 },
+  link: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: wallet.ink },
   backRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, minHeight: 44, justifyContent: 'center' },
   search: {
     minHeight: 48,
@@ -948,7 +1111,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     fontSize: typography.body,
-    color: ledger.ink,
+    fontFamily: fontFamily.regular,
+    color: wallet.ink,
     backgroundColor: colors.surface,
   },
   taxToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
@@ -979,7 +1143,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     maxWidth: '100%',
   },
-  suggestChipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
+  suggestChipText: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: colors.primary },
   addCustomerChip: {
     backgroundColor: colors.whatsappLight,
     borderWidth: 1,
@@ -989,7 +1153,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     maxWidth: '85%',
   },
-  addCustomerChipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
+  addCustomerChipText: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: colors.whatsapp },
   dismissChipBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   addPartyRow: {
     minHeight: 44,
@@ -1000,6 +1164,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.whatsapp,
   },
-  addPartyRowText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
+  addPartyRowText: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: colors.whatsapp },
   disabled: { opacity: 0.5 },
 });
