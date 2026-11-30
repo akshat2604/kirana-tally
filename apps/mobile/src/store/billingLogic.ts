@@ -2322,6 +2322,26 @@ export function newCustomerChipName(
   return candidateNames.some((c) => c.trim().toLowerCase() === key) ? null : name;
 }
 
+/**
+ * Make bill asks for a customer first: true when no customer is picked and the shopkeeper
+ * has not chosen "Cash (walk-in)". The payment mode does not change the answer; see walkInAllowed.
+ */
+export function needsCustomerChoice({
+  party,
+  walkInChosen,
+}: {
+  party: { id: string } | null;
+  walkInChosen: boolean;
+  paymentMode: PaymentMode;
+}): boolean {
+  return party === null && !walkInChosen;
+}
+
+/** Udhaar (CREDIT) always needs a named customer, so the walk-in option is not offered for it. */
+export function walkInAllowed(paymentMode: PaymentMode): boolean {
+  return paymentMode !== 'CREDIT';
+}
+
 /** "0:07" style timer for the recording banner. */
 export function formatRecordingTime(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));

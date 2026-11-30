@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
 import { BillItemEditor } from '../components/bill/BillItemEditor';
 import { PaymentSheet } from '../components/bill/PaymentSheet';
+import { CustomerChoiceSheet } from '../components/bill/CustomerChoiceSheet';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import {
   billRowAmount,
@@ -25,7 +26,12 @@ import {
   searchCatalogItems,
 } from '../components/bill/billRows';
 import { itemCategoryFor } from '../components/bill/itemCategory';
-import { cartKachaLines, cartLinesNeedingVerification, cartPakkaLines } from '../store/billingLogic';
+import {
+  cartKachaLines,
+  cartLinesNeedingVerification,
+  cartPakkaLines,
+  needsCustomerChoice,
+} from '../store/billingLogic';
 import { ui } from './ui';
 
 export function BillingScreen() {
@@ -71,6 +77,12 @@ export function BillingScreen() {
   const [showTax, setShowTax] = useState(false);
   const [kachaOpen, setKachaOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  // Make bill with no customer: "who is this bill for?" sheet first, then the payment sheet.
+  const [customerSheetOpen, setCustomerSheetOpen] = useState(false);
+  // The shopkeeper picked "Cash (walk-in)" (or the picker's walk-in row) for this bill.
+  const [walkInChosen, setWalkInChosen] = useState(false);
+  // The customer picker was opened from the customer sheet: a pick continues to the payment sheet.
+  const [partyFlowPending, setPartyFlowPending] = useState(false);
   const [editLineId, setEditLineId] = useState<string | null>(null);
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
   const [packItem, setPackItem] = useState<StockItemWithLive | null>(null);
@@ -194,6 +206,11 @@ export function BillingScreen() {
       showToast(t('unreadNotesBlockBill'));
       return;
     }
+    // No customer and no walk-in choice yet: ask who the bill is for before the payment sheet.
+    if (needsCustomerChoice({ party: selectedParty, walkInChosen, paymentMode })) {
+      setCustomerSheetOpen(true);
+      return;
+    }
     // Keep the current mode: the store resets to CASH after each bill, and a spoken
     // "khate mein" has already set CREDIT, which must not be lost here.
     setPayOpen(true);
@@ -206,16 +223,38 @@ export function BillingScreen() {
       await finalizeBill();
     } finally {
       setFinalizing(false);
+      setWalkInChosen(false);
     }
+  };
+
+  // Customer sheet -> "Choose customer": the picker opens; a pick continues to the payment sheet.
+  const onChooseCustomerFromSheet = () => {
+    setCustomerSheetOpen(false);
+    setPartyFlowPending(true);
+    setShowPartyPicker(true);
+  };
+
+  // Customer sheet -> "Cash (walk-in)": no named customer; the payment sheet follows.
+  const onWalkInFromSheet = () => {
+    setWalkInChosen(true);
+    if (paymentMode !== 'UPI') setPaymentMode('CASH');
+    setCustomerSheetOpen(false);
+    setPayOpen(true);
   };
 
   const onSelectPayMode = (next: PaymentMode) => {
     setPaymentMode(next);
     if (next === 'CREDIT' && !selectedParty) {
       setPayOpen(false);
+      setPartyFlowPending(false);
       setShowPartyPicker(true);
     }
   };
+
+  // A new or cleared bill starts with no walk-in choice.
+  useEffect(() => {
+    if (cart.length === 0) setWalkInChosen(false);
+  }, [cart.length]);
 
   const onSaveAsKacha = async () => {
     setSavingKacha(true);
@@ -398,6 +437,12 @@ export function BillingScreen() {
                   setSelectedParty(p);
                   setShowPartyPicker(false);
                   setPartySearch('');
+                  // Picking the walk-in row is a walk-in choice, so Make bill does not ask again.
+                  if (!p) setWalkInChosen(true);
+                  if (partyFlowPending) {
+                    setPartyFlowPending(false);
+                    setPayOpen(true);
+                  }
                 }}
               >
                 <Text
@@ -673,6 +718,14 @@ export function BillingScreen() {
       <BarcodeScannerModal visible={scanOpen} onClose={() => setScanOpen(false)} />
 
       <BillItemEditor lineId={editLineId} onClose={() => setEditLineId(null)} />
+
+      <CustomerChoiceSheet
+        visible={customerSheetOpen}
+        paymentMode={paymentMode}
+        onChooseCustomer={onChooseCustomerFromSheet}
+        onWalkIn={onWalkInFromSheet}
+        onClose={() => setCustomerSheetOpen(false)}
+      />
 
       <PaymentSheet
         visible={payOpen}
