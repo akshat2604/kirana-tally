@@ -95,6 +95,27 @@ export function readyToApprove(rows: BatchRow[]): string[] {
   return rows.filter((row) => row.status === 'READY').map((row) => row.draftId);
 }
 
+/**
+ * The owner checked one draft line and set its quantity and price. Returns the draft patch
+ * (lines and clarifications) that clears that line's checks, or undefined when the price or
+ * quantity is not above zero: such a line stays blocked. A new item keeps its own check (the
+ * mirror counts a provisional item id), and its GST pick is still asked separately.
+ */
+export function markLineChecked(
+  draft: MobileDraft,
+  lineIndex: number,
+  edit: { qty: number; rate: number },
+): { lines: MobileDraft['lines']; lineClarifications?: MobileDraft['lineClarifications'] } | undefined {
+  if (!(edit.qty > 0) || !(edit.rate > 0)) return undefined;
+  const lines = draft.lines.map((line, i) => {
+    if (i !== lineIndex) return line;
+    const { overrideLineTotal: _dropped, ...rest } = line;
+    return { ...rest, qty: edit.qty, rate: edit.rate, needsCheck: false } as MobileDraft['lines'][number];
+  });
+  const lineClarifications = draft.lineClarifications?.filter((c) => c.lineIndex !== lineIndex);
+  return { lines, ...(lineClarifications ? { lineClarifications } : {}) };
+}
+
 /** The oldest capture that still has tries left, or undefined when none is sendable. */
 export function nextCaptureToSend(queue: PendingCapture[]): PendingCapture | undefined {
   return queue

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
 import type { MobileDraft } from '../src/types';
+import { draftVerificationChecks } from '../src/store/billingLogic';
 import {
+  markLineChecked,
   nextCaptureToSend,
   readyToApprove,
   summarizeBatch,
@@ -134,5 +136,29 @@ describe('nextCaptureToSend', () => {
 
   it('returns undefined when every capture has failed three times', () => {
     expect(nextCaptureToSend([capture('x', '2026-10-01T00:00:00.000Z', 3)])).toBeUndefined();
+  });
+});
+
+describe('markLineChecked', () => {
+  it('clears the clarification of a line so the draft check count drops by one', () => {
+    const d = draft({
+      lines: [line({ itemId: 'item-atta', qty: 1, rate: 100 })],
+      lineClarifications: [{ lineIndex: 0, spokenText: 'atta', candidateItemIds: ['a', 'b'] }],
+    });
+    const before = draftVerificationChecks(d).length;
+    expect(before).toBe(1);
+    const patch = markLineChecked(d, 0, { qty: 2, rate: 50 });
+    expect(patch).toBeDefined();
+    const after = draftVerificationChecks({ ...d, ...patch! }).length;
+    expect(before - after).toBe(1);
+    expect(after).toBe(0);
+  });
+
+  it('keeps a line with a zero price blocked', () => {
+    const d = draft({ lines: [line({ itemId: 'item-atta', qty: 1, rate: 0 })] });
+    const before = draftVerificationChecks(d).length;
+    expect(before).toBe(1);
+    expect(markLineChecked(d, 0, { qty: 1, rate: 0 })).toBeUndefined();
+    expect(draftVerificationChecks(d).length).toBe(before);
   });
 });

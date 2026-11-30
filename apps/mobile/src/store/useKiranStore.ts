@@ -229,6 +229,8 @@ export interface KiranStoreValue {
   /** Null when not confirmed. `invoice` is absent when every line was kacha (no GST invoice). */
   confirmDraft: (draftId: string) => Promise<ConfirmedDraft | null>;
   approveDrafts: (draftIds: string[]) => Promise<number>;
+  /** Edits a draft's own fields (lines, customer, payment, date) on this phone and on the server. */
+  updateDraftFields: (draftId: string, patch: DraftFieldsPatch) => void;
   /** Batch of the current kacha to pakka sitting (undefined until the first capture). */
   kachaBatchId?: string;
   startNewKachaBatch: () => void;
@@ -279,6 +281,11 @@ export interface KiranStoreValue {
   toastMessage: string | null;
   showToast: (message: string) => void;
 }
+
+/** Draft fields the phone may change directly (lines carry each line's pakka / not-in-Tally flag). */
+export type DraftFieldsPatch = Partial<
+  Pick<MobileDraft, 'lines' | 'lineClarifications' | 'partyId' | 'partyName' | 'paymentMode' | 'invoiceDate'>
+>;
 
 const KiranStoreContext = createContext<KiranStoreValue | null>(null);
 
@@ -1419,6 +1426,18 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite, isOnline, persistSnapshot, role, showToast, t],
   );
 
+  const updateDraftFields = useCallback(
+    (draftId: string, patch: DraftFieldsPatch) => {
+      if (!guardWrite()) return;
+      const updatedDrafts = snapshot.drafts.map((d) => (d.id === draftId ? { ...d, ...patch } : d));
+      persistSnapshot({ ...snapshot, drafts: updatedDrafts });
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        void apiRef.current.updateDraft(snapshot.session.shopId, draftId, patch).catch(() => {});
+      }
+    },
+    [guardWrite, persistSnapshot, snapshot],
+  );
+
   /** Approves the given drafts one after another (READY rows from the batch). Returns how many were confirmed. */
   const approveDrafts = useCallback(
     async (draftIds: string[]): Promise<number> => {
@@ -2083,6 +2102,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     dismissClarification: () => setActiveClarification(null),
     confirmDraft,
     approveDrafts,
+    updateDraftFields,
     kachaBatchId: snapshot.kachaBatchId,
     startNewKachaBatch,
     pendingCaptures: snapshot.pendingCaptures ?? [],

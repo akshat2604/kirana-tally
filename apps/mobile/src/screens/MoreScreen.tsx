@@ -5,11 +5,18 @@ import { spacing } from '../theme/colors';
 import { Badge, Button, Card, Chip, Row, ui } from './ui';
 import { TallyScreen } from './TallyScreen';
 import { PastBillsView } from '../components/PastBillsView';
+import { KachaBatchScreen } from './KachaBatchScreen';
 
 export function MoreScreen() {
   const { t, shop, session, role, language, setLanguage, logout } = useKiranStore();
   // Past bills moved off the Bill tab: they open from here.
   const [showPast, setShowPast] = useState(false);
+  // Kacha to Pakka batch (photos and dictation of kacha slips) opens from here.
+  const [showKacha, setShowKacha] = useState(false);
+
+  if (showKacha) {
+    return <KachaBatchScreen onBack={() => setShowKacha(false)} />;
+  }
 
   if (showPast) {
     return (
@@ -47,6 +54,10 @@ export function MoreScreen() {
 
       <Card>
         <Button variant="outline" label={t('billTabPast')} onPress={() => setShowPast(true)} />
+      </Card>
+
+      <Card>
+        <Button variant="outline" label={t('kachaBatchEntry')} onPress={() => setShowKacha(true)} />
       </Card>
 
       <Text style={ui.fieldLabel}>{t('languageCardTitle')}</Text>

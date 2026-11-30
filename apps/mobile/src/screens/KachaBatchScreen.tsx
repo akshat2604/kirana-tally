@@ -1,0 +1,585 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useKiranStore } from '../store/useKiranStore';
+import { formatRupees } from '../i18n';
+import { radius, spacing, typography } from '../theme';
+import { ledger } from '../theme/colors';
+import { useVoiceRecorder } from '../components/useVoiceRecorder';
+import { KiranApiClient } from '../services/api';
+import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
+import { draftVerificationChecks } from '../store/billingLogic';
+import {
+  MAX_CAPTURE_TRIES,
+  markLineChecked,
+  nextCaptureToSend,
+  readyToApprove,
+  summarizeBatch,
+  type BatchRow,
+  type PendingCapture,
+} from '../store/kachaBatch';
+import type { MobileDraft } from '../types';
+import { Badge, Button, Card, Chip, EmptyState, Row, ui } from './ui';
+
+type Session = NonNullable<ReturnType<typeof useKiranStore>['session']>;
+type DraftLine = MobileDraft['lines'][number];
+
+/** Sends one queued photo or recording to the server as a draft of this batch. */
+async function sendCapture(session: Session, capture: PendingCapture): Promise<boolean> {
+  const base64 = await readFileBase64(capture.uri);
+  if (!base64) return false;
+  const client = new KiranApiClient({ baseUrl: session.apiBaseUrl, token: session.token });
+  const batch = { batchId: capture.batchId, capturedAt: capture.capturedAt };
+  try {
+    if (capture.kind === 'PHOTO') {
+      await client.parseImage(
+        session.shopId,
+        { imageBase64: base64, mimeType: imageMimeTypeForUri(capture.uri), mode: 'KACHA_BILL' },
+        batch,
+      );
+    } else {
+      await client.parseVoice(
+        session.shopId,
+        { audioBase64: base64, mimeType: audioMimeTypeForUri(capture.uri) },
+        { ...batch, asDraft: true },
+      );
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function withoutKey(map: Record<string, number>, key: string): Record<string, number> {
+  const next = { ...map };
+  delete next[key];
+  return next;
+}
+
+/**
+ * Kacha to Pakka: photographs and dictations become drafts of one batch. The owner checks
+ * each draft here, then approves the clean ones. Kacha lines never go to Tally.
+ */
+export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
+  const {
+    t,
+    shop,
+    session,
+    drafts,
+    invoices,
+    kachaBatchId,
+    pendingCaptures,
+    addPendingCapture,
+    removePendingCapture,
+    retryPendingCapture,
+    approveDrafts,
+    startNewKachaBatch,
+    isWritable,
+    showToast,
+    syncNow,
+  } = useKiranStore();
+  const recorder = useVoiceRecorder();
+  const voiceStartedAt = useRef('');
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Failed sends this sitting (the stored try count is not changed here).
+  const [failures, setFailures] = useState<Record<string, number>>({});
+  const [tick, setTick] = useState(0);
+  const sendingRef = useRef(false);
+  const isDemo = !session || session.isDemoMode;
+
+  const batchDrafts = useMemo(
+    () => drafts.filter((d) => kachaBatchId !== undefined && d.batchId === kachaBatchId),
+    [drafts, kachaBatchId],
+  );
+  const rows = useMemo(() => summarizeBatch(batchDrafts, invoices), [batchDrafts, invoices]);
+  const queue = useMemo(
+    () => pendingCaptures.filter((c) => c.batchId === kachaBatchId),
+    [pendingCaptures, kachaBatchId],
+  );
+
+  // Sends queued captures one at a time, oldest first. A failed one counts a try; after
+  // MAX_CAPTURE_TRIES it waits for the owner's Retry tap.
+  useEffect(() => {
+    if (sendingRef.current || !session || session.isDemoMode) return;
+    const counted = pendingCaptures.map((c) => ({ ...c, tries: c.tries + (failures[c.id] ?? 0) }));
+    const next = nextCaptureToSend(counted);
+    if (!next) return;
+    const capture = pendingCaptures.find((c) => c.id === next.id);
+    if (!capture) return;
+    sendingRef.current = true;
+    void sendCapture(session, capture).then((ok) => {
+      sendingRef.current = false;
+      if (ok) {
+        removePendingCapture(capture.id);
+        setFailures((f) => withoutKey(f, capture.id));
+        void syncNow();
+      } else {
+        setFailures((f) => ({ ...f, [capture.id]: (f[capture.id] ?? 0) + 1 }));
+      }
+      setTick((n) => n + 1);
+    });
+  }, [pendingCaptures, failures, tick, session, removePendingCapture, syncNow]);
+
+  const takePhotos = async () => {
+    if (!isWritable || isDemo) return;
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        const picked = await ImagePicker.launchImageLibraryAsync({ quality: 0.6 });
+        if (!picked.canceled && picked.assets[0]) {
+          addPendingCapture({ kind: 'PHOTO', uri: picked.assets[0].uri });
+        }
+        return;
+      }
+      // The camera stays open: each shot is queued, and it opens again until the owner cancels.
+      for (;;) {
+        const shot = await ImagePicker.launchCameraAsync({ quality: 0.6 });
+        if (shot.canceled || !shot.assets[0]) break;
+        addPendingCapture({ kind: 'PHOTO', uri: shot.assets[0].uri });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('errorGeneric'));
+    }
+  };
+
+  const onBolo = async () => {
+    if (!isWritable || isDemo) return;
+    if (!recorder.isRecording) {
+      voiceStartedAt.current = new Date().toISOString();
+      const result = await recorder.start();
+      if (result === 'denied') showToast(t('micPermissionDenied'));
+      else if (result === 'error') showToast(t('micStartError'));
+      return;
+    }
+    const uri = await recorder.stop();
+    if (uri) {
+      addPendingCapture({ kind: 'VOICE', uri, capturedAt: voiceStartedAt.current || undefined });
+    }
+  };
+
+  const retryCapture = (captureId: string) => {
+    setFailures((f) => withoutKey(f, captureId));
+    retryPendingCapture(captureId);
+    setTick((n) => n + 1);
+  };
+
+  const readyIds = readyToApprove(rows);
+  const onApproveAll = () => {
+    if (readyIds.length === 0 || !isWritable) return;
+    Alert.alert(
+      t('kachaBatchApproveAll', { count: readyIds.length }),
+      t('kachaBatchApproveAllConfirm', { count: readyIds.length }),
+      [
+        { text: t('kachaBatchStop'), style: 'cancel' },
+        { text: t('kachaBatchApprove'), onPress: () => void approveDrafts(readyIds) },
+      ],
+    );
+  };
+
+  const openDraft = openId ? batchDrafts.find((d) => d.id === openId) : undefined;
+  const openRow = openDraft ? rows.find((r) => r.draftId === openId) : undefined;
+  if (openDraft && openRow) {
+    return <BatchDetail draft={openDraft} row={openRow} onDone={() => setOpenId(null)} />;
+  }
+
+  return (
+    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
+      <Pressable onPress={onBack} style={styles.back} accessibilityRole="button">
+        <Text style={ui.body}>‹ {t('moreTitle')}</Text>
+      </Pressable>
+      <Text style={ui.sectionTitle}>{t('kachaBatchTitle')}</Text>
+
+      {shop?.tallySendEnabled !== true ? (
+        <View style={styles.practice}>
+          <Text style={styles.practiceText}>{t('kachaBatchPracticeBanner')}</Text>
+        </View>
+      ) : null}
+      {isDemo ? <Text style={ui.muted}>{t('kachaBatchNeedsServer')}</Text> : null}
+
+      <Row>
+        <View style={styles.grow}>
+          <Button label={t('kachaBatchPhoto')} onPress={() => void takePhotos()} disabled={!isWritable || isDemo} />
+        </View>
+        <View style={styles.grow}>
+          <Button
+            variant="outline"
+            label={recorder.isRecording ? t('kachaBatchStop') : t('kachaBatchSpeak')}
+            onPress={() => void onBolo()}
+            disabled={!isWritable || isDemo}
+          />
+        </View>
+      </Row>
+
+      <Button
+        small
+        variant="outline"
+        label={t('kachaBatchNewSitting')}
+        onPress={startNewKachaBatch}
+        disabled={!isWritable}
+      />
+
+      {queue.map((capture) => {
+        const failed = (failures[capture.id] ?? 0) + capture.tries >= MAX_CAPTURE_TRIES;
+        return (
+          <Card key={capture.id}>
+            <Text style={ui.body}>{t('kachaBatchReading')}</Text>
+            <Text style={ui.muted}>{formatDate(capture.capturedAt)}</Text>
+            {failed ? (
+              <Pressable onPress={() => retryCapture(capture.id)} accessibilityRole="button" style={styles.minTarget}>
+                <Text style={styles.dangerText}>{t('kachaBatchRetry')}</Text>
+              </Pressable>
+            ) : null}
+          </Card>
+        );
+      })}
+
+      {rows.length === 0 && queue.length === 0 ? (
+        <EmptyState title={t('kachaBatchEmpty')} />
+      ) : null}
+
+      {rows.map((row) => (
+        <BatchRowCard key={row.draftId} row={row} onOpen={() => setOpenId(row.draftId)} />
+      ))}
+
+      {rows.length > 0 ? (
+        <View style={styles.approveAll}>
+          <Button
+            label={t('kachaBatchApproveAll', { count: readyIds.length })}
+            onPress={onApproveAll}
+            disabled={readyIds.length === 0 || !isWritable}
+          />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
+  const { t } = useKiranStore();
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" style={styles.rowCard}>
+      <View style={ui.spread}>
+        <Text style={ui.body}>{formatDate(row.date)}</Text>
+        <Text style={styles.total}>{formatRupees(row.totalPaise / 100)}</Text>
+      </View>
+      <Text style={ui.muted}>{row.customer || t('kachaBatchNoCustomer')}</Text>
+      <View style={styles.badgeRow}>
+        {row.status === 'READY' ? <Badge label={t('kachaBatchReady')} tone="success" /> : null}
+        {row.status === 'CHECK' ? (
+          <Badge label={t('kachaBatchToCheck', { count: row.checks })} tone="warning" />
+        ) : null}
+        {row.status === 'DONE' ? (
+          <Badge label={t('kachaBatchTallyNumber', { number: row.tallyNumber ?? '' })} tone="info" />
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** One draft: lines, the not-in-Tally split, customer, payment, date, approve or discard. */
+function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow; onDone: () => void }) {
+  const { t, parties, isWritable, updateDraftFields, confirmDraft, discardDraft, getKachaPdfUrl } = useKiranStore();
+  const [dateText, setDateText] = useState(draft.invoiceDate);
+  useEffect(() => setDateText(draft.invoiceDate), [draft.invoiceDate]);
+  // Line whose quantity and price the owner is checking (opens LineEditor).
+  const [editIndex, setEditIndex] = useState<number | null>(null);
+
+  const checks = draftVerificationChecks(draft).length;
+  const lines = draft.lines.map((line, index) => ({ line, index }));
+  const pakkaLines = lines.filter((x) => x.line.onPakkaBill !== false);
+  const kachaLines = lines.filter((x) => x.line.onPakkaBill === false);
+  const customers = parties.filter((p) => p.role !== 'SUPPLIER').slice(0, 6);
+  const kachaUrl = getKachaPdfUrl(draft.id);
+
+  const setLineFlag = (index: number, onPakkaBill: boolean) => {
+    updateDraftFields(draft.id, {
+      lines: draft.lines.map((l, i) => (i === index ? ({ ...l, onPakkaBill } as DraftLine) : l)),
+    });
+  };
+
+  const commitDate = () => {
+    const next = dateText.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(next) && next !== draft.invoiceDate) {
+      updateDraftFields(draft.id, { invoiceDate: next });
+    } else {
+      setDateText(draft.invoiceDate);
+    }
+  };
+
+  const onApprove = async () => {
+    if (checks > 0 || !isWritable) return;
+    const result = await confirmDraft(draft.id);
+    if (result) onDone();
+  };
+
+  const onDiscard = () => {
+    Alert.alert(t('kachaBatchDiscardConfirm'), undefined, [
+      { text: t('kachaBatchStop'), style: 'cancel' },
+      {
+        text: t('kachaBatchDiscard'),
+        style: 'destructive',
+        onPress: () => {
+          void discardDraft(draft.id).then(onDone);
+        },
+      },
+    ]);
+  };
+
+  return (
+    <ScrollView style={ui.screen} contentContainerStyle={ui.scroll}>
+      <Pressable onPress={onDone} style={styles.back} accessibilityRole="button">
+        <Text style={ui.body}>‹ {t('kachaBatchTitle')}</Text>
+      </Pressable>
+
+      {draft.rawInputText ? (
+        <Card>
+          <Text style={ui.fieldLabel}>{t('kachaBatchPhoto')}</Text>
+          <Text style={ui.body}>{draft.rawInputText}</Text>
+        </Card>
+      ) : null}
+      {kachaUrl ? (
+        <Button variant="whatsapp" small label={t('shareKachaSlipBtn')} onPress={() => void Linking.openURL(kachaUrl)} />
+      ) : null}
+
+      <Text style={ui.fieldLabel}>{row.customer || t('kachaBatchNoCustomer')}</Text>
+      <Row>
+        {customers.map((p) => (
+          <Chip
+            key={p.id}
+            label={p.name}
+            active={draft.partyId === p.id}
+            onPress={() => updateDraftFields(draft.id, { partyId: p.id, partyName: p.name })}
+          />
+        ))}
+      </Row>
+
+      <Row>
+        <Chip
+          label={t('kachaBatchCash')}
+          active={draft.paymentMode !== 'CREDIT'}
+          onPress={() => updateDraftFields(draft.id, { paymentMode: 'CASH' })}
+        />
+        <Chip
+          label={t('kachaBatchUdhaar')}
+          active={draft.paymentMode === 'CREDIT'}
+          onPress={() => updateDraftFields(draft.id, { paymentMode: 'CREDIT' })}
+        />
+      </Row>
+
+      <Text style={ui.fieldLabel}>{t('kachaBatchBillDate')}</Text>
+      <TextInput
+        style={styles.dateInput}
+        value={dateText}
+        onChangeText={setDateText}
+        onEndEditing={commitDate}
+        editable={isWritable}
+        autoCapitalize="none"
+        keyboardType="numbers-and-punctuation"
+        accessibilityLabel={t('kachaBatchBillDate')}
+      />
+
+      {pakkaLines.map(({ line, index }) => (
+        <Card key={index}>
+          <View style={ui.spread}>
+            <Text style={styles.lineName}>{line.itemName}</Text>
+            <Text style={ui.body}>{formatRupees(line.qty * line.rate)}</Text>
+          </View>
+          <Text style={ui.muted}>
+            {line.qty} {line.unit} × {formatRupees(line.rate)}
+          </Text>
+          <Button
+            small
+            variant="outline"
+            label={t('kachaBatchEditLine')}
+            disabled={!isWritable}
+            onPress={() => setEditIndex(index)}
+          />
+          <Button
+            small
+            variant="outline"
+            label={t('kachaBatchKeepOutOfTally')}
+            disabled={!isWritable}
+            onPress={() => setLineFlag(index, false)}
+          />
+        </Card>
+      ))}
+
+      {kachaLines.length > 0 ? (
+        <>
+          <Text style={ui.fieldLabel}>{t('kachaBatchNotInTally')}</Text>
+          {kachaLines.map(({ line, index }) => (
+            <Card key={index}>
+              <Text style={styles.lineName}>{line.itemName}</Text>
+              <Text style={ui.muted}>
+                {line.qty} {line.unit} × {formatRupees(line.rate)}
+              </Text>
+              <Button
+                small
+                variant="outline"
+                label={t('kachaBatchEditLine')}
+                disabled={!isWritable}
+                onPress={() => setEditIndex(index)}
+              />
+              <Button
+                small
+                variant="outline"
+                label={t('kachaBatchIncludeInBill')}
+                disabled={!isWritable}
+                onPress={() => setLineFlag(index, true)}
+              />
+            </Card>
+          ))}
+        </>
+      ) : null}
+
+      {checks > 0 ? <Badge label={t('kachaBatchToCheck', { count: checks })} tone="warning" /> : null}
+      {checks > 0 ? <Text style={ui.muted}>{t('kachaBatchChecksLeft')}</Text> : null}
+
+      <View style={styles.approveAll}>
+        <Button
+          label={t('kachaBatchApprove')}
+          onPress={() => void onApprove()}
+          disabled={checks > 0 || !isWritable}
+        />
+      </View>
+      <Button variant="danger" label={t('kachaBatchDiscard')} onPress={onDiscard} disabled={!isWritable} />
+
+      {editIndex !== null && draft.lines[editIndex] ? (
+        <LineEditor
+          line={draft.lines[editIndex]}
+          onCancel={() => setEditIndex(null)}
+          onSave={(edit) => {
+            const patch = markLineChecked(draft, editIndex, edit);
+            if (!patch) return false;
+            updateDraftFields(draft.id, patch);
+            setEditIndex(null);
+            return true;
+          }}
+        />
+      ) : null}
+    </ScrollView>
+  );
+}
+
+/** Quantity and price of one draft line. Saving with a price above zero clears that line's checks. */
+function LineEditor({
+  line,
+  onCancel,
+  onSave,
+}: {
+  line: DraftLine;
+  onCancel: () => void;
+  onSave: (edit: { qty: number; rate: number }) => boolean;
+}) {
+  const { t } = useKiranStore();
+  const [qtyText, setQtyText] = useState(String(line.qty));
+  const [rateText, setRateText] = useState(String(line.rate));
+  const [error, setError] = useState(false);
+
+  const save = () => {
+    const qty = Number(qtyText);
+    const rate = Number(rateText);
+    const ok = onSave({ qty, rate });
+    setError(!ok);
+  };
+
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onCancel}>
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalSheet}>
+          <Text style={ui.sectionTitle}>{t('kachaBatchEditLine')}</Text>
+          <Text style={ui.body}>{line.itemName}</Text>
+
+          <Text style={ui.fieldLabel}>{t('kachaBatchQty')}</Text>
+          <TextInput
+            style={styles.numberInput}
+            value={qtyText}
+            onChangeText={setQtyText}
+            keyboardType="decimal-pad"
+            accessibilityLabel={t('kachaBatchQty')}
+          />
+
+          <Text style={ui.fieldLabel}>{t('kachaBatchRate')}</Text>
+          <TextInput
+            style={styles.numberInput}
+            value={rateText}
+            onChangeText={setRateText}
+            keyboardType="decimal-pad"
+            accessibilityLabel={t('kachaBatchRate')}
+          />
+
+          {error ? <Text style={styles.dangerText}>{t('kachaBatchPriceRequired')}</Text> : null}
+
+          <View style={styles.approveAll}>
+            <Button label={t('kachaBatchMarkChecked')} onPress={save} />
+          </View>
+          <Button variant="outline" label={t('kachaBatchCancel')} onPress={onCancel} />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** "2026-10-05" or an ISO time, shown as "05 Oct 2026". */
+function formatDate(value: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return value;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[Number(match[2]) - 1] ?? match[2];
+  return `${match[3]} ${month} ${match[1]}`;
+}
+
+const styles = StyleSheet.create({
+  back: { paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
+  practice: {
+    backgroundColor: ledger.checkPill,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  practiceText: { color: ledger.checkText, fontSize: typography.small, fontWeight: typography.weight.semibold },
+  grow: { flex: 1 },
+  minTarget: { minHeight: 44, justifyContent: 'center' },
+  dangerText: { color: ledger.danger, fontSize: typography.body, fontWeight: typography.weight.semibold },
+  rowCard: {
+    backgroundColor: ledger.white,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: ledger.divider,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    minHeight: 44,
+  },
+  total: { color: ledger.ink, fontSize: typography.title, fontWeight: typography.weight.semibold },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  dateInput: {
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    fontSize: typography.body,
+    color: ledger.ink,
+    backgroundColor: ledger.white,
+  },
+  lineName: { color: ledger.ink, fontSize: typography.body, fontWeight: typography.weight.semibold },
+  approveAll: { paddingVertical: spacing.md },
+  modalBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' },
+  modalSheet: {
+    backgroundColor: ledger.white,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  numberInput: {
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 44,
+    fontSize: typography.total,
+    color: ledger.ink,
+    backgroundColor: ledger.white,
+  },
+});
