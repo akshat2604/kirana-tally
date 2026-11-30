@@ -189,3 +189,23 @@ export function verifyNewItemLine(
 export function isNewItemLine(line: DraftLine): boolean {
   return isProvisionalItemId(line.itemId);
 }
+
+/**
+ * Customers for the batch detail's customer field: suppliers are left out; with a query, names,
+ * aliases and phones are matched (case-insensitive). At most `limit` results.
+ */
+export function searchBatchCustomers<
+  P extends { name: string; role: string; phone?: string; aliases?: string[] },
+>(parties: readonly P[], query: string, limit = 8): P[] {
+  const q = query.trim().toLowerCase();
+  return parties
+    .filter((p) => p.role !== 'SUPPLIER')
+    .filter(
+      (p) =>
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        (p.phone ?? '').includes(q) ||
+        (p.aliases ?? []).some((a) => a.toLowerCase().includes(q)),
+    )
+    .slice(0, limit);
+}

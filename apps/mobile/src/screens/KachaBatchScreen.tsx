@@ -25,6 +25,7 @@ import {
   nextCaptureToSend,
   needsCustomer,
   readyToApprove,
+  searchBatchCustomers,
   summarizeBatch,
   verifyNewItemLine,
   type BatchRow,
@@ -377,7 +378,9 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   const lines = draft.lines.map((line, index) => ({ line, index }));
   const pakkaLines = lines.filter((x) => x.line.onPakkaBill !== false);
   const kachaLines = lines.filter((x) => x.line.onPakkaBill === false);
-  const customers = parties.filter((p) => p.role !== 'SUPPLIER').slice(0, 6);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const customerInputRef = useRef<TextInput>(null);
+  const customers = searchBatchCustomers(parties, customerQuery);
   const kachaUrl = getKachaPdfUrl(draft.id);
 
   /** The line's GST came from knowledge or a suggestion: the owner approves the shown rate. */
@@ -503,13 +506,26 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
       ) : null}
 
       <Text style={ui.fieldLabel}>{row.customer || t('kachaBatchNoCustomer')}</Text>
+      <TextInput
+        ref={customerInputRef}
+        style={styles.customerSearch}
+        placeholder={t('searchCustomerPlaceholder')}
+        placeholderTextColor={ledger.inkMuted}
+        value={customerQuery}
+        onChangeText={setCustomerQuery}
+        returnKeyType="done"
+        autoCorrect={false}
+      />
       <Row>
         {customers.map((p) => (
           <Chip
             key={p.id}
             label={p.name}
             active={draft.partyId === p.id}
-            onPress={() => pickParty(p)}
+            onPress={() => {
+              setCustomerQuery('');
+              pickParty(p);
+            }}
           />
         ))}
       </Row>
@@ -613,6 +629,8 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         onChooseCustomer={() => {
           setPickingCustomer(false);
           setApproveAfterPick(true);
+          // Put the cursor in the customer search so the owner can type the name at once.
+          setTimeout(() => customerInputRef.current?.focus(), 300);
         }}
         onWalkIn={chooseWalkIn}
         onClose={() => setPickingCustomer(false)}
@@ -785,6 +803,15 @@ function formatDate(value: string): string {
 }
 
 const styles = StyleSheet.create({
+  customerSearch: {
+    minHeight: 44,
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    fontSize: typography.body,
+    color: ledger.ink,
+  },
   back: { paddingVertical: spacing.sm, minHeight: 44, justifyContent: 'center' },
   practice: {
     backgroundColor: ledger.checkPill,

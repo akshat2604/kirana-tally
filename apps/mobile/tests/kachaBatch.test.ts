@@ -12,6 +12,7 @@ import {
   summarizeBatch,
   verifyNewItemLine,
   type PendingCapture,
+  searchBatchCustomers,
 } from '../src/store/kachaBatch';
 
 function line(overrides: Partial<InvoiceLineInput> = {}): InvoiceLineInput {
@@ -238,5 +239,24 @@ describe('customer rule on the batch screen', () => {
     expect(needsCustomer(noCustomer({ walkIn: true }))).toBe(false);
     expect(needsCustomer(draft())).toBe(false);
     expect(needsCustomer(noCustomer())).toBe(true);
+  });
+});
+
+describe('searchBatchCustomers', () => {
+  const parties = [
+    { name: 'Nishant Kirana', role: 'CUSTOMER', aliases: ['nishu'] },
+    { name: 'Jain Marketing', role: 'CUSTOMER', phone: '9800000001' },
+    { name: 'Wholesale Supplier', role: 'SUPPLIER' },
+    ...Array.from({ length: 20 }, (_, i) => ({ name: `Village Shop ${i}`, role: 'CUSTOMER' })),
+  ];
+  it('finds a customer by name, alias or phone and never lists suppliers', () => {
+    expect(searchBatchCustomers(parties, 'jain').map((p) => p.name)).toEqual(['Jain Marketing']);
+    expect(searchBatchCustomers(parties, 'NISHU').map((p) => p.name)).toEqual(['Nishant Kirana']);
+    expect(searchBatchCustomers(parties, '98000').map((p) => p.name)).toEqual(['Jain Marketing']);
+    expect(searchBatchCustomers(parties, 'supplier')).toEqual([]);
+  });
+  it('caps the list so hundreds of customers never render at once', () => {
+    expect(searchBatchCustomers(parties, '')).toHaveLength(8);
+    expect(searchBatchCustomers(parties, 'village', 5)).toHaveLength(5);
   });
 });
