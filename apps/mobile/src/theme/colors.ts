@@ -42,3 +42,21 @@ export const colors = {
 // Spacing and radius live in ./spacing and ./radius; re-exported here so existing imports keep working.
 export { spacing } from './spacing';
 export { radius } from './radius';
+
+// Bill tab "clean ledger" look (docs/superpowers/specs/2026-11-30-bill-tab-redesign.md).
+// Kept apart from `colors` so the other tabs keep their look until they adopt it.
+export const ledger = {
+  teal: '#008069', // brand: title, make-bill button, mic
+  tealDark: '#075E54',
+  tealSoft: '#E7F5F1', // Add button, avatar
+  ink: '#111B21',
+  inkMuted: '#54656F',
+  border: '#D1D7DB',
+  divider: '#E9EDEF',
+  panel: '#F0F2F5', // bottom bar, scan button
+  white: '#FFFFFF',
+  checkTint: '#FFFBEF', // rows that need a check
+  checkPill: '#FFF4D6',
+  checkText: '#7A4F00',
+  danger: '#B3261E', // Not understood, udhaar
+} as const;

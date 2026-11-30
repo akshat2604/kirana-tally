@@ -1,13 +1,12 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import React, { useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
 import { colors, radius, spacing, typography } from '../theme';
+import { ledger } from '../theme/colors';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, StockItemWithLive } from '../types';
-import { VoiceOrderModal } from '../components/VoiceOrderModal';
 import { VoiceMicButton } from '../components/VoiceMicButton';
 import { RupeeAmountModal } from '../components/RupeeAmountModal';
 import { PackUnitModal } from '../components/PackUnitModal';
@@ -23,7 +22,7 @@ import {
   kachaSummary,
 } from '../components/bill/billRows';
 import { cartKachaLines, cartLinesNeedingVerification, cartPakkaLines } from '../store/billingLogic';
-import { Button, EmptyState, ui } from './ui';
+import { ui } from './ui';
 
 function matchesSearch(item: StockItemWithLive, q: string): boolean {
   const needle = q.trim().toLowerCase();
@@ -66,18 +65,18 @@ export function BillingScreen() {
     unreadNotes,
     dismissUnreadNote,
     addUnreadNoteAsItem,
+    applyVoiceOrQuickText,
   } = useKiranStore();
 
   const [mode, setMode] = useState<'current' | 'past'>('current');
   const [search, setSearch] = useState('');
+  const [typedOrder, setTypedOrder] = useState('');
   const [partySearch, setPartySearch] = useState('');
   const [showPartyPicker, setShowPartyPicker] = useState(false);
   const [showTax, setShowTax] = useState(false);
   const [kachaOpen, setKachaOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [editLineId, setEditLineId] = useState<string | null>(null);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
   const [packItem, setPackItem] = useState<StockItemWithLive | null>(null);
   const [finalizing, setFinalizing] = useState(false);
@@ -119,27 +118,32 @@ export function BillingScreen() {
     return parties.some((p) => p.role !== 'SUPPLIER' && p.name.trim().toLowerCase() === needle);
   }, [parties, trimmedPartySearch]);
 
-  const insets = useSafeAreaInsets();
-  // iOS drops a window (modal, camera) that opens while the add sheet is still closing,
-  // so the next step waits for the sheet's onDismiss. Android has no onDismiss and needs no wait.
-  const afterAddClosed = useRef<(() => void) | null>(null);
-  const runAfterAddClosed = () => {
-    const next = afterAddClosed.current;
-    afterAddClosed.current = null;
-    next?.();
-  };
-  const closeAdd = (next?: () => void) => {
-    afterAddClosed.current = next ?? null;
+  // Search results are inline now (no modal), so a picked item opens its sheet straight away.
+  const onPickItem = (item: StockItemWithLive) => {
     setSearch('');
-    setAddOpen(false);
-    if (Platform.OS !== 'ios') runAfterAddClosed();
+    if (item.isLooseItem) return setRupeeItem(item);
+    if (item.alternateUnits && item.alternateUnits.length > 0) return setPackItem(item);
+    addItemToCart(item);
   };
 
-  const onPickItem = (item: StockItemWithLive) => {
-    if (item.isLooseItem) return closeAdd(() => setRupeeItem(item));
-    if (item.alternateUnits && item.alternateUnits.length > 0) return closeAdd(() => setPackItem(item));
-    addItemToCart(item);
-    closeAdd();
+  // Typed order (bottom bar): same path as the ⌨ sheet used to take.
+  const onSendTypedOrder = async () => {
+    const text = typedOrder.trim();
+    if (!text || !isWritable) return;
+    setTypedOrder('');
+    const res = await applyVoiceOrQuickText(text);
+    if (res.skipped !== 'DUPLICATE' && res.addedCount === 0 && !res.customerOrPaymentApplied) {
+      showToast(t('voiceParsedNothing'));
+    }
+  };
+
+  const billHasContent =
+    cart.length > 0 || unreadNotes.length > 0 || selectedParty !== null || paymentMode !== 'CASH';
+  const onNewBill = () => {
+    Alert.alert(t('clearBillTitle'), undefined, [
+      { text: t('clearBillKeep'), style: 'cancel' },
+      { text: t('clearBillConfirm'), style: 'destructive', onPress: clearCart },
+    ]);
   };
 
   const onKachaPhoto = async () => {
@@ -261,6 +265,16 @@ export function BillingScreen() {
     </View>
   );
 
+  const billTotal = kachaLines.length > 0 ? amountToCollect : pakkaTotal;
+  const initials =
+    customerName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase() || '?';
+
   if (mode === 'past') {
     return (
       <View style={ui.screen}>
@@ -273,121 +287,129 @@ export function BillingScreen() {
   }
 
   return (
-    <View style={ui.screen}>
+    <View style={[ui.screen, styles.screen]}>
+      {/* Title row: "New bill" only when this bill has something on it. */}
+      <View style={styles.topBar}>
+        <Text style={styles.title}>{t('tabBilling')}</Text>
+        {billHasContent ? (
+          <Pressable onPress={onNewBill} style={styles.newBillBtn} accessibilityRole="button">
+            <Text style={styles.newBillText}>+ {t('newBillHeaderBtn')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {/* Header: past-bills link, customer line. The shop name is in the app header. */}
-        <View style={styles.header}>
-          <View style={styles.pastRow}>
-            <Pressable onPress={() => setMode('past')} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.link}>{t('billTabPast')} ›</Text>
-            </Pressable>
+        {/* Customer box: avatar, label, name. Tap the name or Change to pick someone else. */}
+        <View style={styles.customerCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initials}</Text>
           </View>
-          <View style={styles.customerBox}>
-          <Text style={styles.customerBoxLabel}>{t('customerLabel')}</Text>
           <Pressable
-            style={styles.customerLine}
+            style={styles.customerText}
             onPress={() => setShowPartyPicker((v) => !v)}
             accessibilityRole="button"
           >
-            <Text style={styles.body} numberOfLines={1}>
-              {t('billCustomerLine', { name: customerName })}
+            <Text style={styles.customerLabel}>{t('customerLabel')}</Text>
+            <Text style={styles.customerName} numberOfLines={1}>
+              {customerName}
             </Text>
+          </Pressable>
+          <Pressable onPress={() => setShowPartyPicker((v) => !v)} hitSlop={8} accessibilityRole="button">
             <Text style={styles.link}>{t('billChangeLink')}</Text>
           </Pressable>
+        </View>
 
-          {!selectedParty && suggestedParties.length > 0 && (
-            <View style={styles.suggestRow}>
-              <Text style={styles.small}>{t('customerSuggestQuestion')}</Text>
-              {suggestedParties.map((p) => (
-                <Pressable
-                  key={p.id}
-                  style={styles.suggestChip}
-                  accessibilityRole="button"
-                  onPress={() => setSelectedParty(p)}
-                >
-                  <Text style={styles.suggestChipText} numberOfLines={1}>
-                    {p.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-
-          {!selectedParty && suggestedCustomerName && (
-            <View style={styles.suggestRow}>
+        {!selectedParty && suggestedParties.length > 0 && (
+          <View style={styles.suggestRow}>
+            <Text style={styles.small}>{t('customerSuggestQuestion')}</Text>
+            {suggestedParties.map((p) => (
               <Pressable
-                style={[styles.addCustomerChip, !isWritable && styles.disabled]}
-                disabled={!isWritable}
+                key={p.id}
+                style={styles.suggestChip}
                 accessibilityRole="button"
-                onPress={() => void quickAddCustomer(suggestedCustomerName)}
+                onPress={() => setSelectedParty(p)}
               >
-                <Text style={styles.addCustomerChipText} numberOfLines={1}>
-                  {t('newCustomerChip', { name: suggestedCustomerName })}
+                <Text style={styles.suggestChipText} numberOfLines={1}>
+                  {p.name}
                 </Text>
               </Pressable>
-              <Pressable
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={t('close')}
-                onPress={dismissSuggestedCustomerName}
-                style={styles.dismissChipBtn}
-              >
-                <Text style={styles.small}>✕</Text>
-              </Pressable>
-            </View>
-          )}
-
-          {showPartyPicker && (
-            <View style={styles.box}>
-              <TextInput
-                style={styles.search}
-                placeholder={t('searchCustomerPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                value={partySearch}
-                onChangeText={setPartySearch}
-              />
-              {[null, ...partyResults].map((p) => (
-                <Pressable
-                  key={p?.id ?? 'walkin'}
-                  style={styles.partyOption}
-                  onPress={() => {
-                    setSelectedParty(p);
-                    setShowPartyPicker(false);
-                    setPartySearch('');
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.body,
-                      (selectedParty?.id ?? null) === (p?.id ?? null) && { color: colors.primary },
-                    ]}
-                  >
-                    {p ? p.name : t('walkInCashCustomer')}
-                  </Text>
-                  {p?.phone ? <Text style={styles.small}>{p.phone}</Text> : null}
-                </Pressable>
-              ))}
-              {trimmedPartySearch.length > 0 && !hasExactCustomerMatch && (
-                <Pressable
-                  style={[styles.addPartyRow, !isWritable && styles.disabled]}
-                  disabled={!isWritable}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    const name = trimmedPartySearch;
-                    setShowPartyPicker(false);
-                    setPartySearch('');
-                    void quickAddCustomer(name);
-                  }}
-                >
-                  <Text style={styles.addPartyRowText}>
-                    {t('addNewCustomerOption', { name: trimmedPartySearch })}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
-          )}
+            ))}
           </View>
-        </View>
+        )}
+
+        {!selectedParty && suggestedCustomerName && (
+          <View style={styles.suggestRow}>
+            <Pressable
+              style={[styles.addCustomerChip, !isWritable && styles.disabled]}
+              disabled={!isWritable}
+              accessibilityRole="button"
+              onPress={() => void quickAddCustomer(suggestedCustomerName)}
+            >
+              <Text style={styles.addCustomerChipText} numberOfLines={1}>
+                {t('newCustomerChip', { name: suggestedCustomerName })}
+              </Text>
+            </Pressable>
+            <Pressable
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('close')}
+              onPress={dismissSuggestedCustomerName}
+              style={styles.dismissChipBtn}
+            >
+              <Text style={styles.small}>✕</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {showPartyPicker && (
+          <View style={styles.box}>
+            <TextInput
+              style={styles.search}
+              placeholder={t('searchCustomerPlaceholder')}
+              placeholderTextColor={ledger.inkMuted}
+              value={partySearch}
+              onChangeText={setPartySearch}
+            />
+            {[null, ...partyResults].map((p) => (
+              <Pressable
+                key={p?.id ?? 'walkin'}
+                style={styles.partyOption}
+                onPress={() => {
+                  setSelectedParty(p);
+                  setShowPartyPicker(false);
+                  setPartySearch('');
+                }}
+              >
+                <Text
+                  style={[
+                    styles.body,
+                    (selectedParty?.id ?? null) === (p?.id ?? null) && { color: ledger.teal },
+                  ]}
+                >
+                  {p ? p.name : t('walkInCashCustomer')}
+                </Text>
+                {p?.phone ? <Text style={styles.small}>{p.phone}</Text> : null}
+              </Pressable>
+            ))}
+            {trimmedPartySearch.length > 0 && !hasExactCustomerMatch && (
+              <Pressable
+                style={[styles.addPartyRow, !isWritable && styles.disabled]}
+                disabled={!isWritable}
+                accessibilityRole="button"
+                onPress={() => {
+                  const name = trimmedPartySearch;
+                  setShowPartyPicker(false);
+                  setPartySearch('');
+                  void quickAddCustomer(name);
+                }}
+              >
+                <Text style={styles.addPartyRowText}>
+                  {t('addNewCustomerOption', { name: trimmedPartySearch })}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {!isWritable && (
           <View style={ui.readOnlyBanner}>
@@ -395,9 +417,64 @@ export function BillingScreen() {
           </View>
         )}
 
+        {/* Inline item search: results drop down under the field. Scan (photo) sits in the field. */}
+        <View style={styles.searchBlock}>
+          <View style={styles.searchField}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder={t('billSearchPlaceholder')}
+              placeholderTextColor={ledger.inkMuted}
+              value={search}
+              onChangeText={setSearch}
+              autoCorrect={false}
+              editable={isWritable}
+            />
+            <Pressable
+              onPress={() => void onKachaPhoto()}
+              disabled={!isWritable}
+              accessibilityRole="button"
+              accessibilityLabel={t('kachaPhotoBtn')}
+              style={[styles.scanBtn, !isWritable && styles.disabled]}
+            >
+              <Text style={styles.scanIcon}>📷</Text>
+            </Pressable>
+          </View>
+          {search.trim() ? (
+            <View style={styles.resultsBox}>
+              {results.length === 0 ? <Text style={styles.small}>{t('billNoItemFound')}</Text> : null}
+              {results.map((item) => {
+                const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => onPickItem(item)}
+                    disabled={!isWritable}
+                    style={styles.resultRow}
+                    accessibilityRole="button"
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.body} numberOfLines={1}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.small}>
+                        {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
+                      </Text>
+                    </View>
+                    <Text style={styles.small}>
+                      {usual !== undefined
+                        ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
+                        : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
         {/* "Not understood": words no line used. Fix (Add as item) or dismiss before billing. */}
         {unreadNotes.length > 0 && (
-          <View style={styles.card}>
+          <View style={styles.list}>
             {unreadNotes.map((note) => (
               <View key={note.id} style={[styles.row, styles.rowCheck]} accessibilityRole="alert">
                 <View style={{ flex: 1, gap: 4 }}>
@@ -426,7 +503,7 @@ export function BillingScreen() {
           </View>
         )}
 
-        {/* Item list */}
+        {/* Item list: plain rows with dividers. */}
         {cart.length === 0 ? (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyMic}>🎤</Text>
@@ -434,7 +511,7 @@ export function BillingScreen() {
             <Text style={styles.small}>{t('billEmptyOr')}</Text>
           </View>
         ) : (
-          <View style={styles.card}>
+          <View style={styles.list}>
             {pakkaLines.map((line) => {
               const amount = billRowAmount(line);
               const check = billRowNeedsCheck(line);
@@ -446,14 +523,20 @@ export function BillingScreen() {
                   accessibilityRole="button"
                   style={[styles.row, check && styles.rowCheck]}
                 >
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.body} numberOfLines={1}>
-                      {check ? '⚠ ' : ''}
-                      {line.itemName}
-                    </Text>
-                    <Text style={styles.small} numberOfLines={1}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <View style={styles.nameLine}>
+                      <Text style={styles.itemName} numberOfLines={1}>
+                        {check ? '⚠ ' : ''}
+                        {line.itemName}
+                      </Text>
+                      {line.gstNeedsPick ? (
+                        <Text style={styles.pill}>
+                          {t('newItemBadge')} · {t('gstAskTag')}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text style={[styles.small, unpriced && styles.warnText]} numberOfLines={1}>
                       {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
-                      {line.gstNeedsPick ? ` · ${t('gstAskTag')}` : ''}
                     </Text>
                   </View>
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>
@@ -482,7 +565,7 @@ export function BillingScreen() {
                       style={styles.row}
                     >
                       <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.body} numberOfLines={1}>
+                        <Text style={styles.itemName} numberOfLines={1}>
                           {line.itemName}
                         </Text>
                         <Text style={styles.small} numberOfLines={1}>
@@ -506,138 +589,59 @@ export function BillingScreen() {
             )}
           </View>
         )}
-
-        <View style={styles.listFooter}>
-          <Pressable
-            onPress={() => setAddOpen(true)}
-            disabled={!isWritable}
-            accessibilityRole="button"
-            style={styles.addLink}
-          >
-            <Text style={styles.link}>{t('billAddItemLink')}</Text>
-          </Pressable>
-          {cart.length > 0 && (
-            <Pressable onPress={clearCart} hitSlop={8} accessibilityRole="button" style={styles.addLink}>
-              <Text style={[styles.link, { color: colors.danger }]}>{t('cancel')}</Text>
-            </Pressable>
-          )}
-        </View>
       </ScrollView>
 
-      {/* Thumb zone: mic, total and the make-bill button */}
+      {/* Fixed bottom: total bar (when there are items), then the typed-order field and the mic. */}
       <View style={styles.bottom}>
-        <View style={styles.micRow}>
-          <VoiceMicButton disabled={!isWritable} />
-          <Pressable
-            style={styles.typeBtn}
-            disabled={!isWritable}
-            onPress={() => setVoiceOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={t('typeOrderBtn')}
-          >
-            <Text style={styles.typeBtnText}>⌨</Text>
-          </Pressable>
-        </View>
         {cart.length > 0 && (
-          <View style={styles.footer}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.small}>
-                {kachaLines.length > 0 ? t('amountToCollectLabel') : t('grandTotalLabel')}
+          <View style={styles.totalBar}>
+            {unverifiedCount > 0 ? (
+              <Text style={styles.checkLine}>
+                {t('linesToCheckBeforeBill', { count: String(unverifiedCount) })}
               </Text>
-              <Text style={styles.total}>
-                {formatRupees(kachaLines.length > 0 ? amountToCollect : pakkaTotal)}
-              </Text>
-            </View>
-            <Button
-              variant={unverifiedCount > 0 ? 'outline' : 'secondary'}
-              label={unverifiedCount > 0 ? t('verifyItemsBtn', { count: String(unverifiedCount) }) : t('makeBillBtn')}
+            ) : null}
+            <Pressable
               onPress={onMakeBill}
-              loading={finalizing}
-              disabled={!isWritable}
-              style={styles.makeBtn}
-            />
+              disabled={!isWritable || finalizing}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !isWritable || finalizing, busy: finalizing }}
+              style={[
+                styles.makeBtn,
+                unverifiedCount > 0 && styles.makeBtnBlocked,
+                (!isWritable || finalizing) && styles.disabled,
+              ]}
+            >
+              <Text style={styles.makeBtnLabel} numberOfLines={1}>
+                {t('makeBillCount', { count: String(cart.length) })}
+              </Text>
+              <Text style={styles.makeBtnTotal}>{formatRupees(billTotal)}</Text>
+            </Pressable>
           </View>
         )}
-      </View>
-
-      {/* Add items: search, kacha photo. Anchored to the top so the keyboard cannot cover it. */}
-      <Modal
-        visible={addOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => closeAdd()}
-        onDismiss={runAfterAddClosed}
-      >
-        <View style={styles.addOverlay}>
-          <View style={[styles.addSheet, { paddingTop: insets.top + spacing.sm }]}>
-            <View style={styles.addSearchRow}>
-              <TextInput
-                style={[styles.search, { flex: 1 }]}
-                placeholder={t('billingSearchPlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                value={search}
-                onChangeText={setSearch}
-                autoCorrect={false}
-                autoFocus
-              />
-              <Pressable onPress={() => closeAdd()} style={styles.addLink} accessibilityRole="button">
-                <Text style={styles.link}>{t('close')}</Text>
-              </Pressable>
-            </View>
-            <Pressable
-              style={[styles.sheetBtn, !isWritable && styles.disabled]}
-              disabled={!isWritable}
-              onPress={() => closeAdd(() => void onKachaPhoto())}
-              accessibilityRole="button"
-            >
-              <Text style={styles.body}>{t('kachaPhotoBtn')}</Text>
-            </Pressable>
-            <ScrollView style={styles.results} keyboardShouldPersistTaps="handled">
-              {search.trim() && results.length === 0 ? (
-                <Text style={styles.small}>{t('billNoItemFound')}</Text>
-              ) : null}
-              {results.map((item) => {
-                const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => onPickItem(item)}
-                    disabled={!isWritable}
-                    style={styles.resultRow}
-                  >
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.body} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                      <Text style={styles.small}>
-                        {t('inStockLabel', { qty: item.liveStock, unit: item.baseUnit })}
-                      </Text>
-                    </View>
-                    <Text style={styles.small}>
-                      {usual !== undefined
-                        ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
-                        : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+        <View style={styles.inputBar}>
+          <View style={styles.typeField}>
+            <TextInput
+              style={styles.typeInput}
+              placeholder={t('billTypeOrderPlaceholder')}
+              placeholderTextColor={ledger.inkMuted}
+              value={typedOrder}
+              onChangeText={setTypedOrder}
+              onSubmitEditing={() => void onSendTypedOrder()}
+              returnKeyType="send"
+              editable={isWritable}
+              accessibilityLabel={t('billTypeOrderPlaceholder')}
+            />
           </View>
-          <Pressable
-            style={{ flex: 1 }}
-            onPress={() => closeAdd()}
-            accessibilityRole="button"
-            accessibilityLabel={t('close')}
-          />
+          <VoiceMicButton disabled={!isWritable} />
         </View>
-      </Modal>
+      </View>
 
       <BillItemEditor lineId={editLineId} onClose={() => setEditLineId(null)} />
 
       <PaymentSheet
         visible={payOpen}
         mode={paymentMode}
-        total={kachaLines.length > 0 ? amountToCollect : pakkaTotal}
+        total={billTotal}
         onSelect={onSelectPayMode}
         onConfirm={() => void onConfirmPay()}
         onClose={() => setPayOpen(false)}
@@ -647,7 +651,6 @@ export function BillingScreen() {
         extra={sheetExtra}
       />
 
-      <VoiceOrderModal visible={voiceOpen} onClose={() => setVoiceOpen(false)} />
       <RupeeAmountModal item={rupeeItem} onClose={() => setRupeeItem(null)} />
       <PackUnitModal item={packItem} onClose={() => setPackItem(null)} />
     </View>
@@ -663,26 +666,155 @@ function TotalRow({ label, value }: { label: string; value: number }) {
   );
 }
 
-// Four sizes only (13, 16, 18, 24) and weights 400/600 on this screen.
 const styles = StyleSheet.create({
-  scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl },
-  header: { gap: spacing.sm },
-  pastRow: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', minHeight: 44 },
-  customerLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-  customerBox: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.xs,
+  screen: { backgroundColor: ledger.white },
+  topBar: {
+    height: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: ledger.divider,
   },
-  customerBoxLabel: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.textMuted },
-  link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.primary },
-  body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: colors.textPrimary, flexShrink: 1 },
-  small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: colors.textMuted, flexShrink: 1 },
-  backRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, minHeight: 44, justifyContent: 'center' },
+  title: { flex: 1, fontSize: 24, fontWeight: typography.weight.semibold, color: ledger.teal },
+  newBillBtn: {
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: ledger.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  newBillText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.ink },
+  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  customerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    backgroundColor: ledger.white,
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: ledger.tealSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.tealDark },
+  customerText: { flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' },
+  customerLabel: { fontSize: typography.small, color: ledger.inkMuted },
+  customerName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink },
+  searchBlock: { gap: spacing.xs },
+  searchField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: ledger.border,
+    borderRadius: radius.lg,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    gap: spacing.sm,
+  },
+  searchInput: { flex: 1, minHeight: 44, fontSize: typography.body, color: ledger.ink },
+  scanBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: ledger.panel,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanIcon: { fontSize: typography.body },
+  resultsBox: { gap: 0, borderWidth: 1, borderColor: ledger.divider, borderRadius: radius.md, backgroundColor: ledger.white, paddingHorizontal: spacing.md },
+  resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
+  list: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ledger.divider },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: ledger.divider,
+  },
+  rowCheck: { backgroundColor: ledger.checkTint },
+  nameLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
+  itemName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink, flexShrink: 1 },
+  pill: {
+    fontSize: typography.small,
+    fontWeight: typography.weight.semibold,
+    color: ledger.checkText,
+    backgroundColor: ledger.checkPill,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  amount: {
+    minWidth: 72,
+    textAlign: 'right',
+    fontSize: typography.body,
+    fontWeight: typography.weight.semibold,
+    color: ledger.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  warnText: { color: colors.warning },
+  listFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  emptyBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
+  emptyMic: { fontSize: typography.total },
+  chevron: { fontSize: typography.body, color: ledger.inkMuted, width: 16, textAlign: 'center' },
+  chevronOpen: { transform: [{ rotate: '90deg' }] },
+  includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+
+  bottom: {
+    backgroundColor: ledger.panel,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: ledger.border,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.sm,
+    gap: spacing.sm,
+  },
+  totalBar: { gap: spacing.xs, paddingHorizontal: spacing.sm },
+  checkLine: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.checkText },
+  makeBtn: {
+    minHeight: 56,
+    borderRadius: radius.lg,
+    backgroundColor: ledger.teal,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  makeBtnBlocked: { backgroundColor: ledger.tealSoft },
+  makeBtnLabel: { flexShrink: 1, fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.white },
+  makeBtnTotal: {
+    fontSize: typography.total,
+    fontWeight: typography.weight.semibold,
+    color: ledger.white,
+    fontVariant: ['tabular-nums'],
+  },
+  inputBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  typeField: {
+    flex: 1,
+    minHeight: 48,
+    backgroundColor: ledger.white,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.lg,
+    justifyContent: 'center',
+  },
+  typeInput: { fontSize: typography.body, color: ledger.ink, minHeight: 44 },
+
   box: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
@@ -691,85 +823,10 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderLight,
-    paddingHorizontal: spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 56,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderLight,
-  },
-  rowCheck: { backgroundColor: 'rgba(253,230,138,0.2)', borderRadius: radius.sm, paddingHorizontal: spacing.sm },
-  amount: {
-    minWidth: 72,
-    textAlign: 'right',
-    fontSize: typography.body,
-    fontWeight: typography.weight.semibold,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  warnText: { color: colors.warning },
-  chevron: { fontSize: typography.body, color: colors.textMuted, width: 16, textAlign: 'center' },
-  chevronOpen: { transform: [{ rotate: '90deg' }] },
-  includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
-  emptyBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
-  emptyMic: { fontSize: typography.total },
-  listFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  addLink: { minHeight: 44, justifyContent: 'center' },
-
-  bottom: {
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderLight,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  micRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  typeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
-  },
-  typeBtnText: { fontSize: typography.body, color: colors.textSecondary },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  total: {
-    fontSize: typography.total,
-    fontWeight: typography.weight.semibold,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  makeBtn: { minWidth: 160, minHeight: 56 },
-
-  addOverlay: { flex: 1, backgroundColor: 'rgba(30,42,68,0.35)' },
-  addSheet: {
-    backgroundColor: colors.surface,
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  addSearchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  results: { maxHeight: 280, flexGrow: 0 },
+  body: { fontSize: typography.body, fontWeight: typography.weight.regular, color: ledger.ink, flexShrink: 1 },
+  small: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted, flexShrink: 1 },
+  link: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.teal },
+  backRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, minHeight: 44, justifyContent: 'center' },
   search: {
     minHeight: 48,
     borderWidth: 1,
@@ -777,19 +834,27 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     fontSize: typography.body,
-    color: colors.textPrimary,
+    color: ledger.ink,
     backgroundColor: colors.surface,
   },
-  resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
-  sheetBtn: {
-    minHeight: 48,
-    borderRadius: radius.md,
+  taxToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
+  kachaBtn: {
+    minHeight: 44,
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: spacing.md,
   },
-
+  kachaToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  partyOption: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.xs,
+  },
   suggestRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
   suggestChip: {
     backgroundColor: colors.primarySoft,
@@ -812,13 +877,6 @@ const styles = StyleSheet.create({
   },
   addCustomerChipText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
   dismissChipBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  partyOption: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: 44,
-    paddingHorizontal: spacing.xs,
-  },
   addPartyRow: {
     minHeight: 44,
     justifyContent: 'center',
@@ -829,17 +887,5 @@ const styles = StyleSheet.create({
     borderColor: colors.whatsapp,
   },
   addPartyRowText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.whatsapp },
-
-  taxToggle: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 },
-  kachaBtn: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-  },
-  kachaToggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   disabled: { opacity: 0.5 },
 });
