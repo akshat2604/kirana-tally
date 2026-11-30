@@ -81,6 +81,8 @@ import {
   draftVerificationChecks,
   verifyCartLine,
   aliasToTeach,
+  chooseCatalogItemForLine,
+  newProductForCartLine,
   cartToVoiceContext,
   computeCartTotals,
   confirmDraftLocally,
@@ -197,6 +199,10 @@ export interface KiranStoreValue {
   updateCartGst: (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
+  /** Shopkeeper picks the catalog item a voice line should be (product search in the item editor). */
+  pickCatalogItemForCartLine: (lineId: string, item: StockItemWithLive) => void;
+  /** Shopkeeper makes a voice line a new product with the name typed in the item editor. */
+  makeCartLineNewProduct: (lineId: string, name: string) => void;
   /** Moves a cart line to the GST (pakka) bill (true) or to the not-on-bill section (false). */
   setLineOnPakkaBill: (lineId: string, onPakkaBill: boolean) => void;
   removeCartItem: (lineId: string) => void;
@@ -1022,32 +1028,56 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite],
   );
 
+  // A spoken word the shopkeeper confirmed for a catalog item is saved as an alias of that item, so
+  // the next "tea" matches directly. Never blocks billing: failures are only logged.
+  const teachSpokenAlias = useCallback(
+    (line: CartLine, itemId: string) => {
+      const alias = aliasToTeach(
+        { ...line, itemId },
+        snapshot.items.find((i) => i.id === itemId),
+      );
+      if (!alias) return;
+      try {
+        const updatedItems = addItemAliasLocally(role, snapshot.items, itemId, alias);
+        persistSnapshot({ ...snapshot, items: updatedItems });
+      } catch (error) {
+        console.warn('Could not save spoken alias locally', error);
+      }
+      if (snapshot.session && !snapshot.session.isDemoMode) {
+        apiRef.current
+          .addItemAlias(snapshot.session.shopId, itemId, alias, 'VERIFY')
+          .catch((error: unknown) => console.warn('Could not save spoken alias', error));
+      }
+    },
+    [persistSnapshot, role, snapshot],
+  );
+
   const verifyCartItem = useCallback(
     (lineId: string) => {
       if (!guardWrite()) return;
       const line = cart.find((l) => l.lineId === lineId);
       setCart((prev) => verifyCartLine(prev, lineId));
-
-      // Verifying a voice best guess teaches the shop's word as an alias of the item, so the next
-      // "tea" matches directly. Never blocks billing: failures are only logged.
-      const alias = line
-        ? aliasToTeach(line, snapshot.items.find((i) => i.id === line.itemId))
-        : undefined;
-      if (line && alias) {
-        try {
-          const updatedItems = addItemAliasLocally(role, snapshot.items, line.itemId, alias);
-          persistSnapshot({ ...snapshot, items: updatedItems });
-        } catch (error) {
-          console.warn('Could not save spoken alias locally', error);
-        }
-        if (snapshot.session && !snapshot.session.isDemoMode) {
-          apiRef.current
-            .addItemAlias(snapshot.session.shopId, line.itemId, alias, 'VERIFY')
-            .catch((error: unknown) => console.warn('Could not save spoken alias', error));
-        }
-      }
+      if (line) teachSpokenAlias(line, line.itemId);
     },
-    [cart, guardWrite, persistSnapshot, role, snapshot],
+    [cart, guardWrite, teachSpokenAlias],
+  );
+
+  const pickCatalogItemForCartLine = useCallback(
+    (lineId: string, item: StockItemWithLive) => {
+      if (!guardWrite()) return;
+      const line = cart.find((l) => l.lineId === lineId);
+      setCart((prev) => chooseCatalogItemForLine(prev, lineId, item));
+      if (line) teachSpokenAlias(line, item.id);
+    },
+    [cart, guardWrite, teachSpokenAlias],
+  );
+
+  const makeCartLineNewProduct = useCallback(
+    (lineId: string, name: string) => {
+      if (!guardWrite()) return;
+      setCart((prev) => newProductForCartLine(prev, lineId, name));
+    },
+    [guardWrite],
   );
 
   const removeCartItem = useCallback(
@@ -1951,6 +1981,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     updateCartTotal,
     updateCartGst,
     verifyCartItem,
+    pickCatalogItemForCartLine,
+    makeCartLineNewProduct,
     setLineOnPakkaBill,
     removeCartItem,
     clearCart,

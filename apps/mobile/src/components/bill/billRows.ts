@@ -5,6 +5,25 @@ import { cartLineAmount, unitWord } from '../../store/billingLogic';
 
 type Lang = Parameters<typeof unitWord>[1];
 
+/**
+ * Catalog items matching a typed name, barcode or alias (case-insensitive), at most `limit`.
+ * Used by the inline item search and by the product dropdown in the item editor.
+ */
+export function searchCatalogItems<
+  T extends { name: string; barcode?: string | null; aliases?: string[] },
+>(items: readonly T[], query: string, limit = 8): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  return items
+    .filter(
+      (item) =>
+        item.name.toLowerCase().includes(needle) ||
+        (item.barcode ?? '').includes(needle) ||
+        (item.aliases ?? []).some((a) => a.toLowerCase().includes(needle)),
+    )
+    .slice(0, limit);
+}
+
 /** Amount shown on a row: the override total when set, else qty x rate. */
 export function billRowAmount(line: CartLine): number {
   return cartLineAmount(line);
