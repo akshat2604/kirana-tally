@@ -112,6 +112,7 @@ import {
   newCustomerChipName,
 } from './billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from './draftCart';
+import { duplicatePairKey } from './duplicates';
 import {
   applyUseAsCustomer,
   firstUnreadPhrase,
@@ -275,6 +276,10 @@ export interface KiranStoreValue {
   addPartyAlias: (partyId: string, alias: string) => Promise<boolean>;
   recordReceipt: (payload: RecordReceiptPayload) => Promise<ReceiptVoucher | null>;
   mergeDuplicateParties: (primaryId: string, duplicateId: string) => Promise<boolean>;
+  /** Pair keys the owner marked "Not the same" (store/duplicates `duplicatePairKey`). */
+  dismissedDuplicatePairs: readonly string[];
+  /** Remembers "Not the same" for two customers so the finder stops suggesting them. */
+  dismissDuplicatePair: (idA: string, idB: string) => void;
 
   // TallyPrime & Settings
   updateShopSettings: (patch: UpdateShopSettingsPayload) => Promise<boolean>;
@@ -300,6 +305,8 @@ export interface KiranStoreValue {
 export type DraftFieldsPatch = Partial<
   Pick<MobileDraft, 'lines' | 'lineClarifications' | 'partyId' | 'partyName' | 'paymentMode' | 'walkIn' | 'invoiceDate'>
 >;
+
+const EMPTY_PAIR_KEYS: readonly string[] = [];
 
 const KiranStoreContext = createContext<KiranStoreValue | null>(null);
 
@@ -1932,6 +1939,16 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     [guardWrite, persistSnapshot, role, snapshot],
   );
 
+  const dismissDuplicatePair = useCallback(
+    (idA: string, idB: string) => {
+      const key = duplicatePairKey(idA, idB);
+      const current = snapshotRef.current.dismissedDuplicatePairs ?? [];
+      if (current.includes(key)) return;
+      persistSnapshot({ ...snapshotRef.current, dismissedDuplicatePairs: [...current, key] });
+    },
+    [persistSnapshot],
+  );
+
   // --- Tally & Shop Settings ---
   const updateShopSettings = useCallback(
     async (patch: UpdateShopSettingsPayload): Promise<boolean> => {
@@ -2193,6 +2210,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     addPartyAlias,
     recordReceipt,
     mergeDuplicateParties,
+    dismissedDuplicatePairs: snapshot.dismissedDuplicatePairs ?? EMPTY_PAIR_KEYS,
+    dismissDuplicatePair,
     updateShopSettings,
     importTallyMastersXml,
     exportTallyMastersXml,
