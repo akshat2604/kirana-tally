@@ -128,6 +128,41 @@ describe('Recording detail page', () => {
     });
   });
 
+  it('posts a DISCARDED verdict after the owner confirms', async () => {
+    const fetchMock = setup();
+    vi.stubGlobal('confirm', vi.fn(() => true));
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+      expect(post).toBeDefined();
+      expect(JSON.parse(String(post?.[1]?.body))).toEqual({ verdict: 'DISCARDED' });
+    });
+  });
+
+  it('does not post when the owner cancels the discard', async () => {
+    const fetchMock = setup();
+    vi.stubGlobal('confirm', vi.fn(() => false));
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')).toBeUndefined();
+  });
+
+  it('Skip leaves the recording without saving a review', async () => {
+    const fetchMock = setup();
+    window.location.hash = '#/recordings/rec1';
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Skip' }));
+
+    expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')).toBeUndefined();
+    expect(window.location.hash).toBe('#/recordings');
+  });
+
   it('posts a FIXED verdict with the edited expected lines', async () => {
     const fetchMock = setup();
     render(<App />);

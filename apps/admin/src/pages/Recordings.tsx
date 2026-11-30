@@ -10,6 +10,7 @@ export interface RecordingRow {
   lineAccuracy: number | null;
   reviewed: boolean;
   pulled: boolean;
+  verdict?: 'CORRECT' | 'FIXED' | 'DISCARDED' | null;
 }
 
 interface Filters {
@@ -40,8 +41,9 @@ export function formatWhen(iso: string): string {
   return date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 }
 
-export function reviewStatus(row: { reviewed: boolean; pulled: boolean }): string {
+export function reviewStatus(row: { reviewed: boolean; pulled: boolean; verdict?: string | null }): string {
   if (!row.reviewed) return 'Not reviewed';
+  if (row.verdict === 'DISCARDED') return 'Discarded (not in replay)';
   return row.pulled ? 'Reviewed, in replay' : 'Reviewed, not pulled yet';
 }
 

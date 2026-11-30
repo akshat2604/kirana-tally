@@ -46,6 +46,10 @@ export async function pullReviews(
     const current = newest.get(review.voiceLogId);
     if (!current || review.reviewedAt > current.reviewedAt) newest.set(review.voiceLogId, review);
   }
+  // A recording whose latest review is DISCARDED is junk: never pulled, and never written as a case.
+  for (const [voiceLogId, review] of newest) {
+    if (review.verdict === 'DISCARDED') newest.delete(voiceLogId);
+  }
 
   const written: string[] = [];
   const skipped: string[] = [];

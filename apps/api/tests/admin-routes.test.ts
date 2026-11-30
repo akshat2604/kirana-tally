@@ -267,6 +267,24 @@ describe('admin review and knowledge decisions', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('a DISCARDED review needs no expected lines, is stored with expected null and counts as reviewed', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/admin/recordings/${recordId}/review`,
+      headers: auth(adminToken),
+      payload: { verdict: 'DISCARDED' },
+    });
+    expect(res.statusCode).toBe(200);
+
+    const list = await app.inject({ method: 'GET', url: '/api/admin/recordings?unreviewed=true', headers: auth(adminToken) });
+    expect(list.json().find((r: { id: string }) => r.id === recordId)).toBeUndefined();
+
+    const stored = await built.ctx.adminStore.listParserReviews({ shopId: SHOP });
+    const latest = stored.filter((r) => r.voiceLogId === recordId).at(-1);
+    expect(latest?.verdict).toBe('DISCARDED');
+    expect(latest?.expected).toBeNull();
+  });
+
   it('decide APPROVE on a change whose value moved since → 409 CHANGED_SINCE, flag unchanged', async () => {
     const res = await app.inject({
       method: 'POST',
