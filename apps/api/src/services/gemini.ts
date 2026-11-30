@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { buildStockItemFromLine, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { buildStockItemFromLine, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -16,6 +16,7 @@ import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
 import { spokenUnitAndPack } from './voice/postProcess/spokenUnit.js';
+import { pricedByAmount } from './voice/postProcess/pricing.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -140,154 +141,7 @@ function postProcessRawLines(
 
     spokenUnitAndPack(line, state);
 
-    // @@stage pricedByAmount
-    // Path A: Spoken rupee amount without explicit qty -> run deterministic pricing inference!
-    if (line.spokenAmount !== undefined && line.qty === undefined) {
-      const pricing = inferPricingFromSpokenAmount({
-        item: line.matchedItem,
-        spokenAmount: line.spokenAmount,
-        globalBenchmark: line.benchmark,
-        hintedUnit: line.unitWasExplicit ? line.unit : undefined,
-      });
-
-      if (pricing.decision === 'AUTO_INFER' && pricing.selected) {
-        const sel = pricing.selected;
-        const recoRes = computeLineRecommendation({
-          itemId: line.matchedItem.id,
-          itemName: line.matchedItem.name,
-          baseUnit: line.matchedItem.baseUnit,
-          convFactor: sel.conversionFactor,
-          extractedGstSlab: line.extractedGstSlab,
-          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
-          shopKnowledge: ctx.shopKnowledge,
-          globalKnowledge: ctx.globalKnowledge,
-        });
-        const isLoose = sel.kind === 'LOOSE_WEIGHT_RUPEE_BILLING';
-        const rate = isLoose ? sel.referenceRate : sel.effectiveRate;
-        const needsOverride = isLoose || round2(sel.qty * rate) !== sel.total;
-        const draftLine = buildInvoiceLineInputFromItem({
-          item: line.matchedItem,
-          qty: sel.qty,
-          unit: sel.unit,
-          conversionFactor: sel.conversionFactor,
-          baseQty: sel.baseQty,
-          rate,
-          ...(needsOverride ? { overrideLineTotal: sel.total } : {}),
-          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-          ...(recoRes.effectiveGstSlab !== undefined
-            ? { extractedGstSlab: recoRes.effectiveGstSlab }
-            : {}),
-        });
-        state.draftLines.push(draftLine);
-        state.totalPaise += toPaise(sel.total);
-
-        pushResolution(state, line, {
-          lineIndex: idx,
-          rawText: line.rawText,
-          itemText: line.itemText,
-          status: 'AUTO_MATCH',
-          reason: `Matched ${line.matchedItem.name}: ${sel.reason}`,
-          matchedItem: line.matchedItem,
-          draftLine,
-          itemCandidates: line.itemCandidates,
-          pricingInference: pricing,
-          spokenAmount: line.spokenAmount,
-          parsedQty: sel.qty,
-          parsedUnit: sel.unit,
-          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-          ...(recoRes.effectiveGstSlab !== undefined
-            ? { extractedGstSlab: recoRes.effectiveGstSlab }
-            : {}),
-          ...recoFieldsForResolution(recoRes),
-        });
-      } else if (state.options.fillUnresolved) {
-        const best = pricing.candidates[0];
-        const recoRes = computeLineRecommendation({
-          itemId: line.matchedItem.id,
-          itemName: line.matchedItem.name,
-          baseUnit: line.matchedItem.baseUnit,
-          convFactor: best?.conversionFactor ?? 1,
-          extractedGstSlab: line.extractedGstSlab,
-          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
-          shopKnowledge: ctx.shopKnowledge,
-          globalKnowledge: ctx.globalKnowledge,
-        });
-        const draftLine = best
-          ? buildInvoiceLineInputFromItem({
-              item: line.matchedItem,
-              qty: best.qty,
-              unit: best.unit,
-              conversionFactor: best.conversionFactor,
-              baseQty: best.baseQty,
-              rate: best.effectiveRate,
-              ...(round2(best.qty * best.effectiveRate) !== round2(line.spokenAmount)
-                ? { overrideLineTotal: line.spokenAmount }
-                : {}),
-              ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-              ...(recoRes.effectiveGstSlab !== undefined
-                ? { extractedGstSlab: recoRes.effectiveGstSlab }
-                : {}),
-            })
-          : buildInvoiceLineInputFromItem({
-              item: line.matchedItem,
-              qty: 1,
-              unit: line.matchedItem.baseUnit,
-              conversionFactor: 1,
-              baseQty: 1,
-              rate: line.spokenAmount,
-              ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-              ...(recoRes.effectiveGstSlab !== undefined
-                ? { extractedGstSlab: recoRes.effectiveGstSlab }
-                : {}),
-            });
-        state.totalPaise += toPaise(line.spokenAmount);
-        pushResolution(state, line, {
-          lineIndex: idx,
-          rawText: line.rawText,
-          itemText: line.itemText,
-          status: 'CLARIFY',
-          clarificationType: 'PRICING_AMBIGUOUS',
-          reason: `Matched ${line.matchedItem.name}, guessed ${draftLine.qty} ${draftLine.unit} for ₹${line.spokenAmount}`,
-          matchedItem: line.matchedItem,
-          draftLine,
-          itemCandidates: line.itemCandidates,
-          pricingInference: pricing,
-          spokenAmount: line.spokenAmount,
-          ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-          ...(recoRes.effectiveGstSlab !== undefined
-            ? { extractedGstSlab: recoRes.effectiveGstSlab }
-            : {}),
-          ...recoFieldsForResolution(recoRes),
-        });
-      } else {
-        // Ambiguous pricing -> surface CLARIFY with ranked pricing candidates
-        const recoRes = computeLineRecommendation({
-          itemId: line.matchedItem.id,
-          itemName: line.matchedItem.name,
-          baseUnit: line.matchedItem.baseUnit,
-          convFactor: 1,
-          extractedGstSlab: line.extractedGstSlab,
-          applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
-          shopKnowledge: ctx.shopKnowledge,
-          globalKnowledge: ctx.globalKnowledge,
-        });
-        state.totalPaise += toPaise(line.spokenAmount);
-        pushResolution(state, line, {
-          lineIndex: idx,
-          rawText: line.rawText,
-          itemText: line.itemText,
-          status: 'CLARIFY',
-          clarificationType: 'PRICING_AMBIGUOUS',
-          reason: `Matched ${line.matchedItem.name}, confirm qty/pack for ₹${line.spokenAmount}`,
-          matchedItem: line.matchedItem,
-          itemCandidates: line.itemCandidates,
-          pricingInference: pricing,
-          spokenAmount: line.spokenAmount,
-          ...recoFieldsForResolution(recoRes),
-        });
-      }
-      continue;
-    }
+    if (pricedByAmount(line, state) === 'done') continue;
 
     // @@stage spokenUnitCheck
     // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
