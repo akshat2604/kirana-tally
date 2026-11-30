@@ -588,6 +588,41 @@ describe('exportVouchersToTallyXml & validateTallyVoucherBalance', () => {
     expect(validateTallyVoucherBalance(xml).valid).toBe(true);
   });
 
+  it('prints the item Tally unit spelling when the bill unit is a synonym of it', () => {
+    const synonymSale = makeInvoice({
+      invoiceNumber: '26-27/C-0102',
+      voucherType: 'SALES',
+      paymentMode: 'CASH',
+      tallyPartyName: 'Ramesh & Sons',
+      lineInputs: [
+        {
+          itemId: 'item-cheeni',
+          itemName: 'Loose Cheeni',
+          tallyItemName: 'Loose Cheeni',
+          hsnCode: '17019990',
+          qty: 2,
+          unit: 'Bag',
+          baseUnit: 'Beg',
+          rate: 100,
+          isTaxInclusive: false,
+          gstSlab: 5,
+        },
+      ],
+    });
+
+    const xml = exportVouchersToTallyXml({
+      shop: testShop,
+      invoices: [synonymSale],
+      cashMode: 'INDIVIDUAL',
+    });
+
+    expect(xml).toContain('<ACTUALQTY>2 Beg</ACTUALQTY>');
+    expect(xml).toContain('<BILLEDQTY>2 Beg</BILLEDQTY>');
+    expect(xml).toContain('/Beg</RATE>');
+    expect(xml).not.toContain('Bag</ACTUALQTY>');
+    expect(validateTallyVoucherBalance(xml).valid).toBe(true);
+  });
+
   it('derives PLACEOFSUPPLY and LEDSTATENAME from partyGstin even when partyStateCode is omitted or stale', () => {
     // Party master with Maharashtra GSTIN (27...) and omitted stateCode/stateName
     const mhPartyWithoutState: Party = {

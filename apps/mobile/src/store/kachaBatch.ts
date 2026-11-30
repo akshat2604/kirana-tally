@@ -106,13 +106,19 @@ export function readyToApprove(rows: BatchRow[]): string[] {
 export function markLineChecked(
   draft: MobileDraft,
   lineIndex: number,
-  edit: { qty: number; rate: number },
+  edit: { qty: number; rate: number; unit?: string; conversionFactor?: number; baseQty?: number },
 ): { lines: MobileDraft['lines']; lineClarifications?: MobileDraft['lineClarifications'] } | undefined {
   if (!(edit.qty > 0) || !(edit.rate > 0)) return undefined;
   const lines = draft.lines.map((line, i) => {
     if (i !== lineIndex) return line;
     const { overrideLineTotal: _dropped, ...rest } = line;
-    return { ...rest, qty: edit.qty, rate: edit.rate, needsCheck: false } as MobileDraft['lines'][number];
+    // Unit fields come from the line editor's Unit row; absent means the unit is unchanged.
+    const unitFields = {
+      ...(edit.unit !== undefined ? { unit: edit.unit } : {}),
+      ...(edit.conversionFactor !== undefined ? { conversionFactor: edit.conversionFactor } : {}),
+      ...(edit.baseQty !== undefined ? { baseQty: edit.baseQty } : {}),
+    };
+    return { ...rest, ...unitFields, qty: edit.qty, rate: edit.rate, needsCheck: false } as MobileDraft['lines'][number];
   });
   const lineClarifications = draft.lineClarifications?.filter((c) => c.lineIndex !== lineIndex);
   return { lines, ...(lineClarifications ? { lineClarifications } : {}) };

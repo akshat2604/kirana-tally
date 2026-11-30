@@ -5,6 +5,7 @@ import {
   getStateCodeFromGstin,
   getStateNameFromCode,
   round2,
+  sameUnit,
   toPaise,
   type FinalizedInvoice,
   type GstMode,
@@ -824,10 +825,16 @@ function renderInvoiceVoucher(params: {
       ? invLine.baseQty ??
         Math.round(invLine.qty * invLine.conversionFactor! * 1000) / 1000
       : invLine.qty;
+    // A bill unit that is a synonym of the item's base unit ("Bag" vs Tally's "Beg") prints the
+    // item's own Tally spelling. Alternate-pack lines keep the line's unit as before.
+    const tallyUnit =
+      !isAlternatePack && invLine.baseUnit && sameUnit(invLine.unit, invLine.baseUnit)
+        ? invLine.baseUnit
+        : invLine.unit;
     const qtyStr = isAlternatePack
       ? `${formatTallyQty(resolvedBaseQty)} ${escapeXml(invLine.baseUnit!)} = ${formatTallyQty(invLine.qty)} ${escapeXml(invLine.unit)}`
-      : `${formatTallyQty(invLine.qty)} ${escapeXml(invLine.unit)}`;
-    const rateStr = `${formatTallyAmount(taxableUnitRate)}/${escapeXml(invLine.unit)}`;
+      : `${formatTallyQty(invLine.qty)} ${escapeXml(tallyUnit)}`;
+    const rateStr = `${formatTallyAmount(taxableUnitRate)}/${escapeXml(tallyUnit)}`;
     const accountingLedger = isSales
       ? salesProfile
         ? salesProfile.salesLedger

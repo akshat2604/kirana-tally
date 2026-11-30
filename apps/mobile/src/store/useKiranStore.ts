@@ -106,6 +106,7 @@ import {
   setCartLineRate,
   setCartLineQty,
   setCartLineTotal,
+  changeLineUnit,
   updateCartLineQty,
   upsertCartLine,
   newCustomerChipName,
@@ -202,6 +203,8 @@ export interface KiranStoreValue {
   updateCartRate: (lineId: string, rate: number) => void;
   updateCartQtyTo: (lineId: string, qty: number) => void;
   updateCartTotal: (lineId: string, total: number) => void;
+  /** Shopkeeper names the line's unit (qty is kept; an alternate unit takes its price). */
+  updateCartUnit: (lineId: string, unitText: string) => void;
   updateCartGst: (lineId: string, gstSlab: CartLine['gstSlab'], hsnCode?: string) => void;
   /** Shopkeeper accepts a New / Check line as it is. */
   verifyCartItem: (lineId: string) => void;
@@ -1036,6 +1039,21 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       setCart((prev) => setCartLineTotal(prev, lineId, total));
     },
     [guardWrite],
+  );
+
+  const updateCartUnit = useCallback(
+    (lineId: string, unitText: string) => {
+      if (!guardWrite()) return;
+      const items = snapshot.items;
+      setCart((prev) =>
+        prev.map((l) =>
+          l.lineId === lineId
+            ? changeLineUnit(l, unitText, items.find((i) => i.id === l.itemId))
+            : l,
+        ),
+      );
+    },
+    [guardWrite, snapshot.items],
   );
 
   const updateCartGst = useCallback(
@@ -2087,6 +2105,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     updateCartRate,
     updateCartQtyTo,
     updateCartTotal,
+    updateCartUnit,
     updateCartGst,
     verifyCartItem,
     pickCatalogItemForCartLine,

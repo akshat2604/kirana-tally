@@ -10,11 +10,11 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { CURRENT_GST_SLABS } from '@kirana/shared';
+import { CURRENT_GST_SLABS, sameUnit } from '@kirana/shared';
 import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { colors, radius, spacing, typography } from '../../theme';
-import { unitWord } from '../../store/billingLogic';
+import { unitChipsForItem, unitWord } from '../../store/billingLogic';
 import type { CartLine, StockItemWithLive } from '../../types';
 import { Button } from '../../screens/ui';
 import {
@@ -83,6 +83,7 @@ function EditorSheet({
     updateCartQtyTo,
     updateCartRate,
     updateCartTotal,
+    updateCartUnit,
     updateCartGst,
     verifyCartItem,
     removeCartItem,
@@ -150,6 +151,17 @@ function EditorSheet({
     commit();
     Keyboard.dismiss();
     updateCartRate(line.lineId, rate);
+  };
+
+  // Unit row: qty stays, an alternate unit takes its own price, any other word is written as typed.
+  const [unitDraft, setUnitDraft] = useState('');
+  const unitChips = unitChipsForItem(item);
+  const altUnits = item?.alternateUnits ?? [];
+  const changeUnit = (text: string) => {
+    commit();
+    Keyboard.dismiss();
+    setUnitDraft('');
+    updateCartUnit(line.lineId, text);
   };
 
   // Product: the name on the line can be swapped for a catalog item from the search, or the typed
@@ -300,6 +312,55 @@ function EditorSheet({
             editable={isWritable}
           />
         </View>
+      </View>
+
+      <View style={styles.field}>
+        <Text style={styles.small}>{t('unitLabel')}</Text>
+        <View style={styles.chipRow}>
+          {unitChips.map((u) => {
+            const on = sameUnit(line.unit, u);
+            return (
+              <Pressable
+                key={u}
+                style={[styles.pill, on && styles.pillOn]}
+                disabled={!isWritable}
+                onPress={() => changeUnit(u)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+              >
+                <Text style={[styles.pillText, on && styles.pillTextOn]}>{u}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <TextInput
+          style={styles.input}
+          value={unitDraft}
+          placeholder={t('unitOtherPlaceholder')}
+          onChangeText={setUnitDraft}
+          onEndEditing={() => {
+            if (unitDraft.trim()) changeUnit(unitDraft);
+          }}
+          editable={isWritable}
+          accessibilityLabel={t('unitOtherPlaceholder')}
+        />
+        {altUnits.length > 0 ? (
+          <View style={styles.chipRow}>
+            {altUnits.map((a) => (
+              <Pressable
+                key={a.unit}
+                style={styles.pill}
+                disabled={!isWritable}
+                onPress={() => changeUnit(a.unit)}
+                accessibilityRole="button"
+              >
+                <Text style={styles.pillText}>
+                  {t('altUnitPriceHint', { unit: a.unit, rate: formatRupees(a.sellingPrice) })}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
       </View>
 
       {suggestions.length > 0 ? (
