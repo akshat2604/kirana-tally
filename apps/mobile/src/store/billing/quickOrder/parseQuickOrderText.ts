@@ -1,32 +1,85 @@
 // Offline quick-order parser: turns a spoken or typed order into cart lines (one pass per clause).
-// Moved verbatim from store/billingLogic.ts (Phase 4 refactor).
+// Stage split of the former single loop body (Phase 4 refactor). Each stage keeps the code of the
+// original branch; `continue` in the old loop is `return true` from a stage that handled the clause.
 import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity } from '@kirana/shared';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, ClarificationRequest, PartyWithLive, StockItemWithLive } from '../../../types';
 import { buildCartLineFromItem, invoiceLineToCartLine } from '../cartLines';
-import { aliasToTeach } from '../verification';
 import { normalizePartyText, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './partyDecision';
 import { CREDIT_MODE_RE, UPI_MODE_RE, PAYMENT_ONLY_WORD_RE, OFFLINE_DIMENSION_RE, OFFLINE_WEIGHT_OR_PACK_RE, movePackCountFirst } from './clauseText';
 import type { QuickOrderParseResult } from './types';
 
-export function parseQuickOrderText(
-  text: string,
-  items: readonly StockItemWithLive[],
-  parties: readonly PartyWithLive[] = [],
-): QuickOrderParseResult {
-  const lines: CartLine[] = [];
-  const clarifications: ClarificationRequest[] = [];
-  const unmatchedClauses: string[] = [];
-  const partySuggestions: PartyWithLive[] = [];
-  let matchedParty: PartyWithLive | undefined;
-  let unknownPartyName: string | undefined;
+type ItemMatch = ReturnType<typeof matchCatalogItem>;
 
-  const paymentMode: PaymentMode | undefined = CREDIT_MODE_RE.test(text)
-    ? 'CREDIT'
-    : UPI_MODE_RE.test(text)
-      ? 'UPI'
-      : undefined;
+/** Facts read from one clause. Pure functions of the clause text, computed once per clause. */
+interface ClauseFacts {
+  /** The clause after a count after a pack word was moved to the front. */
+  clause: string;
+  hasDigitsOrQty: boolean;
+  rate: ReturnType<typeof extractSpokenRate>;
+  workClause: string;
+  amountMatch: RegExpMatchArray | null;
+  pack: ReturnType<typeof analyzeSpokenPack>;
+  parsedQty: ReturnType<typeof parseIndianQuantity>;
+  itemQuery: string;
+  rateOverride: number | undefined;
+  rateNeedsCheck: boolean;
+}
 
+/** The one object every quick-order stage reads and writes. */
+interface QuickOrderContext {
+  readonly items: readonly StockItemWithLive[];
+  readonly parties: readonly PartyWithLive[];
+  readonly lines: CartLine[];
+  readonly clarifications: ClarificationRequest[];
+  readonly unmatchedClauses: string[];
+  readonly partySuggestions: PartyWithLive[];
+  matchedParty: PartyWithLive | undefined;
+  unknownPartyName: string | undefined;
+  /** The spoken item words of the clause being parsed (saved on each line for Verify). */
+  spokenItem: string | undefined;
+  facts: ClauseFacts;
+}
+
+function analyzeClause(rawClause: string): ClauseFacts {
+  const clause = movePackCountFirst(rawClause);
+  const hasDigitsOrQty =
+    /\d/.test(clause) ||
+    Boolean(parseIndianQuantity(clause)) ||
+    Boolean(extractSpokenRate(clause)) ||
+    analyzeSpokenPack(clause).hasMeasure;
+  const rate = extractSpokenRate(clause);
+  const workClause = rate ? rate.remainingText : clause;
+  // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
+  // price it by the amount (or as the item's own Bag/Box pack).
+  // A per-unit rate ("kaju 250 gram 1000 rupaye kilo", "cheeni 44 ke bhav se") is a price per
+  // unit, not an amount, and is kept out of the item name. The rest of the clause is matched as usual.
+  const amountMatch = rate
+    ? null
+    : clause.match(
+        /(?:₹|rs\.?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupay|rs|₹|रुपये|रुपए)|\s(\d{2,}(?:\.\d+)?)\s*$/i,
+      );
+  const pack = analyzeSpokenPack(clause);
+  const parsedQty = parseIndianQuantity(workClause);
+  const itemQuery = parsedQty?.remainingText?.trim() || workClause;
+  // A rate with no quantity: one unit at that rate, flagged for the owner to check.
+  const rateNeedsCheck = Boolean(rate) && !(parsedQty && parsedQty.qty > 0);
+  return {
+    clause,
+    hasDigitsOrQty,
+    rate,
+    workClause,
+    amountMatch,
+    pack,
+    parsedQty,
+    itemQuery,
+    rateOverride: rate?.rate,
+    rateNeedsCheck,
+  };
+}
+
+/** Splits the order into clauses; a rate-only clause ("60 rupees per kg") joins the clause before it. */
+function splitQuickOrderClauses(text: string): string[] {
   const splitClauses = text
     .split(/(?:,|\n|\band\b|\baur\b|और)+/i)
     .map((c) => c.trim())
@@ -41,237 +94,287 @@ export function parseQuickOrderText(
       clauses.push(c);
     }
   }
+  return clauses;
+}
 
-  // The spoken item words of the clause being parsed. Saved on each line as spokenText so that
-  // Verify can teach the shop's word as an alias (aliasToTeach), as it does for voice lines.
-  let spokenItem: string | undefined;
-  const pushLine = (line: CartLine) => {
-    lines.push(spokenItem && !line.spokenText ? { ...line, spokenText: spokenItem } : line);
-  };
+function pushLine(ctx: QuickOrderContext, line: CartLine): void {
+  ctx.lines.push(ctx.spokenItem && !line.spokenText ? { ...line, spokenText: ctx.spokenItem } : line);
+}
 
-  for (const rawClause of clauses) {
-    const clause = movePackCountFirst(rawClause);
-    spokenItem = undefined;
-    const hasDigitsOrQty =
-      /\d/.test(clause) ||
-      Boolean(parseIndianQuantity(clause)) ||
-      Boolean(extractSpokenRate(clause)) ||
-      analyzeSpokenPack(clause).hasMeasure;
-
-    // A pure payment-mode clause ("udhaar", "khata mein", "upi") sets paymentMode without
-    // creating a bogus provisional item.
-    if (!hasDigitsOrQty && (CREDIT_MODE_RE.test(clause) || UPI_MODE_RE.test(clause))) {
-      const words = normalizePartyText(clause).split(' ').filter(Boolean);
-      if (words.length > 0 && words.every((w) => PAYMENT_ONLY_WORD_RE.test(w))) {
-        continue;
-      }
+function addPartySuggestions(ctx: QuickOrderContext, parties: readonly PartyWithLive[]): void {
+  for (const p of parties) {
+    if (ctx.partySuggestions.length < 2 && !ctx.partySuggestions.some((s) => s.id === p.id)) {
+      ctx.partySuggestions.push(p);
     }
+  }
+}
 
-    // A customer clause ("for Ramesh", "customer Rahul", "Sharma ji ke naam") is never an item.
-    const partyName = !hasDigitsOrQty ? partyNameFromClause(clause, items) : undefined;
-    if (partyName) {
-      const decision =
-        parties.length > 0
-          ? resolveQuickOrderParty(clause, partyName, parties)
-          : { kind: 'NONE' as const };
-      if (decision.kind === 'AUTO') {
-        matchedParty ??= decision.party;
-        continue;
-      }
-      if (decision.kind === 'SUGGEST') {
-        for (const p of decision.parties) {
-          if (partySuggestions.length < 2 && !partySuggestions.some((s) => s.id === p.id)) {
-            partySuggestions.push(p);
-          }
-        }
-        continue;
-      }
-      // Explicit party cue with no matching existing party: offer as unknownPartyName for 1-tap add
-      // and do NOT turn it into a provisional new item.
-      unknownPartyName ??= partyName;
-      continue;
+/** Stage: a pure payment-mode clause ("udhaar", "khata mein", "upi") sets paymentMode and makes no line. */
+function isPaymentOnlyClause(facts: ClauseFacts): boolean {
+  const { clause, hasDigitsOrQty } = facts;
+  if (!hasDigitsOrQty && (CREDIT_MODE_RE.test(clause) || UPI_MODE_RE.test(clause))) {
+    const words = normalizePartyText(clause).split(' ').filter(Boolean);
+    if (words.length > 0 && words.every((w) => PAYMENT_ONLY_WORD_RE.test(w))) {
+      return true;
     }
+  }
+  return false;
+}
 
-    // Bare customer name without cue ("2 maggi, Ramesh"): if it matches an existing party and
-    // does not strongly match a catalog item, suggest the party instead of creating `new_ramesh`.
-    if (!hasDigitsOrQty && parties.length > 0 && !isItemLikeText(clause, items)) {
-      const barePartyMatch = matchParty(clause, parties, { clarifyThreshold: 0.65 });
-      if (barePartyMatch.candidates.length > 0) {
-        for (const c of barePartyMatch.candidates.slice(0, 2)) {
-          const p = c.item as PartyWithLive;
-          if (partySuggestions.length < 2 && !partySuggestions.some((s) => s.id === p.id)) {
-            partySuggestions.push(p);
-          }
-        }
-        continue;
-      }
-    }
+/** Stage: a customer clause ("for Ramesh", "customer Rahul", "Sharma ji ke naam") is never an item. */
+function handleCustomerClause(ctx: QuickOrderContext): boolean {
+  const { clause, hasDigitsOrQty } = ctx.facts;
+  const partyName = !hasDigitsOrQty ? partyNameFromClause(clause, ctx.items) : undefined;
+  if (!partyName) return false;
+  const decision =
+    ctx.parties.length > 0
+      ? resolveQuickOrderParty(clause, partyName, ctx.parties)
+      : { kind: 'NONE' as const };
+  if (decision.kind === 'AUTO') {
+    ctx.matchedParty ??= decision.party;
+    return true;
+  }
+  if (decision.kind === 'SUGGEST') {
+    addPartySuggestions(ctx, decision.parties);
+    return true;
+  }
+  // Explicit party cue with no matching existing party: offer as unknownPartyName for 1-tap add
+  // and do NOT turn it into a provisional new item.
+  ctx.unknownPartyName ??= partyName;
+  return true;
+}
 
-    // "one sugar ₹500" / "one sugar bag 5000 rupees": match the item without "one"/"bag" and
-    // price it by the amount (or as the item's own Bag/Box pack).
-    // A per-unit rate ("kaju 250 gram 1000 rupaye kilo", "cheeni 44 ke bhav se") is a price per
-    // unit, not an amount, and is kept out of the item name. The rest of the clause is matched as usual.
-    const rate = extractSpokenRate(clause);
-    const workClause = rate ? rate.remainingText : clause;
-    const amountMatch = rate
-      ? null
-      : clause.match(
-          /(?:₹|rs\.?)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:rupees?|rupaye|rupay|rs|₹|रुपये|रुपए)|\s(\d{2,}(?:\.\d+)?)\s*$/i,
-        );
-    const pack = analyzeSpokenPack(clause);
-    if (amountMatch && !pack.hasMeasure) {
-      const amount = Number(amountMatch[1] ?? amountMatch[2] ?? amountMatch[3]);
-      const name = analyzeSpokenPack(clause.replace(amountMatch[0], ' ')).withoutPack;
-      spokenItem = name;
-      const found = name && amount > 0 ? matchCatalogItem(name, items) : undefined;
-      const item = found?.decision === 'AUTO_MATCH' ? (found.bestMatch as StockItemWithLive) : undefined;
-      const ownPack = pack.packUnit
-        ? item?.alternateUnits?.find((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase())
-        : undefined;
-      if (item && ownPack) {
-        pushLine(buildCartLineFromItem(item, { qty: 1, unit: ownPack.unit, rateOverride: amount }));
-        continue;
-      }
-      if (item?.isLooseItem) {
-        const line = buildCartLineFromItem(item, { rupeeAmount: amount });
-        pushLine(pack.packUnit ? { ...line, needsCheck: true } : line);
-        continue;
-      }
-    }
-
-    // A size ("16 mm area"): the number is part of the name. The quantity is not known, so the line
-    // is billed as one and flagged to check.
-    if (!amountMatch && !rate && OFFLINE_DIMENSION_RE.test(clause) && !OFFLINE_WEIGHT_OR_PACK_RE.test(clause)) {
-      const sizeText = clause.replace(/\s+/g, ' ').trim();
-      spokenItem = sizeText;
-      const sized = buildProvisionalInvoiceLine({ spokenName: sizeText, qty: 1 });
-      pushLine({ ...invoiceLineToCartLine(sized, { isNewItem: true }), needsCheck: true });
-      continue;
-    }
-
-    const parsedQty = parseIndianQuantity(workClause);
-    const itemQuery = parsedQty?.remainingText?.trim() || workClause;
-    spokenItem = itemQuery;
-    // Match the name as said first ("7 up"); only strip numbers/units/rate words if that fails.
-    const asSaid = matchCatalogItem(itemQuery, items);
-    const itemMatch =
-      asSaid.decision === 'AUTO_MATCH' ? asSaid : matchCatalogItem(cleanSpokenItemName(itemQuery), items);
-    const rateOverride = rate?.rate;
-    // A rate with no quantity: one unit at that rate, flagged for the owner to check.
-    const rateNeedsCheck = Boolean(rate) && !(parsedQty && parsedQty.qty > 0);
-
-    if (itemMatch.decision === 'UNKNOWN') {
-      // A bare trailing amount ("kaju 200") is a rupee total, as the server reads a spoken amount.
-      const bareAmount =
-        amountMatch && !pack.hasMeasure && amountMatch[3] ? Number(amountMatch[3]) : undefined;
-      const amountOnly = bareAmount ? clause.replace(amountMatch![0], ' ') : undefined;
-      const spokenName = cleanSpokenItemName(
-        (amountOnly ?? (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery)).trim(),
+/** Stage: bare customer name without cue ("2 maggi, Ramesh"): suggest the party instead of creating `new_ramesh`. */
+function handleBareCustomerName(ctx: QuickOrderContext): boolean {
+  const { clause, hasDigitsOrQty } = ctx.facts;
+  if (!hasDigitsOrQty && ctx.parties.length > 0 && !isItemLikeText(clause, ctx.items)) {
+    const barePartyMatch = matchParty(clause, ctx.parties, { clarifyThreshold: 0.65 });
+    if (barePartyMatch.candidates.length > 0) {
+      addPartySuggestions(
+        ctx,
+        barePartyMatch.candidates.slice(0, 2).map((c) => c.item as PartyWithLive),
       );
-      if (!/[\p{L}]/u.test(spokenName)) {
-        unmatchedClauses.push(clause);
-        continue;
-      }
-      spokenItem = spokenName;
-      const spokenAmount = bareAmount ?? parsedQty?.rupeeAmount;
-      // Never drop a heard item: bill it as a new item and let the owner fix it later.
-      const provisional = buildProvisionalInvoiceLine({
-        spokenName,
-        ...(spokenAmount
-          ? { spokenAmount }
-          : parsedQty && parsedQty.qty > 0
-            ? { qty: parsedQty.qty, unit: parsedQty.rawUnit ? parsedQty.unit : undefined }
-            : {}),
-        ...(rateOverride !== undefined
-          ? { unitRate: rateOverride, unit: rate?.perUnit ?? (parsedQty?.rawUnit ? parsedQty.unit : undefined) }
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Stage: "one sugar ₹500" / "one sugar bag 5000 rupees": the item is priced by the spoken amount. */
+function handleAmountLine(ctx: QuickOrderContext): boolean {
+  const { clause, amountMatch, pack } = ctx.facts;
+  if (amountMatch && !pack.hasMeasure) {
+    const amount = Number(amountMatch[1] ?? amountMatch[2] ?? amountMatch[3]);
+    const name = analyzeSpokenPack(clause.replace(amountMatch[0], ' ')).withoutPack;
+    ctx.spokenItem = name;
+    const found = name && amount > 0 ? matchCatalogItem(name, ctx.items) : undefined;
+    const item = found?.decision === 'AUTO_MATCH' ? (found.bestMatch as StockItemWithLive) : undefined;
+    const ownPack = pack.packUnit
+      ? item?.alternateUnits?.find((a) => a.unit.toLowerCase() === pack.packUnit!.toLowerCase())
+      : undefined;
+    if (item && ownPack) {
+      pushLine(ctx, buildCartLineFromItem(item, { qty: 1, unit: ownPack.unit, rateOverride: amount }));
+      return true;
+    }
+    if (item?.isLooseItem) {
+      const line = buildCartLineFromItem(item, { rupeeAmount: amount });
+      pushLine(ctx, pack.packUnit ? { ...line, needsCheck: true } : line);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Stage: a size ("16 mm area"): the number is part of the name. The quantity is not known, so the line
+ *  is billed as one and flagged to check. */
+function handleSizeLine(ctx: QuickOrderContext): boolean {
+  const { clause, rate, amountMatch } = ctx.facts;
+  if (!amountMatch && !rate && OFFLINE_DIMENSION_RE.test(clause) && !OFFLINE_WEIGHT_OR_PACK_RE.test(clause)) {
+    const sizeText = clause.replace(/\s+/g, ' ').trim();
+    ctx.spokenItem = sizeText;
+    const sized = buildProvisionalInvoiceLine({ spokenName: sizeText, qty: 1 });
+    pushLine(ctx, { ...invoiceLineToCartLine(sized, { isNewItem: true }), needsCheck: true });
+    return true;
+  }
+  return false;
+}
+
+/** Stage: match the item name. Matches the name as said first ("7 up"); only strips numbers/units/rate words if that fails. */
+function matchItemForClause(ctx: QuickOrderContext): ItemMatch {
+  const { itemQuery } = ctx.facts;
+  ctx.spokenItem = itemQuery;
+  const asSaid = matchCatalogItem(itemQuery, ctx.items);
+  return asSaid.decision === 'AUTO_MATCH' ? asSaid : matchCatalogItem(cleanSpokenItemName(itemQuery), ctx.items);
+}
+
+/** Stage: an item not in the catalog is billed as a new item (never dropped), or skipped when nothing letter-like is left. */
+function handleUnknownItem(ctx: QuickOrderContext, itemMatch: ItemMatch): boolean {
+  if (itemMatch.decision === 'UNKNOWN') {
+    const { clause, rate, rateOverride, amountMatch, pack, parsedQty, itemQuery } = ctx.facts;
+    // A bare trailing amount ("kaju 200") is a rupee total, as the server reads a spoken amount.
+    const bareAmount =
+      amountMatch && !pack.hasMeasure && amountMatch[3] ? Number(amountMatch[3]) : undefined;
+    const amountOnly = bareAmount ? clause.replace(amountMatch![0], ' ') : undefined;
+    const spokenName = cleanSpokenItemName(
+      (amountOnly ?? (parsedQty?.rupeeAmount ? parsedQty.remainingText : itemQuery)).trim(),
+    );
+    if (!/[\p{L}]/u.test(spokenName)) {
+      ctx.unmatchedClauses.push(clause);
+      return true;
+    }
+    ctx.spokenItem = spokenName;
+    const spokenAmount = bareAmount ?? parsedQty?.rupeeAmount;
+    // Never drop a heard item: bill it as a new item and let the owner fix it later.
+    const provisional = buildProvisionalInvoiceLine({
+      spokenName,
+      ...(spokenAmount
+        ? { spokenAmount }
+        : parsedQty && parsedQty.qty > 0
+          ? { qty: parsedQty.qty, unit: parsedQty.rawUnit ? parsedQty.unit : undefined }
           : {}),
+      ...(rateOverride !== undefined
+        ? { unitRate: rateOverride, unit: rate?.perUnit ?? (parsedQty?.rawUnit ? parsedQty.unit : undefined) }
+        : {}),
+    });
+    pushLine(ctx, invoiceLineToCartLine(provisional, { isNewItem: true }));
+    return true;
+  }
+  return false;
+}
+
+/** Stage: several catalog items fit the spoken words: the shopkeeper chooses. */
+function handleClarifyItem(ctx: QuickOrderContext, itemMatch: ItemMatch): boolean {
+  if (itemMatch.decision === 'CLARIFY' && itemMatch.candidates.length > 0) {
+    ctx.clarifications.push({
+      kind: 'ITEM',
+      spokenQuery: ctx.facts.itemQuery,
+      choices: itemMatch.candidates.map((c) => ({
+        id: c.item.id,
+        title: c.item.name,
+        subtitle: `₹${c.item.sellingPrice}/${c.item.baseUnit}`,
+      })),
+    });
+    return true;
+  }
+  return false;
+}
+
+/** Stage: rupee-based order ("₹50 ki cheeni", "220 rs lux"). */
+function handleRupeeOrder(ctx: QuickOrderContext, matchedItem: StockItemWithLive): boolean {
+  const { parsedQty } = ctx.facts;
+  if (parsedQty?.rupeeAmount && parsedQty.rupeeAmount > 0) {
+    if (matchedItem.isLooseItem) {
+      pushLine(
+        ctx,
+        buildCartLineFromItem(matchedItem, { rupeeAmount: parsedQty.rupeeAmount }),
+      );
+    } else {
+      const inferred = inferPricingFromSpokenAmount({
+        item: matchedItem,
+        spokenAmount: parsedQty.rupeeAmount,
       });
-      pushLine(invoiceLineToCartLine(provisional, { isNewItem: true }));
-      continue;
-    }
-
-    if (itemMatch.decision === 'CLARIFY' && itemMatch.candidates.length > 0) {
-      clarifications.push({
-        kind: 'ITEM',
-        spokenQuery: itemQuery,
-        choices: itemMatch.candidates.map((c) => ({
-          id: c.item.id,
-          title: c.item.name,
-          subtitle: `₹${c.item.sellingPrice}/${c.item.baseUnit}`,
-        })),
-      });
-      continue;
-    }
-
-    const matchedItem = itemMatch.bestMatch as StockItemWithLive;
-
-    // Rupee-based order ("₹50 ki cheeni", "220 rs lux")
-    if (parsedQty?.rupeeAmount && parsedQty.rupeeAmount > 0) {
-      if (matchedItem.isLooseItem) {
+      if (inferred.selected) {
         pushLine(
-          buildCartLineFromItem(matchedItem, { rupeeAmount: parsedQty.rupeeAmount }),
+          ctx,
+          buildCartLineFromItem(matchedItem, {
+            qty: inferred.selected.qty,
+            unit: inferred.selected.unit,
+            rateOverride: inferred.selected.effectiveRate,
+          }),
         );
       } else {
-        const inferred = inferPricingFromSpokenAmount({
-          item: matchedItem,
-          spokenAmount: parsedQty.rupeeAmount,
-        });
-        if (inferred.selected) {
-          pushLine(
-            buildCartLineFromItem(matchedItem, {
-              qty: inferred.selected.qty,
-              unit: inferred.selected.unit,
-              rateOverride: inferred.selected.effectiveRate,
-            }),
-          );
-        } else {
-          pushLine(
-            buildCartLineFromItem(matchedItem, {
-              qty: 1,
-              unit: matchedItem.baseUnit,
-              rateOverride: parsedQty.rupeeAmount,
-            }),
-          );
-        }
-      }
-      continue;
-    }
-
-    // Quantity + optional unit ("2 forchun tel", "1 box lux", "500 gm cheeni")
-    const qty = parsedQty && parsedQty.qty > 0 ? parsedQty.qty : 1;
-    const candidateUnit = parsedQty?.rawUnit ?? parsedQty?.unit;
-
-    if (candidateUnit) {
-      try {
-        const line = buildCartLineFromItem(matchedItem, {
-          qty: parsedQty?.rawQty ?? qty,
-          unit: candidateUnit,
-          ...(rateOverride !== undefined ? { rateOverride } : {}),
-        });
-        pushLine(rateNeedsCheck ? { ...line, needsCheck: true } : line);
-        continue;
-      } catch {
-        // Fallback to item's base unit with canonical converted qty
+        pushLine(
+          ctx,
+          buildCartLineFromItem(matchedItem, {
+            qty: 1,
+            unit: matchedItem.baseUnit,
+            rateOverride: parsedQty.rupeeAmount,
+          }),
+        );
       }
     }
+    return true;
+  }
+  return false;
+}
 
-    const fallbackLine = buildCartLineFromItem(matchedItem, {
-      qty,
-      unit: matchedItem.baseUnit,
-      ...(rateOverride !== undefined ? { rateOverride } : {}),
-    });
-    pushLine(rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
+/** Stage: quantity + optional unit ("2 forchun tel", "1 box lux", "500 gm cheeni"); always makes a line. */
+function handleQuantityLine(ctx: QuickOrderContext, matchedItem: StockItemWithLive): void {
+  const { parsedQty, rateOverride, rateNeedsCheck } = ctx.facts;
+  const qty = parsedQty && parsedQty.qty > 0 ? parsedQty.qty : 1;
+  const candidateUnit = parsedQty?.rawUnit ?? parsedQty?.unit;
+
+  if (candidateUnit) {
+    try {
+      const line = buildCartLineFromItem(matchedItem, {
+        qty: parsedQty?.rawQty ?? qty,
+        unit: candidateUnit,
+        ...(rateOverride !== undefined ? { rateOverride } : {}),
+      });
+      pushLine(ctx, rateNeedsCheck ? { ...line, needsCheck: true } : line);
+      return;
+    } catch {
+      // Fallback to item's base unit with canonical converted qty
+    }
+  }
+
+  const fallbackLine = buildCartLineFromItem(matchedItem, {
+    qty,
+    unit: matchedItem.baseUnit,
+    ...(rateOverride !== undefined ? { rateOverride } : {}),
+  });
+  pushLine(ctx, rateNeedsCheck ? { ...fallbackLine, needsCheck: true } : fallbackLine);
+}
+
+export function parseQuickOrderText(
+  text: string,
+  items: readonly StockItemWithLive[],
+  parties: readonly PartyWithLive[] = [],
+): QuickOrderParseResult {
+  const ctx: QuickOrderContext = {
+    items,
+    parties,
+    lines: [],
+    clarifications: [],
+    unmatchedClauses: [],
+    partySuggestions: [],
+    matchedParty: undefined,
+    unknownPartyName: undefined,
+    spokenItem: undefined,
+    facts: analyzeClause(''),
+  };
+
+  const paymentMode: PaymentMode | undefined = CREDIT_MODE_RE.test(text)
+    ? 'CREDIT'
+    : UPI_MODE_RE.test(text)
+      ? 'UPI'
+      : undefined;
+
+  for (const rawClause of splitQuickOrderClauses(text)) {
+    ctx.spokenItem = undefined;
+    ctx.facts = analyzeClause(rawClause);
+    if (isPaymentOnlyClause(ctx.facts)) continue;
+    if (handleCustomerClause(ctx)) continue;
+    if (handleBareCustomerName(ctx)) continue;
+    if (handleAmountLine(ctx)) continue;
+    if (handleSizeLine(ctx)) continue;
+    const itemMatch = matchItemForClause(ctx);
+    if (handleUnknownItem(ctx, itemMatch)) continue;
+    if (handleClarifyItem(ctx, itemMatch)) continue;
+    const matchedItem = itemMatch.bestMatch as StockItemWithLive;
+    if (handleRupeeOrder(ctx, matchedItem)) continue;
+    handleQuantityLine(ctx, matchedItem);
   }
 
   return {
-    lines,
-    matchedParty,
-    partySuggestions,
-    ...(unknownPartyName && !matchedParty && partySuggestions.length === 0
-      ? { unknownPartyName }
+    lines: ctx.lines,
+    matchedParty: ctx.matchedParty,
+    partySuggestions: ctx.partySuggestions,
+    ...(ctx.unknownPartyName && !ctx.matchedParty && ctx.partySuggestions.length === 0
+      ? { unknownPartyName: ctx.unknownPartyName }
       : {}),
     ...(paymentMode ? { paymentMode } : {}),
-    clarifications,
-    unmatchedClauses,
+    clarifications: ctx.clarifications,
+    unmatchedClauses: ctx.unmatchedClauses,
   };
 }
