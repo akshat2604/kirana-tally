@@ -1,0 +1,2655 @@
+{
+  "cashMaggi": {
+    "ok": {
+      "invoice": {
+        "channel": "COUNTER_APP",
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "financialYear": "26-27",
+        "grandTotal": 28,
+        "gstSummary": [
+          {
+            "cgstAmount": 0.67,
+            "cgstRate": 2.5,
+            "gstSlab": 5,
+            "igstAmount": 0,
+            "igstRate": 0,
+            "sgstAmount": 0.67,
+            "sgstRate": 2.5,
+            "taxableValue": 26.66,
+            "totalAmount": 28,
+            "totalTax": 1.34
+          }
+        ],
+        "hsnSummary": [
+          {
+            "cgstAmount": 0.67,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "sgstAmount": 0.67,
+            "taxableValue": 26.66,
+            "totalQty": 2,
+            "totalTax": 1.34,
+            "totalValue": 28,
+            "unit": "Pkt"
+          }
+        ],
+        "id": "inv_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "invoiceNumber": "26-27/C-0001",
+        "invoiceSeries": "C",
+        "lines": [
+          {
+            "baseQty": 2,
+            "baseUnit": "Pkt",
+            "cgstAmount": 0.67,
+            "cgstRate": 2.5,
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "lineTotal": 28,
+            "qty": 2,
+            "rate": 14,
+            "sgstAmount": 0.67,
+            "sgstRate": 2.5,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "taxableValue": 26.66,
+            "unit": "Pkt"
+          }
+        ],
+        "partyName": "Cash Walk-in Customer",
+        "paymentMode": "CASH",
+        "roundOff": 0,
+        "shopId": "shop_demo_rj_01",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "tallyPartyName": "Cash",
+        "totalCgst": 0.67,
+        "totalIgst": 0,
+        "totalSgst": 0.67,
+        "totalTaxableValue": 26.66,
+        "voucherType": "SALES"
+      },
+      "nextCounterSequence": {
+        "financialYear": "26-27",
+        "lastSequence": 1
+      },
+      "outboxEvent": {
+        "attemptCount": 0,
+        "createdAt": "<ts>",
+        "entityId": "inv_mx4izwg0_4fzzzx",
+        "entityType": "INVOICE",
+        "eventId": "outbox_mx4izwg0_4fzzzx",
+        "payload": {
+          "grandTotal": 28,
+          "invoiceNumber": "26-27/C-0001",
+          "partyName": "Cash Walk-in Customer"
+        },
+        "shopId": "shop_demo_rj_01",
+        "status": "PENDING",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "updatedAt": "<ts>"
+      },
+      "pendingSync": {
+        "attempts": 0,
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "invoice": {
+          "channel": "COUNTER_APP",
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "financialYear": "26-27",
+          "grandTotal": 28,
+          "gstSummary": [
+            {
+              "cgstAmount": 0.67,
+              "cgstRate": 2.5,
+              "gstSlab": 5,
+              "igstAmount": 0,
+              "igstRate": 0,
+              "sgstAmount": 0.67,
+              "sgstRate": 2.5,
+              "taxableValue": 26.66,
+              "totalAmount": 28,
+              "totalTax": 1.34
+            }
+          ],
+          "hsnSummary": [
+            {
+              "cgstAmount": 0.67,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "sgstAmount": 0.67,
+              "taxableValue": 26.66,
+              "totalQty": 2,
+              "totalTax": 1.34,
+              "totalValue": 28,
+              "unit": "Pkt"
+            }
+          ],
+          "id": "inv_mx4izwg0_4fzzzx",
+          "invoiceDate": "2026-12-01",
+          "invoiceNumber": "26-27/C-0001",
+          "invoiceSeries": "C",
+          "lines": [
+            {
+              "baseQty": 2,
+              "baseUnit": "Pkt",
+              "cgstAmount": 0.67,
+              "cgstRate": 2.5,
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_maggi",
+              "itemName": "Maggi Masala 70g",
+              "lineTotal": 28,
+              "qty": 2,
+              "rate": 14,
+              "sgstAmount": 0.67,
+              "sgstRate": 2.5,
+              "tallyItemName": "Nestle Maggi Masala 70g",
+              "taxableValue": 26.66,
+              "unit": "Pkt"
+            }
+          ],
+          "partyName": "Cash Walk-in Customer",
+          "paymentMode": "CASH",
+          "roundOff": 0,
+          "shopId": "shop_demo_rj_01",
+          "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+          "tallyPartyName": "Cash",
+          "totalCgst": 0.67,
+          "totalIgst": 0,
+          "totalSgst": 0.67,
+          "totalTaxableValue": 26.66,
+          "voucherType": "SALES"
+        },
+        "queuedAt": "<ts>"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 94,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ],
+      "updatedParties": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1450,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        },
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        },
+        {
+          "aliases": [
+            "ganesh traders",
+            "gujarat supplier",
+            "गणेश होलसेल"
+          ],
+          "gstin": "24AABCG5544M1Z1",
+          "id": "party_ganesh_wholesale",
+          "liveBalance": -18500,
+          "name": "Shree Ganesh Wholesale",
+          "openingBalance": -18500,
+          "phone": "9829044444",
+          "role": "SUPPLIER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "24",
+          "stateName": "Gujarat",
+          "tallyName": "Shree Ganesh Wholesale Distributors"
+        }
+      ]
+    }
+  },
+  "creditWithParty": {
+    "ok": {
+      "invoice": {
+        "channel": "COUNTER_APP",
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "financialYear": "26-27",
+        "grandTotal": 58,
+        "gstSummary": [
+          {
+            "cgstAmount": 1.38,
+            "cgstRate": 2.5,
+            "gstSlab": 5,
+            "igstAmount": 0,
+            "igstRate": 0,
+            "sgstAmount": 1.38,
+            "sgstRate": 2.5,
+            "taxableValue": 55.24,
+            "totalAmount": 58,
+            "totalTax": 2.76
+          }
+        ],
+        "hsnSummary": [
+          {
+            "cgstAmount": 1.05,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "igstAmount": 0,
+            "sgstAmount": 1.05,
+            "taxableValue": 41.9,
+            "totalQty": 1,
+            "totalTax": 2.1,
+            "totalValue": 44,
+            "unit": "Kg"
+          },
+          {
+            "cgstAmount": 0.33,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "sgstAmount": 0.33,
+            "taxableValue": 13.34,
+            "totalQty": 1,
+            "totalTax": 0.66,
+            "totalValue": 14,
+            "unit": "Pkt"
+          }
+        ],
+        "id": "inv_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "invoiceNumber": "26-27/C-0001",
+        "invoiceSeries": "C",
+        "lines": [
+          {
+            "baseQty": 1,
+            "baseUnit": "Pkt",
+            "cgstAmount": 0.33,
+            "cgstRate": 2.5,
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "lineTotal": 14,
+            "qty": 1,
+            "rate": 14,
+            "sgstAmount": 0.33,
+            "sgstRate": 2.5,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "taxableValue": 13.34,
+            "unit": "Pkt"
+          },
+          {
+            "baseQty": 1,
+            "baseUnit": "Kg",
+            "cgstAmount": 1.05,
+            "cgstRate": 2.5,
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "lineTotal": 44,
+            "qty": 1,
+            "rate": 44,
+            "sgstAmount": 1.05,
+            "sgstRate": 2.5,
+            "tallyItemName": "Loose Sugar",
+            "taxableValue": 41.9,
+            "unit": "Kg"
+          }
+        ],
+        "partyGstin": "08AAJPR2211C1Z2",
+        "partyId": "party_ramesh",
+        "partyName": "Ramesh Sharma",
+        "partyStateCode": "08",
+        "paymentMode": "CREDIT",
+        "roundOff": 0,
+        "shopId": "shop_demo_rj_01",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "tallyPartyName": "Ramesh Sharma Traders",
+        "totalCgst": 1.38,
+        "totalIgst": 0,
+        "totalSgst": 1.38,
+        "totalTaxableValue": 55.24,
+        "voucherType": "SALES"
+      },
+      "nextCounterSequence": {
+        "financialYear": "26-27",
+        "lastSequence": 1
+      },
+      "outboxEvent": {
+        "attemptCount": 0,
+        "createdAt": "<ts>",
+        "entityId": "inv_mx4izwg0_4fzzzx",
+        "entityType": "INVOICE",
+        "eventId": "outbox_mx4izwg0_4fzzzx",
+        "payload": {
+          "grandTotal": 58,
+          "invoiceNumber": "26-27/C-0001",
+          "partyName": "Ramesh Sharma"
+        },
+        "shopId": "shop_demo_rj_01",
+        "status": "PENDING",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "updatedAt": "<ts>"
+      },
+      "pendingSync": {
+        "attempts": 0,
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "invoice": {
+          "channel": "COUNTER_APP",
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "financialYear": "26-27",
+          "grandTotal": 58,
+          "gstSummary": [
+            {
+              "cgstAmount": 1.38,
+              "cgstRate": 2.5,
+              "gstSlab": 5,
+              "igstAmount": 0,
+              "igstRate": 0,
+              "sgstAmount": 1.38,
+              "sgstRate": 2.5,
+              "taxableValue": 55.24,
+              "totalAmount": 58,
+              "totalTax": 2.76
+            }
+          ],
+          "hsnSummary": [
+            {
+              "cgstAmount": 1.05,
+              "gstSlab": 5,
+              "hsnCode": "1701",
+              "igstAmount": 0,
+              "sgstAmount": 1.05,
+              "taxableValue": 41.9,
+              "totalQty": 1,
+              "totalTax": 2.1,
+              "totalValue": 44,
+              "unit": "Kg"
+            },
+            {
+              "cgstAmount": 0.33,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "sgstAmount": 0.33,
+              "taxableValue": 13.34,
+              "totalQty": 1,
+              "totalTax": 0.66,
+              "totalValue": 14,
+              "unit": "Pkt"
+            }
+          ],
+          "id": "inv_mx4izwg0_4fzzzx",
+          "invoiceDate": "2026-12-01",
+          "invoiceNumber": "26-27/C-0001",
+          "invoiceSeries": "C",
+          "lines": [
+            {
+              "baseQty": 1,
+              "baseUnit": "Pkt",
+              "cgstAmount": 0.33,
+              "cgstRate": 2.5,
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_maggi",
+              "itemName": "Maggi Masala 70g",
+              "lineTotal": 14,
+              "qty": 1,
+              "rate": 14,
+              "sgstAmount": 0.33,
+              "sgstRate": 2.5,
+              "tallyItemName": "Nestle Maggi Masala 70g",
+              "taxableValue": 13.34,
+              "unit": "Pkt"
+            },
+            {
+              "baseQty": 1,
+              "baseUnit": "Kg",
+              "cgstAmount": 1.05,
+              "cgstRate": 2.5,
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1701",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_cheeni",
+              "itemName": "Loose Sugar (Cheeni)",
+              "lineTotal": 44,
+              "qty": 1,
+              "rate": 44,
+              "sgstAmount": 1.05,
+              "sgstRate": 2.5,
+              "tallyItemName": "Loose Sugar",
+              "taxableValue": 41.9,
+              "unit": "Kg"
+            }
+          ],
+          "partyGstin": "08AAJPR2211C1Z2",
+          "partyId": "party_ramesh",
+          "partyName": "Ramesh Sharma",
+          "partyStateCode": "08",
+          "paymentMode": "CREDIT",
+          "roundOff": 0,
+          "shopId": "shop_demo_rj_01",
+          "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+          "tallyPartyName": "Ramesh Sharma Traders",
+          "totalCgst": 1.38,
+          "totalIgst": 0,
+          "totalSgst": 1.38,
+          "totalTaxableValue": 55.24,
+          "voucherType": "SALES"
+        },
+        "queuedAt": "<ts>"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 119,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 95,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ],
+      "updatedParties": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1508,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        },
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        },
+        {
+          "aliases": [
+            "ganesh traders",
+            "gujarat supplier",
+            "गणेश होलसेल"
+          ],
+          "gstin": "24AABCG5544M1Z1",
+          "id": "party_ganesh_wholesale",
+          "liveBalance": -18500,
+          "name": "Shree Ganesh Wholesale",
+          "openingBalance": -18500,
+          "phone": "9829044444",
+          "role": "SUPPLIER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "24",
+          "stateName": "Gujarat",
+          "tallyName": "Shree Ganesh Wholesale Distributors"
+        }
+      ]
+    }
+  },
+  "emptyCart": {
+    "error": "Cannot finalize an empty bill"
+  },
+  "kachaSplit": {
+    "ok": {
+      "invoice": {
+        "channel": "COUNTER_APP",
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "financialYear": "26-27",
+        "grandTotal": 14,
+        "gstSummary": [
+          {
+            "cgstAmount": 0.33,
+            "cgstRate": 2.5,
+            "gstSlab": 5,
+            "igstAmount": 0,
+            "igstRate": 0,
+            "sgstAmount": 0.33,
+            "sgstRate": 2.5,
+            "taxableValue": 13.34,
+            "totalAmount": 14,
+            "totalTax": 0.66
+          }
+        ],
+        "hsnSummary": [
+          {
+            "cgstAmount": 0.33,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "sgstAmount": 0.33,
+            "taxableValue": 13.34,
+            "totalQty": 1,
+            "totalTax": 0.66,
+            "totalValue": 14,
+            "unit": "Pkt"
+          }
+        ],
+        "id": "inv_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "invoiceNumber": "26-27/C-0001",
+        "invoiceSeries": "C",
+        "lines": [
+          {
+            "baseQty": 1,
+            "baseUnit": "Pkt",
+            "cgstAmount": 0.33,
+            "cgstRate": 2.5,
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1902",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_maggi",
+            "itemName": "Maggi Masala 70g",
+            "lineTotal": 14,
+            "qty": 1,
+            "rate": 14,
+            "sgstAmount": 0.33,
+            "sgstRate": 2.5,
+            "tallyItemName": "Nestle Maggi Masala 70g",
+            "taxableValue": 13.34,
+            "unit": "Pkt"
+          }
+        ],
+        "partyName": "Cash Walk-in Customer",
+        "paymentMode": "CASH",
+        "roundOff": 0,
+        "shopId": "shop_demo_rj_01",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "tallyPartyName": "Cash",
+        "totalCgst": 0.33,
+        "totalIgst": 0,
+        "totalSgst": 0.33,
+        "totalTaxableValue": 13.34,
+        "voucherType": "SALES"
+      },
+      "kachaSlip": {
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "date": "2026-12-01",
+        "id": "kacha_mx4izwg0_4fzzzx",
+        "lines": [
+          {
+            "baseQty": 1,
+            "baseUnit": "Kg",
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "qty": 1,
+            "rate": 44,
+            "tallyItemName": "Loose Sugar",
+            "unit": "Kg"
+          }
+        ],
+        "paymentMode": "CASH",
+        "total": 44
+      },
+      "nextCounterSequence": {
+        "financialYear": "26-27",
+        "lastSequence": 1
+      },
+      "outboxEvent": {
+        "attemptCount": 0,
+        "createdAt": "<ts>",
+        "entityId": "inv_mx4izwg0_4fzzzx",
+        "entityType": "INVOICE",
+        "eventId": "outbox_mx4izwg0_4fzzzx",
+        "payload": {
+          "grandTotal": 14,
+          "invoiceNumber": "26-27/C-0001",
+          "partyName": "Cash Walk-in Customer"
+        },
+        "shopId": "shop_demo_rj_01",
+        "status": "PENDING",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "updatedAt": "<ts>"
+      },
+      "pendingSync": {
+        "attempts": 0,
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "invoice": {
+          "channel": "COUNTER_APP",
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "financialYear": "26-27",
+          "grandTotal": 14,
+          "gstSummary": [
+            {
+              "cgstAmount": 0.33,
+              "cgstRate": 2.5,
+              "gstSlab": 5,
+              "igstAmount": 0,
+              "igstRate": 0,
+              "sgstAmount": 0.33,
+              "sgstRate": 2.5,
+              "taxableValue": 13.34,
+              "totalAmount": 14,
+              "totalTax": 0.66
+            }
+          ],
+          "hsnSummary": [
+            {
+              "cgstAmount": 0.33,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "sgstAmount": 0.33,
+              "taxableValue": 13.34,
+              "totalQty": 1,
+              "totalTax": 0.66,
+              "totalValue": 14,
+              "unit": "Pkt"
+            }
+          ],
+          "id": "inv_mx4izwg0_4fzzzx",
+          "invoiceDate": "2026-12-01",
+          "invoiceNumber": "26-27/C-0001",
+          "invoiceSeries": "C",
+          "lines": [
+            {
+              "baseQty": 1,
+              "baseUnit": "Pkt",
+              "cgstAmount": 0.33,
+              "cgstRate": 2.5,
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1902",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_maggi",
+              "itemName": "Maggi Masala 70g",
+              "lineTotal": 14,
+              "qty": 1,
+              "rate": 14,
+              "sgstAmount": 0.33,
+              "sgstRate": 2.5,
+              "tallyItemName": "Nestle Maggi Masala 70g",
+              "taxableValue": 13.34,
+              "unit": "Pkt"
+            }
+          ],
+          "partyName": "Cash Walk-in Customer",
+          "paymentMode": "CASH",
+          "roundOff": 0,
+          "shopId": "shop_demo_rj_01",
+          "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+          "tallyPartyName": "Cash",
+          "totalCgst": 0.33,
+          "totalIgst": 0,
+          "totalSgst": 0.33,
+          "totalTaxableValue": 13.34,
+          "voucherType": "SALES"
+        },
+        "kachaSlip": {
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "date": "2026-12-01",
+          "id": "kacha_mx4izwg0_4fzzzx",
+          "lines": [
+            {
+              "baseQty": 1,
+              "baseUnit": "Kg",
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1701",
+              "isTaxInclusive": true,
+              "itemId": "item_cheeni",
+              "itemName": "Loose Sugar (Cheeni)",
+              "qty": 1,
+              "rate": 44,
+              "tallyItemName": "Loose Sugar",
+              "unit": "Kg"
+            }
+          ],
+          "paymentMode": "CASH",
+          "total": 44
+        },
+        "queuedAt": "<ts>"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 119,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 95,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ],
+      "updatedParties": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1450,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        },
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        },
+        {
+          "aliases": [
+            "ganesh traders",
+            "gujarat supplier",
+            "गणेश होलसेल"
+          ],
+          "gstin": "24AABCG5544M1Z1",
+          "id": "party_ganesh_wholesale",
+          "liveBalance": -18500,
+          "name": "Shree Ganesh Wholesale",
+          "openingBalance": -18500,
+          "phone": "9829044444",
+          "role": "SUPPLIER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "24",
+          "stateName": "Gujarat",
+          "tallyName": "Shree Ganesh Wholesale Distributors"
+        }
+      ]
+    }
+  },
+  "looseRupee": {
+    "ok": {
+      "invoice": {
+        "channel": "COUNTER_APP",
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "financialYear": "26-27",
+        "grandTotal": 50,
+        "gstSummary": [
+          {
+            "cgstAmount": 1.19,
+            "cgstRate": 2.5,
+            "gstSlab": 5,
+            "igstAmount": 0,
+            "igstRate": 0,
+            "sgstAmount": 1.19,
+            "sgstRate": 2.5,
+            "taxableValue": 47.62,
+            "totalAmount": 50,
+            "totalTax": 2.38
+          }
+        ],
+        "hsnSummary": [
+          {
+            "cgstAmount": 1.19,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "igstAmount": 0,
+            "sgstAmount": 1.19,
+            "taxableValue": 47.62,
+            "totalQty": 1.136,
+            "totalTax": 2.38,
+            "totalValue": 50,
+            "unit": "Kg"
+          }
+        ],
+        "id": "inv_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "invoiceNumber": "26-27/C-0001",
+        "invoiceSeries": "C",
+        "lines": [
+          {
+            "baseQty": 1.136,
+            "baseUnit": "Kg",
+            "cgstAmount": 1.19,
+            "cgstRate": 2.5,
+            "conversionFactor": 1,
+            "gstSlab": 5,
+            "hsnCode": "1701",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_cheeni",
+            "itemName": "Loose Sugar (Cheeni)",
+            "lineTotal": 50,
+            "qty": 1.136,
+            "rate": 44,
+            "sgstAmount": 1.19,
+            "sgstRate": 2.5,
+            "tallyItemName": "Loose Sugar",
+            "taxableValue": 47.62,
+            "unit": "Kg"
+          }
+        ],
+        "partyName": "Cash Walk-in Customer",
+        "paymentMode": "CASH",
+        "roundOff": 0,
+        "shopId": "shop_demo_rj_01",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "tallyPartyName": "Cash",
+        "totalCgst": 1.19,
+        "totalIgst": 0,
+        "totalSgst": 1.19,
+        "totalTaxableValue": 47.62,
+        "voucherType": "SALES"
+      },
+      "nextCounterSequence": {
+        "financialYear": "26-27",
+        "lastSequence": 1
+      },
+      "outboxEvent": {
+        "attemptCount": 0,
+        "createdAt": "<ts>",
+        "entityId": "inv_mx4izwg0_4fzzzx",
+        "entityType": "INVOICE",
+        "eventId": "outbox_mx4izwg0_4fzzzx",
+        "payload": {
+          "grandTotal": 50,
+          "invoiceNumber": "26-27/C-0001",
+          "partyName": "Cash Walk-in Customer"
+        },
+        "shopId": "shop_demo_rj_01",
+        "status": "PENDING",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "updatedAt": "<ts>"
+      },
+      "pendingSync": {
+        "attempts": 0,
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "invoice": {
+          "channel": "COUNTER_APP",
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "financialYear": "26-27",
+          "grandTotal": 50,
+          "gstSummary": [
+            {
+              "cgstAmount": 1.19,
+              "cgstRate": 2.5,
+              "gstSlab": 5,
+              "igstAmount": 0,
+              "igstRate": 0,
+              "sgstAmount": 1.19,
+              "sgstRate": 2.5,
+              "taxableValue": 47.62,
+              "totalAmount": 50,
+              "totalTax": 2.38
+            }
+          ],
+          "hsnSummary": [
+            {
+              "cgstAmount": 1.19,
+              "gstSlab": 5,
+              "hsnCode": "1701",
+              "igstAmount": 0,
+              "sgstAmount": 1.19,
+              "taxableValue": 47.62,
+              "totalQty": 1.136,
+              "totalTax": 2.38,
+              "totalValue": 50,
+              "unit": "Kg"
+            }
+          ],
+          "id": "inv_mx4izwg0_4fzzzx",
+          "invoiceDate": "2026-12-01",
+          "invoiceNumber": "26-27/C-0001",
+          "invoiceSeries": "C",
+          "lines": [
+            {
+              "baseQty": 1.136,
+              "baseUnit": "Kg",
+              "cgstAmount": 1.19,
+              "cgstRate": 2.5,
+              "conversionFactor": 1,
+              "gstSlab": 5,
+              "hsnCode": "1701",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_cheeni",
+              "itemName": "Loose Sugar (Cheeni)",
+              "lineTotal": 50,
+              "qty": 1.136,
+              "rate": 44,
+              "sgstAmount": 1.19,
+              "sgstRate": 2.5,
+              "tallyItemName": "Loose Sugar",
+              "taxableValue": 47.62,
+              "unit": "Kg"
+            }
+          ],
+          "partyName": "Cash Walk-in Customer",
+          "paymentMode": "CASH",
+          "roundOff": 0,
+          "shopId": "shop_demo_rj_01",
+          "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+          "tallyPartyName": "Cash",
+          "totalCgst": 1.19,
+          "totalIgst": 0,
+          "totalSgst": 1.19,
+          "totalTaxableValue": 47.62,
+          "voucherType": "SALES"
+        },
+        "queuedAt": "<ts>"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 118.864,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 65,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 96,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ],
+      "updatedParties": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1450,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        },
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        },
+        {
+          "aliases": [
+            "ganesh traders",
+            "gujarat supplier",
+            "गणेश होलसेल"
+          ],
+          "gstin": "24AABCG5544M1Z1",
+          "id": "party_ganesh_wholesale",
+          "liveBalance": -18500,
+          "name": "Shree Ganesh Wholesale",
+          "openingBalance": -18500,
+          "phone": "9829044444",
+          "role": "SUPPLIER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "24",
+          "stateName": "Gujarat",
+          "tallyName": "Shree Ganesh Wholesale Distributors"
+        }
+      ]
+    }
+  },
+  "readOnly": {
+    "error": "Read-Only Staff devices cannot create or modify bills, stock, drafts, or khata."
+  },
+  "upiPackAlt": {
+    "ok": {
+      "invoice": {
+        "channel": "COUNTER_APP",
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "createdAt": "<ts>",
+        "financialYear": "26-27",
+        "grandTotal": 2800,
+        "gstSummary": [
+          {
+            "cgstAmount": 66.67,
+            "cgstRate": 2.5,
+            "gstSlab": 5,
+            "igstAmount": 0,
+            "igstRate": 0,
+            "sgstAmount": 66.67,
+            "sgstRate": 2.5,
+            "taxableValue": 2666.66,
+            "totalAmount": 2800,
+            "totalTax": 133.34
+          }
+        ],
+        "hsnSummary": [
+          {
+            "cgstAmount": 66.67,
+            "gstSlab": 5,
+            "hsnCode": "1507",
+            "igstAmount": 0,
+            "sgstAmount": 66.67,
+            "taxableValue": 2666.66,
+            "totalQty": 2,
+            "totalTax": 133.34,
+            "totalValue": 2800,
+            "unit": "Box"
+          }
+        ],
+        "id": "inv_mx4izwg0_4fzzzx",
+        "invoiceDate": "2026-12-01",
+        "invoiceNumber": "26-27/C-0001",
+        "invoiceSeries": "C",
+        "lines": [
+          {
+            "baseQty": 20,
+            "baseUnit": "Pkt",
+            "cgstAmount": 66.67,
+            "cgstRate": 2.5,
+            "conversionFactor": 10,
+            "gstSlab": 5,
+            "hsnCode": "1507",
+            "igstAmount": 0,
+            "igstRate": 0,
+            "isTaxInclusive": true,
+            "itemId": "item_fortune_oil",
+            "itemName": "Fortune Soyabean Oil 1L",
+            "lineTotal": 2800,
+            "qty": 2,
+            "rate": 1400,
+            "sgstAmount": 66.67,
+            "sgstRate": 2.5,
+            "tallyItemName": "Fortune Soyabean Oil 1 Ltr",
+            "taxableValue": 2666.66,
+            "unit": "Box"
+          }
+        ],
+        "partyName": "Cash Walk-in Customer",
+        "paymentMode": "UPI",
+        "roundOff": 0,
+        "shopId": "shop_demo_rj_01",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "tallyPartyName": "Cash",
+        "totalCgst": 66.67,
+        "totalIgst": 0,
+        "totalSgst": 66.67,
+        "totalTaxableValue": 2666.66,
+        "voucherType": "SALES"
+      },
+      "nextCounterSequence": {
+        "financialYear": "26-27",
+        "lastSequence": 1
+      },
+      "outboxEvent": {
+        "attemptCount": 0,
+        "createdAt": "<ts>",
+        "entityId": "inv_mx4izwg0_4fzzzx",
+        "entityType": "INVOICE",
+        "eventId": "outbox_mx4izwg0_4fzzzx",
+        "payload": {
+          "grandTotal": 2800,
+          "invoiceNumber": "26-27/C-0001",
+          "partyName": "Cash Walk-in Customer"
+        },
+        "shopId": "shop_demo_rj_01",
+        "status": "PENDING",
+        "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+        "updatedAt": "<ts>"
+      },
+      "pendingSync": {
+        "attempts": 0,
+        "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+        "invoice": {
+          "channel": "COUNTER_APP",
+          "clientEventId": "evt_counter_mx4izwg0_4fzzzx",
+          "createdAt": "<ts>",
+          "financialYear": "26-27",
+          "grandTotal": 2800,
+          "gstSummary": [
+            {
+              "cgstAmount": 66.67,
+              "cgstRate": 2.5,
+              "gstSlab": 5,
+              "igstAmount": 0,
+              "igstRate": 0,
+              "sgstAmount": 66.67,
+              "sgstRate": 2.5,
+              "taxableValue": 2666.66,
+              "totalAmount": 2800,
+              "totalTax": 133.34
+            }
+          ],
+          "hsnSummary": [
+            {
+              "cgstAmount": 66.67,
+              "gstSlab": 5,
+              "hsnCode": "1507",
+              "igstAmount": 0,
+              "sgstAmount": 66.67,
+              "taxableValue": 2666.66,
+              "totalQty": 2,
+              "totalTax": 133.34,
+              "totalValue": 2800,
+              "unit": "Box"
+            }
+          ],
+          "id": "inv_mx4izwg0_4fzzzx",
+          "invoiceDate": "2026-12-01",
+          "invoiceNumber": "26-27/C-0001",
+          "invoiceSeries": "C",
+          "lines": [
+            {
+              "baseQty": 20,
+              "baseUnit": "Pkt",
+              "cgstAmount": 66.67,
+              "cgstRate": 2.5,
+              "conversionFactor": 10,
+              "gstSlab": 5,
+              "hsnCode": "1507",
+              "igstAmount": 0,
+              "igstRate": 0,
+              "isTaxInclusive": true,
+              "itemId": "item_fortune_oil",
+              "itemName": "Fortune Soyabean Oil 1L",
+              "lineTotal": 2800,
+              "qty": 2,
+              "rate": 1400,
+              "sgstAmount": 66.67,
+              "sgstRate": 2.5,
+              "tallyItemName": "Fortune Soyabean Oil 1 Ltr",
+              "taxableValue": 2666.66,
+              "unit": "Box"
+            }
+          ],
+          "partyName": "Cash Walk-in Customer",
+          "paymentMode": "UPI",
+          "roundOff": 0,
+          "shopId": "shop_demo_rj_01",
+          "tallyGuid": "kiran-inv-inv_mx4izwg0_4fzzzx",
+          "tallyPartyName": "Cash",
+          "totalCgst": 66.67,
+          "totalIgst": 0,
+          "totalSgst": 66.67,
+          "totalTaxableValue": 2666.66,
+          "voucherType": "SALES"
+        },
+        "queuedAt": "<ts>"
+      },
+      "updatedItems": [
+        {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item_cheeni",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 48,
+          "name": "Loose Sugar (Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "sellingPrice": 44,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Loose Sugar"
+        },
+        {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725111106",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item_atta",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 40,
+          "mrp": 455,
+          "name": "Aashirvaad Atta 10Kg",
+          "openingRate": 395,
+          "openingStock": 40,
+          "sellingPrice": 430,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Aashirvaad Shudh Chakki Atta 10Kg"
+        },
+        {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "soyabin tel",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "dabba",
+                "पेटी"
+              ],
+              "barcode": "8906007280197",
+              "conversionFactor": 10,
+              "mrp": 1550,
+              "sellingPrice": 1400,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280111",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item_fortune_oil",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 45,
+          "mrp": 155,
+          "name": "Fortune Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 65,
+          "sellingPrice": 145,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Fortune Soyabean Oil 1 Ltr"
+        },
+        {
+          "aliases": [
+            "lux",
+            "lux sabun",
+            "laks",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030800129",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030800120",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item_lux_soap",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 144,
+          "mrp": 22,
+          "name": "Lux Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "sellingPrice": 20,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Lux International Soap 100g"
+        },
+        {
+          "aliases": [
+            "maggi",
+            "megi",
+            "magi",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "pack",
+                "carton",
+                "peti"
+              ],
+              "barcode": "8901058851496",
+              "conversionFactor": 12,
+              "mrp": 180,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851458",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item_maggi",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 96,
+          "mrp": 15,
+          "name": "Maggi Masala 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "sellingPrice": 14,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Nestle Maggi Masala 70g"
+        },
+        {
+          "aliases": [
+            "moong",
+            "mung dal",
+            "dal",
+            "मूंग दाल"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 0,
+          "hsnCode": "0713",
+          "id": "item_moong_dal",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "liveStock": 55,
+          "name": "Loose Moong Dal",
+          "openingRate": 96,
+          "openingStock": 55,
+          "sellingPrice": 110,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Moong Dal Loose"
+        },
+        {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item_tata_salt",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 80,
+          "mrp": 28,
+          "name": "Tata Salt 1Kg",
+          "openingRate": 24,
+          "openingStock": 80,
+          "sellingPrice": 28,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Tata Iodized Salt 1Kg"
+        },
+        {
+          "aliases": [
+            "parle",
+            "parle g",
+            "biskut",
+            "पारले जी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 24,
+              "mrp": 240,
+              "sellingPrice": 225,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901719110016",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1905",
+          "id": "item_parleg",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "liveStock": 120,
+          "mrp": 10,
+          "name": "Parle-G Gold 100g",
+          "openingRate": 8.5,
+          "openingStock": 120,
+          "sellingPrice": 10,
+          "shopId": "shop_demo_rj_01",
+          "tallyName": "Parle-G Gold Biscuit 100g"
+        }
+      ],
+      "updatedParties": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1450,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        },
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        },
+        {
+          "aliases": [
+            "ganesh traders",
+            "gujarat supplier",
+            "गणेश होलसेल"
+          ],
+          "gstin": "24AABCG5544M1Z1",
+          "id": "party_ganesh_wholesale",
+          "liveBalance": -18500,
+          "name": "Shree Ganesh Wholesale",
+          "openingBalance": -18500,
+          "phone": "9829044444",
+          "role": "SUPPLIER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "24",
+          "stateName": "Gujarat",
+          "tallyName": "Shree Ganesh Wholesale Distributors"
+        }
+      ]
+    }
+  }
+}

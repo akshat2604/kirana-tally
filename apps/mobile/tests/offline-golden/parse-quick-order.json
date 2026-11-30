@@ -1,0 +1,498 @@
+{
+  "": {
+    "ok": {
+      "clarifications": [],
+      "lines": [],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, Ramesh": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [
+        {
+          "aliases": [
+            "ramesh bhaiya",
+            "ramesh ji",
+            "रमेश शर्मा"
+          ],
+          "gstin": "08AAJPR2211C1Z2",
+          "id": "party_ramesh",
+          "liveBalance": 1450,
+          "name": "Ramesh Sharma",
+          "openingBalance": 1450,
+          "phone": "9829011111",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Ramesh Sharma Traders"
+        }
+      ],
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, Suresh ji ke khate mein": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [
+        {
+          "aliases": [
+            "suresh ji",
+            "सुरेश शर्मा"
+          ],
+          "id": "party_suresh_sharma",
+          "liveBalance": 620,
+          "name": "Suresh Sharma",
+          "openingBalance": 620,
+          "phone": "9829022222",
+          "role": "CUSTOMER",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Sharma (Retail)"
+        },
+        {
+          "aliases": [
+            "suresh dukaan",
+            "suresh store",
+            "सुरेश किराना"
+          ],
+          "gstin": "08AABCS8821K1Z9",
+          "id": "party_suresh_kirana",
+          "liveBalance": 3200,
+          "name": "Suresh Kirana",
+          "openingBalance": 3200,
+          "phone": "9829033333",
+          "role": "BOTH",
+          "shopId": "shop_demo_rj_01",
+          "stateCode": "08",
+          "stateName": "Rajasthan",
+          "tallyName": "Suresh Kirana & General Store"
+        }
+      ],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, customer Rahul": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "unknownPartyName": "Rahul",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, for Rahul": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "unknownPartyName": "Rahul",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, gpay": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "paymentMode": "UPI",
+      "unmatchedClauses": []
+    }
+  },
+  "2 maggi, udhaar": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  },
+  "50 rs ki cheeni": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 1.136,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item_cheeni",
+          "itemName": "Loose Sugar (Cheeni)",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "note": "₹50 (1.136 Kg)",
+          "onPakkaBill": true,
+          "overrideLineTotal": 50,
+          "qty": 1.136,
+          "rate": 44,
+          "spokenText": "cheeni",
+          "tallyItemName": "Loose Sugar",
+          "unit": "Kg"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "500 ml oil 2 bottle": {
+    "ok": {
+      "clarifications": [
+        {
+          "choices": [
+            {
+              "id": "item_fortune_oil",
+              "subtitle": "₹145/Pkt",
+              "title": "Fortune Soyabean Oil 1L"
+            }
+          ],
+          "kind": "ITEM",
+          "spokenQuery": "500 ml oil"
+        }
+      ],
+      "lines": [],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "Tea": {
+    "ok": {
+      "clarifications": [
+        {
+          "choices": [
+            {
+              "id": "item_fortune_oil",
+              "subtitle": "₹145/Pkt",
+              "title": "Fortune Soyabean Oil 1L"
+            }
+          ],
+          "kind": "ITEM",
+          "spokenQuery": "Tea"
+        }
+      ],
+      "lines": [],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "atta 5 kilo": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 5,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "isTaxInclusive": true,
+          "itemId": "item_atta",
+          "itemName": "Aashirvaad Atta 10Kg",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 5,
+          "rate": 430,
+          "spokenText": "atta",
+          "tallyItemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "unit": "Bag"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "do kilo cheeni": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item_cheeni",
+          "itemName": "Loose Sugar (Cheeni)",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 44,
+          "spokenText": "cheeni",
+          "tallyItemName": "Loose Sugar",
+          "unit": "Kg"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "forchun tel 2": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item_fortune_oil",
+          "itemName": "Fortune Soyabean Oil 1L",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 145,
+          "spokenText": "forchun tel",
+          "tallyItemName": "Fortune Soyabean Oil 1 Ltr",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "fortune tel 2 peti": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 20,
+          "baseUnit": "Pkt",
+          "conversionFactor": 10,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item_fortune_oil",
+          "itemName": "Fortune Soyabean Oil 1L",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "note": "2 Box = 20 Pkt",
+          "onPakkaBill": true,
+          "qty": 2,
+          "rate": 1400,
+          "spokenText": "fortune tel",
+          "tallyItemName": "Fortune Soyabean Oil 1 Ltr",
+          "unit": "Box"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "kaju 200": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "0801",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_kaju",
+          "itemName": "Kaju",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 200,
+          "spokenText": "kaju",
+          "tallyItemName": "Kaju",
+          "unit": "Pcs"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "khata mein": {
+    "ok": {
+      "clarifications": [],
+      "lines": [],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  },
+  "maggi 200": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 200,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item_maggi",
+          "itemName": "Maggi Masala 70g",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 200,
+          "rate": 14,
+          "spokenText": "maggi",
+          "tallyItemName": "Nestle Maggi Masala 70g",
+          "unit": "Pkt"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "rs 1000 kg kaju": {
+    "ok": {
+      "clarifications": [],
+      "lines": [
+        {
+          "baseQty": 1,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "0801",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_kaju",
+          "itemName": "Kaju",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 1000,
+          "spokenText": "kaju",
+          "tallyItemName": "Kaju",
+          "unit": "Kg"
+        }
+      ],
+      "partySuggestions": [],
+      "unmatchedClauses": []
+    }
+  },
+  "udhaar": {
+    "ok": {
+      "clarifications": [],
+      "lines": [],
+      "partySuggestions": [],
+      "paymentMode": "CREDIT",
+      "unmatchedClauses": []
+    }
+  }
+}
