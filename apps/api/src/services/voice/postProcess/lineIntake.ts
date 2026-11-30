@@ -1,5 +1,6 @@
-import { extractSpokenRate, parseIndianQuantity } from '@kirana/shared';
+import { cleanSpokenItemName, extractSpokenRate, matchCatalogItem, parseIndianQuantity } from '@kirana/shared';
 import { normalizeMewariQuantityText, stripMewariLinkers } from '../text.js';
+import { DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE } from '../fallbackParser.js';
 import { type LineContext, type PostProcessState } from './context.js';
 
 export function applySpokenRate(line: LineContext, state: PostProcessState): 'done' | void {
@@ -53,6 +54,21 @@ export function indianQuantityProbe(line: LineContext, state: PostProcessState):
           line.itemText = rem;
         }
       }
+    }
+  }
+}
+
+export function cleanSpokenName(line: LineContext, state: PostProcessState): 'done' | void {
+  // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
+  // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
+  // A size ("16 mm area") keeps its number: the number is part of the product name.
+  if (line.itemText && (DIMENSION_RE.test(line.rawText) || PACK_SIZE_THEN_COUNT_RE.test(line.rawText))) {
+    line.itemText = line.itemText.replace(/\s+/g, ' ').trim();
+  } else if (line.itemText) {
+    // Name cleanup only strips quantity and rate words from the name; it never changes qty or rate.
+    const cleaned = cleanSpokenItemName(line.itemText);
+    if (cleaned !== line.itemText && matchCatalogItem(line.itemText, state.ctx.items).decision !== 'AUTO_MATCH') {
+      line.itemText = cleaned;
     }
   }
 }

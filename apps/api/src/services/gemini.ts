@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -8,11 +8,11 @@ import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically, looksLikePartyNotItem } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
-import { CREDIT_HINT_RE, UPI_HINT_RE, DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
+import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem } from './voice/postProcess/context.js';
-import { applySpokenRate, indianQuantityProbe } from './voice/postProcess/lineIntake.js';
+import { applySpokenRate, indianQuantityProbe, cleanSpokenName } from './voice/postProcess/lineIntake.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -114,19 +114,7 @@ function postProcessRawLines(
 
     indianQuantityProbe(line, state);
 
-    // @@stage cleanSpokenItemName
-    // Spoken product name only: no numbers, units or rate words ("kaju 250 gram kilo" -> "kaju").
-    // A name that already matches the catalog as said ("7 up", "parle 20-20") is kept as is.
-    // A size ("16 mm area") keeps its number: the number is part of the product name.
-    if (line.itemText && (DIMENSION_RE.test(line.rawText) || PACK_SIZE_THEN_COUNT_RE.test(line.rawText))) {
-      line.itemText = line.itemText.replace(/\s+/g, ' ').trim();
-    } else if (line.itemText) {
-      // Name cleanup only strips quantity and rate words from the name; it never changes qty or rate.
-      const cleaned = cleanSpokenItemName(line.itemText);
-      if (cleaned !== line.itemText && matchCatalogItem(line.itemText, ctx.items).decision !== 'AUTO_MATCH') {
-        line.itemText = cleaned;
-      }
-    }
+    cleanSpokenName(line, state);
 
     // @@stage normalizeQtyUnit
     // A rate with no quantity and no amount: one unit at that rate, flagged for the owner to check.
