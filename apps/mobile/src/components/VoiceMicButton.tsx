@@ -20,7 +20,7 @@ interface NothingUnderstood {
  */
 export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   const { t, applyVoiceOrQuickText, showToast } = useKiranStore();
-  const { isRecording, elapsedSec, start, stop } = useVoiceRecorder();
+  const { isRecording, elapsedSec, start, stop, lastStartError } = useVoiceRecorder();
   const [sending, setSending] = useState(false);
   const [nothing, setNothing] = useState<NothingUnderstood | null>(null);
   const sendingRef = useRef(false);
@@ -29,7 +29,10 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   const beginRecording = async () => {
     const result = await start();
     if (result === 'denied') showToast(t('micPermissionDenied'));
-    else if (result === 'error') showToast(t('micStartError'));
+    else if (result === 'error') {
+      const detail = lastStartError();
+      showToast(detail ? `${t('micStartError')} (${detail})` : t('micStartError'));
+    }
   };
 
   const onPress = async () => {

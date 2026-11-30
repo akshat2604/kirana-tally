@@ -18,6 +18,8 @@ export function useVoiceRecorder() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const startedAtRef = useRef(0);
+  /** Why the last start() failed: the step and the native error text (shown so a tester can report it). */
+  const lastStartErrorRef = useRef<string | undefined>(undefined);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -29,11 +31,16 @@ export function useVoiceRecorder() {
   useEffect(() => clearTimer, [clearTimer]);
 
   const start = useCallback(async (): Promise<StartRecordingResult> => {
+    let step = 'permission';
+    lastStartErrorRef.current = undefined;
     try {
       const perm = await requestRecordingPermissionsAsync();
       if (!perm.granted) return 'denied';
+      step = 'audio mode';
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      step = 'prepare';
       await recorder.prepareToRecordAsync();
+      step = 'record';
       recorder.record();
       startedAtRef.current = Date.now();
       setElapsedSec(0);
@@ -43,7 +50,10 @@ export function useVoiceRecorder() {
       }, 500);
       setIsRecording(true);
       return 'started';
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      lastStartErrorRef.current = `${step}: ${detail}`;
+      console.warn('[mic] start failed at', step, err);
       setIsRecording(false);
       return 'error';
     }
@@ -63,5 +73,7 @@ export function useVoiceRecorder() {
     return uri;
   }, [recorder, clearTimer]);
 
-  return { isRecording, elapsedSec, start, stop };
+  const lastStartError = useCallback(() => lastStartErrorRef.current, []);
+
+  return { isRecording, elapsedSec, start, stop, lastStartError };
 }
