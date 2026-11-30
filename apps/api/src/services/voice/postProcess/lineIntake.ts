@@ -72,3 +72,26 @@ export function cleanSpokenName(line: LineContext, state: PostProcessState): 'do
     }
   }
 }
+
+export function normalizeQtyUnit(line: LineContext, state: PostProcessState): 'done' | void {
+  // A rate with no quantity and no amount: one unit at that rate, flagged for the owner to check.
+  line.rateOnlyGuess = Boolean(line.spokenRate) && line.qty === undefined && line.spokenAmount === undefined;
+
+  // Also normalize if Gemini supplied `qty: 250, unit: "gm"` or `qty: 1, unit: "pao"`
+  if (line.qty !== undefined && line.unit) {
+    const unitCheck = parseIndianQuantity(`${line.qty} ${line.unit}`);
+    if (unitCheck && unitCheck.qty > 0 && unitCheck.unit !== 'INR' && unitCheck.rawUnit) {
+      // Keep alternate pack units (Box/Pkt/Bag) intact, convert metric/pao/darjan cleanly
+      const lowerU = line.unit.toLowerCase();
+      if (
+        /^(?:g|gm|gms|grm|gram|grams|ml|pao|pav|paav|chhatak|chhatank|chatak|darjan|dozen|doz|dz)$/.test(
+          lowerU,
+        )
+      ) {
+        line.qty = unitCheck.qty;
+        line.unit = unitCheck.unit;
+        line.unitWasExplicit = true;
+      }
+    }
+  }
+}
