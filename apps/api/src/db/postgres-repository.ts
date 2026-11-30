@@ -1512,7 +1512,7 @@ class PostgresStoreOperations implements KiranStoreOperations {
   // Merge Records
   async addPriceObservations(observations: PriceObservation[]): Promise<number> {
     if (observations.length === 0) return 0;
-    await this.db.insert(priceObservations).values(
+    const inserted = await this.db.insert(priceObservations).values(
       observations.map((obs) => ({
         id: obs.id,
         shopId: obs.shopId,
@@ -1526,8 +1526,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
         partyId: obs.partyId ?? null,
         observedAt: obs.observedAt,
       })),
-    );
-    return observations.length;
+    ).onConflictDoNothing().returning({ id: priceObservations.id });
+    return inserted.length;
   }
 
   async listPriceObservations(query: PriceObservationQuery = {}): Promise<PriceObservation[]> {

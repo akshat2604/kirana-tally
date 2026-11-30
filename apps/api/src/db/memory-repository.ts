@@ -518,10 +518,15 @@ class MemoryStoreOperations implements KiranStoreOperations {
 
   // Price Observations (append-only)
   async addPriceObservations(observations: PriceObservation[]): Promise<number> {
+    const seen = new Set(this.s.priceObservations.map((obs) => obs.id));
+    let added = 0;
     for (const obs of observations) {
+      if (seen.has(obs.id)) continue;
+      seen.add(obs.id);
       this.s.priceObservations.push(structuredClone(obs));
+      added += 1;
     }
-    return observations.length;
+    return added;
   }
 
   async listPriceObservations(query: PriceObservationQuery = {}): Promise<PriceObservation[]> {
