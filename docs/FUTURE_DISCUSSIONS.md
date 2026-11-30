@@ -111,3 +111,21 @@ Much has changed since the first commit. Refactor as part of normal work: when a
 gets too complicated (e.g. `useKiranStore.ts`, `BillingScreen.tsx`, `gemini.ts`, `KachaBatchScreen.tsx`
 are very large), break it up behind the existing tests. Tests are the safety net; behaviour must not
 change in a refactor.
+
+### 6. Shared line rules for voice, photo, typed text and WhatsApp (owner, 1 Dec 2026) — queued
+One `resolveLine(rawLine, shopCtx, policy)` used by every input source; what differs per source is a
+`policy` object (fill unknown names as new items, price-only handling, ask-with-buttons, …) that
+later also carries per-shop-category config (pointer 2). **Owner: done by session kirana-tally-13,
+after the hotspot refactor's Phases 3–6 are merged** (spec
+`docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md`). Inputs: the named steps in
+`apps/api/src/services/voice/postProcess/`, `docs/refactor/server-phone-drift.md` (server vs phone rule
+differences are owner decisions for the policy, never merged silently), golden harnesses
+`apps/api/tests/voice-golden.test.ts` and `apps/mobile/tests/offline-golden.test.ts`. Start each
+source's policy from today's behaviour (snapshots identical), then one commit per intended change.
+
+**Pending bug fix (after refactor Phase 3c):** a kacha slip line whose item is not in the catalog
+(`UNKNOWN_ITEM` with a name) gets no bill line, so the draft has 0 lines and "Edit in cart" opens an
+empty bill. Fix in `voice/parseImage.ts` + `voice/types.ts` + `routes/ai.ts`: opt-in
+`fillUnresolvedLines` (counter app true, WhatsApp false) → `buildProvisionalInvoiceLine`, as voice does.
+Test written (parked in the session scratchpad; rewrite if lost): 1 UNKNOWN_ITEM line → 1 provisional
+line with rate = slip amount; no-fill → 0 lines; price-only line never becomes an item.
