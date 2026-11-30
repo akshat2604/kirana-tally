@@ -18,7 +18,15 @@ Suite at this point: 34 test files, 331 tests, all passing (postgres.test.ts inc
 
 ## apps/api after
 
-_To be filled at the end of Phase 0._
+Added: `tests/voice-golden.test.ts` (127 golden cases), `tests/char-whatsapp.test.ts` and `tests/char-gemini-billing.test.ts` (19 characterization cases). Findings are in `docs/refactor/drift-bug-list.md`.
+
+| File | Line % | Branch % | Before (line / branch) |
+|---|---|---|---|
+| `src/services/gemini.ts` | 95.10 | 82.35 | 89.74 / 79.52 |
+| `src/services/whatsapp.ts` | 68.30 | 69.30 | 58.33 / 68.99 |
+| `src/services/billing.ts` | 92.42 | 74.03 | 91.53 / 72.79 |
+
+Suite after: 37 test files, 477 tests, all passing (postgres.test.ts included). `tsc --noEmit` clean.
 
 ## apps/mobile (billingLogic.ts, useKiranStore.ts)
 
