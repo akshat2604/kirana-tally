@@ -1,6 +1,7 @@
 // Pure helpers for the Bill tab rows. No React Native imports, so they run under vitest.
 import { phoneticSkeleton, suggestKiranaHsnGst, transliterateDevanagari } from '@kirana/shared';
 import type { CartLine, KnowledgeItemSummary, StockItemWithLive } from '../../types';
+import { itemCategoryFor } from './itemCategory';
 import { cartLineAmount, unitWord } from '../../store/billingLogic';
 
 type Lang = Parameters<typeof unitWord>[1];
@@ -128,6 +129,7 @@ function normaliseForSearch(text: string): string {
  * Item search for the Bill tab. Hindi and English queries find each other ("चीनी" finds
  * "Sugar (Loose Cheeni)"). Pass 1 is a substring match on the normalised text; pass 2 (only when
  * pass 1 finds fewer than 3) compares phonetic skeletons. Barcodes match exactly as typed.
+ * A category name ("oil", "तेल", "dairy") also lists every item of that category, after name hits.
  */
 export function searchCatalogItems<T extends SearchableItem>(items: readonly T[], query: string, limit = 8): T[] {
   const raw = query.trim();
@@ -141,6 +143,15 @@ export function searchCatalogItems<T extends SearchableItem>(items: readonly T[]
     return needle !== '' && names(item).some((n) => n.includes(needle));
   });
   const out = [...byText];
+  if (needle.length >= 3) {
+    for (const item of items) {
+      if (out.includes(item)) continue;
+      const category = itemCategoryFor(item.name);
+      if (!category) continue;
+      const labels = [category.labelEn, category.labelHi].map(normaliseForSearch);
+      if (labels.some((l) => l.startsWith(needle))) out.push(item);
+    }
+  }
   if (out.length < 3 && skelNeedle) {
     for (const item of items) {
       if (out.includes(item)) continue;

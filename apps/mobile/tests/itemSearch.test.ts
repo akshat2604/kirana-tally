@@ -19,6 +19,14 @@ describe('searchCatalogItems', () => {
     expect(ids(searchCatalogItems(items, 'फॉर्च्यून'))).toEqual(['oil']);
   });
 
+  it('lists a category by its English or Hindi name', () => {
+    const more = [...items, { id: 'ghee', name: 'Saras Ghee 1L', barcode: null, aliases: [] }];
+    expect(ids(searchCatalogItems(more, 'dairy'))).toEqual(['ghee']);
+    expect(ids(searchCatalogItems(more, 'डेयरी'))).toEqual(['ghee']);
+    expect(ids(searchCatalogItems(more, 'तेल'))).toContain('oil');
+    expect(ids(searchCatalogItems(more, 'soap'))).toEqual(['soap']);
+  });
+
   it('still finds a Latin query', () => {
     expect(ids(searchCatalogItems(items, 'fortune'))).toEqual(['oil']);
   });

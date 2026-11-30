@@ -308,7 +308,9 @@ export function BillingScreen() {
     <View style={[ui.screen, styles.screen]}>
       {/* Title row: "New bill" only when this bill has something on it. */}
       <View style={styles.topBar}>
-        <Text style={styles.title}>{t('tabBilling')}</Text>
+        <Text style={styles.title} accessibilityRole="header" pointerEvents="none">
+          {t('tabBilling')}
+        </Text>
         {billHasContent ? (
           <Pressable onPress={onNewBill} style={styles.newBillBtn} accessibilityRole="button">
             <Text style={styles.newBillText}>{t('clearBillBtn')}</Text>
@@ -328,7 +330,7 @@ export function BillingScreen() {
             accessibilityRole="button"
           >
             <Text style={styles.customerLabel}>{t('customerLabel')}</Text>
-            <Text style={styles.customerName} numberOfLines={1}>
+            <Text style={selectedParty ? styles.customerName : styles.customerPrompt} numberOfLines={1}>
               {customerName}
             </Text>
           </Pressable>
@@ -537,11 +539,7 @@ export function BillingScreen() {
         )}
 
         {/* Item list: plain rows with dividers. */}
-        {cart.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyMic}>🎤</Text>
-          </View>
-        ) : (
+        {cart.length === 0 ? null : (
           <View style={styles.list}>
             {pakkaLines.map((line) => {
               const amount = billRowAmount(line);
@@ -710,12 +708,12 @@ const styles = StyleSheet.create({
     height: 64,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    justifyContent: 'flex-end',
     paddingHorizontal: spacing.lg,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: ledger.divider,
   },
-  title: { flex: 1, fontSize: 24, fontWeight: typography.weight.semibold, color: ledger.teal },
+  title: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 24, fontWeight: typography.weight.semibold, color: ledger.teal },
   newBillBtn: {
     minHeight: 40,
     paddingHorizontal: spacing.md,
@@ -749,6 +747,7 @@ const styles = StyleSheet.create({
   customerText: { flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' },
   customerLabel: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
   categoryTag: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
+  customerPrompt: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
   customerName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink },
   searchBlock: { gap: spacing.xs },
   searchField: {
@@ -807,8 +806,6 @@ const styles = StyleSheet.create({
   },
   warnText: { color: colors.warning },
   listFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  emptyBox: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
-  emptyMic: { fontSize: typography.total },
   chevron: { fontSize: typography.body, color: ledger.inkMuted, width: 16, textAlign: 'center' },
   chevronOpen: { transform: [{ rotate: '90deg' }] },
   includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
