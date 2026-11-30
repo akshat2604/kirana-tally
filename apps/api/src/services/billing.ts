@@ -35,6 +35,7 @@ import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
 import { readUsualGst, type UsualGstReading } from './knowledge.js';
 import { resolvePhoneParty } from './phoneParty.js';
+import { logItemCreatedAtCounter } from './correctionEvents.js';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -286,6 +287,7 @@ export class BillingServiceImpl implements BillingService {
           // A new item heard in a voice order: save it to inventory now that it is being billed.
           // gstPending makes the Tally preflight ask for its GST rate before export.
           const created = await tx.upsertStockItem(await provisionalStockItem(tx, shopId, line));
+          await logItemCreatedAtCounter(this.correctionLog, shopId, created, { heardName: line.itemName });
           item = created;
           itemMap.set(line.itemId, created);
         }
@@ -673,7 +675,7 @@ export class BillingServiceImpl implements BillingService {
               role: input.voucherType === 'PURCHASE' ? 'SUPPLIER' : 'CUSTOMER',
               ...(input.partyGstin ? { gstin: input.partyGstin } : {}),
               ...(input.partyStateCode ? { stateCode: input.partyStateCode } : {}),
-            })
+            }, this.correctionLog)
           : undefined;
 
         let created: FinalizedInvoice | undefined;
@@ -1311,7 +1313,7 @@ export class BillingServiceImpl implements BillingService {
         partyId: input.partyId,
         ...(input.partyName ? { partyName: input.partyName } : {}),
         role: input.voucherType === 'PAYMENT' ? 'SUPPLIER' : 'CUSTOMER',
-      });
+      }, this.correctionLog);
       const party = await tx.getParty(shopId, partyId);
       if (!party) {
         throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${input.partyId}" not found`);

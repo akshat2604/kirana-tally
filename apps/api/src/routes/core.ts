@@ -8,6 +8,14 @@ import {
 } from '@kirana/shared';
 import { z } from 'zod';
 import { approveDraftLineGst, draftWithGst } from '../services/billing.js';
+import {
+  logItemAliasAdded,
+  logItemMerged,
+  logItemRenamed,
+  logPartyAliasAdded,
+  logPartyMerged,
+  logPartyRenamed,
+} from '../services/correctionEvents.js';
 import { proposeChange } from '../services/knowledgeChanges.js';
 import { crossShopPriceStats, shopPriceStats } from '../services/priceStats.js';
 import {
@@ -173,7 +181,13 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.post('/api/shops/:shopId/items/merge', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);
     const { primaryId, duplicateId, reason } = MergeBody.parse(request.body ?? {});
-    return catalogService.mergeItems(shopId, primaryId, duplicateId, reason);
+    const [kept, duplicate] = await Promise.all([
+      catalogService.getItem(shopId, primaryId),
+      catalogService.getItem(shopId, duplicateId),
+    ]);
+    const result = await catalogService.mergeItems(shopId, primaryId, duplicateId, reason);
+    await logItemMerged(ctx.correctionLog, shopId, kept, duplicate);
+    return result;
   });
 
   app.get('/api/shops/:shopId/items/:itemId', read, async (request) => {
@@ -208,9 +222,10 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.patch('/api/shops/:shopId/items/:itemId', write, async (request) => {
     const { shopId, itemId } = ItemParams.parse(request.params);
-    return {
-      item: await catalogService.updateItem(shopId, itemId, body<UpdateStockItemInput>(request.body)),
-    };
+    const before = await catalogService.getItem(shopId, itemId);
+    const item = await catalogService.updateItem(shopId, itemId, body<UpdateStockItemInput>(request.body));
+    if (before.name !== item.name) await logItemRenamed(ctx.correctionLog, shopId, itemId, before.name, item.name);
+    return { item };
   });
 
   app.post('/api/shops/:shopId/items/:itemId/aliases', write, async (request) => {
@@ -218,6 +233,7 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
     const { alias, source } = AliasBody.parse(request.body ?? {});
     const before = (await ctx.repo.getStockItem(shopId, itemId))?.aliases ?? [];
     const item = await catalogService.addItemAlias(shopId, itemId, alias);
+    await logItemAliasAdded(ctx.correctionLog, shopId, itemId, before, item.aliases, alias, source);
     if (source === 'VERIFY' && JSON.stringify(before) !== JSON.stringify(item.aliases)) {
       await proposeChange(
         { repo: ctx.repo, adminStore: ctx.adminStore },
@@ -236,7 +252,13 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
   app.post('/api/shops/:shopId/parties/merge', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);
     const { primaryId, duplicateId, reason } = MergeBody.parse(request.body ?? {});
-    return catalogService.mergeParties(shopId, primaryId, duplicateId, reason);
+    const [kept, duplicate] = await Promise.all([
+      catalogService.getParty(shopId, primaryId),
+      catalogService.getParty(shopId, duplicateId),
+    ]);
+    const result = await catalogService.mergeParties(shopId, primaryId, duplicateId, reason);
+    await logPartyMerged(ctx.correctionLog, shopId, kept, duplicate);
+    return result;
   });
 
   app.get('/api/shops/:shopId/parties/:partyId', read, async (request) => {
@@ -252,15 +274,19 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   app.patch('/api/shops/:shopId/parties/:partyId', write, async (request) => {
     const { shopId, partyId } = PartyParams.parse(request.params);
-    return {
-      party: await catalogService.updateParty(shopId, partyId, body<UpdatePartyInput>(request.body)),
-    };
+    const before = await catalogService.getParty(shopId, partyId);
+    const party = await catalogService.updateParty(shopId, partyId, body<UpdatePartyInput>(request.body));
+    if (before.name !== party.name) await logPartyRenamed(ctx.correctionLog, shopId, partyId, before.name, party.name);
+    return { party };
   });
 
   app.post('/api/shops/:shopId/parties/:partyId/aliases', write, async (request) => {
     const { shopId, partyId } = PartyParams.parse(request.params);
     const { alias } = AliasBody.parse(request.body ?? {});
-    return { party: await catalogService.addPartyAlias(shopId, partyId, alias) };
+    const before = await catalogService.getParty(shopId, partyId);
+    const party = await catalogService.addPartyAlias(shopId, partyId, alias);
+    await logPartyAliasAdded(ctx.correctionLog, shopId, partyId, before.aliases, party.aliases, alias);
+    return { party };
   });
 
   // ---------------- Counter Sync & Invoices ----------------
