@@ -36,6 +36,7 @@ import { loadShopContext, type WhatsappContext } from './whatsapp/context.js';
 import { rememberBotMessageIds, sendChoices, sendDraftPrompt, sendDraftSummary } from './whatsapp/send.js';
 import { detectImageMode, handleAudioMessage, handleImageMessage, handleTextMessage, persistParsedDraft } from './whatsapp/handlers/inbound.js';
 import { buildResolvedLineForPickedItem, handleCancelDraft, handleConfirmDraft, handleInteractiveReply, handlePickItem, handlePickParty } from './whatsapp/handlers/interactive.js';
+import { findDraftByBotMessageId, handleDraftReply } from './whatsapp/handlers/replyLinking.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
@@ -145,7 +146,7 @@ export class WhatsappBotService {
       (msg.type === 'text' && Boolean(msg.text?.body));
     const repliedDraft =
       isVoiceOrText && msg.context?.id
-        ? await this.findDraftByBotMessageId(shop.id, msg.context.id)
+        ? await findDraftByBotMessageId(this.wa, shop.id, msg.context.id)
         : null;
     if (repliedDraft) {
       if (repliedDraft.status === 'FINALIZED') {
@@ -169,7 +170,7 @@ export class WhatsappBotService {
         };
       }
       if (repliedDraft.status !== 'CANCELLED') {
-        return this.handleDraftReply(shop, from, repliedDraft, msg);
+        return handleDraftReply(this.wa, shop, from, repliedDraft, msg);
       }
     }
 
@@ -201,75 +202,6 @@ export class WhatsappBotService {
       from,
       shopId: shop.id,
       action: 'UNSUPPORTED',
-    };
-  }
-
-  private async findDraftByBotMessageId(
-    shopId: string,
-    messageId: string,
-  ): Promise<DraftBillRecord | null> {
-    const drafts = await this.ctx.billingService.listDrafts(shopId);
-    return drafts.find((d) => d.botMessageIds?.includes(messageId)) ?? null;
-  }
-
-  /**
-   * A voice note or text that swipe-replies to a draft message. The reply is parsed against the
-   * draft's current lines (corrections like "cheeni 3 kilo kar do" or "maggi hata do") and every
-   * heard item is kept, so unknown names become new items instead of being dropped.
-   */
-  private async handleDraftReply(
-    shop: ShopRecord,
-    from: string,
-    draft: DraftBillRecord,
-    msg: IncomingWhatsappMessage,
-  ): Promise<WhatsappHandledEvent> {
-    const shopCtx = await loadShopContext(this.wa, shop);
-    const currentCart = draft.lines.map((l) => ({
-      itemId: l.itemId,
-      itemName: l.itemName,
-      qty: l.qty,
-      unit: l.unit,
-    }));
-
-    let parsed: AiParseResult;
-    if (msg.type === 'audio' && msg.audio?.id) {
-      const media = await this.transport.downloadMedia(msg.audio.id);
-      parsed = await this.gemini.parseVoiceOrder(
-        {
-          audioBase64: media.buffer.toString('base64'),
-          mimeType: msg.audio.mime_type ?? media.mimeType ?? 'audio/ogg',
-          currentCart,
-          fillUnresolvedLines: true,
-        },
-        shopCtx,
-      );
-    } else {
-      parsed = await this.gemini.parseVoiceOrder(
-        { text: msg.text?.body ?? '', currentCart, fillUnresolvedLines: true },
-        shopCtx,
-      );
-    }
-
-    const nextLines = applyVoiceLinesToDraftLines(draft.lines, parsed.lines);
-    const nextStatus: DraftBillStatus =
-      nextLines.length === 0
-        ? 'DRAFT'
-        : draft.status === 'PENDING_CLARIFICATION'
-          ? 'PENDING_CLARIFICATION'
-          : 'READY';
-
-    const updated = await this.ctx.billingService.updateDraft(shop.id, draft.id, {
-      lines: nextLines,
-      status: nextStatus,
-    });
-    await sendDraftSummary(this.wa, shop, updated, from);
-
-    return {
-      messageId: msg.id,
-      from,
-      shopId: shop.id,
-      action: 'DRAFT_UPDATED_FROM_REPLY',
-      draftId: draft.id,
     };
   }
 
