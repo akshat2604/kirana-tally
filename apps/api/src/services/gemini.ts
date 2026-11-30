@@ -5,7 +5,7 @@ import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
-import { packGroupOf, spokenPackWord, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
+import { spokenUnitDisplay, GENERIC_COUNT_UNITS, rateInUnit } from './voice/units.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
@@ -15,7 +15,7 @@ import { type LineContext, type PostProcessState, pushResolution, findBenchmarkF
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
-import { spokenUnitAndPack } from './voice/postProcess/spokenUnit.js';
+import { spokenUnitAndPack, spokenUnitCheck } from './voice/postProcess/spokenUnit.js';
 import { pricedByAmount } from './voice/postProcess/pricing.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
@@ -143,33 +143,7 @@ function postProcessRawLines(
 
     if (pricedByAmount(line, state) === 'done') continue;
 
-    // @@stage spokenUnitCheck
-    // Path B: Explicit quantity (or default 1) -> convert to base units & resolve rate deterministically
-    line.finalQty = line.qty !== undefined && line.qty > 0 ? line.qty : 1;
-    line.requestedUnit = line.unitWasExplicit && line.unit ? line.unit : line.matchedItem.baseUnit;
-    if (line.rateOnlyGuess) {
-      line.guessedFromAmbiguous = `${line.itemText} (qty not said, 1 ${line.requestedUnit} at ₹${line.unitRate})`;
-    }
-
-    // The speaker named a unit the item does not sell in ("1 bori cheeni" on a Kg item, "5 kilo atta"
-    // on a 10Kg Bag item). The owner's rule: that unit is kept as said and the line is checked. No
-    // conversion to a pack, a pack size or another unit, and no loose-item swap.
-    line.spokenUnitMismatch =
-      line.unitWasExplicit && line.unit !== undefined && !line.ownAlt && spokenUnitDiffersFromItem(line.unit, line.matchedItem);
-    if (line.spokenUnitMismatch) {
-      line.guessedFromAmbiguous = `${line.itemText} (unit differs from the item's unit)`;
-    }
-
-    // Spoken pack word the item has no alternate for ("2 carton" of a Kg item): flag, do not drop.
-    const spokenWord = spokenPackWord(line.spokenPackText);
-    if (
-      spokenWord &&
-      !line.ownAlt &&
-      !line.guessedFromAmbiguous &&
-      packGroupOf(line.matchedItem.baseUnit) !== spokenWord.group
-    ) {
-      line.guessedFromAmbiguous = `${line.itemText} (${spokenWord.word} size not set)`;
-    }
+    spokenUnitCheck(line, state);
 
     // @@stage convertToBaseUnit
     line.convQty = line.finalQty;
