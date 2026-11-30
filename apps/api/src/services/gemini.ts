@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { buildStockItemFromLine, reconcileKachaBillLines, resolveUnitPrice, round2, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { buildStockItemFromLine, reconcileKachaBillLines, resolveUnitPrice, round2, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -17,6 +17,7 @@ import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine 
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
 import { spokenUnitAndPack, spokenUnitCheck } from './voice/postProcess/spokenUnit.js';
 import { pricedByAmount } from './voice/postProcess/pricing.js';
+import { convertToBaseUnit } from './voice/postProcess/buildLine.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -145,31 +146,7 @@ function postProcessRawLines(
 
     spokenUnitCheck(line, state);
 
-    // @@stage convertToBaseUnit
-    line.convQty = line.finalQty;
-    line.convUnit = line.matchedItem.baseUnit;
-    line.convFactor = 1;
-    line.baseQty = line.finalQty;
-
-    if (line.spokenUnitMismatch && line.unit) {
-      // Kept as spoken (qty, unit); no stock conversion is known, so baseQty equals qty and the line is checked.
-      line.convUnit = spokenUnitDisplay(line.unit);
-    } else {
-      try {
-        const conv = toBaseUnits(line.finalQty, line.requestedUnit, line.matchedItem);
-        line.convQty = conv.qty;
-        line.convUnit = conv.unit;
-        line.convFactor = conv.conversionFactor;
-        line.baseQty = conv.baseQty;
-      } catch {
-        // Unrecognized spoken unit (e.g. "packet" on an item whose baseUnit is "Pcs") -> use baseUnit safely
-        const conv = toBaseUnits(line.finalQty, line.matchedItem.baseUnit, line.matchedItem);
-        line.convQty = conv.qty;
-        line.convUnit = conv.unit;
-        line.convFactor = conv.conversionFactor;
-        line.baseQty = conv.baseQty;
-      }
-    }
+    convertToBaseUnit(line, state);
 
     // @@stage resolveLineRate
     // A rate per a unit the speaker named ("1 kilo kela 50 rupe") is restated per the unit the line
