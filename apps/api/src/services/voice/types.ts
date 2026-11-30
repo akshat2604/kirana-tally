@@ -188,3 +188,9 @@ export interface RawGeminiExtraction {
   /** The model's reply exactly as received (for the voice training log). */
   rawReply?: unknown;
 }
+
+/** What the parse orchestrators need from the Gemini client: whether a key is set, and one JSON call. */
+export interface GeminiJsonTransport {
+  readonly isConfigured: boolean;
+  callGeminiJson(parts: Array<Record<string, unknown>>, shopId?: string): Promise<RawGeminiExtraction>;
+}
