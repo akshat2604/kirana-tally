@@ -2,6 +2,8 @@ import type { Party, PartyRole } from '@kirana/shared';
 import type { KiranStoreOperations } from '../db/repository.js';
 import type { ShopRecord } from '../types.js';
 import { buildParty, insertParty, isPhonePartyId } from './catalog.js';
+import type { CorrectionLogStore } from './correctionLog.js';
+import { logPartyCreatedOnPhone } from './correctionEvents.js';
 
 /**
  * A bill or receipt can arrive for a customer who was added on the phone and never uploaded.
@@ -13,6 +15,7 @@ export async function resolvePhoneParty(
   tx: KiranStoreOperations,
   shop: ShopRecord,
   ref: { partyId: string; partyName?: string; role: PartyRole; gstin?: string; stateCode?: string },
+  correctionLog?: CorrectionLogStore,
 ): Promise<string> {
   if (await tx.getParty(shop.id, ref.partyId)) return ref.partyId;
 
@@ -33,5 +36,6 @@ export async function resolvePhoneParty(
     ...(ref.stateCode ? { stateCode: ref.stateCode } : {}),
   });
   await insertParty(tx, party);
+  await logPartyCreatedOnPhone(correctionLog, shop.id, party);
   return party.id;
 }

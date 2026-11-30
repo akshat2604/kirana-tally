@@ -527,6 +527,15 @@ export class KiranApiClient {
     };
   }
 
+  /** Logs the owner's "Not the same" for two customers (correction log). */
+  async markPartiesNotDuplicate(shopId: string, partyIdA: string, partyIdB: string): Promise<void> {
+    await this.requestJson<{ ok: boolean }>(
+      'POST',
+      `/api/shops/${shopId}/parties/not-duplicate`,
+      { partyIdA, partyIdB },
+    );
+  }
+
   // --- Counter Sync, Invoices & Receipts ---
   async syncCounterInvoices(
     shopId: string,

@@ -1945,6 +1945,11 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       const current = snapshotRef.current.dismissedDuplicatePairs ?? [];
       if (current.includes(key)) return;
       persistSnapshot({ ...snapshotRef.current, dismissedDuplicatePairs: [...current, key] });
+      // Fire-and-forget: the server log is best effort; the local hide is what the owner sees.
+      const session = snapshotRef.current.session;
+      if (session && !session.isDemoMode) {
+        void apiRef.current.markPartiesNotDuplicate(session.shopId, idA, idB).catch(() => {});
+      }
     },
     [persistSnapshot],
   );
