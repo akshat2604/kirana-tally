@@ -28,73 +28,15 @@ import {
 import { formatIndianCurrency, formatIndianNumber, generateThermalReceiptPdf } from './pdf.js';
 import { MetaCloudWhatsappTransport, isWhatsappTransport, type MetaCloudTransportOptions, type WhatsappButton, type WhatsappListOption, type WhatsappMediaDownload, type WhatsappTransport } from './whatsapp/transport.js';
 import { computeWhatsappSignature, verifyWebhookSubscription, verifyWhatsappSignature } from './whatsapp/signature.js';
+import { type IncomingWhatsappMessage, type WhatsappHandledEvent, type WhatsappWebhookPayload } from './whatsapp/payload.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
+export type { IncomingWhatsappMessage, WhatsappWebhookPayload, WhatsappHandledEvent } from './whatsapp/payload.js';
 
 // ---------------------------------------------------------------------------
 // Meta WhatsApp Cloud API Transport Interface & Implementation
 // ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Meta Webhook Payload Types
-// ---------------------------------------------------------------------------
-
-export interface IncomingWhatsappMessage {
-  id?: string;
-  from: string;
-  timestamp?: string;
-  type: 'text' | 'audio' | 'image' | 'interactive' | string;
-  /** Set when the shopkeeper swipe-replies to a message; `id` is the message they replied to. */
-  context?: { id?: string; from?: string };
-  text?: { body?: string };
-  audio?: { id: string; mime_type?: string };
-  image?: { id: string; mime_type?: string; caption?: string };
-  interactive?: {
-    type?: string;
-    button_reply?: { id: string; title?: string };
-    list_reply?: { id: string; title?: string };
-  };
-}
-
-export interface WhatsappWebhookPayload {
-  object?: string;
-  entry?: Array<{
-    id?: string;
-    changes?: Array<{
-      field?: string;
-      value?: {
-        messaging_product?: string;
-        metadata?: { phone_number_id?: string; display_phone_number?: string };
-        messages?: IncomingWhatsappMessage[];
-      };
-    }>;
-  }>;
-}
-
-export interface WhatsappHandledEvent {
-  messageId?: string;
-  from: string;
-  shopId?: string;
-  action:
-    | 'UNAUTHORIZED'
-    | 'VOICE_DRAFT'
-    | 'TEXT_DRAFT'
-    | 'IMAGE_DRAFT'
-    | 'PICK_PARTY'
-    | 'PICK_ITEM'
-    | 'CONFIRM_DRAFT'
-    | 'ALREADY_FINALIZED'
-    | 'NEEDS_VERIFICATION'
-    | 'CANCEL_DRAFT'
-    | 'CHANGE_HINT'
-    | 'DRAFT_UPDATED_FROM_REPLY'
-    | 'UNSUPPORTED';
-  draftId?: string;
-  invoiceId?: string;
-  invoiceNumber?: string;
-  learnedAlias?: { entityType: 'PARTY' | 'ITEM'; entityId: string; alias: string };
-}
 
 // ---------------------------------------------------------------------------
 // Helper: Apply swipe-reply voice/text lines to an existing draft's lines
