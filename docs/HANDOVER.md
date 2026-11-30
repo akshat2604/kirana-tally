@@ -2,6 +2,15 @@
 
 Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental checkpoints so either agent can resume immediately if tokens run out.
 
+## Checkpoint 12: Kacha → Pakka pilot build, redesign, correction log (2026-11-30 → 12-01, session kirana-tally-13)
+
+- **Pilot goal (owner):** turn handwritten kacha slips (or a dictated bill) into Tally sales vouchers in a weekly batch; only GST-backed items go to Tally; Kiran keeps its own invoice series and links each bill to its Tally voucher number. Spec `docs/superpowers/specs/2026-11-30-kacha-to-pakka-design.md`, plan `docs/superpowers/plans/2026-11-30-kacha-to-pakka.md` (all 12 tasks merged).
+- **Pilot shop exists locally:** `shop-bhuta-pan` (Bhuta Pan Merchant, Rajasthan, REGULAR) in `data/kiran-db`, owner login = the owner's father's number (ask the owner; not written here). October Tally export imported (`data/tally/`, git-ignored, real data): 810 parties, 163 items, 881 price observations, 932 voucher lines, Tally profile (`Sales Gst All`, `Sales GST`, `CGST`/`SGST`, `Round Off`, `Cash`, `DEBTORS`). **Practice mode is on** (`tallySendEnabled` unset → outbox rows `HELD_PRACTICE`). DB backup before import: `data/kiran-db.bak-2026-12-01`.
+- **Built and merged (all "not verified on a device" unless noted):** Kacha → Pakka batch screen (photo, **gallery multi-upload keeping EXIF date**, Bolo, filters, Approve all); customer required before a bill (Bill tab + batch, walk-in choice saved on the draft); first not-understood phrase → new item + "Use as customer"; spoken unit kept as said (AGENTS §6 item 34); clean Tally display names (`cleanTallyDisplayName`); keyboard closes on tap-outside everywhere (`DismissKeyboard`, enforced by `tests/keyboardDismiss.test.ts`); stale-snapshot sync bug fixed (`mergeSyncedSnapshot`: a sent recording was resent every ~2 s); empty dictation makes no draft; wallet-style redesign rounds 1 and 2 (mockups + owner decisions in `docs/design/wallet-style/`, `DECISIONS.md`); Merge duplicates screen with an automatic duplicate finder; correction log + admin JSONL export (spec `docs/superpowers/specs/2026-12-01-correction-log-design.md`, AGENTS §6 item 39). Owner verified on a phone: voice on the Bill tab works.
+- **Testing from any network:** `npm run admin:local` (API, needs the API stopped for any script that writes `data/kiran-db` — PGlite is single-process), `npm run share:api` (Cloudflare quick tunnel; the URL changes on restart), `npm run share:mobile` (Expo tunnel). The dev OTP is shown on screen, so anyone with the tunnel URL and the father's number can open the real shop: share only with trusted testers.
+- **Open bug (fix ready, not applied):** a slip line whose item is not in the catalog (`UNKNOWN_ITEM` with a name) gets no draft line → the draft shows ₹0 and "Edit in cart" opens an empty bill. Fix: opt-in `fillUnresolvedLines` on `BillImageInput` (counter route true, WhatsApp false) → `buildProvisionalInvoiceLine` in the KACHA_BILL branch of `parseBillImage` (still in `apps/api/src/services/gemini.ts` because refactor Phase 3c is not done). Test cases in `docs/FUTURE_DISCUSSIONS.md` pointer 6. **Waiting on the owner:** fix it now in `gemini.ts` (nothing else edits it) or after Phase 3c.
+- **Queued for this session after refactor Phases 3c–6:** shared `resolveLine(rawLine, shopCtx, policy)` for voice/photo/text/WhatsApp (owner decision; `docs/FUTURE_DISCUSSIONS.md` pointer 6).
+
 ## Checkpoint 11: Hotspot refactor, part 1 (2026-12-01, stopped at the owner's token budget)
 
 - **What:** behaviour-preserving split of the five largest files, per AGENTS.md §7 rule 9 and the design `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md` (its Status section marks each phase).
@@ -101,18 +110,19 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
    - **Shopkeeper-POV Audit (`docs/TEST_FINDINGS.md`):** Audited S1–S14 across API, mobile logic/sync/i18n, Tally XML, and all 6 mobile screens.
    - **Fixed Major Photo Upload Bug:** `captureKachaPhotoDraft` (`useKiranStore.ts`), `sync.ts`, and `api.ts` now read captured Kacha/Purchase photos via `readFileBase64` + `imageMimeTypeForUri` and POST `imageBase64` + normalized `mode: 'KACHA_BILL' | 'PURCHASE' | 'ORDER'` directly to `/api/shops/:shopId/ai/parse-image` (plus regression test in `sync.test.ts`, now `5/5`).
 
-## What Remains for the Next Session (Claude Code or Gemini)
+## What Remains for the Next Session (updated 2026-12-01, Checkpoint 12)
 
-1. **Run `apps/api/tests/postgres.test.ts` outside sandbox** (verifies new migration `0001_wise_power_man.sql` on PGlite — 5-second command: `npm test --workspace=@kirana/api`).
-2. **Interactive Simulator / Real-Phone Tap-Through (`docs/USER_TESTING.md` S1–S14):**
-   - Tap through all 6 screens on iOS Simulator (Xcode 27 DeviceHub) and/or physical iPhone/Android via Expo Go (SDK 58), verifying live Gemini voice (`S5`) and live Kacha photo upload (`S7`), camera/mic permissions, and Hindi/English layout on a small screen.
-3. **Optional Quick Polish / High-Impact Pilot Features:**
-   - Allow `PartiesScreen` "Record Payment / Receipt" when `liveBalance === 0` (advance payments — minor finding in `docs/TEST_FINDINGS.md`).
-   - Add dynamic **UPI QR code** on Thermal/A4 PDF bills + 1-tap WhatsApp Udhaar reminder link.
-   - Real PostgreSQL server smoke test + paid Gemini API key before live pilot shops.
-4. **Phase 2:** Windows TallyPrime live connector (`localhost:9000`, push-first → verify queue empty → pull-override stock/party baselines preserving local aliases & barcodes).
+In order of priority (owner's pilot goal: kacha slips → Tally bills for the father's shop):
 
+1. **Slip unknown-item fix** (owner to choose now vs after Phase 3c; see Checkpoint 12).
+2. **Hands-on phone check** of everything since 2026-11-30 (none of it verified on a device except Bill-tab voice): Bill tab (round 2 look, customer required, first-phrase customer, units, totals card), Kacha → Pakka (camera, gallery, Bolo, approve, Approve all), Merge duplicates, keyboard dismissal, bill details + WhatsApp share. Restart Expo fully after pulling (new font package).
+3. **Real Tally import test:** approve a few practice slips, export vouchers, import into a **copy** of the father's Tally company. Check voucher type `Sales Gst All`, his ledgers, units (`Beg`, `Doz`, `Pic`), Tally auto-numbering and REMOTEID kept (Kiran ↔ Tally number link). Needs whoever has Tally access, ideally the accountant.
+4. **Proper hosting** (DigitalOcean Bangalore + managed Postgres per `docs/PILOT_PLAN.md`): Dockerfile and `.do/app.yaml` never built; migrations 0009/0010 only run on PGlite; replace the dev OTP with real SMS before sharing outside trusted testers.
+5. **Practice weeks:** father photographs every slip (camera or gallery) and keeps typing Tally as usual for 2–3 weeks; then `npm run kacha:score` against a fresh Tally export, and switch `tallySendEnabled` on when the reading matches. Ask for the **full-year Tally export (from Apr 2026)** for better pakka classes and usual prices.
+6. **Refactor Phases 3c, 5, 6** (Checkpoint 11), then the shared `resolveLine` work (session kirana-tally-13 / whoever resumes; every server/phone rule difference goes to the owner as a decision).
+7. **Owner's future pointers** (`docs/FUTURE_DISCUSSIONS.md` "Owner pointers for the future"): customer profile page with full history; per-shop-category config (slip conventions, abbreviations); onboarding as re-runnable jobs; analytics + training data (correction log is the start); keep code clean.
+8. Smaller gaps: Customers screen has no "Record payment" for a zero-balance customer (advance payments); "Not the same" taps while offline are not sent later; export dates are UTC days; Phase 2 live TallyPrime connector.
 
 ## Kacha to Pakka: local history import check (2026-12-01)
 
-Ran `npm run tally:import-history` on a copy of data/kiran-db (demo shop id, copy discarded) with the real export: 810 parties created, 163 items, 881 price observations, 932 voucher lines. Second run: 0 parties and 0 items created, 0 new observations (idempotent). The real DB holds only `shop-demo-rajasthan`; the pilot shop id is still needed for the real import.
+Ran `npm run tally:import-history` on a copy of data/kiran-db first (idempotent: second run created nothing). The real import into the pilot shop `shop-bhuta-pan` was then done the same day (see Checkpoint 12).
