@@ -32,6 +32,8 @@ import { type IncomingWhatsappMessage, type WhatsappHandledEvent, type WhatsappW
 import { applyVoiceLinesToDraftLines } from './whatsapp/draftLines.js';
 import { buildClarificationMetaFromParseResult } from './whatsapp/clarificationMeta.js';
 import { choicePrompt, compactPaymentLabel, compactRupees, draftHeaderParts, draftSummaryMessage, itemChoicePrompt, lineAmount, partyChoicePrompt, type PromptChoices } from './whatsapp/messages.js';
+import { loadShopContext, type WhatsappContext } from './whatsapp/context.js';
+import { rememberBotMessageIds, sendChoices, sendDraftPrompt, sendDraftSummary } from './whatsapp/send.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
@@ -47,7 +49,6 @@ export { buildClarificationMetaFromParseResult } from './whatsapp/clarificationM
 // Helper: Apply swipe-reply voice/text lines to an existing draft's lines
 // ---------------------------------------------------------------------------
 
-const MAX_BOT_MESSAGE_IDS_PER_DRAFT = 20;
 
 // ---------------------------------------------------------------------------
 // Helper: Build Clarification Metadata from AiParseResult
@@ -61,6 +62,7 @@ export class WhatsappBotService {
   private readonly ctx: AppContext;
   private readonly gemini: GeminiService;
   private readonly transport: WhatsappTransport;
+  private readonly wa: WhatsappContext;
 
   constructor(
     ctx: AppContext,
@@ -91,6 +93,7 @@ export class WhatsappBotService {
             accessToken: ctx.config.whatsappAccessToken,
             fetchFn: ctx.fetchImpl,
           }));
+    this.wa = { ctx: this.ctx, gemini: this.gemini, transport: this.transport };
   }
 
   public async handleWebhookPayload(
@@ -110,15 +113,6 @@ export class WhatsappBotService {
     }
 
     return { events };
-  }
-
-  private async loadShopContext(shop: ShopRecord): Promise<ShopCatalogContext> {
-    const [items, parties, benchmarks] = await Promise.all([
-      this.ctx.repo.listStockItems(shop.id),
-      this.ctx.repo.listParties(shop.id),
-      this.ctx.repo.listGlobalPriceBenchmarks(),
-    ]);
-    return { shop, items, parties, benchmarks };
   }
 
   private async handleSingleMessage(
@@ -249,7 +243,7 @@ export class WhatsappBotService {
     messageId?: string,
   ): Promise<WhatsappHandledEvent> {
     const media = await this.transport.downloadMedia(mediaId);
-    const shopCtx = await this.loadShopContext(shop);
+    const shopCtx = await loadShopContext(this.wa, shop);
 
     const parsed = await this.gemini.parseVoiceOrder(
       {
@@ -260,7 +254,7 @@ export class WhatsappBotService {
     );
 
     const draft = await this.persistParsedDraft(shop, from, parsed);
-    await this.sendDraftPrompt(shop, draft, from, parsed.estimatedTotal);
+    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
 
     return {
       messageId,
@@ -277,10 +271,10 @@ export class WhatsappBotService {
     body: string,
     messageId?: string,
   ): Promise<WhatsappHandledEvent> {
-    const shopCtx = await this.loadShopContext(shop);
+    const shopCtx = await loadShopContext(this.wa, shop);
     const parsed = await this.gemini.parseVoiceOrder({ text: body }, shopCtx);
     const draft = await this.persistParsedDraft(shop, from, parsed);
-    await this.sendDraftPrompt(shop, draft, from, parsed.estimatedTotal);
+    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
 
     return {
       messageId,
@@ -312,7 +306,7 @@ export class WhatsappBotService {
     messageId?: string,
   ): Promise<WhatsappHandledEvent> {
     const media = await this.transport.downloadMedia(mediaId);
-    const shopCtx = await this.loadShopContext(shop);
+    const shopCtx = await loadShopContext(this.wa, shop);
     const mode = this.detectImageMode(caption);
 
     const parsed = await this.gemini.parseBillImage(
@@ -326,7 +320,7 @@ export class WhatsappBotService {
     );
 
     const draft = await this.persistParsedDraft(shop, from, parsed);
-    await this.sendDraftPrompt(shop, draft, from, parsed.estimatedTotal);
+    await sendDraftPrompt(this.wa, shop, draft, from, parsed.estimatedTotal);
 
     return {
       messageId,
@@ -452,7 +446,7 @@ export class WhatsappBotService {
       ? `Saved "${spokenPhrase}" -> ${party.name} in Dukaan Dictionary.`
       : `Selected party: ${party.name}.`;
 
-    await this.sendDraftPrompt(shop, updatedDraft, from, undefined, aliasNote);
+    await sendDraftPrompt(this.wa, shop, updatedDraft, from, undefined, aliasNote);
 
     return {
       messageId,
@@ -621,7 +615,7 @@ export class WhatsappBotService {
       ? `Saved "${spokenPhrase}" -> ${item.name} in Dukaan Dictionary.`
       : `Added ${item.name}.`;
 
-    await this.sendDraftPrompt(shop, updatedDraft, from, undefined, aliasNote);
+    await sendDraftPrompt(this.wa, shop, updatedDraft, from, undefined, aliasNote);
 
     return {
       messageId,
@@ -773,21 +767,6 @@ export class WhatsappBotService {
     return drafts.find((d) => d.botMessageIds?.includes(messageId)) ?? null;
   }
 
-  /** Remembers the WhatsApp message ids that show a draft, so swipe-replies to them can edit it. */
-  private async rememberBotMessageIds(
-    shopId: string,
-    draftId: string,
-    messageIds: string[],
-  ): Promise<void> {
-    if (messageIds.length === 0) return;
-    const latest = await this.ctx.billingService.getDraft(shopId, draftId);
-    if (!latest || latest.status === 'FINALIZED') return;
-    const merged = [...(latest.botMessageIds ?? []), ...messageIds].slice(
-      -MAX_BOT_MESSAGE_IDS_PER_DRAFT,
-    );
-    await this.ctx.billingService.updateDraft(shopId, draftId, { botMessageIds: merged });
-  }
-
   /**
    * A voice note or text that swipe-replies to a draft message. The reply is parsed against the
    * draft's current lines (corrections like "cheeni 3 kilo kar do" or "maggi hata do") and every
@@ -799,7 +778,7 @@ export class WhatsappBotService {
     draft: DraftBillRecord,
     msg: IncomingWhatsappMessage,
   ): Promise<WhatsappHandledEvent> {
-    const shopCtx = await this.loadShopContext(shop);
+    const shopCtx = await loadShopContext(this.wa, shop);
     const currentCart = draft.lines.map((l) => ({
       itemId: l.itemId,
       itemName: l.itemName,
@@ -838,7 +817,7 @@ export class WhatsappBotService {
       lines: nextLines,
       status: nextStatus,
     });
-    await this.sendDraftSummary(shop, updated, from);
+    await sendDraftSummary(this.wa, shop, updated, from);
 
     return {
       messageId: msg.id,
@@ -847,89 +826,6 @@ export class WhatsappBotService {
       action: 'DRAFT_UPDATED_FROM_REPLY',
       draftId: draft.id,
     };
-  }
-
-  /**
-   * Compact draft message: header with the draft reference, up to 6 item lines, and the total.
-   * Buttons: Make bill (confirm), Change (swipe-reply hint), Cancel.
-   * Returns the WhatsApp message id(s) and stores them on the draft.
-   */
-  private async sendDraftSummary(
-    shop: ShopRecord,
-    draft: DraftBillRecord,
-    to: string,
-    estimatedTotalOverride?: number,
-    prefixNote?: string,
-  ): Promise<string[]> {
-    const { body, buttons } = draftSummaryMessage(draft, estimatedTotalOverride, prefixNote);
-    const res = await this.transport.sendInteractiveButtons(to, body, buttons, shop.name);
-    const ids = res.messageId ? [res.messageId] : [];
-    await this.rememberBotMessageIds(shop.id, draft.id, ids);
-    return ids;
-  }
-
-  /**
-   * Sends the next interactive step for a draft:
-   * 1. Party disambiguation buttons (if ambiguous spoken party)
-   * 2. Item disambiguation buttons (if ambiguous spoken item or kacha line with hints)
-   * 3. Compact draft summary with Make bill / Change / Cancel buttons
-   * Message ids of every prompt are stored on the draft (`botMessageIds`).
-   */
-  private async sendDraftPrompt(
-    shop: ShopRecord,
-    draft: DraftBillRecord,
-    to: string,
-    estimatedTotalOverride?: number,
-    prefixNote?: string,
-  ): Promise<void> {
-    const headerParts = draftHeaderParts(draft, estimatedTotalOverride, prefixNote);
-
-    // Priority 1: Clarify Party via interactive buttons/list
-    const partyCandidateIds = draft.clarificationMeta?.partyCandidateIds ?? [];
-    if (!draft.partyId && draft.clarificationMeta?.rawPartyText && partyCandidateIds.length > 0) {
-      const allParties = await this.ctx.repo.listParties(shop.id);
-      const partyById = new Map(allParties.map((p) => [p.id, p]));
-      const candidates = partyCandidateIds
-        .map((id) => partyById.get(id))
-        .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-      if (candidates.length > 0) {
-        const choices = partyChoicePrompt(headerParts, draft.clarificationMeta.rawPartyText, draft.id, candidates);
-        const res = await this.sendChoices(to, choices);
-        await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
-        return;
-      }
-    }
-
-    // Priority 2: Clarify first pending item with candidates
-    const pendingLine = (draft.clarificationMeta?.lineClarifications ?? []).find(
-      (c) =>
-        c.status !== 'AUTO_MATCH' &&
-        c.candidateItemIds &&
-        c.candidateItemIds.length > 0,
-    );
-    if (pendingLine && pendingLine.candidateItemIds) {
-      const allItems = await this.ctx.repo.listStockItems(shop.id);
-      const itemById = new Map(allItems.map((it) => [it.id, it]));
-      const candidates = pendingLine.candidateItemIds
-        .map((id) => itemById.get(id))
-        .filter((it): it is NonNullable<typeof it> => Boolean(it));
-
-      if (candidates.length > 0) {
-        const choices = itemChoicePrompt(headerParts, draft.id, pendingLine, candidates);
-        const res = await this.sendChoices(to, choices);
-        await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
-        return;
-      }
-    }
-
-    // Priority 3: Compact draft summary with Make bill / Change / Cancel
-    await this.sendDraftSummary(shop, draft, to, estimatedTotalOverride, prefixNote);
-  }
-  private async sendChoices(to: string, choices: PromptChoices): Promise<{ messageId?: string }> {
-    return choices.mode === 'buttons'
-      ? this.transport.sendInteractiveButtons(to, choices.body, choices.buttons, choices.footer)
-      : this.transport.sendInteractiveList(to, choices.body, choices.buttonLabel, choices.options, choices.footer);
   }
 
 }
