@@ -1,23 +1,22 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { buildStockItemFromLine, reconcileKachaBillLines, resolveUnitPrice, round2, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { buildStockItemFromLine, reconcileKachaBillLines, round2, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
-import { spokenUnitDisplay, GENERIC_COUNT_UNITS, rateInUnit } from './voice/units.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, computeLineRecommendation, recoFieldsForResolution, joinFlags } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
-import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
+import { type LineContext, type PostProcessState, pushResolution, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
 import { spokenUnitAndPack, spokenUnitCheck } from './voice/postProcess/spokenUnit.js';
 import { pricedByAmount } from './voice/postProcess/pricing.js';
-import { convertToBaseUnit } from './voice/postProcess/buildLine.js';
+import { convertToBaseUnit, resolveLineRate } from './voice/postProcess/buildLine.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -148,49 +147,7 @@ function postProcessRawLines(
 
     convertToBaseUnit(line, state);
 
-    // @@stage resolveLineRate
-    // A rate per a unit the speaker named ("1 kilo kela 50 rupe") is restated per the unit the line
-    // bills in. A unit that cannot be converted to the billed unit blocks the line (total 0, Check).
-    // A kept-as-spoken unit takes the spoken rate as it is.
-    let rateUnitBlock: string | undefined;
-    line.lineUnitRate = line.unitRate;
-    if (line.unitRate !== undefined && line.rateUnit && !line.spokenUnitMismatch) {
-      line.lineUnitRate = rateInUnit(line.unitRate, line.rateUnit, line.convUnit);
-      if (line.lineUnitRate === undefined) {
-        rateUnitBlock = `Rate is per ${line.rateUnit} but item is sold per ${line.convUnit}`;
-        line.lineUnitRate = 0;
-      }
-    }
-    line.rateUnitBlock = rateUnitBlock;
-
-    line.rate = line.matchedItem.sellingPrice;
-    line.overrideLineTotal = undefined;
-
-    if (line.lineUnitRate !== undefined && line.lineUnitRate >= 0) {
-      line.rate = round2(line.lineUnitRate);
-    } else if (line.spokenAmount !== undefined && line.spokenAmount > 0) {
-      line.rate = round2(line.spokenAmount / line.convQty);
-      if (round2(line.convQty * line.rate) !== round2(line.spokenAmount)) {
-        line.overrideLineTotal = round2(line.spokenAmount);
-      }
-    } else if (line.spokenUnitMismatch) {
-      // A generic count word ("packet", "piece", "bottle") takes the item's selling price as a flagged
-      // suggestion. A size unit (Kg, Bag, Box) has no price for it: 0, the owner sets it (or a suggestion fills it below).
-      const countWord = GENERIC_COUNT_UNITS.has(spokenUnitDisplay(line.unit ?? ''));
-      line.rate = countWord ? line.matchedItem.sellingPrice : 0;
-    } else {
-      try {
-        const resolved = resolveUnitPrice(
-          line.matchedItem,
-          line.convUnit,
-          line.itemMatch.bestMatch === line.matchedItem ? line.benchmark : findBenchmarkForItem(line.matchedItem, ctx.benchmarks),
-        );
-        line.rate =
-          resolved.catalogPrice > 0 ? resolved.catalogPrice : resolved.referencePrice;
-      } catch {
-        line.rate = round2(line.matchedItem.sellingPrice * line.convFactor);
-      }
-    }
+    resolveLineRate(line, state);
 
     // @@stage buildPricedLine
     const spokenRatePaise =
