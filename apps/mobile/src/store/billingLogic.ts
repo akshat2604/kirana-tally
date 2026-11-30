@@ -6,6 +6,7 @@ import { round3, makeClientId, getTodayIso } from './billing/ids';
 import { buildCartLineFromItem, invoiceLineToCartLine, addMissingItemsForBill, cartPakkaLines, cartKachaLines, cartKachaTotal, cartLinesToInvoiceInputs, computeCartTotals } from './billing/cartLines';
 import { aliasToTeach, draftVerificationChecks } from './billing/verification';
 import { normalizePartyText, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
+import { CREDIT_MODE_RE, UPI_MODE_RE, PAYMENT_ONLY_WORD_RE, OFFLINE_DIMENSION_RE, OFFLINE_WEIGHT_OR_PACK_RE, movePackCountFirst } from './billing/quickOrder/clauseText';
 export { AUTO_PARTY_SCORE, PARTY_CUE_RE, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
 export type { QuickPartyDecision } from './billing/quickOrder/partyDecision';
 
@@ -46,34 +47,6 @@ export interface QuickOrderParseResult {
 }
 
 export type QuickOrderResult = QuickOrderParseResult;
-
-const CREDIT_MODE_RE =
-  /\b(?:udhaar|udhar|khata|khate|baaki|baki|credit)\b|उधार|खाता|खाते|बाकी/i;
-
-const UPI_MODE_RE = /\b(?:upi|phonepe|gpay|google\s*pay|paytm)\b/i;
-
-const PAYMENT_ONLY_WORD_RE =
-  /^(?:udhaar|udhar|khata|khate|khaate|baaki|baki|credit|upi|phonepe|gpay|google|pay|paytm|cash|nakad|mein|me|men|par|pe|se|ko|ka|ki|ke|likho|likh|karo|kardo|kar|do|de|dena|lo|mode|payment|उधार|खाता|खाते|बाकी|में|पर|से|नकद)$/iu;
-
-/** A size such as "16 mm area" keeps its number in the name. Mirrors DIMENSION_RE in apps/api gemini.ts. */
-const OFFLINE_DIMENSION_RE = /\b\d+(?:\.\d+)?\s*(?:mm|cm|inch|inches|ft|feet|m)\b/i;
-
-/** Weight or pack words: a number next to one of these is a quantity, not a size. Mirrors the server. */
-const OFFLINE_WEIGHT_OR_PACK_RE =
-  /\b(?:kg|kilo|gram|gm|g|ml|ltr|l|litre|liter|pcs|pc|packet|pkt|box|bag|bottle|dozen|darjan)\b/i;
-
-/** "fortune tel 2 peti": a count right after a pack word at the end of the clause. */
-const TRAILING_PACK_COUNT_RE =
-  /^(?:(?:ek|ik|एक)\s+)?(.*\S)\s+(\d+(?:\.\d+)?)\s+(peti|pet|box|dabba|pkt|packet|pack|bag|bori|carton|dozen|darjan|bottle)\s*$/i;
-
-/**
- * Moves a count after a pack word to the front, dropping a leading "ek" (one), which the count replaces:
- * "ek fortune tel 2 peti" -> "2 peti fortune tel".
- */
-function movePackCountFirst(clause: string): string {
-  const m = TRAILING_PACK_COUNT_RE.exec(clause);
-  return m ? `${m[2]} ${m[3]} ${m[1]}` : clause;
-}
 
 export function parseQuickOrderText(
   text: string,
