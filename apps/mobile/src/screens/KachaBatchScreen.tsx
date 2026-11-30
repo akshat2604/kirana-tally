@@ -9,12 +9,16 @@ import { useVoiceRecorder } from '../components/useVoiceRecorder';
 import { KiranApiClient } from '../services/api';
 import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
 import { draftVerificationChecks } from '../store/billingLogic';
+import { CURRENT_GST_SLABS } from '@kirana/shared';
 import {
   MAX_CAPTURE_TRIES,
+  gstApprovalNeeded,
+  isNewItemLine,
   markLineChecked,
   nextCaptureToSend,
   readyToApprove,
   summarizeBatch,
+  verifyNewItemLine,
   type BatchRow,
   type PendingCapture,
 } from '../store/kachaBatch';
@@ -278,7 +282,18 @@ function BatchRowCard({ row, onOpen }: { row: BatchRow; onOpen: () => void }) {
 
 /** One draft: lines, the not-in-Tally split, customer, payment, date, approve or discard. */
 function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow; onDone: () => void }) {
-  const { t, parties, isWritable, updateDraftFields, confirmDraft, discardDraft, getKachaPdfUrl } = useKiranStore();
+  const {
+    t,
+    parties,
+    isWritable,
+    updateDraftFields,
+    confirmDraft,
+    discardDraft,
+    getKachaPdfUrl,
+    approveDraftGst,
+    session,
+    showToast,
+  } = useKiranStore();
   const [dateText, setDateText] = useState(draft.invoiceDate);
   useEffect(() => setDateText(draft.invoiceDate), [draft.invoiceDate]);
   // Line whose quantity and price the owner is checking (opens LineEditor).
@@ -290,6 +305,53 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
   const kachaLines = lines.filter((x) => x.line.onPakkaBill === false);
   const customers = parties.filter((p) => p.role !== 'SUPPLIER').slice(0, 6);
   const kachaUrl = getKachaPdfUrl(draft.id);
+
+  /** The line's GST came from knowledge or a suggestion: the owner approves the shown rate. */
+  const approveGstButton = (line: DraftLine, index: number) =>
+    gstApprovalNeeded(line) ? (
+      <Button
+        small
+        variant="outline"
+        label={t('kachaBatchApproveGst', { rate: String(line.gstSlab) })}
+        disabled={!isWritable}
+        onPress={() => void approveDraftGst(draft.id, index, line.gstSlab)}
+      />
+    ) : null;
+
+  /**
+   * Saves a checked line. A new item is first saved to the catalog (server id, GST picked in the
+   * editor), then the line takes that id, so its NEW_ITEM check goes.
+   */
+  const saveLine = async (index: number, edit: { qty: number; rate: number; name: string; gstSlab?: number }) => {
+    const current = draft.lines[index];
+    if (!current) return false;
+    const checked = markLineChecked(draft, index, edit);
+    if (!checked) return false;
+    if (!isNewItemLine(current)) {
+      updateDraftFields(draft.id, checked);
+      return true;
+    }
+    if (edit.gstSlab === undefined || !edit.name.trim() || !session || session.isDemoMode) return false;
+    const gstSlab = edit.gstSlab;
+    const name = edit.name.trim();
+    try {
+      const client = new KiranApiClient({ baseUrl: session.apiBaseUrl, token: session.token });
+      const created = await client.createItem(session.shopId, {
+        name,
+        baseUnit: current.baseUnit ?? current.unit,
+        sellingPrice: edit.rate / (current.conversionFactor ?? 1),
+        gstSlab: gstSlab as DraftLine['gstSlab'],
+        isTaxInclusive: current.isTaxInclusive,
+        gstPending: false,
+      });
+      const verified = verifyNewItemLine(checked.lines, index, { itemId: created.id, name, gstSlab });
+      updateDraftFields(draft.id, { ...checked, lines: verified });
+      return true;
+    } catch {
+      showToast(t('kachaBatchVerifyFailed'));
+      return false;
+    }
+  };
 
   const setLineFlag = (index: number, onPakkaBill: boolean) => {
     updateDraftFields(draft.id, {
@@ -387,6 +449,7 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
           <Text style={ui.muted}>
             {line.qty} {line.unit} × {formatRupees(line.rate)}
           </Text>
+          {approveGstButton(line, index)}
           <Button
             small
             variant="outline"
@@ -413,6 +476,7 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
               <Text style={ui.muted}>
                 {line.qty} {line.unit} × {formatRupees(line.rate)}
               </Text>
+              {approveGstButton(line, index)}
               <Button
                 small
                 variant="outline"
@@ -448,12 +512,11 @@ function BatchDetail({ draft, row, onDone }: { draft: MobileDraft; row: BatchRow
         <LineEditor
           line={draft.lines[editIndex]}
           onCancel={() => setEditIndex(null)}
-          onSave={(edit) => {
-            const patch = markLineChecked(draft, editIndex, edit);
-            if (!patch) return false;
-            updateDraftFields(draft.id, patch);
-            setEditIndex(null);
-            return true;
+          onSave={async (edit) => {
+            const index = editIndex;
+            const ok = await saveLine(index, edit);
+            if (ok) setEditIndex(null);
+            return ok;
           }}
         />
       ) : null}
@@ -469,17 +532,30 @@ function LineEditor({
 }: {
   line: DraftLine;
   onCancel: () => void;
-  onSave: (edit: { qty: number; rate: number }) => boolean;
+  onSave: (edit: { qty: number; rate: number; name: string; gstSlab?: number }) => Promise<boolean>;
 }) {
   const { t } = useKiranStore();
+  const isNew = isNewItemLine(line);
   const [qtyText, setQtyText] = useState(String(line.qty));
   const [rateText, setRateText] = useState(String(line.rate));
+  const [nameText, setNameText] = useState(line.itemName);
+  // A new item has no GST until the owner picks one here; nothing is preselected.
+  const [gstSlab, setGstSlab] = useState<number | undefined>(undefined);
   const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  const save = () => {
-    const qty = Number(qtyText);
-    const rate = Number(rateText);
-    const ok = onSave({ qty, rate });
+  const canSave = !busy && (!isNew || (gstSlab !== undefined && nameText.trim().length > 0));
+
+  const save = async () => {
+    if (!canSave) return;
+    setBusy(true);
+    const ok = await onSave({
+      qty: Number(qtyText),
+      rate: Number(rateText),
+      name: nameText,
+      ...(isNew ? { gstSlab } : {}),
+    });
+    setBusy(false);
     setError(!ok);
   };
 
@@ -488,7 +564,32 @@ function LineEditor({
       <View style={styles.modalBackdrop}>
         <View style={styles.modalSheet}>
           <Text style={ui.sectionTitle}>{t('kachaBatchEditLine')}</Text>
-          <Text style={ui.body}>{line.itemName}</Text>
+          {isNew ? (
+            <>
+              <Text style={ui.muted}>{t('kachaBatchNewItemHint')}</Text>
+              <Text style={ui.fieldLabel}>{t('kachaBatchItemName')}</Text>
+              <TextInput
+                style={styles.numberInput}
+                value={nameText}
+                onChangeText={setNameText}
+                accessibilityLabel={t('kachaBatchItemName')}
+              />
+              <Text style={ui.fieldLabel}>{t('kachaBatchGst')}</Text>
+              <Row>
+                {CURRENT_GST_SLABS.map((slab) => (
+                  <Chip
+                    key={slab}
+                    label={`${slab}%`}
+                    active={gstSlab === slab}
+                    onPress={() => setGstSlab(slab)}
+                  />
+                ))}
+              </Row>
+              {gstSlab === undefined ? <Text style={ui.muted}>{t('kachaBatchPickGst')}</Text> : null}
+            </>
+          ) : (
+            <Text style={ui.body}>{line.itemName}</Text>
+          )}
 
           <Text style={ui.fieldLabel}>{t('kachaBatchQty')}</Text>
           <TextInput
@@ -511,7 +612,7 @@ function LineEditor({
           {error ? <Text style={styles.dangerText}>{t('kachaBatchPriceRequired')}</Text> : null}
 
           <View style={styles.approveAll}>
-            <Button label={t('kachaBatchMarkChecked')} onPress={save} />
+            <Button label={t('kachaBatchMarkChecked')} onPress={() => void save()} disabled={!canSave} />
           </View>
           <Button variant="outline" label={t('kachaBatchCancel')} onPress={onCancel} />
         </View>
