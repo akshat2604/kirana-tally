@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bill tab, clean ledger</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=Noto+Sans+Devanagari:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#008069}a:hover{color:#075E54}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: Inter, 'Noto Sans Devanagari', system-ui, sans-serif; color: #111B21; background: #FFFFFF; overflow: hidden">
+
+<header style="height: 64px; flex-shrink: 0; border-bottom: 1px solid #E9EDEF; display: flex; align-items: center; gap: 12px; padding: 0 16px">
+<span style="flex-grow: 1; font-size: 24px; font-weight: 600; color: {{accent}}">Bill</span>
+<button type="button" style="height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #D1D7DB; background: #FFFFFF; color: #111B21; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+New bill
+</button>
+</header>
+
+<main style="flex-grow: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+
+<section aria-label="Customer" style="border: 1px solid #D1D7DB; border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 20px; background: #E7F5F1; color: #075E54; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">RS</div>
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; color: #54656F">Customer</span>
+<span style="font-size: 16px; font-weight: 600">Ramesh Sharma</span>
+</div>
+</section>
+
+<label style="height: 48px; border: 1px solid #D1D7DB; border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54656F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+<input type="text" placeholder="Search item to add" aria-label="Search item to add" style="flex-grow: 1; border: 0; outline: 0; font: inherit; font-size: 16px; background: transparent; color: #111B21">
+<button type="button" aria-label="Scan barcode" style="width: 40px; height: 40px; border-radius: 8px; border: 0; background: #F0F2F5; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#54656F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"></path></svg>
+</button>
+</label>
+
+<div style="display: flex; flex-direction: column">
+<button type="button" style="border: 0; border-bottom: 1px solid #E9EDEF; background: transparent; padding: 12px 0; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: inherit">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600">Aashirvaad Atta 10Kg</span>
+<span style="font-size: 13px; color: #54656F">1 Bag × ₹420</span>
+</div>
+<span style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">₹420</span>
+</button>
+<button type="button" style="border: 0; border-bottom: 1px solid #E9EDEF; background: transparent; padding: 12px 0; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: inherit">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600">Sugar (Loose Cheeni)</span>
+<span style="font-size: 13px; color: #54656F">2 kg × ₹44 · heard “do kilo cheeni”</span>
+</div>
+<span style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">₹88</span>
+</button>
+<button type="button" style="border: 0; border-bottom: 1px solid #E9EDEF; background: transparent; padding: 12px 0; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: inherit">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600">Fortune Oil 1L</span>
+<span style="font-size: 13px; color: #54656F">2 Pcs × ₹145 · heard “do fortune tel”</span>
+</div>
+<span style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">₹290</span>
+</button>
+<button type="button" style="border: 0; border-bottom: 1px solid #E9EDEF; background: #FFFBEF; padding: 12px 8px; display: flex; align-items: center; gap: 12px; text-align: left; font: inherit; color: inherit">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 6px">
+<span style="font-size: 16px; font-weight: 600">Aloo</span>
+<span style="font-size: 13px; font-weight: 600; color: #7A4F00; background: #FFF4D6; border-radius: 8px; padding: 2px 8px">New item · GST?</span>
+</div>
+<span style="font-size: 13px; color: #54656F">2 kg × ₹26 · heard “do kilo aloo”</span>
+</div>
+<span style="font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums">₹52</span>
+</button>
+<div style="border-bottom: 1px solid #E9EDEF; padding: 12px 0; display: flex; align-items: center; gap: 8px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" stroke-linecap="round" role="img" aria-label="Not understood"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16v.5"></path></svg>
+<span style="flex-grow: 1; font-size: 16px">“teen wala bhi de do”</span>
+<button type="button" style="height: 40px; padding: 0 12px; border-radius: 8px; border: 0; background: #E7F5F1; color: #075E54; font: inherit; font-size: 13px; font-weight: 600">Add</button>
+<button type="button" aria-label="Dismiss" style="width: 40px; height: 40px; border-radius: 8px; border: 1px solid #D1D7DB; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#54656F" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+</button>
+</div>
+<button type="button" style="height: 44px; border: 0; background: transparent; color: #54656F; font: inherit; font-size: 13px; display: flex; align-items: center; justify-content: space-between; padding: 0">
+<span>Not on pakka bill · 1 item</span>
+<span style="font-variant-numeric: tabular-nums">₹56 ›</span>
+</button>
+</div>
+
+</main>
+
+<section aria-label="Total" style="flex-shrink: 0; padding: 8px 16px; display: flex; flex-direction: column; gap: 6px; border-top: 1px solid #E9EDEF">
+<span style="font-size: 13px; color: #7A4F00">2 lines to check before billing</span>
+<button type="button" style="height: 56px; border-radius: 12px; border: 0; background: {{accent}}; color: #FFFFFF; font: inherit; display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
+<span style="font-size: 16px; font-weight: 600">Make bill · 5 items</span>
+<span style="font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums">₹906</span>
+</button>
+</section>
+
+<footer style="flex-shrink: 0; background: #F0F2F5; padding: 8px 8px 16px 8px; display: flex; align-items: center; gap: 8px">
+<label style="flex-grow: 1; height: 48px; background: #FFFFFF; border-radius: 24px; display: flex; align-items: center; padding: 0 16px">
+<input type="text" placeholder="Type order, e.g. 2 kilo cheeni" aria-label="Type order" style="flex-grow: 1; border: 0; outline: 0; font: inherit; font-size: 16px; background: transparent; color: #111B21">
+</label>
+<button type="button" aria-label="Speak order" style="width: 64px; height: 64px; border-radius: 32px; border: 0; background: {{accent}}; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,128,105,0.35)">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg>
+</button>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#008069","options":["#008069","#0B7A75","#25607F"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#008069' };
+}
+}
+</script>
+</body>
+</html>
