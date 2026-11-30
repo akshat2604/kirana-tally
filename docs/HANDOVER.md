@@ -96,3 +96,8 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
    - Add dynamic **UPI QR code** on Thermal/A4 PDF bills + 1-tap WhatsApp Udhaar reminder link.
    - Real PostgreSQL server smoke test + paid Gemini API key before live pilot shops.
 4. **Phase 2:** Windows TallyPrime live connector (`localhost:9000`, push-first → verify queue empty → pull-override stock/party baselines preserving local aliases & barcodes).
+
+
+## Kacha to Pakka: local history import check (2026-12-01)
+
+Ran `npm run tally:import-history` on a copy of data/kiran-db (demo shop id, copy discarded) with the real export: 810 parties created, 163 items, 881 price observations, 932 voucher lines. Second run: 0 parties and 0 items created, 0 new observations (idempotent). The real DB holds only `shop-demo-rajasthan`; the pilot shop id is still needed for the real import.

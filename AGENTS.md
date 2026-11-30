@@ -95,7 +95,7 @@ npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # o
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 114 shared + 31 tally-xml + 35 knowledge + 285 api + 189 mobile + 17 admin = **671 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 117 shared + 46 tally-xml + 35 knowledge + 322 api + 221 mobile + 24 admin = **765 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
