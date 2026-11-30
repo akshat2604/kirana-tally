@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ApiError, get, post } from '../api';
+import { ApiError, get, getBlob, post } from '../api';
 import { formatPercent, formatInr } from '../format';
 import { lineDiff, type FinalLine, type LabelDiff, type LinePairKind, type ParsedLine } from '../lineDiff';
 import { formatWhen, reviewStatus } from './Recordings';
@@ -77,6 +77,36 @@ function initialEditLines(data: RecordingDetailData): EditLine[] {
     rate: l.unitRate ?? 0,
     action: l.action ?? 'ADD',
   }));
+}
+
+/** The <audio> element cannot send the Bearer token, so the audio is fetched and played from an object URL. */
+function RecordingAudio({ id }: { id: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let url: string | null = null;
+    setSrc(null);
+    setFailed(false);
+    getBlob(`/api/admin/recordings/${encodeURIComponent(id)}/audio`)
+      .then((blob) => {
+        if (cancelled) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [id]);
+
+  if (failed) return <p className="muted">Audio not available</p>;
+  if (src === null) return <p className="muted">Loading audio…</p>;
+  return <audio controls preload="none" src={src} />;
 }
 
 export function RecordingDetail({ id }: { id: string }) {
@@ -161,7 +191,7 @@ export function RecordingDetail({ id }: { id: string }) {
         <span>Review: {reviewStatus({ reviewed: data.review !== null, pulled: data.review?.pulledAt !== undefined })}</span>
       </div>
 
-      {data.audio ? <audio controls preload="none" src={`/api/admin/recordings/${encodeURIComponent(id)}/audio`} /> : <p className="muted">No audio was kept for this recording.</p>}
+      {data.audio ? <RecordingAudio id={id} /> : <p className="muted">No audio was kept for this recording.</p>}
 
       <h3>Transcript</h3>
       <p className="transcript">{data.transcript}</p>

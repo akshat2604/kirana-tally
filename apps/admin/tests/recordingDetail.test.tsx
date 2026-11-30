@@ -41,10 +41,13 @@ function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-function setup(record: unknown = recording) {
+function setup(record: unknown = recording, audioStatus = 200) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/admin/recordings/rec1' && (!init || init.method === undefined || init.method === 'GET')) {
       return jsonResponse(record);
+    }
+    if (url === '/api/admin/recordings/rec1/audio') {
+      return audioStatus === 200 ? new Response('audio', { status: 200 }) : new Response('{}', { status: audioStatus });
     }
     if (url === '/api/admin/recordings/rec1/review' && init?.method === 'POST') {
       return jsonResponse({ review: { verdict: 'CORRECT' } });
@@ -56,10 +59,17 @@ function setup(record: unknown = recording) {
 }
 
 describe('Recording detail page', () => {
+  let createObjectURL: ReturnType<typeof vi.fn>;
+  let revokeObjectURL: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     sessionStorage.clear();
     sessionStorage.setItem(TOKEN_KEY, 'tok');
     window.location.hash = '#/recordings/rec1';
+    createObjectURL = vi.fn(() => 'blob:rec1');
+    revokeObjectURL = vi.fn();
+    URL.createObjectURL = createObjectURL as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL as unknown as typeof URL.revokeObjectURL;
   });
 
   afterEach(() => {
@@ -67,12 +77,32 @@ describe('Recording detail page', () => {
     vi.unstubAllGlobals();
   });
 
+  it('plays the audio from an authenticated blob fetch, and says so when it is missing', async () => {
+    const fetchMock = setup(recording, 404);
+    const { container } = render(<App />);
+
+    await screen.findByText('Audio not available');
+    expect(container.querySelector('audio')).toBeNull();
+    const audioCall = fetchMock.mock.calls.find(([url]) => url === '/api/admin/recordings/rec1/audio');
+    expect(new Headers(audioCall?.[1]?.headers).get('Authorization')).toBe('Bearer tok');
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('revokes the object URL when the page unmounts', async () => {
+    setup();
+    const { container, unmount } = render(<App />);
+
+    await waitFor(() => expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:rec1'));
+    unmount();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:rec1');
+  });
+
   it('shows the audio, transcript, not-understood text and a side-by-side table with differences', async () => {
     setup();
     const { container } = render(<App />);
 
     await screen.findByText(recording.transcript);
-    expect(container.querySelector('audio')?.getAttribute('src')).toBe('/api/admin/recordings/rec1/audio');
+    await waitFor(() => expect(container.querySelector('audio')?.getAttribute('src')).toBe('blob:rec1'));
     expect(screen.getByText(/Not understood/)).toBeTruthy();
     expect(screen.getByText('bhai ji')).toBeTruthy();
 

@@ -115,3 +115,20 @@ export function get<T>(path: string): Promise<T> {
 export function post<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: 'POST', body: body ?? {} });
 }
+
+/** Fetches a binary response (e.g. recording audio) with the bearer token, for use in an object URL. */
+export async function getBlob(path: string): Promise<Blob> {
+  const token = currentToken();
+  const headers: Record<string, string> = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const res = await fetch(path, { headers });
+  if (!res.ok) {
+    if (res.status === 401) {
+      clearToken();
+      for (const listener of unauthorizedListeners) listener();
+    }
+    throw new ApiError(res.status, 'HTTP_ERROR', `Request failed (${res.status})`);
+  }
+  return res.blob();
+}

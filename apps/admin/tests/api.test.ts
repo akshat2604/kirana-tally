@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TOKEN_KEY, get, login, onUnauthorized, post } from '../src/api';
+import { TOKEN_KEY, get, getBlob, login, onUnauthorized, post } from '../src/api';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -45,6 +45,21 @@ describe('admin api client', () => {
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({ a: 1 });
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer tok-2');
+  });
+
+  it('getBlob sends the bearer token and returns the body as a Blob', async () => {
+    sessionStorage.setItem(TOKEN_KEY, 'tok-3');
+    const fetchMock = vi.fn().mockResolvedValue(new Response('abc', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const blob = await getBlob('/api/admin/recordings/r1/audio');
+    expect(blob.size).toBe(3);
+    expect(new Headers(fetchMock.mock.calls[0][1].headers).get('Authorization')).toBe('Bearer tok-3');
+  });
+
+  it('a 404 from getBlob rejects with the status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(404, { error: 'NOT_FOUND', code: 'NOT_FOUND', message: 'no audio' })));
+    await expect(getBlob('/api/admin/recordings/r1/audio')).rejects.toMatchObject({ status: 404 });
   });
 
   it('a 401 clears the token and tells the app to show Login', async () => {
