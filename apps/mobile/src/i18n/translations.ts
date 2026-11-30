@@ -503,6 +503,13 @@ export const en = {
   customerSetToast: 'Customer: {name}',
   customerSuggestToast: 'Suggested customer: {name}',
   paymentModeSetToast: 'Payment mode: {mode}',
+  // Round 2 Bill tab (BillV2): hero pills, search bar, scan chooser.
+  findItemPlaceholder: 'Find item',
+  heroCashPill: 'Cash {amount}',
+  heroUdhaarPill: 'Udhaar {amount}',
+  scanChooserTitle: 'Scan',
+  scanChooserBarcode: 'Scan barcode',
+  scanChooserSlip: 'Slip photo',
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -1012,6 +1019,13 @@ export const hi: Record<TranslationKey, string> = {
   customerSetToast: 'ग्राहक: {name}',
   customerSuggestToast: 'ग्राहक सुझाव: {name}',
   paymentModeSetToast: 'भुगतान तरीका: {mode}',
+  // Round 2 Bill tab (BillV2): hero pills, search bar, scan chooser.
+  findItemPlaceholder: 'चीज़ खोजें',
+  heroCashPill: 'नकद {amount}',
+  heroUdhaarPill: 'उधार {amount}',
+  scanChooserTitle: 'स्कैन करें',
+  scanChooserBarcode: 'बारकोड स्कैन करें',
+  scanChooserSlip: 'पर्ची की फोटो',
 };
 
 export const translations = {

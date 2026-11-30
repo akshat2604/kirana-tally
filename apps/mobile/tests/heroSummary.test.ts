@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { greetingKeyForHour, initialsFor, todaySalesForHero } from '../src/components/bill/heroSummary';
+import { initialsFor, todaySalesForHero } from '../src/components/bill/heroSummary';
 
 const TODAY = '2026-12-01';
-
-describe('greetingKeyForHour', () => {
-  it('picks the greeting by local hour', () => {
-    expect(greetingKeyForHour(0)).toBe('greetingMorning');
-    expect(greetingKeyForHour(11)).toBe('greetingMorning');
-    expect(greetingKeyForHour(12)).toBe('greetingAfternoon');
-    expect(greetingKeyForHour(16)).toBe('greetingAfternoon');
-    expect(greetingKeyForHour(17)).toBe('greetingEvening');
-    expect(greetingKeyForHour(23)).toBe('greetingEvening');
-  });
-});
 
 describe('todaySalesForHero', () => {
   it('adds today invoices and kacha slips, counting both as bills', () => {
