@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
 import { formatRupees } from '../i18n';
 import { colors, radius, spacing, typography } from '../theme';
@@ -13,6 +14,7 @@ import { PackUnitModal } from '../components/PackUnitModal';
 import { PastBillsView } from '../components/PastBillsView';
 import { BillItemEditor } from '../components/bill/BillItemEditor';
 import { PaymentSheet } from '../components/bill/PaymentSheet';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import {
   billRowAmount,
   billRowNeedsCheck,
@@ -71,6 +73,7 @@ export function BillingScreen() {
   const [mode, setMode] = useState<'current' | 'past'>('current');
   const [search, setSearch] = useState('');
   const [typedOrder, setTypedOrder] = useState('');
+  const [scanOpen, setScanOpen] = useState(false);
   const [partySearch, setPartySearch] = useState('');
   const [showPartyPicker, setShowPartyPicker] = useState(false);
   const [showTax, setShowTax] = useState(false);
@@ -131,8 +134,16 @@ export function BillingScreen() {
     const text = typedOrder.trim();
     if (!text || !isWritable) return;
     setTypedOrder('');
-    const res = await applyVoiceOrQuickText(text);
-    if (res.skipped !== 'DUPLICATE' && res.addedCount === 0 && !res.customerOrPaymentApplied) {
+    let res: Awaited<ReturnType<typeof applyVoiceOrQuickText>>;
+    try {
+      res = await applyVoiceOrQuickText(text); // the store queues by itself when offline
+    } catch {
+      // Send failed: keep it for later instead of losing it.
+      res = await applyVoiceOrQuickText(text, { queueOffline: true });
+    }
+    if (res.skipped === 'DUPLICATE') return;
+    if (res.addedCount === 0 && !res.customerOrPaymentApplied && !res.queuedOffline) {
+      setTypedOrder(text);
       showToast(t('voiceParsedNothing'));
     }
   };
@@ -430,13 +441,22 @@ export function BillingScreen() {
               editable={isWritable}
             />
             <Pressable
+              onPress={() => setScanOpen(true)}
+              disabled={!isWritable}
+              accessibilityRole="button"
+              accessibilityLabel={t('scanBarcodeBtn')}
+              style={[styles.scanBtn, !isWritable && styles.disabled]}
+            >
+              <Ionicons name="barcode-outline" size={22} color={ledger.inkMuted} />
+            </Pressable>
+            <Pressable
               onPress={() => void onKachaPhoto()}
               disabled={!isWritable}
               accessibilityRole="button"
               accessibilityLabel={t('kachaPhotoBtn')}
               style={[styles.scanBtn, !isWritable && styles.disabled]}
             >
-              <Text style={styles.scanIcon}>📷</Text>
+              <Ionicons name="camera-outline" size={22} color={ledger.inkMuted} />
             </Pressable>
           </View>
           {search.trim() ? (
@@ -538,6 +558,11 @@ export function BillingScreen() {
                     <Text style={[styles.small, unpriced && styles.warnText]} numberOfLines={1}>
                       {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
                     </Text>
+                    {line.heardText ? (
+                      <Text style={styles.small} numberOfLines={1}>
+                        {t('heardLabel', { text: line.heardText })}
+                      </Text>
+                    ) : null}
                   </View>
                   <Text style={[styles.amount, unpriced && styles.warnText]}>{formatRupees(amount)}</Text>
                 </Pressable>
@@ -636,6 +661,8 @@ export function BillingScreen() {
         </View>
       </View>
 
+      <BarcodeScannerModal visible={scanOpen} onClose={() => setScanOpen(false)} />
+
       <BillItemEditor lineId={editLineId} onClose={() => setEditLineId(null)} />
 
       <PaymentSheet
@@ -732,7 +759,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scanIcon: { fontSize: typography.body },
   resultsBox: { gap: 0, borderWidth: 1, borderColor: ledger.divider, borderRadius: radius.md, backgroundColor: ledger.white, paddingHorizontal: spacing.md },
   resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56 },
   list: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ledger.divider },

@@ -4,6 +4,7 @@ import { formatRecordingTime } from '../store/billingLogic';
 import { useKiranStore } from '../store/useKiranStore';
 import type { VoiceNoItemsOutcome } from '../store/voiceNoItemsOutcome';
 import { colors, spacing } from '../theme';
+import { ledger } from '../theme/colors';
 import { useVoiceRecorder } from './useVoiceRecorder';
 
 interface NothingUnderstood {
@@ -14,7 +15,8 @@ interface NothingUnderstood {
 /**
  * Tap to speak: first tap starts recording, second tap stops and sends the recording straight to
  * the server (no pop-up, no Apply step). Taps are ignored while the recording is being sent.
- * When nothing reaches the cart, a card under the mic explains it and offers Speak again / Dismiss.
+ * The 64 px round button is the only thing in the layout. The status line and the
+ * "didn't catch that" card float above it, so they never push the bill bar around.
  */
 export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   const { t, applyVoiceOrQuickText, showToast } = useKiranStore();
@@ -75,7 +77,10 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   return (
     <View style={styles.wrap}>
       {status ? (
-        <View style={[styles.banner, sending ? styles.bannerSending : styles.bannerListening]}>
+        <View
+          pointerEvents="none"
+          style={[styles.banner, sending ? styles.bannerSending : styles.bannerListening]}
+        >
           <Text style={[styles.bannerText, sending && styles.bannerTextSending]}>{status}</Text>
         </View>
       ) : null}
@@ -93,24 +98,18 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
         ]}
       >
         {sending ? (
-          <ActivityIndicator size="large" color={colors.textOnPrimary} />
+          <ActivityIndicator size="small" color={ledger.white} />
         ) : isRecording ? (
           <View style={styles.stopSquare} />
         ) : (
-          <Text style={styles.micIcon}>🎙</Text>
+          <MicGlyph />
         )}
       </Pressable>
-      <Text style={styles.hint}>{isRecording ? t('voiceTapToSend') : t('voiceTapToSpeak')}</Text>
 
       {nothing && !isRecording && !sending ? (
-        <View
-          accessibilityRole="alert"
-          style={styles.card}
-        >
+        <View accessibilityRole="alert" style={styles.card}>
           <Text style={styles.cardTitle}>
-            {nothing.outcome === 'NOT_UNDERSTOOD'
-              ? t('voiceNotUnderstood')
-              : t('voiceNothingHeard')}
+            {nothing.outcome === 'NOT_UNDERSTOOD' ? t('voiceNotUnderstood') : t('voiceNothingHeard')}
           </Text>
           {nothing.transcript ? (
             <Text style={styles.cardTranscript}>&ldquo;{nothing.transcript}&rdquo;</Text>
@@ -139,27 +138,41 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   );
 }
 
+// Plain microphone drawn with Views (no icon font needed): capsule head, stand and base.
+function MicGlyph() {
+  return (
+    <View style={styles.glyph}>
+      <View style={styles.glyphHead} />
+      <View style={styles.glyphStand} />
+      <View style={styles.glyphBase} />
+    </View>
+  );
+}
+
+const MIC = 64;
+
 const styles = StyleSheet.create({
-  wrap: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
+  // Zero-height anchor: the button is MIC px, the status and card float above it.
+  wrap: { width: MIC, height: MIC },
   banner: {
+    position: 'absolute',
+    bottom: MIC + spacing.sm,
+    right: 0,
     borderRadius: 999,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.xs + 2,
+    zIndex: 10,
+    elevation: 10,
   },
   bannerListening: { backgroundColor: colors.dangerLight },
   bannerSending: { backgroundColor: colors.primarySoft },
   bannerText: { fontSize: 16, fontWeight: '800', color: colors.danger },
   bannerTextSending: { color: colors.primaryDark },
   mic: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: colors.primary,
+    width: MIC,
+    height: MIC,
+    borderRadius: MIC / 2,
+    backgroundColor: ledger.teal,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -168,20 +181,26 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  micRecording: { backgroundColor: colors.danger },
+  micRecording: { backgroundColor: ledger.danger },
   micBlocked: { opacity: 0.45 },
   micPressed: { opacity: 0.85 },
-  micIcon: { fontSize: 34 },
+  glyph: { width: 24, height: 30, alignItems: 'center' },
+  glyphHead: { width: 12, height: 18, borderRadius: 6, borderWidth: 2.5, borderColor: ledger.white, backgroundColor: ledger.teal },
+  glyphStand: { width: 2.5, height: 6, backgroundColor: ledger.white },
+  glyphBase: { width: 14, height: 2.5, borderRadius: 2, backgroundColor: ledger.white },
   stopSquare: {
-    width: 26,
-    height: 26,
+    width: 22,
+    height: 22,
     borderRadius: 4,
-    backgroundColor: colors.textOnPrimary,
+    backgroundColor: ledger.white,
   },
-  hint: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
   card: {
-    alignSelf: 'stretch',
-    marginHorizontal: spacing.md,
+    position: 'absolute',
+    bottom: MIC + spacing.sm,
+    right: 0,
+    width: 300,
+    zIndex: 10,
+    elevation: 10,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
@@ -202,11 +221,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 52,
     borderRadius: 10,
-    backgroundColor: colors.primary,
+    backgroundColor: ledger.teal,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardPrimaryText: { fontSize: 18, fontWeight: '800', color: colors.textOnPrimary },
+  cardPrimaryText: { fontSize: 18, fontWeight: '800', color: ledger.white },
   cardSecondary: {
     flex: 1,
     minHeight: 52,

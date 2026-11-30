@@ -1,12 +1,30 @@
-import React from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
 import { spacing } from '../theme/colors';
 import { Badge, Button, Card, Chip, Row, ui } from './ui';
 import { TallyScreen } from './TallyScreen';
+import { PastBillsView } from '../components/PastBillsView';
 
 export function MoreScreen() {
   const { t, shop, session, role, language, setLanguage, logout } = useKiranStore();
+  // Past bills moved off the Bill tab: they open from here.
+  const [showPast, setShowPast] = useState(false);
+
+  if (showPast) {
+    return (
+      <View style={ui.screen}>
+        <Pressable
+          onPress={() => setShowPast(false)}
+          style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md, minHeight: 44, justifyContent: 'center' }}
+          accessibilityRole="button"
+        >
+          <Text style={ui.body}>‹ {t('moreTitle')}</Text>
+        </Pressable>
+        <PastBillsView />
+      </View>
+    );
+  }
 
   const shopMeta = [
     shop?.gstin,
@@ -25,6 +43,10 @@ export function MoreScreen() {
         <Text style={ui.body}>{shop?.name ?? t('appName')}</Text>
         <Text style={ui.muted}>{shopMeta}</Text>
         {session?.isDemoMode ? <Badge label={t('demoMode')} tone="info" /> : null}
+      </Card>
+
+      <Card>
+        <Button variant="outline" label={t('billTabPast')} onPress={() => setShowPast(true)} />
       </Card>
 
       <Text style={ui.fieldLabel}>{t('languageCardTitle')}</Text>
