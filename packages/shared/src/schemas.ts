@@ -314,6 +314,20 @@ export const DraftBillStatusSchema = z.enum([
 ]);
 export type DraftBillStatus = z.infer<typeof DraftBillStatusSchema>;
 
+/**
+ * What the parser proposed for one draft line when the draft was made (before any owner edit).
+ * Used to label corrections; never used to bill.
+ */
+export const AiLineSnapshotSchema = z.object({
+  itemId: z.string().min(1),
+  qty: z.number().positive(),
+  unit: z.string().min(1),
+  rate: z.number().nonnegative(),
+  gstSlab: GstSlabSchema,
+  onPakkaBill: z.boolean().optional(),
+});
+export type AiLineSnapshot = z.infer<typeof AiLineSnapshotSchema>;
+
 export const DraftBillSchema = z.object({
   id: z.string().min(1),
   shopId: z.string().min(1),
@@ -341,6 +355,8 @@ export const DraftBillSchema = z.object({
   capturedAt: z.string().min(1).optional(),
   /** Stored media reference (photo id or voiceLogId). */
   mediaRef: z.string().min(1).optional(),
+  /** Lines as the parser first proposed them (set once at creation, for correction logs). */
+  aiLines: z.array(AiLineSnapshotSchema).optional(),
   status: DraftBillStatusSchema.default('DRAFT'),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),

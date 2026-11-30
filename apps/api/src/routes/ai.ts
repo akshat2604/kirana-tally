@@ -204,8 +204,17 @@ async function createBatchDraft(
     ...(plan.clarificationMeta ? { clarificationMeta: plan.clarificationMeta } : {}),
   });
   // The billing service does not take batch fields yet; stamp them on the draft we just made.
+  // `aiLines` keeps the parser's first proposal so confirm can log what the owner corrected.
+  const aiLines = plan.lines.map((l) => ({
+    itemId: l.itemId,
+    qty: l.qty,
+    unit: l.unit,
+    rate: l.rate,
+    gstSlab: l.gstSlab,
+    ...(l.onPakkaBill !== undefined ? { onPakkaBill: l.onPakkaBill } : {}),
+  }));
   return ctx.repo.withShopTransaction(shopId, (tx) =>
-    tx.upsertDraft({ ...draft, ...stamp, updatedAt: new Date().toISOString() }),
+    tx.upsertDraft({ ...draft, ...stamp, aiLines, updatedAt: new Date().toISOString() }),
   );
 }
 

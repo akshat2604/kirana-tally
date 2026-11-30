@@ -10,6 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type {
+  AiLineSnapshot,
   AlternateUnit,
   GstSlabSummary,
   HsnSummaryRow,
@@ -216,6 +217,7 @@ export const draftBills = pgTable(
     batchId: text('batch_id'),
     capturedAt: text('captured_at'),
     mediaRef: text('media_ref'),
+    aiLines: jsonb('ai_lines').$type<AiLineSnapshot[]>(),
     stockDeductedOnKacha: boolean('stock_deducted_on_kacha'),
     kachaBillResult: jsonb('kacha_bill_result').$type<KachaBillResult>(),
     clarificationMeta: jsonb('clarification_meta').$type<DraftClarificationMeta>(),
