@@ -1,6 +1,7 @@
-import { resolveUnitPrice, round2, toBaseUnits } from '@kirana/shared';
+import { resolveUnitPrice, round2, toBaseUnits, toPaise } from '@kirana/shared';
 import { spokenUnitDisplay, GENERIC_COUNT_UNITS, rateInUnit } from '../units.js';
-import { type LineWithItem, type PostProcessState, findBenchmarkForItem } from './context.js';
+import { buildInvoiceLineInputFromItem, computeLineRecommendation, recoFieldsForResolution, joinFlags } from '../lineBuild.js';
+import { type LineWithItem, type PostProcessState, pushResolution, findBenchmarkForItem } from './context.js';
 
 export function convertToBaseUnit(line: LineWithItem, state: PostProcessState): 'done' | void {
   line.convQty = line.finalQty;
@@ -72,4 +73,70 @@ export function resolveLineRate(line: LineWithItem, state: PostProcessState): 'd
       line.rate = round2(line.matchedItem.sellingPrice * line.convFactor);
     }
   }
+}
+
+export function buildPricedLine(line: LineWithItem, state: PostProcessState): 'done' | void {
+  const spokenRatePaise =
+    line.lineUnitRate !== undefined && line.lineUnitRate >= 0
+      ? toPaise(line.lineUnitRate / (line.convFactor || 1))
+      : line.spokenAmount !== undefined && line.spokenAmount > 0
+        ? toPaise(line.spokenAmount / (line.baseQty || 1))
+        : undefined;
+  const recoRes = computeLineRecommendation({
+    itemId: line.matchedItem.id,
+    itemName: line.matchedItem.name,
+    baseUnit: line.matchedItem.baseUnit,
+    convFactor: line.convFactor,
+    spokenRatePaise,
+    extractedGstSlab: line.extractedGstSlab,
+    applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
+    shopKnowledge: state.ctx.shopKnowledge,
+    globalKnowledge: state.ctx.globalKnowledge,
+  });
+
+  let filledRateFromReco = false;
+  if (!line.rateUnitBlock && line.rate <= 0 && recoRes.suggestedRate !== undefined) {
+    line.rate = recoRes.suggestedRate;
+    filledRateFromReco = true;
+  }
+  if (line.rateUnitBlock) line.lineFlag = joinFlags(line.lineFlag, line.rateUnitBlock);
+
+  const draftLine = buildInvoiceLineInputFromItem({
+    item: line.matchedItem,
+    qty: line.convQty,
+    unit: line.convUnit,
+    conversionFactor: line.convFactor,
+    baseQty: line.baseQty,
+    rate: line.rate,
+    ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
+    ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
+    ...(recoRes.effectiveGstSlab !== undefined
+      ? { extractedGstSlab: recoRes.effectiveGstSlab }
+      : {}),
+  });
+  state.draftLines.push(draftLine);
+  const lineAmount = line.overrideLineTotal ?? round2(line.convQty * line.rate);
+  state.totalPaise += toPaise(lineAmount);
+
+  pushResolution(state, line, {
+    lineIndex: line.idx,
+    rawText: line.rawText,
+    itemText: line.itemText,
+    status: filledRateFromReco ? 'CLARIFY' : 'AUTO_MATCH',
+    ...(filledRateFromReco ? { clarificationType: 'PRICING_AMBIGUOUS' as const } : {}),
+    reason: filledRateFromReco
+      ? `Matched ${line.matchedItem.name}: suggested rate ₹${line.rate}/${line.convUnit} from ${recoRes.reco.source === 'SHOP' ? 'shop' : 'global'} history (verify price)`
+      : `Matched ${line.matchedItem.name}: ${line.convQty} ${line.convUnit} (${line.baseQty} ${line.matchedItem.baseUnit}) @ ₹${line.rate}/${line.convUnit}`,
+    matchedItem: line.matchedItem,
+    draftLine,
+    itemCandidates: line.itemCandidates,
+    ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+    parsedQty: line.convQty,
+    parsedUnit: line.convUnit,
+    ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
+    ...(recoRes.effectiveGstSlab !== undefined
+      ? { extractedGstSlab: recoRes.effectiveGstSlab }
+      : {}),
+    ...recoFieldsForResolution(recoRes),
+  });
 }

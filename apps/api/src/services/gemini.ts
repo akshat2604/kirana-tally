@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { buildStockItemFromLine, reconcileKachaBillLines, round2, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { buildStockItemFromLine, reconcileKachaBillLines, round2, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -8,15 +8,15 @@ import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
-import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, computeLineRecommendation, recoFieldsForResolution, joinFlags } from './voice/lineBuild.js';
+import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
-import { type LineContext, type PostProcessState, pushResolution, hasItemText } from './voice/postProcess/context.js';
+import { type LineContext, type PostProcessState, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
 import { spokenUnitAndPack, spokenUnitCheck } from './voice/postProcess/spokenUnit.js';
 import { pricedByAmount } from './voice/postProcess/pricing.js';
-import { convertToBaseUnit, resolveLineRate } from './voice/postProcess/buildLine.js';
+import { convertToBaseUnit, resolveLineRate, buildPricedLine } from './voice/postProcess/buildLine.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -149,70 +149,8 @@ function postProcessRawLines(
 
     resolveLineRate(line, state);
 
-    // @@stage buildPricedLine
-    const spokenRatePaise =
-      line.lineUnitRate !== undefined && line.lineUnitRate >= 0
-        ? toPaise(line.lineUnitRate / (line.convFactor || 1))
-        : line.spokenAmount !== undefined && line.spokenAmount > 0
-          ? toPaise(line.spokenAmount / (line.baseQty || 1))
-          : undefined;
-    const recoRes = computeLineRecommendation({
-      itemId: line.matchedItem.id,
-      itemName: line.matchedItem.name,
-      baseUnit: line.matchedItem.baseUnit,
-      convFactor: line.convFactor,
-      spokenRatePaise,
-      extractedGstSlab: line.extractedGstSlab,
-      applyRecoGstToLine: Boolean(line.matchedItem.gstPending),
-      shopKnowledge: ctx.shopKnowledge,
-      globalKnowledge: ctx.globalKnowledge,
-    });
+    buildPricedLine(line, state);
 
-    let filledRateFromReco = false;
-    if (!line.rateUnitBlock && line.rate <= 0 && recoRes.suggestedRate !== undefined) {
-      line.rate = recoRes.suggestedRate;
-      filledRateFromReco = true;
-    }
-    if (line.rateUnitBlock) line.lineFlag = joinFlags(line.lineFlag, line.rateUnitBlock);
-
-    const draftLine = buildInvoiceLineInputFromItem({
-      item: line.matchedItem,
-      qty: line.convQty,
-      unit: line.convUnit,
-      conversionFactor: line.convFactor,
-      baseQty: line.baseQty,
-      rate: line.rate,
-      ...(line.overrideLineTotal !== undefined ? { overrideLineTotal: line.overrideLineTotal } : {}),
-      ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-      ...(recoRes.effectiveGstSlab !== undefined
-        ? { extractedGstSlab: recoRes.effectiveGstSlab }
-        : {}),
-    });
-    state.draftLines.push(draftLine);
-    const lineAmount = line.overrideLineTotal ?? round2(line.convQty * line.rate);
-    state.totalPaise += toPaise(lineAmount);
-
-    pushResolution(state, line, {
-      lineIndex: idx,
-      rawText: line.rawText,
-      itemText: line.itemText,
-      status: filledRateFromReco ? 'CLARIFY' : 'AUTO_MATCH',
-      ...(filledRateFromReco ? { clarificationType: 'PRICING_AMBIGUOUS' as const } : {}),
-      reason: filledRateFromReco
-        ? `Matched ${line.matchedItem.name}: suggested rate ₹${line.rate}/${line.convUnit} from ${recoRes.reco.source === 'SHOP' ? 'shop' : 'global'} history (verify price)`
-        : `Matched ${line.matchedItem.name}: ${line.convQty} ${line.convUnit} (${line.baseQty} ${line.matchedItem.baseUnit}) @ ₹${line.rate}/${line.convUnit}`,
-      matchedItem: line.matchedItem,
-      draftLine,
-      itemCandidates: line.itemCandidates,
-      ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-      parsedQty: line.convQty,
-      parsedUnit: line.convUnit,
-      ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-      ...(recoRes.effectiveGstSlab !== undefined
-        ? { extractedGstSlab: recoRes.effectiveGstSlab }
-        : {}),
-      ...recoFieldsForResolution(recoRes),
-    });
   }
 
   // @@stage consolidateCorrections
