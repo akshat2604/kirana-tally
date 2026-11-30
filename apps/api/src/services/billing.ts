@@ -30,6 +30,7 @@ import {
   stripDraftGstFields,
 } from './billing/draftGst.js';
 import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './billing/draftRefs.js';
+import { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
 import { logItemCreatedAtCounter } from './correctionEvents.js';
 import { type CorrectionLogStore, recordCorrection } from './correctionLog.js';
 import { type ConfirmedDraftLine, diffConfirmedLines } from './lineCorrections.js';
@@ -69,6 +70,7 @@ export { draftVerificationChecks } from './billing/draftChecks.js';
 export { approveDraftLineGst, draftWithGst, resolveDraftGst, resolveDraftLineGst } from './billing/draftGst.js';
 export type { DraftGstSource, DraftLineWithGst, DraftStoredLine } from './billing/draftGst.js';
 export { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR, formatDraftShortRef } from './billing/draftRefs.js';
+export { kachaLedgerEventId, outboxStatusForShop } from './billing/outboxStatus.js';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -87,19 +89,6 @@ async function provisionalStockItem(
     return { ...item, gstSlab: slab.data, gstPending: false };
   }
   return item;
-}
-
-/**
- * Tally outbox status for a finalized bill or receipt written on the counter path. Practice mode
- * (tallySendEnabled not true) keeps the row but never sends it to TallyPrime.
- */
-export function outboxStatusForShop(shop: { tallySendEnabled?: boolean }): 'PENDING' | 'HELD_PRACTICE' {
-  return shop.tallySendEnabled === true ? 'PENDING' : 'HELD_PRACTICE';
-}
-
-/** Stock/party ledger clientEventId for a kacha part of a counter sync item (distinct from the invoice id). */
-export function kachaLedgerEventId(clientEventId: string): string {
-  return `kacha:${clientEventId}`;
 }
 
 export class BillingServiceImpl implements BillingService {
