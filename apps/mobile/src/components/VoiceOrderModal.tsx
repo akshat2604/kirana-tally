@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -12,6 +13,7 @@ import {
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, shadow, spacing } from '../theme';
 import { useVoiceRecorder } from './useVoiceRecorder';
+import { DismissKeyboard } from './DismissKeyboard';
 
 interface VoiceOrderModalProps {
   visible: boolean;
@@ -107,10 +109,14 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
         {/* Behind the card, so only taps outside the pane reach it. */}
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onTapOutside}
+          onPress={() => {
+            Keyboard.dismiss();
+            onTapOutside();
+          }}
           accessibilityRole="button"
           accessibilityLabel={t('close')}
         />
+        <DismissKeyboard style={{ flex: 0 }}>
         <View style={styles.card}>
           <View style={styles.header}>
             <Text style={styles.title}>{t('voiceModalTitle')}</Text>
@@ -185,6 +191,7 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
             </Pressable>
           </View>
         </View>
+        </DismissKeyboard>
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -5,6 +5,7 @@ import { useKiranStore } from '../store/useKiranStore';
 import { colors, spacing } from '../theme/colors';
 import type { PartyWithLive } from '../types';
 import { Button, Card, Chip, EmptyState, Field, Row, ui } from './ui';
+import { DismissKeyboard } from '../components/DismissKeyboard';
 
 type Filter = 'ALL' | 'CUSTOMER' | 'SUPPLIER';
 
@@ -39,7 +40,8 @@ export function PartiesScreen() {
 
   return (
     <View style={ui.screen}>
-      <ScrollView contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
         <Text style={ui.sectionTitle}>{t('partiesTitle')}</Text>
         <Row>
           <Card style={{ flex: 1, minWidth: 140 }}>
@@ -98,6 +100,7 @@ export function PartiesScreen() {
           ))
         )}
       </ScrollView>
+      </DismissKeyboard>
 
       <AddPartyModal visible={addOpen} onClose={() => setAddOpen(false)} />
       <MergePartiesModal visible={mergeOpen} onClose={() => setMergeOpen(false)} />
@@ -133,7 +136,8 @@ function AddPartyModal({ visible, onClose }: { visible: boolean; onClose: () => 
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
         <Text style={ui.sectionTitle}>{t('addPartyBtn')}</Text>
         <Field label={t('partyNameLabel')} value={name} onChangeText={setName} />
         <Field label={t('partyPhoneLabel')} keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
@@ -148,6 +152,7 @@ function AddPartyModal({ visible, onClose }: { visible: boolean; onClose: () => 
           <Button variant="outline" label={t('cancel')} onPress={onClose} />
         </Row>
       </ScrollView>
+      </DismissKeyboard>
     </Modal>
   );
 }
@@ -181,7 +186,7 @@ function ReceiptModal({ party, onClose }: { party: PartyWithLive | null; onClose
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'center', padding: spacing.lg }}>
+      <DismissKeyboard style={{ backgroundColor: 'rgba(15,23,42,0.5)', justifyContent: 'center', padding: spacing.lg }}>
         <Card>
           <Text style={ui.sectionTitle}>{t('receiptModalTitle')}</Text>
           <Text style={ui.strong}>{party.name}</Text>
@@ -200,7 +205,7 @@ function ReceiptModal({ party, onClose }: { party: PartyWithLive | null; onClose
             <Button variant="outline" label={t('cancel')} onPress={onClose} />
           </Row>
         </Card>
-      </View>
+      </DismissKeyboard>
     </Modal>
   );
 }
@@ -225,7 +230,8 @@ function MergePartiesModal({ visible, onClose }: { visible: boolean; onClose: ()
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[ui.scroll, { paddingTop: 48 }]}>
+      <DismissKeyboard>
+        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]}>
         <Text style={ui.sectionTitle}>{t('mergePartiesTitle')}</Text>
         <Text style={ui.fieldLabel}>{t('mergePartyPrimaryLabel')}</Text>
         <Row>
@@ -253,6 +259,7 @@ function MergePartiesModal({ visible, onClose }: { visible: boolean; onClose: ()
           <Button variant="outline" label={t('cancel')} onPress={onClose} />
         </Row>
       </ScrollView>
+      </DismissKeyboard>
     </Modal>
   );
 }

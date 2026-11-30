@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
+import { DismissKeyboard } from './DismissKeyboard';
 import type { FinalizedInvoice } from '@kirana/shared';
 import { formatRupees } from '../i18n';
 import { todayTotals } from '../store/billingLogic';
@@ -105,7 +106,8 @@ export function PastBillsView() {
 
   return (
     <>
-      <SectionList
+      <DismissKeyboard>
+      <SectionList keyboardDismissMode="on-drag"
         sections={sections}
         keyExtractor={(inv) => inv.id}
         contentContainerStyle={styles.list}
@@ -169,6 +171,7 @@ export function PastBillsView() {
           );
         }}
       />
+      </DismissKeyboard>
       <BillDetailModal invoice={openBill} onClose={() => setOpenBill(null)} />
     </>
   );

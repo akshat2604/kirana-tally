@@ -11,6 +11,7 @@ import { convertRupeeAmountToQty } from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, shadow, spacing } from '../theme';
 import type { StockItemWithLive } from '../types';
+import { DismissKeyboard } from './DismissKeyboard';
 
 interface RupeeAmountModalProps {
   item: StockItemWithLive | null;
@@ -42,6 +43,7 @@ export function RupeeAmountModal({ item, onClose }: RupeeAmountModalProps) {
 
   return (
     <Modal visible animationType="fade" transparent onRequestClose={onClose}>
+      <DismissKeyboard>
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <Text style={styles.title}>{t('rupeeModalTitle')}</Text>
@@ -111,6 +113,7 @@ export function RupeeAmountModal({ item, onClose }: RupeeAmountModalProps) {
           </View>
         </View>
       </View>
+      </DismissKeyboard>
     </Modal>
   );
 }
