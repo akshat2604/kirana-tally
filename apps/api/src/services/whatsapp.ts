@@ -31,7 +31,7 @@ import { computeWhatsappSignature, verifyWebhookSubscription, verifyWhatsappSign
 import { type IncomingWhatsappMessage, type WhatsappHandledEvent, type WhatsappWebhookPayload } from './whatsapp/payload.js';
 import { applyVoiceLinesToDraftLines } from './whatsapp/draftLines.js';
 import { buildClarificationMetaFromParseResult } from './whatsapp/clarificationMeta.js';
-import { compactPaymentLabel, compactRupees, lineAmount } from './whatsapp/messages.js';
+import { choicePrompt, compactPaymentLabel, compactRupees, draftHeaderParts, draftSummaryMessage, itemChoicePrompt, lineAmount, partyChoicePrompt, type PromptChoices } from './whatsapp/messages.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
@@ -861,47 +861,8 @@ export class WhatsappBotService {
     estimatedTotalOverride?: number,
     prefixNote?: string,
   ): Promise<string[]> {
-    const MAX_ITEM_LINES = 6;
-    const refLabel = formatDraftShortRef(draft.shortRef);
-    const partyLabel = draft.partyName ?? 'Walk-in';
-    const paymentLabel = compactPaymentLabel(draft.paymentMode);
-
-    const total =
-      draft.kachaBillResult?.instantGrandTotal ??
-      estimatedTotalOverride ??
-      round2(draft.lines.reduce((sum, l) => sum + lineAmount(l), 0));
-
-    const bodyLines: string[] = [];
-    if (prefixNote) bodyLines.push(prefixNote);
-    bodyLines.push(
-      `${refLabel ? `Draft ${refLabel}` : 'Draft'} · ${partyLabel} · ${paymentLabel}`,
-    );
-    if (draft.lines.length === 0) {
-      bodyLines.push('No items yet. Swipe-reply with a voice note or text to add items.');
-    }
-    for (const l of draft.lines.slice(0, MAX_ITEM_LINES)) {
-      bodyLines.push(
-        `${l.itemName} ${l.qty} ${l.unit} · ${compactRupees(lineAmount(l))}`,
-      );
-    }
-    if (draft.lines.length > MAX_ITEM_LINES) {
-      bodyLines.push(`+${draft.lines.length - MAX_ITEM_LINES} more`);
-    }
-    bodyLines.push(`Total ${compactRupees(total)}`);
-
-    const buttons: WhatsappButton[] = [];
-    if (draft.lines.length > 0) {
-      buttons.push({ id: `confirm:${draft.id}`, title: 'Make bill' });
-    }
-    buttons.push({ id: `change:${draft.id}`, title: 'Change' });
-    buttons.push({ id: `cancel:${draft.id}`, title: 'Cancel' });
-
-    const res = await this.transport.sendInteractiveButtons(
-      to,
-      bodyLines.join('\n'),
-      buttons,
-      shop.name,
-    );
+    const { body, buttons } = draftSummaryMessage(draft, estimatedTotalOverride, prefixNote);
+    const res = await this.transport.sendInteractiveButtons(to, body, buttons, shop.name);
     const ids = res.messageId ? [res.messageId] : [];
     await this.rememberBotMessageIds(shop.id, draft.id, ids);
     return ids;
@@ -921,35 +882,7 @@ export class WhatsappBotService {
     estimatedTotalOverride?: number,
     prefixNote?: string,
   ): Promise<void> {
-    const headerParts: string[] = [];
-    if (prefixNote) headerParts.push(prefixNote);
-    if (draft.kachaBillResult) {
-      headerParts.push(
-        `Kacha Bill Instant Total: ${formatIndianCurrency(draft.kachaBillResult.instantGrandTotal)} (${draft.kachaBillResult.lineCount} lines, ${draft.kachaBillResult.resolvedCount} matched, ${draft.kachaBillResult.priceOnlyCount} price-only)`,
-      );
-    } else {
-      headerParts.push(
-        `${draft.voucherType === 'PURCHASE' ? 'Purchase' : 'Sales'} Draft (${draft.paymentMode})`,
-      );
-    }
-    if (draft.partyName) {
-      headerParts.push(`Party: ${draft.partyName}`);
-    }
-    if (draft.lines.length > 0) {
-      headerParts.push(
-        draft.lines
-          .map((l, idx) => {
-            const amt = lineAmount(l);
-            return `${idx + 1}. ${l.itemName} (${l.qty} ${l.unit}) - ${formatIndianCurrency(amt)}`;
-          })
-          .join('\n'),
-      );
-    }
-    const computedTotal =
-      draft.kachaBillResult?.instantGrandTotal ??
-      estimatedTotalOverride ??
-      round2(draft.lines.reduce((sum, l) => sum + lineAmount(l), 0));
-    headerParts.push(`Est. Total: ${formatIndianCurrency(computedTotal)}`);
+    const headerParts = draftHeaderParts(draft, estimatedTotalOverride, prefixNote);
 
     // Priority 1: Clarify Party via interactive buttons/list
     const partyCandidateIds = draft.clarificationMeta?.partyCandidateIds ?? [];
@@ -961,29 +894,8 @@ export class WhatsappBotService {
         .filter((p): p is NonNullable<typeof p> => Boolean(p));
 
       if (candidates.length > 0) {
-        const promptBody = `${headerParts.join('\n')}\n\nWhich customer did you mean by "${draft.clarificationMeta.rawPartyText}"?`;
-        const res =
-          candidates.length <= 3
-            ? await this.transport.sendInteractiveButtons(
-                to,
-                promptBody,
-                candidates.map((c) => ({
-                  id: `pick_party:${draft.id}:${c.id}`,
-                  title: c.name,
-                })),
-                'Tap to select & save alias',
-              )
-            : await this.transport.sendInteractiveList(
-                to,
-                promptBody,
-                'Select Party',
-                candidates.map((c) => ({
-                  id: `pick_party:${draft.id}:${c.id}`,
-                  title: c.name,
-                  ...(c.phone ? { description: c.phone } : {}),
-                })),
-                'Tap to select & save alias',
-              );
+        const choices = partyChoicePrompt(headerParts, draft.clarificationMeta.rawPartyText, draft.id, candidates);
+        const res = await this.sendChoices(to, choices);
         await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
         return;
       }
@@ -1004,32 +916,8 @@ export class WhatsappBotService {
         .filter((it): it is NonNullable<typeof it> => Boolean(it));
 
       if (candidates.length > 0) {
-        const refLabel =
-          pendingLine.itemText ??
-          (pendingLine.spokenAmount ? `Rs.${pendingLine.spokenAmount} line` : `Line ${pendingLine.lineIndex + 1}`);
-        const promptBody = `${headerParts.join('\n')}\n\nSelect item for "${refLabel}":`;
-        const res =
-          candidates.length <= 3
-            ? await this.transport.sendInteractiveButtons(
-                to,
-                promptBody,
-                candidates.map((it) => ({
-                  id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
-                  title: it.name,
-                })),
-                'Tap to select & save alias',
-              )
-            : await this.transport.sendInteractiveList(
-                to,
-                promptBody,
-                'Select Item',
-                candidates.map((it) => ({
-                  id: `pick_item:${draft.id}:${pendingLine.lineIndex}:${it.id}`,
-                  title: it.name,
-                  description: `${formatIndianCurrency(it.sellingPrice)} / ${it.baseUnit}`,
-                })),
-                'Tap to select & save alias',
-              );
+        const choices = itemChoicePrompt(headerParts, draft.id, pendingLine, candidates);
+        const res = await this.sendChoices(to, choices);
         await this.rememberBotMessageIds(shop.id, draft.id, res.messageId ? [res.messageId] : []);
         return;
       }
@@ -1038,5 +926,11 @@ export class WhatsappBotService {
     // Priority 3: Compact draft summary with Make bill / Change / Cancel
     await this.sendDraftSummary(shop, draft, to, estimatedTotalOverride, prefixNote);
   }
+  private async sendChoices(to: string, choices: PromptChoices): Promise<{ messageId?: string }> {
+    return choices.mode === 'buttons'
+      ? this.transport.sendInteractiveButtons(to, choices.body, choices.buttons, choices.footer)
+      : this.transport.sendInteractiveList(to, choices.body, choices.buttonLabel, choices.options, choices.footer);
+  }
+
 }
 
