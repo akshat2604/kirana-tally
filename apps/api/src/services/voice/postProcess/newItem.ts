@@ -91,3 +91,29 @@ export function newItemLine(line: LineWithItem, state: PostProcessState): 'done'
     return 'done';
   }
 }
+
+export function ambiguousMatchLine(line: LineWithItem, state: PostProcessState): 'done' | void {
+  if (line.decision === 'CLARIFY' && state.options.fillUnresolved && line.itemMatch.candidates[0]) {
+    line.guessedFromAmbiguous = line.itemText;
+  } else if (line.decision === 'CLARIFY') {
+    pushResolution(state, line, {
+      lineIndex: line.idx,
+      rawText: line.rawText,
+      itemText: line.itemText,
+      status: 'CLARIFY',
+      clarificationType: 'ITEM_AMBIGUOUS',
+      reason: `Multiple catalog matches for "${line.itemText}": ${line.itemCandidates
+        .slice(0, 3)
+        .map((c) => c.itemName)
+        .join(', ')}`,
+      itemCandidates: line.itemCandidates,
+      ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
+      ...(line.qty !== undefined ? { parsedQty: line.qty } : {}),
+      ...(line.unit !== undefined ? { parsedUnit: line.unit } : {}),
+      ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
+      ...(line.extractedGstSlab !== undefined ? { extractedGstSlab: line.extractedGstSlab } : {}),
+    });
+    if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
+    return 'done';
+  }
+}

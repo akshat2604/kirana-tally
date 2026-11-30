@@ -14,7 +14,7 @@ import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
 import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
-import { newItemLine } from './voice/postProcess/newItem.js';
+import { newItemLine, ambiguousMatchLine } from './voice/postProcess/newItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -135,30 +135,7 @@ function postProcessRawLines(
 
     if (newItemLine(line, state) === 'done') continue;
 
-    // @@stage ambiguousMatchLine
-    if (line.decision === 'CLARIFY' && state.options.fillUnresolved && line.itemMatch.candidates[0]) {
-      line.guessedFromAmbiguous = line.itemText;
-    } else if (line.decision === 'CLARIFY') {
-      pushResolution(state, line, {
-        lineIndex: idx,
-        rawText: line.rawText,
-        itemText: line.itemText,
-        status: 'CLARIFY',
-        clarificationType: 'ITEM_AMBIGUOUS',
-        reason: `Multiple catalog matches for "${line.itemText}": ${line.itemCandidates
-          .slice(0, 3)
-          .map((c) => c.itemName)
-          .join(', ')}`,
-        itemCandidates: line.itemCandidates,
-        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-        ...(line.qty !== undefined ? { parsedQty: line.qty } : {}),
-        ...(line.unit !== undefined ? { parsedUnit: line.unit } : {}),
-        ...(line.extractedHsnCode ? { extractedHsnCode: line.extractedHsnCode } : {}),
-        ...(line.extractedGstSlab !== undefined ? { extractedGstSlab: line.extractedGstSlab } : {}),
-      });
-      if (line.spokenAmount !== undefined) state.totalPaise += toPaise(line.spokenAmount);
-      continue;
-    }
+    if (ambiguousMatchLine(line, state) === 'done') continue;
 
     // @@stage spokenUnitAndPack
     // itemMatch.decision === 'AUTO_MATCH'
