@@ -118,6 +118,14 @@ Run each one in **English and Hindi** (toggle in the header or the Tally tab). R
 1. Toggle Hindi everywhere: no untranslated keys (like `billingSearchPlaceholder`) and no cut-off text.
 2. Numbers and ₹ amounts format correctly in both languages.
 
+### S15. Kacha to Pakka batch
+Needs a shop with Tally history imported (`npm run tally:import-history`). Until the owner switches Tally sending on, the screen shows the banner "Practice: bills are not sent to Tally".
+1. More tab -> **Kacha → Pakka (photos and dictation)**. Tap **Photo** and shoot two or three slips in a row (repeat camera), or tap **Bolo** and dictate one bill with no slip.
+2. Each capture appears in the review list as a draft. Check the date, customer (Cash or Udhaar), item names, qty, rate and total against the slip.
+3. Fix every row with a check badge: pick the right item, fill the rate, or approve the GST. Nothing unverified can be approved.
+4. Tap **Approve all ready (N)** and confirm. Bills with checks are skipped and stay in the list. The practice banner stays on until sending is switched on.
+5. Edge: a customer not in the list shows "Customer?" with candidates; a price-only line shows the usual rate as a suggestion.
+
 ## 4. Edge cases worth trying
 
 Very long item names; 100+ cart lines; qty 0.001 Kg; price ₹0.50; comma amounts like `1,500`; emoji in a party name; the same `clientEventId` synced twice; two devices both logging in as Primary Counter (the older one must lose write access: `PRIMARY_DEVICE_ROTATED`); an expired token; airplane mode while confirming a draft; rotating the phone; system font size set to largest.

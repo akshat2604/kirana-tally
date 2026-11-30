@@ -44,7 +44,7 @@ Decided with the owner in a grilling session. Read with [`../AGENTS.md`](../AGEN
 4. Cancel / partial return (credit notes + Tally voucher), customer ledger, udhaar reminder via share sheet, advance payment, day close.
 5. Android development build + BLE printer.
 6. DigitalOcean deploy, WhatsApp OTP, backups, Gemini budget.
-7. Real Tally masters import, then the on-site day.
+7. Tally history import (`npm run tally:import-history`), then the on-site day.
 
 ## Out of the pilot
 
