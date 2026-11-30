@@ -30,11 +30,13 @@ import { MetaCloudWhatsappTransport, isWhatsappTransport, type MetaCloudTranspor
 import { computeWhatsappSignature, verifyWebhookSubscription, verifyWhatsappSignature } from './whatsapp/signature.js';
 import { type IncomingWhatsappMessage, type WhatsappHandledEvent, type WhatsappWebhookPayload } from './whatsapp/payload.js';
 import { applyVoiceLinesToDraftLines } from './whatsapp/draftLines.js';
+import { buildClarificationMetaFromParseResult } from './whatsapp/clarificationMeta.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
 export type { IncomingWhatsappMessage, WhatsappWebhookPayload, WhatsappHandledEvent } from './whatsapp/payload.js';
 export { applyVoiceLinesToDraftLines } from './whatsapp/draftLines.js';
+export { buildClarificationMetaFromParseResult } from './whatsapp/clarificationMeta.js';
 
 // ---------------------------------------------------------------------------
 // Meta WhatsApp Cloud API Transport Interface & Implementation
@@ -54,70 +56,6 @@ function compactRupees(amount: number): string {
 // ---------------------------------------------------------------------------
 // Helper: Build Clarification Metadata from AiParseResult
 // ---------------------------------------------------------------------------
-
-export function buildClarificationMetaFromParseResult(
-  parsed: AiParseResult,
-): DraftClarificationMeta | undefined {
-  const rawPartyText =
-    parsed.party && parsed.party.decision !== 'AUTO_MATCH'
-      ? parsed.party.rawText
-      : undefined;
-  const partyCandidateIds =
-    parsed.party && parsed.party.decision !== 'AUTO_MATCH'
-      ? parsed.party.candidates.map((c) => c.partyId)
-      : undefined;
-
-  const lineClarifications: DraftLineClarificationMeta[] = [];
-
-  if (parsed.kachaBillResult) {
-    for (const kl of parsed.kachaBillResult.lines) {
-      if (kl.status === 'AUTO_RESOLVED') continue;
-      const candidateItemIds =
-        kl.candidateItemIds.length > 0
-          ? kl.candidateItemIds
-          : Array.from(new Set(kl.priceHints.map((h) => h.itemId)));
-      lineClarifications.push({
-        lineIndex: kl.lineIndex,
-        ...(kl.rawText ? { rawText: kl.rawText } : {}),
-        ...(kl.itemText ? { itemText: kl.itemText } : {}),
-        spokenAmount: kl.amount,
-        candidateItemIds,
-        status:
-          kl.status === 'PRICE_ONLY'
-            ? 'PRICE_ONLY'
-            : kl.status === 'NEEDS_CLARIFICATION'
-              ? 'CLARIFY'
-              : 'UNKNOWN',
-        reason: kl.reason,
-      });
-    }
-  } else {
-    for (const line of parsed.lines) {
-      if (line.status === 'AUTO_MATCH') continue;
-      lineClarifications.push({
-        lineIndex: line.lineIndex,
-        rawText: line.rawText,
-        ...(line.itemText ? { itemText: line.itemText } : {}),
-        ...(line.spokenAmount !== undefined ? { spokenAmount: line.spokenAmount } : {}),
-        ...(line.parsedQty !== undefined ? { qty: line.parsedQty } : {}),
-        ...(line.parsedUnit ? { unit: line.parsedUnit } : {}),
-        candidateItemIds: line.itemCandidates.map((c) => c.itemId),
-        status: line.status,
-        reason: line.reason,
-      });
-    }
-  }
-
-  if (!rawPartyText && lineClarifications.length === 0) {
-    return undefined;
-  }
-
-  return {
-    ...(rawPartyText ? { rawPartyText } : {}),
-    ...(partyCandidateIds ? { partyCandidateIds } : {}),
-    ...(lineClarifications.length > 0 ? { lineClarifications } : {}),
-  };
-}
 
 // ---------------------------------------------------------------------------
 // WhatsApp Interactive Bot Service
