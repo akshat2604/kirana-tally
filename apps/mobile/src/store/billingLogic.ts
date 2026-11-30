@@ -7,6 +7,8 @@ import { buildCartLineFromItem, invoiceLineToCartLine, addMissingItemsForBill, c
 import { aliasToTeach, draftVerificationChecks } from './billing/verification';
 import { normalizePartyText, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
 import { CREDIT_MODE_RE, UPI_MODE_RE, PAYMENT_ONLY_WORD_RE, OFFLINE_DIMENSION_RE, OFFLINE_WEIGHT_OR_PACK_RE, movePackCountFirst } from './billing/quickOrder/clauseText';
+import type { QuickOrderParseResult } from './billing/quickOrder/types';
+export type { QuickOrderParseResult, QuickOrderResult } from './billing/quickOrder/types';
 export { AUTO_PARTY_SCORE, PARTY_CUE_RE, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
 export type { QuickPartyDecision } from './billing/quickOrder/partyDecision';
 
@@ -27,26 +29,6 @@ export { findItemByBarcode } from './billing/barcode';
 export { newCustomerChipName, needsCustomerChoice, walkInAllowed } from './billing/customer';
 export type { TodayTotals } from './billing/todayTotals';
 export { todayTotals } from './billing/todayTotals';
-
-// ---------------------------------------------------------------------------
-// On-Device Hindi / Mewari Voice & Quick Text Parser (Offline Capable!)
-// ---------------------------------------------------------------------------
-
-export interface QuickOrderParseResult {
-  lines: CartLine[];
-  /** Customer set automatically: a cue word ("khata", "ji", ...) or an exact name, and a strong match. */
-  matchedParty?: PartyWithLive;
-  /** Customers the speaker may mean (max 2). Shown as tappable chips; never set automatically. */
-  partySuggestions: PartyWithLive[];
-  /** Clean customer name extracted from an explicit party cue when no existing party matched. */
-  unknownPartyName?: string;
-  /** Payment mode detected from utterance keywords (CREDIT or UPI). */
-  paymentMode?: PaymentMode;
-  clarifications: ClarificationRequest[];
-  unmatchedClauses: string[];
-}
-
-export type QuickOrderResult = QuickOrderParseResult;
 
 export function parseQuickOrderText(
   text: string,
