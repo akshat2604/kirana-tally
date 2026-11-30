@@ -2,6 +2,21 @@
 
 Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental checkpoints so either agent can resume immediately if tokens run out.
 
+## Checkpoint 11: Hotspot refactor, part 1 (2026-12-01, stopped at the owner's token budget)
+
+- **What:** behaviour-preserving split of the five largest files, per AGENTS.md §7 rule 9 and the design `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md` (its Status section marks each phase).
+- **Checks:** on main at `791f118`: `npm run typecheck` clean; `npm test` **1143 tests** pass (124 shared, 51 tally-xml, 35 knowledge, 24 admin, 520 api, 389 mobile).
+- **Done (merged):**
+  - Phase 0 safety net: coverage-v8, golden voice harness (`apps/api/tests/voice-golden*`), golden offline harness (`apps/mobile/tests/offline-golden*`), characterization tests, `docs/refactor/coverage-baseline.md`.
+  - Phase 1 `billing.ts` → `services/billing/` (137-line wiring file).
+  - Phase 2 `whatsapp.ts` → `services/whatsapp/` (8-line barrel).
+  - Phase 3a gemini leaf modules → `services/voice/`; Phase 3b `postProcessRawLines` split into named stages. `gemini.ts` is 818 lines (was 2919).
+  - Phase 4 `billingLogic.ts` → `store/billing/` (36-line barrel).
+- **Not done:** Phase 3c (move `parseVoiceOrder`/`parseBillImage` + `GeminiService` out of `gemini.ts`), Phase 5 (`useKiranStore.ts`, still 2244 lines, no tests), Phase 6 (`docs/refactor/server-phone-drift.md` + moving identical server/phone copies to `@kirana/shared`). The worktrees under `.claude/worktrees/` are old or stopped worker copies; anything unmerged there is not on main. Check `git log main..<branch>` before deleting.
+- **Findings (bugs seen while moving code, deliberately not fixed):** `docs/refactor/drift-bug-list.md`, grouped by phase. These need the owner's review.
+- **Waiting on this refactor (session kirana-tally-13, plan in `docs/FUTURE_DISCUSSIONS.md` pointer 6):** (1) the kacha slip unknown-item fix (a slip line not in the catalog gives no draft line). It is to land as its own commit **after Phase 3c**, in `voice/parseImage.ts` + `voice/types.ts` + `routes/ai.ts`; its test is parked outside the repo. (2) The owner assigned that session the shared `resolveLine(rawLine, shopCtx, policy)` work (one rule set for voice/photo/text/WhatsApp with per-source policies), to start after Phases 3c–6. **Whoever finishes 3c and 6 must tell that session (or the owner).**
+- **Next:** Phase 3c → tell kirana-tally-13 → Phase 5 → Phase 6. Same rules: move verbatim, never edit a test expectation, golden snapshots must not change.
+
 ## Checkpoint 10: Admin tool (2026-11-30)
 
 - **Open it locally:** `npm run build:admin`, then `ADMIN_PASSWORD=<pick one> DATABASE_URL=file:./data/kiran-db SEED_DEMO_SHOP=true` with the API (`cd apps/api && npx tsx --env-file=../../.env src/index.ts`, or `npm run dev:api` with those vars exported), and browse to `http://localhost:4000/admin`. For UI work use `npm run dev --workspace=@kirana/admin` (Vite).

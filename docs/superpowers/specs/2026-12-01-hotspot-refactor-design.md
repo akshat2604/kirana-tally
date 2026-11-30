@@ -2,6 +2,22 @@
 
 Owner request: "as new features keep coming in the way code was initially designed … refactor code to make future changes more easy, heavily rely on test cases so we cover all cases" → "go with all". Rule: AGENTS.md §7 rule 9.
 
+## Status (2026-12-01, paused at the owner's token budget; main `791f118`, 1143 tests green)
+
+| Phase | State |
+|---|---|
+| 0 Safety net | ✅ done |
+| 1 `billing.ts` | ✅ done (137 lines of wiring) |
+| 2 `whatsapp.ts` | ✅ done (barrel) |
+| 3a voice leaf modules | ✅ done |
+| 3b `postProcessRawLines` stages | ✅ done (`gemini.ts` now 818 lines) |
+| 3c client / parseVoice / parseImage | ⏳ not started; kacha slip fix by session kirana-tally-13 waits on it |
+| 4 `billingLogic.ts` | ✅ done (barrel) |
+| 5 `useKiranStore.ts` | ⏳ not started (2244 lines, no tests) |
+| 6 server/phone drift report + shared moves | ⏳ not started |
+
+Findings are in `docs/refactor/drift-bug-list.md`. Follow-up `resolveLine` work belongs to session kirana-tally-13 (`docs/FUTURE_DISCUSSIONS.md` pointer 6).
+
 ## Goal
 
 Split the five largest files into small modules with one job each, so that a new voice rule, bill rule or WhatsApp flow touches one short file. **No behaviour changes.** Every existing test keeps passing with its expectations untouched.

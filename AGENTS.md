@@ -2,7 +2,7 @@
 
 Read this before touching the code. Latest session handover: [`docs/HANDOVER.md`](docs/HANDOVER.md). **Locked pilot plan and product decisions: [`docs/PILOT_PLAN.md`](docs/PILOT_PLAN.md).** It is the shared context for every agent (Gemini swarm workers, Claude Code, anyone else) working on **Kiran**. For hands-on testing from a shopkeeper's point of view, follow [`docs/USER_TESTING.md`](docs/USER_TESTING.md).
 
-Last updated: 2026-11-29.
+Last updated: 2026-12-01.
 
 ---
 
@@ -63,13 +63,16 @@ Key files:
 | API composition / startup | `apps/api/src/server.ts` (`buildServer`), `apps/api/src/index.ts` |
 | Core REST routes | `apps/api/src/routes/core.ts` |
 | AI / WhatsApp / PDF routes | `apps/api/src/routes/{ai,whatsapp,pdf}.ts` |
+| Voice/photo parsing | `apps/api/src/services/voice/` (stages of `postProcessRawLines`, fallback parser, party, units); `gemini.ts` still holds `GeminiService` (Phase 3c pending) |
+| Billing service | `apps/api/src/services/billing/` (`billing.ts` is wiring) |
+| WhatsApp bot | `apps/api/src/services/whatsapp/` (handlers, messages, transport; `whatsapp.ts` is a barrel) |
 | Service contracts & types | `apps/api/src/types.ts` |
 | Repository interface | `apps/api/src/db/repository.ts` (memory + postgres implementations) |
 | Demo seed (API) | `apps/api/src/db/seed.ts` (+ mock Tally masters: `apps/api/src/services/tallyMasterSource.ts`) |
 | Mobile entry & navigation | `apps/mobile/App.tsx` (tab switch, no router library) |
 | Mobile screens | `apps/mobile/src/screens/*.tsx` (+ shared primitives in `ui.tsx`) |
 | Mobile state / actions | `apps/mobile/src/store/useKiranStore.ts` (React context) |
-| Mobile pure billing logic | `apps/mobile/src/store/billingLogic.ts` (testable without React Native) |
+| Mobile pure billing logic | `apps/mobile/src/store/billing/*.ts` (`billingLogic.ts` re-exports them; testable without React Native) |
 | Mobile offline demo data | `apps/mobile/src/data/demoShop.ts` |
 | Hindi/English strings | `apps/mobile/src/i18n/translations.ts` (add every new string to **both** `en` and `hi`) |
 
@@ -95,7 +98,7 @@ npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # o
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 124 shared + 51 tally-xml + 35 knowledge + 24 admin + 505 api + 368 mobile = **1107 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
+**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 124 shared + 51 tally-xml + 35 knowledge + 24 admin + 520 api + 389 mobile = **1143 tests** (fewer in sandbox; `postgres.test.ts` needs loopback outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -238,6 +241,8 @@ When you fix one of these, update this list.
 36. **Customer rule on the Kacha batch + keyboard** (2026-12-01, not verified on a device): a batch draft with no party needs a named customer or an explicit walk-in (`DraftBill.walkIn`, migration 0009); `summarizeBatch` counts it as a check, so Approve all skips it; the row offers Cash (walk-in) (not for udhaar); approve opens `CustomerChoiceSheet`; the slip's customer field has a search box (`searchBatchCustomers`, max 8). The server's draft confirm does not enforce the customer rule (phone only). **Keyboard:** every screen/sheet with a TextInput is wrapped in `components/DismissKeyboard.tsx` (tap outside closes it) and every ScrollView/FlatList/SectionList there has `keyboardShouldPersistTaps="handled"` + `keyboardDismissMode="on-drag"`; `tests/keyboardDismiss.test.ts` enforces it for new files. Wrapped JSX was not re-indented. Check on iPhone that scrolling and first taps still work with the keyboard open.
 
 37. **Wallet-style redesign** (2026-12-01, not verified on a device; mockups `docs/design/wallet-style/`): Poppins (`@expo-google-fonts/poppins`, loaded in App.tsx; only `ui.tsx` primitives, tab bar, Bill, Customers and Merge use it, other screens still use the system font), new `wallet` tokens, restyled tab bar (tabs stay Bill/Orders/Khata/Stock/More), Bill tab hero (today's sales = invoices plus kacha slips; Find item reveals inline search, no separate sheet), Customers grouped by village with paged SectionList and "Total udhaar to collect" (the Record Payment button and payable card are gone; tap a row with a balance to receive payment), duplicate-customer finder (`store/duplicates.ts`, dismissals in `dismissedDuplicatePairs`) with a Merge duplicates screen and by-hand merge. Gaps: old `mergeParties*` translation keys unused; no merge success toast; Hindi strings for new keys unreviewed; the ledger teal tokens still exist for leftover Bill components; the check-row circle border is hard-coded.
+
+39. **Hotspot refactor, part 1** (2026-12-01; design `docs/superpowers/specs/2026-12-01-hotspot-refactor-design.md`, handover checkpoint 11). Behaviour-preserving split: `billing.ts` → `apps/api/src/services/billing/`, `whatsapp.ts` → `apps/api/src/services/whatsapp/`, most of `gemini.ts` → `apps/api/src/services/voice/` (the `postProcessRawLines` stages are there too), `billingLogic.ts` → `apps/mobile/src/store/billing/`. The old files are barrels, so import paths are unchanged. Golden harnesses `apps/api/tests/voice-golden*` and `apps/mobile/tests/offline-golden*` must not change in a refactor (update them only in a deliberate behaviour-change commit). **Still to do:** Phase 3c (`GeminiService`, `parseVoiceOrder`, `parseBillImage` out of `gemini.ts`), Phase 5 (`useKiranStore.ts`, no tests), Phase 6 (server/phone drift report). Bugs seen during the moves, not fixed: `docs/refactor/drift-bug-list.md`. Known drift: the phone's `draftVerificationChecks` checks untagged kacha lines and skips provisional GST sources; the server's does neither. Open bug waiting on 3c: a kacha slip line whose item is not in the catalog gives no draft line (fix owned by session kirana-tally-13).
 
 ## 7. Working together (multi-agent rules)
 
