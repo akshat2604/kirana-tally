@@ -1,7 +1,6 @@
 import { type AdminStore, MemoryAdminStore } from '../db/adminStore.js';
 import { type KiranRepository } from '../db/repository.js';
 import {
-  AppError,
   type BillingService,
   type ConfirmDraftOptions,
   type ConfirmDraftResult,
@@ -14,7 +13,7 @@ import {
   type ReceiptListFilter,
   type UpdateDraftInput,
 } from '../types.js';
-import { type BillingDeps, ensureShop } from './billing/common.js';
+import { type BillingDeps } from './billing/common.js';
 import { syncCounterInvoices } from './billing/counterSync.js';
 import { confirmDraft } from './billing/draftConfirm.js';
 import {
@@ -25,21 +24,15 @@ import {
   updateDraft,
 } from './billing/drafts.js';
 import { getInvoice, listInvoices } from './billing/invoices.js';
-import { outboxStatusForShop } from './billing/outboxStatus.js';
+import { createReceipt, listReceipts } from './billing/receipts.js';
 import { type CorrectionLogStore } from './correctionLog.js';
-import { resolvePhoneParty } from './phoneParty.js';
 import { type VoiceLogStore } from '@kirana/knowledge';
 import {
   type DraftBillStatus,
   type FinalizedInvoice,
   type InvoiceChannel,
-  type Party,
   type ReceiptVoucher,
-  getIndianFinancialYear,
-  round2,
 } from '@kirana/shared';
-import { deterministicTallyGuid } from '@kirana/tally-xml';
-import { randomUUID } from 'node:crypto';
 
 export { draftVerificationChecks } from './billing/draftChecks.js';
 export { approveDraftLineGst, draftWithGst, resolveDraftGst, resolveDraftLineGst } from './billing/draftGst.js';
@@ -141,102 +134,13 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     filter?: ReceiptListFilter,
   ): Promise<ReceiptVoucher[]> {
-    await ensureShop(this.repo, shopId);
-    return this.repo.listReceipts(shopId, filter);
+    return listReceipts(this.deps, shopId, filter);
   }
 
   async createReceipt(
     shopId: string,
     input: CreateReceiptInput,
   ): Promise<{ receipt: ReceiptVoucher; duplicate: boolean }> {
-    const clientEventId = input.clientEventId?.trim() || `rcpt_${randomUUID()}`;
-    const amount = round2(input.amount);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      throw new AppError(400, 'INVALID_AMOUNT', 'Receipt/payment amount must be positive');
-    }
-
-    return this.repo.withShopTransaction(shopId, async (tx) => {
-      const shop = await ensureShop(tx, shopId);
-
-      const existing = await tx.getReceiptByClientEventId(shopId, clientEventId);
-      if (existing) {
-        return { receipt: existing, duplicate: true };
-      }
-
-      const partyId = await resolvePhoneParty(tx, shop, {
-        partyId: input.partyId,
-        ...(input.partyName ? { partyName: input.partyName } : {}),
-        role: input.voucherType === 'PAYMENT' ? 'SUPPLIER' : 'CUSTOMER',
-      }, this.correctionLog);
-      const party = await tx.getParty(shopId, partyId);
-      if (!party) {
-        throw new AppError(404, 'PARTY_NOT_FOUND', `Party "${input.partyId}" not found`);
-      }
-
-      const fy = getIndianFinancialYear(input.voucherDate);
-      const series = input.voucherType === 'RECEIPT' ? 'R' : 'P';
-      const seq = await tx.allocateSequence(shopId, fy, series);
-      const voucherNumber = `${fy}/${series}-${String(seq).padStart(4, '0')}`;
-      const tallyGuid = deterministicTallyGuid(
-        `${input.voucherType.toLowerCase()}:${shopId}:${clientEventId}`,
-      );
-      const now = new Date().toISOString();
-
-      const receipt: ReceiptVoucher = {
-        id: `rcpt_${randomUUID()}`,
-        shopId,
-        voucherNumber,
-        voucherDate: input.voucherDate,
-        voucherType: input.voucherType,
-        partyId: party.id,
-        partyName: party.name,
-        tallyPartyName: party.tallyName,
-        amount,
-        paymentMode: input.paymentMode,
-        ...(input.bankLedgerName ? { bankLedgerName: input.bankLedgerName } : {}),
-        ...(input.narration ? { narration: input.narration } : {}),
-        clientEventId,
-        tallyGuid,
-      };
-
-      await tx.insertReceipt(receipt);
-
-      // RECEIPT reduces customer receivable (-amount); PAYMENT reduces supplier payable (+amount)
-      const amountDelta =
-        input.voucherType === 'RECEIPT' ? round2(-amount) : round2(amount);
-      await tx.appendPartyLedgerEntry({
-        id: `ple_${randomUUID()}`,
-        shopId,
-        partyId: party.id,
-        channel: input.channel ?? 'COUNTER_APP',
-        sourceType: input.voucherType,
-        sourceId: receipt.id,
-        amountDelta,
-        clientEventId,
-        createdAt: now,
-      });
-
-      await tx.enqueueTallySyncEvent({
-        eventId: `tse_${randomUUID()}`,
-        shopId,
-        entityType: input.voucherType,
-        entityId: receipt.id,
-        tallyGuid: receipt.tallyGuid,
-        status: outboxStatusForShop(shop),
-        payload: {
-          voucherNumber: receipt.voucherNumber,
-          voucherDate: receipt.voucherDate,
-          voucherType: receipt.voucherType,
-          partyName: receipt.partyName,
-          amount: receipt.amount,
-          paymentMode: receipt.paymentMode,
-        },
-        attemptCount: 0,
-        createdAt: now,
-        updatedAt: now,
-      });
-
-      return { receipt, duplicate: false };
-    });
+    return createReceipt(this.deps, shopId, input);
   }
 }
