@@ -274,4 +274,129 @@ describe('Postgres mode', () => {
     expect((await repo.listGlobalKnowledge()).map((r) => r.canonicalKey)).toEqual(['atomic-new|pc']);
     await repo.close();
   });
+
+  it('round-trips the tally profile, practice switch, party group, draft batch, voucher number and price party', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    const shop = (await repo.getShop(DEMO_SHOP_ID))!;
+    const profile = {
+      salesVoucherTypes: ['Sales Gst All'],
+      purchaseVoucherTypes: ['Purchases Gst All'],
+      salesVoucherTypeForExport: 'Sales Gst All',
+      salesLedger: 'Sales GST',
+      cgstLedger: 'CGST',
+      sgstLedger: 'SGST',
+      roundOffLedger: 'Round Off',
+      cashLedger: 'Cash',
+      genericCreditLedger: 'DEBTORS',
+    };
+    await repo.createShop({
+      ...shop,
+      id: 'shop-tally-profile',
+      phone: '+919000000002',
+      tallyProfile: profile,
+      tallySendEnabled: false,
+    });
+    const savedShop = await repo.getShop('shop-tally-profile');
+    expect(savedShop).toMatchObject({ tallyProfile: profile, tallySendEnabled: false });
+
+    await repo.upsertParty({
+      id: 'party_grouped',
+      shopId: 'shop-tally-profile',
+      name: 'Dhariawad Trader',
+      tallyName: 'Dhariawad Trader',
+      role: 'CUSTOMER',
+      group: 'Sundry Debtors Dhariawad',
+      aliases: [],
+      openingBalance: 0,
+    });
+    expect((await repo.getParty('shop-tally-profile', 'party_grouped'))?.group).toBe(
+      'Sundry Debtors Dhariawad',
+    );
+
+    const now = new Date().toISOString();
+    await repo.upsertDraft({
+      id: 'draft_batch_pg',
+      shopId: 'shop-tally-profile',
+      channel: 'COUNTER_APP',
+      voucherType: 'SALES',
+      invoiceDate: '2026-10-01',
+      paymentMode: 'CASH',
+      lines: [],
+      status: 'DRAFT',
+      inputSource: 'PHOTO',
+      batchId: 'batch_pg_1',
+      capturedAt: now,
+      mediaRef: 'photo_pg_1',
+      createdAt: now,
+      updatedAt: now,
+    } as Parameters<PostgresRepository['upsertDraft']>[0]);
+    expect(await repo.getDraft('shop-tally-profile', 'draft_batch_pg')).toMatchObject({
+      batchId: 'batch_pg_1',
+      inputSource: 'PHOTO',
+      mediaRef: 'photo_pg_1',
+    });
+
+    await repo.insertInvoice({
+      id: 'inv_tally_voucher_pg',
+      shopId: 'shop-tally-profile',
+      channel: 'COUNTER_APP',
+      invoiceSeries: 'C',
+      invoiceNumber: '26-27/C-9001',
+      financialYear: '26-27',
+      voucherType: 'SALES',
+      invoiceDate: '2026-10-01',
+      partyName: 'Cash',
+      tallyPartyName: 'Cash',
+      paymentMode: 'CASH',
+      lines: [
+        {
+          itemId: 'item-x',
+          itemName: 'Item X',
+          qty: 1,
+          unit: 'Pc',
+          rate: 100,
+          isTaxInclusive: true,
+          gstSlab: 0,
+          taxableValue: 100,
+          cgst: 0,
+          sgst: 0,
+          igst: 0,
+          lineTotal: 100,
+        },
+      ],
+      gstSummary: [],
+      hsnSummary: [],
+      totalTaxableValue: 100,
+      totalCgst: 0,
+      totalSgst: 0,
+      totalIgst: 0,
+      roundOff: 0,
+      grandTotal: 100,
+      clientEventId: 'pg-tally-voucher-event',
+      tallyGuid: 'pg-tally-voucher-guid',
+      tallyVoucherNumber: '918',
+      createdAt: now,
+    } as unknown as Parameters<PostgresRepository['insertInvoice']>[0]);
+    expect((await repo.getInvoice('shop-tally-profile', 'inv_tally_voucher_pg'))?.tallyVoucherNumber).toBe('918');
+
+    await repo.addPriceObservations([
+      {
+        id: 'pg-po-party',
+        shopId: 'shop-tally-profile',
+        itemId: 'item-x',
+        canonicalKey: 'item x|pc',
+        unit: 'pc',
+        ratePaise: 10000,
+        qtyBase: 1,
+        source: 'TALLY_SALE',
+        invoiceId: 'inv_tally_voucher_pg',
+        observedAt: now,
+        partyId: 'party_grouped',
+      },
+    ]);
+    const [po] = await repo.listPriceObservations({ shopId: 'shop-tally-profile', itemId: 'item-x' });
+    expect(po).toMatchObject({ source: 'TALLY_SALE', partyId: 'party_grouped' });
+
+    await repo.close();
+  });
 });

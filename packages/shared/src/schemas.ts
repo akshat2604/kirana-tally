@@ -95,6 +95,24 @@ export type FinancialYear = z.infer<typeof FinancialYearSchema>;
 // Master Domain Models
 // ---------------------------------------------------------------------------
 
+/**
+ * How this shop's billing maps onto its TallyPrime company. Filled in from the
+ * shop's Tally export (voucher types and ledger names); exporters read it.
+ */
+export const ShopTallyProfileSchema = z.object({
+  salesVoucherTypes: z.array(z.string().min(1)).min(1),
+  purchaseVoucherTypes: z.array(z.string().min(1)).default([]),
+  salesVoucherTypeForExport: z.string().min(1),
+  salesLedger: z.string().min(1),
+  cgstLedger: z.string().min(1).optional(),
+  sgstLedger: z.string().min(1).optional(),
+  igstLedger: z.string().min(1).optional(),
+  roundOffLedger: z.string().min(1).optional(),
+  cashLedger: z.string().min(1),
+  genericCreditLedger: z.string().min(1).optional(),
+});
+export type ShopTallyProfile = z.infer<typeof ShopTallyProfileSchema>;
+
 export const ShopSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -107,6 +125,9 @@ export const ShopSchema = z.object({
   tallyCashMode: TallyCashModeSchema,
   phone: z.string().min(1),
   address: z.string().optional(),
+  tallyProfile: ShopTallyProfileSchema.optional(),
+  /** undefined or false = practice mode: vouchers are held, never sent to Tally. */
+  tallySendEnabled: z.boolean().optional(),
 });
 export type Shop = z.infer<typeof ShopSchema>;
 
@@ -191,6 +212,8 @@ export const PartySchema = z.object({
   stateCode: StateCodeSchema.optional(),
   stateName: z.string().min(1).optional(),
   aliases: z.array(z.string()).default([]),
+  /** Tally group, e.g. 'Sundry Debtors Dhariawad'. */
+  group: z.string().min(1).optional(),
   /** Signed balance: positive = receivable (Dr), negative = payable (Cr). */
   openingBalance: z.number().default(0),
 });
@@ -218,6 +241,8 @@ export const InvoiceLineInputSchema = z.object({
   gstSlab: GstSlabSchema,
   /** Optional rupee-amount override for loose weight billing (e.g. Rs 50 ki cheeni). */
   overrideLineTotal: z.number().nonnegative().optional(),
+  /** Per-line override of the item's pakka/kacha default; undefined = item default. */
+  onPakkaBill: z.boolean().optional(),
 });
 export type InvoiceLineInput = z.infer<typeof InvoiceLineInputSchema>;
 
@@ -307,6 +332,13 @@ export const DraftBillSchema = z.object({
   documentKind: DocumentKindSchema.optional(),
   /** When saving a KACHA_SLIP, optionally deduct internal shop stock immediately (skipped on later PAKKA conversion to prevent double-deduction). */
   deductStockOnKacha: z.boolean().optional(),
+  /** Where the bill came from (photo of a slip or a dictated recording). */
+  inputSource: z.enum(['PHOTO', 'VOICE']).optional(),
+  /** Groups drafts captured in one session for batch review. */
+  batchId: z.string().min(1).optional(),
+  capturedAt: z.string().min(1).optional(),
+  /** Stored media reference (photo id or voiceLogId). */
+  mediaRef: z.string().min(1).optional(),
   status: DraftBillStatusSchema.default('DRAFT'),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
@@ -340,6 +372,8 @@ export const FinalizedInvoiceSchema = z.object({
   narration: z.string().optional(),
   clientEventId: z.string().min(1),
   tallyGuid: z.string().min(1),
+  /** Voucher number as sent to / expected by Tally, when known. */
+  tallyVoucherNumber: z.string().min(1).optional(),
   createdAt: z.string().min(1),
 });
 export type FinalizedInvoice = z.infer<typeof FinalizedInvoiceSchema>;
@@ -431,6 +465,8 @@ export const TallySyncStatusSchema = z.enum([
   'EXPORTED_XML',
   'SYNCED_LIVE',
   'FAILED',
+  /** Practice mode: the voucher is kept but intentionally not sent to Tally. */
+  'HELD_PRACTICE',
 ]);
 export type TallySyncStatus = z.infer<typeof TallySyncStatusSchema>;
 

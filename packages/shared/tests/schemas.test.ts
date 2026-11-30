@@ -9,9 +9,11 @@ import {
   PartySchema,
   ReceiptVoucherSchema,
   ShopSchema,
+  ShopTallyProfileSchema,
   StockItemSchema,
   StockLedgerEntrySchema,
   TallySyncEventSchema,
+  TallySyncStatusSchema,
 } from '../src/schemas.js';
 
 describe('Zod domain schemas', () => {
@@ -280,5 +282,56 @@ describe('Zod domain schemas', () => {
     });
     expect(reconciledLine.suggestedGstSlab).toBe(18);
     expect(reconciledLine.suggestedHsnCode).toBe('3306');
+  });
+
+  it('keeps the Tally profile on a shop and leaves it optional', () => {
+    const base = {
+      id: 'shop_tally',
+      name: 'Shree Ganesh',
+      tallyCompanyName: 'Shree Ganesh',
+      stateCode: '08',
+      stateName: 'Rajasthan',
+      gstMode: 'REGULAR',
+      tallyCashMode: 'DAILY_SUMMARY',
+      phone: '+919829012345',
+    };
+    const profile = {
+      salesVoucherTypes: ['Sales Gst All'],
+      salesVoucherTypeForExport: 'Sales Gst All',
+      salesLedger: 'Sales GST',
+      cashLedger: 'Cash',
+    };
+    const withProfile = ShopSchema.parse({ ...base, tallyProfile: profile, tallySendEnabled: false });
+    expect(withProfile.tallyProfile).toMatchObject(profile);
+    expect(withProfile.tallySendEnabled).toBe(false);
+    expect(ShopSchema.parse(base).tallyProfile).toBeUndefined();
+    expect(ShopTallyProfileSchema.parse(profile).purchaseVoucherTypes).toEqual([]);
+  });
+
+  it('keeps batch, input source and capture fields on drafts', () => {
+    const draft = DraftBillSchema.parse({
+      id: 'draft_batch',
+      shopId: 'shop_1',
+      channel: 'COUNTER_APP',
+      voucherType: 'SALES',
+      invoiceDate: '2026-10-01',
+      lines: [],
+      inputSource: 'PHOTO',
+      batchId: 'batch_1',
+      capturedAt: '2026-10-01T09:00:00Z',
+      mediaRef: 'photo_1',
+      createdAt: '2026-10-01T09:00:00Z',
+      updatedAt: '2026-10-01T09:00:00Z',
+    });
+    expect(draft).toMatchObject({
+      inputSource: 'PHOTO',
+      batchId: 'batch_1',
+      capturedAt: '2026-10-01T09:00:00Z',
+      mediaRef: 'photo_1',
+    });
+  });
+
+  it('accepts HELD_PRACTICE as a Tally sync status', () => {
+    expect(TallySyncStatusSchema.parse('HELD_PRACTICE')).toBe('HELD_PRACTICE');
   });
 });

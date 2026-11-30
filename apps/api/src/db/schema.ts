@@ -17,6 +17,7 @@ import type {
   InvoiceLineItem,
   KachaBillResult,
   PriceStats,
+  ShopTallyProfile,
 } from '@kirana/shared';
 import type { DraftClarificationMeta } from '../types.js';
 
@@ -32,6 +33,8 @@ export const shops = pgTable('shops', {
   tallyCashMode: text('tally_cash_mode').notNull(),
   phone: text('phone').notNull(),
   address: text('address'),
+  tallyProfile: jsonb('tally_profile').$type<ShopTallyProfile>(),
+  tallySendEnabled: boolean('tally_send_enabled'),
   authorizedWhatsappPhones: jsonb('authorized_whatsapp_phones')
     .$type<string[]>()
     .notNull()
@@ -155,6 +158,7 @@ export const parties = pgTable(
     stateCode: text('state_code'),
     stateName: text('state_name'),
     aliases: jsonb('aliases').$type<string[]>().notNull().default([]),
+    group: text('tally_group'),
     openingBalance: doublePrecision('opening_balance').notNull().default(0),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -207,6 +211,10 @@ export const draftBills = pgTable(
     status: text('status').notNull().default('DRAFT'),
     documentKind: text('document_kind'),
     deductStockOnKacha: boolean('deduct_stock_on_kacha'),
+    inputSource: text('input_source'),
+    batchId: text('batch_id'),
+    capturedAt: text('captured_at'),
+    mediaRef: text('media_ref'),
     stockDeductedOnKacha: boolean('stock_deducted_on_kacha'),
     kachaBillResult: jsonb('kacha_bill_result').$type<KachaBillResult>(),
     clarificationMeta: jsonb('clarification_meta').$type<DraftClarificationMeta>(),
@@ -251,6 +259,7 @@ export const invoices = pgTable(
     narration: text('narration'),
     clientEventId: text('client_event_id').notNull(),
     tallyGuid: text('tally_guid').notNull(),
+    tallyVoucherNumber: text('tally_voucher_number'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
@@ -395,6 +404,7 @@ export const priceObservations = pgTable(
     qtyBase: doublePrecision('qty_base').notNull(),
     source: text('source').notNull(),
     invoiceId: text('invoice_id').notNull(),
+    partyId: text('party_id'),
     observedAt: text('observed_at').notNull(),
   },
   (table) => [
