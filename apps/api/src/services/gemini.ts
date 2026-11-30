@@ -1,13 +1,6 @@
-import { z } from 'zod';
-import {
-  recommendForLine,
-  type GlobalItemKnowledge,
-  type ItemKnowledge,
-  type LineRecommendation,
-} from '@kirana/knowledge';
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, canonicalPriceKey, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type DraftBillStatus, type GlobalPriceBenchmark, type GstSlab, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type KachaBillResult, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type DraftBillStatus, type GlobalPriceBenchmark, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type KachaBillResult, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, normalizeMewariQuantityText, stripMewariLinkers, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -16,6 +9,7 @@ import { WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlter
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically, looksLikePartyNotItem } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
+import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -78,147 +72,6 @@ function buildCompactCatalogSummary(ctx: ShopCatalogContext): {
 // ---------------------------------------------------------------------------
 // Deterministic Post-Processing Engine (shared by Gemini + Fallback!)
 // ---------------------------------------------------------------------------
-
-function normalizeExtractedHsn(raw?: string | null): string | undefined {
-  if (!raw) return undefined;
-  const cleaned = raw.trim().replace(/[^0-9A-Za-z]/g, '');
-  return cleaned.length >= 2 ? cleaned : undefined;
-}
-
-function normalizeExtractedGstSlab(raw?: number | null): GstSlab | undefined {
-  if (raw === undefined || raw === null || !Number.isFinite(raw)) return undefined;
-  const rounded = Math.round(raw);
-  if (rounded === 0 || rounded === 5 || rounded === 12 || rounded === 18 || rounded === 28 || rounded === 40) {
-    return rounded;
-  }
-  return undefined;
-}
-
-function buildInvoiceLineInputFromItem(params: {
-  item: StockItem;
-  qty: number;
-  unit: string;
-  conversionFactor: number;
-  baseQty: number;
-  rate: number;
-  overrideLineTotal?: number;
-  extractedHsnCode?: string;
-  extractedGstSlab?: GstSlab;
-}): InvoiceLineInput {
-  const {
-    item,
-    qty,
-    unit,
-    conversionFactor,
-    baseQty,
-    rate,
-    overrideLineTotal,
-    extractedHsnCode,
-    extractedGstSlab,
-  } = params;
-  const hsnCode = extractedHsnCode ?? item.hsnCode;
-  const gstSlab = extractedGstSlab ?? item.gstSlab;
-  return {
-    itemId: item.id,
-    itemName: item.name,
-    tallyItemName: item.tallyName,
-    ...(hsnCode ? { hsnCode } : {}),
-    qty,
-    unit,
-    conversionFactor,
-    baseUnit: item.baseUnit,
-    baseQty,
-    rate: round2(rate),
-    isTaxInclusive: item.isTaxInclusive,
-    gstSlab,
-    ...(overrideLineTotal !== undefined ? { overrideLineTotal: round2(overrideLineTotal) } : {}),
-  };
-}
-
-/** Lowest match score (alias/phonetic level) at which the counter app bills its best guess. */
-const MIN_GUESS_SCORE = 0.8;
-/** Score at which a loose item beats a packet item for a spoken weight or volume. */
-const LOOSE_WINS_OVER_PACKET_SCORE = 0.72;
-interface LineRecommendationResult {
-  reco: LineRecommendation;
-  suggestedRate?: number;
-  recoGstSlab?: GstSlab;
-  effectiveGstSlab?: GstSlab;
-}
-
-function computeLineRecommendation(params: {
-  itemId?: string;
-  itemName: string;
-  baseUnit: string;
-  convFactor: number;
-  spokenRatePaise?: number;
-  extractedGstSlab?: GstSlab;
-  applyRecoGstToLine: boolean;
-  shopKnowledge?: readonly ItemKnowledge[];
-  globalKnowledge?: readonly GlobalItemKnowledge[];
-}): LineRecommendationResult {
-  const reco = recommendForLine(
-    {
-      ...(params.itemId ? { itemId: params.itemId } : {}),
-      itemName: params.itemName,
-      unit: params.baseUnit,
-      ...(params.spokenRatePaise !== undefined ? { spokenRatePaise: params.spokenRatePaise } : {}),
-    },
-    params.shopKnowledge ?? [],
-    params.globalKnowledge ?? [],
-  );
-  const recoGstSlab =
-    params.extractedGstSlab === undefined &&
-    reco.suggestedGstSlab !== undefined &&
-    reco.confidence !== 'LOW'
-      ? normalizeExtractedGstSlab(reco.suggestedGstSlab)
-      : undefined;
-  const effectiveGstSlab =
-    params.extractedGstSlab ?? (params.applyRecoGstToLine ? recoGstSlab : undefined);
-  const suggestedRate =
-    reco.suggestedRatePaise !== undefined && reco.suggestedRatePaise > 0
-      ? round2((reco.suggestedRatePaise / 100) * params.convFactor)
-      : undefined;
-  return { reco, suggestedRate, recoGstSlab, effectiveGstSlab };
-}
-
-function recoFieldsForResolution(
-  res: LineRecommendationResult,
-): Partial<ParsedLineResolution> {
-  return {
-    ...(res.recoGstSlab !== undefined ? { suggestedGstSlab: res.recoGstSlab } : {}),
-    ...(res.suggestedRate !== undefined
-      ? {
-          suggestedRate: res.suggestedRate,
-          ...(res.reco.source !== 'NONE' ? { recommendationSource: res.reco.source } : {}),
-          recommendationReason: res.reco.reason,
-        }
-      : {}),
-  };
-}
-
-function joinFlags(a: string | undefined, b: string | undefined): string | undefined {
-  return [a, b].filter((s): s is string => Boolean(s)).join('; ') || undefined;
-}
-
-/** A new item whose rate is far from the usual price (global benchmark) is flagged to check. */
-function newItemPriceFlag(
-  spokenName: string,
-  unit: string,
-  perUnitRate: number | undefined,
-  benchmarks: readonly GlobalPriceBenchmark[] = [],
-): string | undefined {
-  if (perUnitRate === undefined || perUnitRate <= 0 || benchmarks.length === 0) return undefined;
-  const key = canonicalPriceKey(spokenName, unit);
-  const unitKey = unit.trim().toLowerCase();
-  const benchmark = benchmarks.find(
-    (b) => b.canonicalKey === key && b.unit.trim().toLowerCase() === unitKey,
-  );
-  if (!benchmark) return undefined;
-  const usual = benchmark.avgSellingPrice;
-  if (perUnitRate <= usual * 3 && perUnitRate >= usual / 3) return undefined;
-  return `₹${round2(perUnitRate)}/${unit} is far from the usual ~₹${Math.round(usual)}/${unit}`;
-}
 
 function postProcessRawLines(
   rawLines: readonly RawExtractedLine[],
