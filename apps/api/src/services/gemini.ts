@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type DraftBillStatus, type GlobalPriceBenchmark, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type KachaBillResult, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity, phoneticSkeleton, reconcileKachaBillLines, reconcileQtyRateAmount, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type GlobalPriceBenchmark, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, normalizeMewariQuantityText, stripMewariLinkers, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -10,6 +10,7 @@ import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterminis
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, DIMENSION_RE, PACK_SIZE_THEN_COUNT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
+import { deriveDraftStatus } from './voice/draftStatus.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -800,25 +801,6 @@ function withCartItemsForMatching(
       }),
     }));
   return extra.length > 0 ? { ...ctx, items: [...ctx.items, ...extra] } : ctx;
-}
-
-function deriveDraftStatus(
-  party: ParsedPartyResolution | null,
-  lines: readonly ParsedLineResolution[],
-  kachaBillResult?: KachaBillResult,
-): { draftStatus: DraftBillStatus; needsClarification: boolean } {
-  const partyNeedsClarify = party !== null && party.decision !== 'AUTO_MATCH';
-  const linesNeedClarify = lines.some((l) => l.status !== 'AUTO_MATCH');
-  const kachaNeedsClarify = kachaBillResult ? !kachaBillResult.isGstReady : false;
-  const needsClarification = partyNeedsClarify || linesNeedClarify || kachaNeedsClarify;
-
-  if (needsClarification) {
-    return { draftStatus: 'PENDING_CLARIFICATION', needsClarification: true };
-  }
-  if (lines.length === 0 && (!kachaBillResult || kachaBillResult.lineCount === 0)) {
-    return { draftStatus: 'DRAFT', needsClarification: false };
-  }
-  return { draftStatus: 'READY', needsClarification: false };
 }
 
 // ---------------------------------------------------------------------------
