@@ -21,6 +21,20 @@ import type {
   UpdateShopSettingsPayload,
 } from '../types';
 
+/** Batch fields sent with a photo or voice capture (kacha to pakka sitting). */
+export interface BatchParseOptions {
+  batchId?: string;
+  /** ISO time the photo was taken or the recording started. */
+  capturedAt?: string;
+}
+
+function batchParseFields(opts?: BatchParseOptions): BatchParseOptions {
+  return {
+    ...(opts?.batchId ? { batchId: opts.batchId } : {}),
+    ...(opts?.capturedAt ? { capturedAt: opts.capturedAt } : {}),
+  };
+}
+
 export class KiranApiError extends Error {
   readonly statusCode: number;
   readonly isNetworkError: boolean;
@@ -626,9 +640,10 @@ export class KiranApiClient {
       partyId?: string;
       clientEventId?: string;
     },
-  ): Promise<{ invoice: FinalizedInvoice; draft: MobileDraft; alreadyFinalized?: boolean }> {
+  ): Promise<{ invoice?: FinalizedInvoice; draft: MobileDraft; alreadyFinalized?: boolean }> {
+    // `invoice` is absent when every line of the draft was kacha (no GST invoice number).
     const data = await this.requestJson<{
-      invoice: FinalizedInvoice;
+      invoice?: FinalizedInvoice;
       draft: RawRecord;
       alreadyFinalized?: boolean;
     }>('POST', `/api/shops/${shopId}/drafts/${draftId}/confirm`, options ?? {});
@@ -649,12 +664,12 @@ export class KiranApiClient {
       mimeType?: string;
       currentCart?: VoiceCartContextLine[];
     },
-    options: { timeoutMs?: number } = {},
+    options: BatchParseOptions & { timeoutMs?: number; asDraft?: boolean } = {},
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/ai/parse-voice`,
-      payload,
+      { ...payload, ...batchParseFields(options), ...(options.asDraft ? { asDraft: true } : {}) },
       options.timeoutMs ?? VOICE_TIMEOUT_MS,
     );
     const voiceLines = normalizeVoiceLines(data);
@@ -685,11 +700,12 @@ export class KiranApiClient {
       fallbackText?: string;
       caption?: string;
     },
+    opts?: BatchParseOptions,
   ): Promise<ParseAiResponse> {
     const data = await this.requestJson<RawRecord>(
       'POST',
       `/api/shops/${shopId}/ai/parse-image`,
-      payload,
+      { ...payload, ...batchParseFields(opts) },
     );
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),

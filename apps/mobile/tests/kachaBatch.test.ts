@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import type { FinalizedInvoice, InvoiceLineInput } from '@kirana/shared';
+import type { MobileDraft } from '../src/types';
+import {
+  nextCaptureToSend,
+  readyToApprove,
+  summarizeBatch,
+  type PendingCapture,
+} from '../src/store/kachaBatch';
+
+function line(overrides: Partial<InvoiceLineInput> = {}): InvoiceLineInput {
+  return {
+    itemId: 'item-atta',
+    itemName: 'Aashirvaad Atta 10Kg',
+    qty: 2,
+    unit: 'Pcs',
+    rate: 100,
+    isTaxInclusive: false,
+    gstSlab: 5,
+    ...overrides,
+  } as InvoiceLineInput;
+}
+
+function draft(overrides: Partial<MobileDraft> = {}): MobileDraft {
+  return {
+    id: 'draft-1',
+    shopId: 'shop-1',
+    channel: 'COUNTER',
+    voucherType: 'SALES',
+    invoiceDate: '2026-10-05',
+    paymentMode: 'CASH',
+    lines: [line()],
+    status: 'READY',
+    inputSource: 'PHOTO',
+    batchId: 'batch-1',
+    capturedAt: '2026-10-05T10:00:00.000Z',
+    createdAt: '2026-10-05T10:00:00.000Z',
+    updatedAt: '2026-10-05T10:00:00.000Z',
+    ...overrides,
+  } as MobileDraft;
+}
+
+function invoice(overrides: Partial<FinalizedInvoice> = {}): FinalizedInvoice {
+  return {
+    id: 'inv-1',
+    draftId: 'draft-done',
+    tallyVoucherNumber: '921',
+    invoiceNumber: '26-27/C-0001',
+    ...overrides,
+  } as unknown as FinalizedInvoice;
+}
+
+describe('summarizeBatch', () => {
+  it('marks a draft with a needs-check line as CHECK with one check', () => {
+    const checkDraft = draft({
+      id: 'draft-check',
+      lines: [line({ itemId: 'new_chips_1', itemName: 'Chips' })],
+    });
+    const [row] = summarizeBatch([checkDraft], []);
+    expect(row).toMatchObject({ draftId: 'draft-check', status: 'CHECK', checks: 1, source: 'PHOTO' });
+  });
+
+  it('marks a clean draft as READY', () => {
+    const [row] = summarizeBatch([draft()], []);
+    expect(row).toMatchObject({ draftId: 'draft-1', status: 'READY', checks: 0 });
+  });
+
+  it('marks a finalized draft as DONE with the Tally voucher number from its invoice', () => {
+    const done = draft({ id: 'draft-done', status: 'FINALIZED', inputSource: 'VOICE' });
+    const [row] = summarizeBatch([done], [invoice()]);
+    expect(row).toMatchObject({ draftId: 'draft-done', status: 'DONE', tallyNumber: '921', source: 'VOICE' });
+  });
+
+  it('excludes kacha lines from the total and sorts newest first', () => {
+    const older = draft({
+      id: 'older',
+      capturedAt: '2026-10-01T09:00:00.000Z',
+      lines: [
+        line({ qty: 1, rate: 100, gstSlab: 0 }),
+        line({ qty: 1, rate: 50, onPakkaBill: false, gstSlab: 0 }),
+      ],
+    });
+    const newer = draft({ id: 'newer', capturedAt: '2026-10-02T09:00:00.000Z' });
+    const rows = summarizeBatch([older, newer], []);
+    expect(rows.map((r) => r.draftId)).toEqual(['newer', 'older']);
+    expect(rows[1].totalPaise).toBe(10000);
+  });
+});
+
+describe('readyToApprove', () => {
+  it('returns only READY draft ids', () => {
+    const rows = summarizeBatch(
+      [
+        draft({ id: 'a' }),
+        draft({ id: 'b', lines: [line({ itemId: 'new_x_1' })] }),
+        draft({ id: 'c' }),
+      ],
+      [],
+    );
+    expect(readyToApprove(rows)).toEqual(['a', 'c']);
+  });
+
+  it('approve over [READY, CHECK, READY] gives exactly the two READY ids', () => {
+    const rows = summarizeBatch(
+      [
+        draft({ id: 'r1', capturedAt: '2026-10-03T00:00:00.000Z' }),
+        draft({ id: 'k1', capturedAt: '2026-10-02T00:00:00.000Z', lines: [line({ itemId: 'new_y_1' })] }),
+        draft({ id: 'r2', capturedAt: '2026-10-01T00:00:00.000Z' }),
+      ],
+      [],
+    );
+    expect(readyToApprove(rows).sort()).toEqual(['r1', 'r2']);
+  });
+});
+
+describe('nextCaptureToSend', () => {
+  const capture = (id: string, capturedAt: string, tries = 0): PendingCapture => ({
+    id,
+    batchId: 'batch-1',
+    kind: 'PHOTO',
+    uri: `file:///${id}.jpg`,
+    capturedAt,
+    tries,
+  });
+
+  it('skips captures that already failed three times and returns the oldest of the rest', () => {
+    const queue = [
+      capture('gone', '2026-10-01T00:00:00.000Z', 3),
+      capture('newer', '2026-10-03T00:00:00.000Z'),
+      capture('older', '2026-10-02T00:00:00.000Z', 1),
+    ];
+    expect(nextCaptureToSend(queue)?.id).toBe('older');
+  });
+
+  it('returns undefined when every capture has failed three times', () => {
+    expect(nextCaptureToSend([capture('x', '2026-10-01T00:00:00.000Z', 3)])).toBeUndefined();
+  });
+});

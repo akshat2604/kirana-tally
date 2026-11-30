@@ -1,3 +1,4 @@
+import type { PendingCapture } from '../store/kachaBatch';
 import type { ParseAiResponse } from '../services/api';
 import type {
   DraftBill,
@@ -258,6 +259,10 @@ export interface AppPersistedSnapshot {
   pendingParties?: PendingSyncParty[];
   /** Kacha sales (not on the GST bill), kept as a local record. Optional for older snapshots. */
   kachaSlips?: KachaSlip[];
+  /** Kacha to pakka: photos and recordings waiting to be read by the server. Optional for older snapshots. */
+  pendingCaptures?: PendingCapture[];
+  /** Batch of the current kacha to pakka sitting. Optional for older snapshots. */
+  kachaBatchId?: string;
   counterSequence: LocalCounterSequence;
   tallyOutbox: TallySyncEvent[];
   lastSyncedAt?: string;
