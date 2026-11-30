@@ -14,21 +14,17 @@ import {
   type ReceiptListFilter,
   type UpdateDraftInput,
 } from '../types.js';
-import {
-  type BillingDeps,
-  ensureShop,
-  round3,
-  todayIsoDate,
-} from './billing/common.js';
+import { type BillingDeps, ensureShop } from './billing/common.js';
 import { recordKachaSlipInTx, syncCounterInvoices } from './billing/counterSync.js';
 import { draftVerificationChecks } from './billing/draftChecks.js';
+import { type DraftStoredLine, resolveDraftGst, stripDraftGstFields } from './billing/draftGst.js';
 import {
-  type DraftStoredLine,
-  carryGstApprovals,
-  resolveDraftGst,
-  stripDraftGstFields,
-} from './billing/draftGst.js';
-import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './billing/draftRefs.js';
+  createDraft,
+  deleteDraft,
+  getDraft,
+  listDrafts,
+  updateDraft,
+} from './billing/drafts.js';
 import {
   enrichLines,
   finalizeInvoiceInTx,
@@ -99,86 +95,15 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     filter?: { status?: DraftBillStatus; channel?: InvoiceChannel },
   ): Promise<DraftBillRecord[]> {
-    await ensureShop(this.repo, shopId);
-    return this.repo.listDrafts(shopId, filter);
+    return listDrafts(this.deps, shopId, filter);
   }
 
   async getDraft(shopId: string, draftId: string): Promise<DraftBillRecord | null> {
-    await ensureShop(this.repo, shopId);
-    return this.repo.getDraft(shopId, draftId);
+    return getDraft(this.deps, shopId, draftId);
   }
 
   async createDraft(shopId: string, input: CreateDraftInput): Promise<DraftBillRecord> {
-    return this.repo.withShopTransaction(shopId, async (tx) => {
-      await ensureShop(tx, shopId);
-      const now = new Date().toISOString();
-      const draftId = `draft_${randomUUID()}`;
-      // Short "D-<n>" reference: a shop-wide running number shared by every channel. Uses the same
-      // per-shop counter table as invoice numbers, under a financial-year key no invoice uses.
-      const shortRef = await tx.allocateSequence(shopId, DRAFT_REF_COUNTER_YEAR, DRAFT_REF_COUNTER_SERIES);
-      const voucherType = input.voucherType ?? 'SALES';
-      const shouldDeductKachaStock =
-        input.documentKind === 'KACHA_SLIP' &&
-        input.deductStockOnKacha === true &&
-        input.lines.length > 0;
-
-      let linesToSave = input.lines;
-      if (shouldDeductKachaStock) {
-        const { enriched, itemMap } = await enrichLines(this.deps, tx, shopId, input.lines);
-        linesToSave = enriched;
-        for (const line of enriched) {
-          const catalogItem = itemMap.get(line.itemId);
-          const cf = line.conversionFactor ?? 1;
-          const baseQty = line.baseQty ?? round3(line.qty * cf);
-          const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
-          const qtyDelta = voucherType === 'SALES' ? -baseQty : baseQty;
-
-          await tx.appendStockLedgerEntry({
-            id: `sle_${randomUUID()}`,
-            shopId,
-            itemId: line.itemId,
-            channel: input.channel,
-            sourceType: 'ADJUSTMENT',
-            sourceId: draftId,
-            qtyDelta: round3(qtyDelta),
-            unit: baseUnit,
-            rate: line.rate,
-            clientEventId: `kacha-stock:${draftId}`,
-            createdAt: now,
-          });
-        }
-      }
-
-      const draft: DraftBillRecord = {
-        id: draftId,
-        shopId,
-        channel: input.channel,
-        voucherType,
-        invoiceDate: input.invoiceDate ?? todayIsoDate(),
-        ...(input.partyId ? { partyId: input.partyId } : {}),
-        ...(input.partyName ? { partyName: input.partyName } : {}),
-        ...(input.partyGstin ? { partyGstin: input.partyGstin } : {}),
-        ...(input.partyStateCode ? { partyStateCode: input.partyStateCode } : {}),
-        paymentMode: input.paymentMode ?? 'CASH',
-        lines: linesToSave,
-        ...(input.rawInputText ? { rawInputText: input.rawInputText } : {}),
-        ...(input.narration ? { narration: input.narration } : {}),
-        status: input.status ?? 'DRAFT',
-        ...(input.documentKind ? { documentKind: input.documentKind } : {}),
-        ...(input.deductStockOnKacha !== undefined
-          ? { deductStockOnKacha: input.deductStockOnKacha }
-          : {}),
-        ...(shouldDeductKachaStock ? { stockDeductedOnKacha: true } : {}),
-        ...(input.kachaBillResult ? { kachaBillResult: input.kachaBillResult } : {}),
-        ...(input.clarificationMeta ? { clarificationMeta: input.clarificationMeta } : {}),
-        ...(input.sourcePhone ? { sourcePhone: input.sourcePhone } : {}),
-        shortRef,
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      return tx.upsertDraft(draft);
-    });
+    return createDraft(this.deps, shopId, input);
   }
 
   async updateDraft(
@@ -186,120 +111,11 @@ export class BillingServiceImpl implements BillingService {
     draftId: string,
     patch: UpdateDraftInput,
   ): Promise<DraftBillRecord> {
-    return this.repo.withShopTransaction(shopId, async (tx) => {
-      await ensureShop(tx, shopId);
-      const existing = await tx.getDraftForUpdate(shopId, draftId);
-      if (!existing) {
-        throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
-      }
-      if (existing.status === 'FINALIZED') {
-        throw new AppError(
-          409,
-          'DRAFT_ALREADY_FINALIZED',
-          'Cannot modify a draft that has already been finalized',
-          { invoiceId: existing.finalizedInvoiceId },
-        );
-      }
-
-      const updated: DraftBillRecord = {
-        ...existing,
-        ...(patch.voucherType !== undefined ? { voucherType: patch.voucherType } : {}),
-        ...(patch.invoiceDate !== undefined ? { invoiceDate: patch.invoiceDate } : {}),
-        ...(patch.paymentMode !== undefined ? { paymentMode: patch.paymentMode } : {}),
-        ...(patch.walkIn !== undefined ? { walkIn: patch.walkIn } : {}),
-        ...(patch.lines !== undefined ? { lines: carryGstApprovals(existing.lines, patch.lines) } : {}),
-        ...(patch.rawInputText !== undefined ? { rawInputText: patch.rawInputText } : {}),
-        ...(patch.narration !== undefined ? { narration: patch.narration } : {}),
-        ...(patch.status !== undefined ? { status: patch.status } : {}),
-        ...(patch.documentKind !== undefined ? { documentKind: patch.documentKind } : {}),
-        ...(patch.deductStockOnKacha !== undefined
-          ? { deductStockOnKacha: patch.deductStockOnKacha }
-          : {}),
-        ...(patch.kachaBillResult !== undefined
-          ? { kachaBillResult: patch.kachaBillResult }
-          : {}),
-        ...(patch.clarificationMeta !== undefined
-          ? { clarificationMeta: patch.clarificationMeta }
-          : {}),
-        ...(patch.botMessageIds !== undefined ? { botMessageIds: patch.botMessageIds } : {}),
-        updatedAt: new Date().toISOString(),
-      };
-
-      if (patch.partyId === null) {
-        delete updated.partyId;
-      } else if (patch.partyId !== undefined) {
-        updated.partyId = patch.partyId;
-      }
-      if (patch.partyName === null) {
-        delete updated.partyName;
-      } else if (patch.partyName !== undefined) {
-        updated.partyName = patch.partyName;
-      }
-      if (patch.partyGstin === null) {
-        delete updated.partyGstin;
-      } else if (patch.partyGstin !== undefined) {
-        updated.partyGstin = patch.partyGstin;
-      }
-      if (patch.partyStateCode === null) {
-        delete updated.partyStateCode;
-      } else if (patch.partyStateCode !== undefined) {
-        updated.partyStateCode = patch.partyStateCode;
-      }
-
-      return tx.upsertDraft(updated);
-    });
+    return updateDraft(this.deps, shopId, draftId, patch);
   }
 
   async deleteDraft(shopId: string, draftId: string): Promise<DraftBillRecord> {
-    return this.repo.withShopTransaction(shopId, async (tx) => {
-      await ensureShop(tx, shopId);
-      const existing = await tx.getDraftForUpdate(shopId, draftId);
-      if (!existing) {
-        throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
-      }
-      if (existing.status === 'FINALIZED') {
-        throw new AppError(
-          409,
-          'DRAFT_ALREADY_FINALIZED',
-          'Cannot cancel a draft that has already been finalized',
-          { invoiceId: existing.finalizedInvoiceId },
-        );
-      }
-
-      const now = new Date().toISOString();
-      if (existing.stockDeductedOnKacha && existing.lines.length > 0 && existing.status !== 'CANCELLED') {
-        const { enriched, itemMap } = await enrichLines(this.deps, tx, shopId, existing.lines);
-        for (const line of enriched) {
-          const catalogItem = itemMap.get(line.itemId);
-          const cf = line.conversionFactor ?? 1;
-          const baseQty = line.baseQty ?? round3(line.qty * cf);
-          const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
-          const reverseDelta = existing.voucherType === 'SALES' ? baseQty : -baseQty;
-
-          await tx.appendStockLedgerEntry({
-            id: `sle_${randomUUID()}`,
-            shopId,
-            itemId: line.itemId,
-            channel: existing.channel,
-            sourceType: 'ADJUSTMENT',
-            sourceId: existing.id,
-            qtyDelta: round3(reverseDelta),
-            unit: baseUnit,
-            rate: line.rate,
-            clientEventId: `kacha-cancel:${existing.id}`,
-            createdAt: now,
-          });
-        }
-      }
-
-      const cancelled: DraftBillRecord = {
-        ...existing,
-        status: 'CANCELLED',
-        ...(existing.stockDeductedOnKacha ? { stockDeductedOnKacha: false } : {}),
-        updatedAt: now,
-      };
-      return tx.upsertDraft(cancelled);
-    });
+    return deleteDraft(this.deps, shopId, draftId);
   }
 
 
