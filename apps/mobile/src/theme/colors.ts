@@ -87,3 +87,12 @@ export const ledger = {
   checkText: '#7A4F00',
   danger: '#B3261E', // Not understood, udhaar
 } as const;
+
+// Round 2 status colours (docs/design/wallet-style/DECISIONS.md): pastel pills with meaning.
+// mint = paid / ready, pink = udhaar / due, lavender = sent to Tally, amber = needs a check.
+export const status = {
+  paid: { bg: '#BFF0D4', fg: '#14532D' },
+  udhaar: { bg: '#F9C9DA', fg: '#8A1F4A' },
+  tally: { bg: '#DCE0FB', fg: '#2E3A8C' },
+  check: { bg: '#FFEDB8', fg: '#7A5B00' },
+} as const;
