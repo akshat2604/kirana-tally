@@ -4,7 +4,7 @@ import { formatRecordingTime } from '../store/billingLogic';
 import { useKiranStore } from '../store/useKiranStore';
 import type { VoiceNoItemsOutcome } from '../store/voiceNoItemsOutcome';
 import { colors, spacing } from '../theme';
-import { ledger } from '../theme/colors';
+import { wallet } from '../theme/colors';
 import { useVoiceRecorder } from './useVoiceRecorder';
 
 interface NothingUnderstood {
@@ -101,7 +101,7 @@ export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
         ]}
       >
         {sending ? (
-          <ActivityIndicator size="small" color={ledger.white} />
+          <ActivityIndicator size="small" color={wallet.ink} />
         ) : isRecording ? (
           <View style={styles.stopSquare} />
         ) : (
@@ -175,27 +175,27 @@ const styles = StyleSheet.create({
     width: MIC,
     height: MIC,
     borderRadius: MIC / 2,
-    backgroundColor: ledger.teal,
+    backgroundColor: wallet.money,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    shadowColor: wallet.money,
+    shadowOpacity: 0.35,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
     elevation: 4,
   },
-  micRecording: { backgroundColor: ledger.danger },
+  micRecording: { backgroundColor: wallet.danger },
   micBlocked: { opacity: 0.45 },
   micPressed: { opacity: 0.85 },
   glyph: { width: 24, height: 30, alignItems: 'center' },
-  glyphHead: { width: 12, height: 18, borderRadius: 6, borderWidth: 2.5, borderColor: ledger.white, backgroundColor: ledger.teal },
-  glyphStand: { width: 2.5, height: 6, backgroundColor: ledger.white },
-  glyphBase: { width: 14, height: 2.5, borderRadius: 2, backgroundColor: ledger.white },
+  glyphHead: { width: 12, height: 18, borderRadius: 6, borderWidth: 2.5, borderColor: wallet.ink, backgroundColor: wallet.money },
+  glyphStand: { width: 2.5, height: 6, backgroundColor: wallet.ink },
+  glyphBase: { width: 14, height: 2.5, borderRadius: 2, backgroundColor: wallet.ink },
   stopSquare: {
     width: 22,
     height: 22,
     borderRadius: 4,
-    backgroundColor: ledger.white,
+    backgroundColor: wallet.ink,
   },
   card: {
     position: 'absolute',
@@ -224,11 +224,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 52,
     borderRadius: 10,
-    backgroundColor: ledger.teal,
+    backgroundColor: wallet.money,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardPrimaryText: { fontSize: 18, fontWeight: '800', color: ledger.white },
+  cardPrimaryText: { fontSize: 18, fontWeight: '800', color: wallet.ink },
   cardSecondary: {
     flex: 1,
     minHeight: 52,
