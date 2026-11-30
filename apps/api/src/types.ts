@@ -383,7 +383,10 @@ export interface ConfirmDraftOptions {
 }
 
 export interface ConfirmDraftResult {
-  invoice: FinalizedInvoice;
+  /** Absent when every line was kacha (not on the GST bill): no invoice number is allocated. */
+  invoice?: FinalizedInvoice;
+  /** Set when kacha lines were recorded as a kacha slip (stock and udhaar, no Tally row). */
+  kachaSlipId?: string;
   draft: DraftBillRecord;
   alreadyFinalized: boolean;
 }
