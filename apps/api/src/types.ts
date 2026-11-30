@@ -439,6 +439,13 @@ export interface TallyPreflightResult {
   ready: boolean;
   pendingGstItems: StockItem[];
   pendingOutboxCount: number;
+  /** Set when a pending invoice needs a ledger the shop's Tally profile does not have. */
+  tallyProfileError?: {
+    code: string;
+    invoiceNumber: string;
+    ledgerRole: string;
+    message: string;
+  };
 }
 
 export interface TallyExportVouchersResult {

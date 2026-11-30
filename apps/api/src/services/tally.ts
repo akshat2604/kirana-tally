@@ -10,6 +10,7 @@ import type {
   TallySyncStatus,
 } from '@kirana/shared';
 import {
+  TallyProfileMissingLedgerError,
   exportMastersToTallyXml,
   exportVouchersToTallyXml,
   parseTallyMastersXml,
@@ -287,11 +288,35 @@ export class TallyService implements TallyServiceInterface {
       this.repo.listTallySyncEvents(shopId, { status: 'PENDING' }),
     ]);
     const pendingGstItems = items.filter((it) => it.gstPending === true);
+
+    // Dry-run the export with the shop's profile so a missing ledger shows before the owner exports.
+    let tallyProfileError: TallyPreflightResult['tallyProfileError'];
+    if (shop.tallyProfile) {
+      try {
+        await this.exportVouchersXml(shopId, { markExported: false });
+      } catch (err) {
+        if (!(err instanceof TallyProfileMissingLedgerError)) throw err;
+        tallyProfileError = {
+          code: err.code,
+          invoiceNumber: err.invoiceNumber,
+          ledgerRole: err.ledgerRole,
+          message: err.message,
+        };
+      }
+    }
+
     return {
-      ready: pendingGstItems.length === 0,
+      ready: pendingGstItems.length === 0 && !tallyProfileError,
       pendingGstItems,
       pendingOutboxCount: pendingEvents.length,
+      ...(tallyProfileError ? { tallyProfileError } : {}),
     };
+  }
+
+  /** Ids of Kiran parties whose ledger already exists in Tally (they carry a Tally GUID). */
+  private async tallyPartyIds(shopId: string): Promise<Set<string>> {
+    const parties = await this.repo.listParties(shopId);
+    return new Set(parties.filter((p) => Boolean(p.tallyGuid)).map((p) => p.id));
   }
 
   async exportVouchersXml(
@@ -369,6 +394,12 @@ export class TallyService implements TallyServiceInterface {
       invoices: invoicesToExport,
       receipts: receiptsToExport,
       cashMode: options.cashMode ?? shop.tallyCashMode,
+      ...(shop.tallyProfile
+        ? {
+            profile: shop.tallyProfile,
+            tallyPartyIds: await this.tallyPartyIds(shopId),
+          }
+        : {}),
     });
 
     const markedOutboxEventIds: string[] = [];

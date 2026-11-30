@@ -13,6 +13,7 @@ import {
   type Party,
   type ReceiptVoucher,
   type Shop,
+  type ShopTallyProfile,
   type StockItem,
   type TallyCashMode,
 } from '@kirana/shared';
@@ -56,6 +57,42 @@ export interface ExportVouchersOptions {
   defaultCashLedger?: string;
   defaultBankLedger?: string;
   defaultGodownName?: string;
+  /**
+   * The shop's own Tally names for sales vouchers. Without it the built-in
+   * names (`Sales @ 5%`, `CGST @ 2.5%`, `Round Off`, `Cash`) are used.
+   * Purchase vouchers are not affected.
+   */
+  profile?: ShopTallyProfile;
+  /**
+   * Kiran party ids whose ledger already exists in Tally. Used with `profile`:
+   * a credit or party sale to one of these posts to its `tallyPartyName`;
+   * any other party posts to the profile's cash or generic credit ledger.
+   */
+  tallyPartyIds?: ReadonlySet<string>;
+}
+
+export type TallyProfileLedgerRole =
+  | 'salesLedger'
+  | 'cashLedger'
+  | 'genericCreditLedger'
+  | 'cgstLedger'
+  | 'sgstLedger'
+  | 'igstLedger'
+  | 'roundOffLedger';
+
+export class TallyProfileMissingLedgerError extends Error {
+  readonly code = 'TALLY_PROFILE_MISSING_LEDGER' as const;
+  readonly invoiceNumber: string;
+  readonly ledgerRole: TallyProfileLedgerRole;
+
+  constructor(details: { invoiceNumber: string; ledgerRole: TallyProfileLedgerRole }) {
+    super(
+      `Invoice ${details.invoiceNumber} needs the Tally ledger "${details.ledgerRole}", but the shop's Tally profile does not set it`,
+    );
+    this.name = 'TallyProfileMissingLedgerError';
+    this.invoiceNumber = details.invoiceNumber;
+    this.ledgerRole = details.ledgerRole;
+  }
 }
 
 export interface VoucherLedgerEntryForValidation {
@@ -662,8 +699,16 @@ function renderInvoiceVoucher(params: {
   taxEntries: AggregatedTaxEntry[];
   inventoryLines: InventoryLineForVoucher[];
   godownName: string;
+  /** Shop profile for a sales voucher: its names replace the built-in ones. */
+  profile?: ShopTallyProfile;
+  /** Invoice number (or range) used in errors. Defaults to `voucherNumber`. */
+  invoiceLabel?: string;
 }): string {
   const isSales = params.voucherType === 'Sales';
+  const salesProfile = isSales ? params.profile : undefined;
+  const vchTypeName = salesProfile
+    ? salesProfile.salesVoucherTypeForExport
+    : params.voucherType;
   const tallyDate = toTallyDate(params.voucherDate);
   const gstRegType = params.partyGstin ? 'Regular' : 'Unregistered/Consumer';
 
@@ -677,13 +722,16 @@ function renderInvoiceVoucher(params: {
 
   const lines: string[] = [
     '        <TALLYMESSAGE xmlns:UDF="TallyUDF">',
-    `          <VOUCHER REMOTEID="${escapeXml(params.guid)}" VCHTYPE="${params.voucherType}" ACTION="Create" OBJVIEW="Invoice Voucher View">`,
+    `          <VOUCHER REMOTEID="${escapeXml(params.guid)}" VCHTYPE="${escapeXml(vchTypeName)}" ACTION="Create" OBJVIEW="Invoice Voucher View">`,
     `            <DATE>${tallyDate}</DATE>`,
     `            <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>`,
     `            <GUID>${escapeXml(params.guid)}</GUID>`,
     `            <REMOTEID>${escapeXml(params.guid)}</REMOTEID>`,
-    `            <VOUCHERTYPENAME>${params.voucherType}</VOUCHERTYPENAME>`,
-    `            <VOUCHERNUMBER>${escapeXml(params.voucherNumber)}</VOUCHERNUMBER>`,
+    `            <VOUCHERTYPENAME>${escapeXml(vchTypeName)}</VOUCHERTYPENAME>`,
+    // With a profile Tally numbers the voucher itself.
+    ...(salesProfile
+      ? []
+      : [`            <VOUCHERNUMBER>${escapeXml(params.voucherNumber)}</VOUCHERNUMBER>`]),
     ...(isSales
       ? []
       : [`            <REFERENCE>${escapeXml(params.voucherNumber)}</REFERENCE>`]),
@@ -739,12 +787,19 @@ function renderInvoiceVoucher(params: {
 
   // 3. Round Off Ledger Entry (only if non-zero)
   if (params.roundOffPaise !== 0) {
+    const roundOffLedgerName = salesProfile
+      ? requireProfileLedger(
+          salesProfile,
+          'roundOffLedger',
+          params.invoiceLabel ?? params.voucherNumber,
+        )
+      : 'Round Off';
     const signedRoundOff = fromPaise(
       isSales ? params.roundOffPaise : -params.roundOffPaise,
     );
     const deemedPositive = signedRoundOff < 0 ? 'Yes' : 'No';
     lines.push('            <LEDGERENTRIES.LIST>');
-    lines.push('              <LEDGERNAME>Round Off</LEDGERNAME>');
+    lines.push(`              <LEDGERNAME>${escapeXml(roundOffLedgerName)}</LEDGERNAME>`);
     lines.push(`              <ISDEEMEDPOSITIVE>${deemedPositive}</ISDEEMEDPOSITIVE>`);
     lines.push('              <ISPARTYLEDGER>No</ISPARTYLEDGER>');
     lines.push(`              <AMOUNT>${formatTallyAmount(signedRoundOff)}</AMOUNT>`);
@@ -774,7 +829,9 @@ function renderInvoiceVoucher(params: {
       : `${formatTallyQty(invLine.qty)} ${escapeXml(invLine.unit)}`;
     const rateStr = `${formatTallyAmount(taxableUnitRate)}/${escapeXml(invLine.unit)}`;
     const accountingLedger = isSales
-      ? salesLedgerName(invLine.gstSlab, params.shop.gstMode)
+      ? salesProfile
+        ? salesProfile.salesLedger
+        : salesLedgerName(invLine.gstSlab, params.shop.gstMode)
       : purchaseLedgerName(invLine.gstSlab, params.shop.gstMode);
 
     lines.push('            <ALLINVENTORYENTRIES.LIST>');
@@ -879,6 +936,7 @@ function buildDailyCashSummaryVoucher(params: {
   invoices: FinalizedInvoice[];
   defaultCashLedger: string;
   godownName: string;
+  profile?: ShopTallyProfile;
 }): string {
   const sorted = [...params.invoices].sort((a, b) =>
     a.invoiceNumber.localeCompare(b.invoiceNumber),
@@ -886,10 +944,17 @@ function buildDailyCashSummaryVoucher(params: {
   const firstNo = sorted[0]!.invoiceNumber;
   const lastNo = sorted[sorted.length - 1]!.invoiceNumber;
   const count = sorted.length;
-  const narration =
+  const summaryNarration =
     count === 1
       ? `Daily Cash Summary: ${firstNo} (1 bill)`
       : `Daily Cash Summary: ${firstNo} to ${lastNo} (${count} bills)`;
+  const invoiceLabel = count === 1 ? firstNo : `${firstNo} to ${lastNo}`;
+  const narration = params.profile
+    ? kiranNarration(invoiceLabel, summaryNarration)
+    : summaryNarration;
+  const cashLedgerName = params.profile
+    ? params.profile.cashLedger
+    : params.defaultCashLedger;
 
   const tallyDate = toTallyDate(params.date);
   const voucherNumber = `CS-${tallyDate}`;
@@ -936,7 +1001,10 @@ function buildDailyCashSummaryVoucher(params: {
     }
   }
 
-  const taxEntries = collectTaxEntriesFromLines(allLines);
+  const collectedTaxEntries = collectTaxEntriesFromLines(allLines);
+  const taxEntries = params.profile
+    ? applyProfileTaxLedgers(collectedTaxEntries, params.profile, invoiceLabel)
+    : collectedTaxEntries;
   const inventoryLines = [...invMap.values()];
 
   return renderInvoiceVoucher({
@@ -945,8 +1013,8 @@ function buildDailyCashSummaryVoucher(params: {
     voucherNumber,
     voucherDate: params.date,
     guid,
-    partyLedgerName: params.defaultCashLedger,
-    buyerOrSupplierName: params.defaultCashLedger,
+    partyLedgerName: cashLedgerName,
+    buyerOrSupplierName: cashLedgerName,
     partyStateName: params.shop.stateName,
     isCreditOrBillwise: false,
     narration,
@@ -955,7 +1023,60 @@ function buildDailyCashSummaryVoucher(params: {
     taxEntries,
     inventoryLines,
     godownName: params.godownName,
+    ...(params.profile ? { profile: params.profile, invoiceLabel } : {}),
   });
+}
+
+function requireProfileLedger(
+  profile: ShopTallyProfile,
+  role: TallyProfileLedgerRole,
+  invoiceNumber: string,
+): string {
+  const name = profile[role];
+  if (!name) {
+    throw new TallyProfileMissingLedgerError({ invoiceNumber, ledgerRole: role });
+  }
+  return name;
+}
+
+/** Party ledger for a sales invoice under a profile. Never Cash for a credit bill, never an invented ledger. */
+function resolveProfilePartyLedger(
+  invoice: FinalizedInvoice,
+  profile: ShopTallyProfile,
+  tallyPartyIds: ReadonlySet<string> | undefined,
+): string {
+  if (invoice.partyId && tallyPartyIds?.has(invoice.partyId)) {
+    return invoice.tallyPartyName;
+  }
+  if (invoice.paymentMode === 'CASH' || invoice.paymentMode === 'UPI') {
+    return requireProfileLedger(profile, 'cashLedger', invoice.invoiceNumber);
+  }
+  return requireProfileLedger(profile, 'genericCreditLedger', invoice.invoiceNumber);
+}
+
+/** Points each CGST/SGST/IGST entry at the profile's ledger for that head. */
+function applyProfileTaxLedgers(
+  entries: AggregatedTaxEntry[],
+  profile: ShopTallyProfile,
+  invoiceLabel: string,
+): AggregatedTaxEntry[] {
+  return entries.map((entry) => {
+    const role =
+      entry.head === 'CGST'
+        ? 'cgstLedger'
+        : entry.head === 'SGST'
+          ? 'sgstLedger'
+          : 'igstLedger';
+    return {
+      ...entry,
+      ledgerName: requireProfileLedger(profile, role, invoiceLabel),
+    };
+  });
+}
+
+/** Narration that starts with the Kiran invoice number, so Tally shows which bill a voucher came from. */
+function kiranNarration(invoiceLabel: string, narration?: string): string {
+  return narration ? `Kiran ${invoiceLabel} | ${narration}` : `Kiran ${invoiceLabel}`;
 }
 
 function isIntraStateWalkInCashB2cSales(
@@ -1025,12 +1146,18 @@ export function exportVouchersToTallyXml(options: ExportVouchersOptions): string
       inv.partyGstin,
       inv.partyStateCode,
     );
-    const partyLedgerName = inv.tallyPartyName || defaultCashLedger;
+    const salesProfile = isSales ? options.profile : undefined;
+    const partyLedgerName = salesProfile
+      ? resolveProfilePartyLedger(inv, salesProfile, options.tallyPartyIds)
+      : inv.tallyPartyName || defaultCashLedger;
     const isCreditOrBillwise =
       inv.paymentMode === 'CREDIT' ||
       (!isSales && partyLedgerName.toLowerCase() !== defaultCashLedger.toLowerCase());
 
-    const taxEntries = collectTaxEntriesFromLines(inv.lines);
+    const collectedTaxEntries = collectTaxEntriesFromLines(inv.lines);
+    const taxEntries = salesProfile
+      ? applyProfileTaxLedgers(collectedTaxEntries, salesProfile, inv.invoiceNumber)
+      : collectedTaxEntries;
     const inventoryLines: InventoryLineForVoucher[] = inv.lines.map((line) => ({
       tallyItemName: line.tallyItemName,
       unit: line.unit,
@@ -1055,12 +1182,17 @@ export function exportVouchersToTallyXml(options: ExportVouchersOptions): string
       partyGstin: inv.partyGstin,
       partyStateName,
       isCreditOrBillwise,
-      narration: inv.narration,
+      narration: salesProfile
+        ? kiranNarration(inv.invoiceNumber, inv.narration)
+        : inv.narration,
       grandTotalPaise: toPaise(inv.grandTotal),
       roundOffPaise: toPaise(inv.roundOff),
       taxEntries,
       inventoryLines,
       godownName: defaultGodownName,
+      ...(salesProfile
+        ? { profile: salesProfile, invoiceLabel: inv.invoiceNumber }
+        : {}),
     });
 
     datedVoucherBlocks.push({
@@ -1076,6 +1208,7 @@ export function exportVouchersToTallyXml(options: ExportVouchersOptions): string
       invoices: dayInvoices,
       defaultCashLedger,
       godownName: defaultGodownName,
+      ...(options.profile ? { profile: options.profile } : {}),
     });
     datedVoucherBlocks.push({
       sortKey: `${date}:2:CS-${toTallyDate(date)}`,
