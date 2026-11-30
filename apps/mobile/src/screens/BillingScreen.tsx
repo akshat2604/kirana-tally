@@ -211,18 +211,32 @@ export function BillingScreen() {
   };
 
   // "Scan slip" in the hero: camera (or photo library) into the kacha photo draft flow.
-  const onKachaPhoto = async () => {
+  const readKachaPhoto = async (source: 'camera' | 'gallery') => {
     try {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      const result = perm.granted
-        ? await ImagePicker.launchCameraAsync({ quality: 0.6 })
-        : await ImagePicker.launchImageLibraryAsync({ quality: 0.6 });
+      let result: ImagePicker.ImagePickerResult;
+      if (source === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        result = perm.granted
+          ? await ImagePicker.launchCameraAsync({ quality: 0.6 })
+          : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+      } else {
+        result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
+      }
       if (result.canceled || !result.assets[0]) return;
       const draft = await captureKachaPhotoDraft({ fileUri: result.assets[0].uri });
       if (draft) setActiveTab('drafts');
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('errorGeneric'));
     }
+  };
+
+  // Scan slip: take a new photo or pick one already in the gallery.
+  const onKachaPhoto = () => {
+    Alert.alert(t('photoSourceTitle'), undefined, [
+      { text: t('photoSourceCamera'), onPress: () => void readKachaPhoto('camera') },
+      { text: t('photoSourceGallery'), onPress: () => void readKachaPhoto('gallery') },
+      { text: t('cancel'), style: 'cancel' },
+    ]);
   };
 
   // "Not understood" row -> "Add as item": a new item line opens in the editor to be priced.
@@ -410,7 +424,7 @@ export function BillingScreen() {
           </View>
           <View style={styles.heroPill}>
             <Pressable
-              onPress={() => void onKachaPhoto()}
+              onPress={onKachaPhoto}
               disabled={!isWritable}
               accessibilityRole="button"
               style={[styles.heroPillBtn, !isWritable && styles.disabled]}
@@ -457,7 +471,7 @@ export function BillingScreen() {
                 <Ionicons name="barcode-outline" size={22} color={wallet.ink} />
               </Pressable>
               <Pressable
-                onPress={() => void onKachaPhoto()}
+                onPress={onKachaPhoto}
                 disabled={!isWritable}
                 accessibilityRole="button"
                 accessibilityLabel={t('kachaPhotoBtn')}

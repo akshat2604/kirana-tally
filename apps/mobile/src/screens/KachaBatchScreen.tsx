@@ -6,6 +6,7 @@ import { formatRupees } from '../i18n';
 import { radius, spacing, typography } from '../theme';
 import { ledger } from '../theme/colors';
 import { useVoiceRecorder } from '../components/useVoiceRecorder';
+import { photoTakenAt } from '../store/photoDate';
 import { KiranApiClient } from '../services/api';
 import { audioMimeTypeForUri, imageMimeTypeForUri, readFileBase64 } from '../services/audioFile';
 import {
@@ -172,6 +173,30 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
     }
   };
 
+  // Slips already photographed: pick several from the gallery at once. Each keeps the day it was taken.
+  const uploadPhotos = async () => {
+    if (!isWritable || isDemo || cameraOpen || recorder.isRecording) return;
+    setCameraOpen(true);
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 30,
+        quality: 0.6,
+        exif: true,
+      });
+      if (picked.canceled) return;
+      for (const asset of picked.assets) {
+        const takenAt = photoTakenAt(asset.exif as Record<string, unknown> | null | undefined);
+        addPendingCapture({ kind: 'PHOTO', uri: asset.uri, ...(takenAt ? { capturedAt: takenAt } : {}) });
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('errorGeneric'));
+    } finally {
+      setCameraOpen(false);
+    }
+  };
+
   const onBolo = async () => {
     if (!isWritable || isDemo || cameraOpen || micBusyRef.current) return;
     micBusyRef.current = true;
@@ -243,6 +268,14 @@ export function KachaBatchScreen({ onBack }: { onBack: () => void }) {
             label={t('kachaBatchPhoto')}
             onPress={() => void takePhotos()}
             loading={cameraOpen}
+            disabled={!isWritable || isDemo || cameraOpen || recorder.isRecording || micBusy}
+          />
+        </View>
+        <View style={styles.grow}>
+          <Button
+            variant="outline"
+            label={t('kachaBatchGallery')}
+            onPress={() => void uploadPhotos()}
             disabled={!isWritable || isDemo || cameraOpen || recorder.isRecording || micBusy}
           />
         </View>
