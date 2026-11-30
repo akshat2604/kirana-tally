@@ -73,6 +73,8 @@ export interface ImportedParty {
   tallyGuid?: string;
   role: PartyRole;
   parentGroup: string;
+  /** Direct parent group of the ledger, e.g. 'Sundry Debtors Dhariawad' (village sub-group). */
+  group?: string;
   gstin?: string;
   stateCode?: string;
   stateName?: string;
@@ -770,6 +772,7 @@ export function parseTallyMastersXml(
       ...(tallyGuid ? { tallyGuid } : {}),
       role,
       parentGroup,
+      ...(parentGroup ? { group: parentGroup } : {}),
       ...(gstin ? { gstin } : {}),
       ...(stateCode ? { stateCode } : {}),
       ...(stateName ? { stateName } : {}),
@@ -833,6 +836,7 @@ export function toSharedParties(
     tallyName: party.tallyName,
     ...(party.tallyGuid ? { tallyGuid: party.tallyGuid } : {}),
     role: party.role,
+    ...(party.group ? { group: party.group } : {}),
     ...(party.phone ? { phone: party.phone } : {}),
     ...(party.gstin ? { gstin: party.gstin } : {}),
     ...(party.stateCode ? { stateCode: party.stateCode } : {}),

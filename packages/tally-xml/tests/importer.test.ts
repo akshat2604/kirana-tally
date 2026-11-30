@@ -386,3 +386,75 @@ describe('GST 2.0 40% slab in Tally masters', () => {
     expect(result.stockItems[0]?.gstSlab).toBe(28);
   });
 });
+
+describe('party sub-groups under debtors and creditors', () => {
+  const mastersXml = `<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDATA>
+        <TALLYMESSAGE>
+          <GROUP NAME="Sundry Debtors Dhariawad"><PARENT>Sundry Debtors</PARENT></GROUP>
+          <GROUP NAME="Sundry Creditors Udaipur"><PARENT>Sundry Creditors</PARENT></GROUP>
+          <GROUP NAME="Sales Accounts"><PARENT>Primary</PARENT></GROUP>
+          <GROUP NAME="Duties &amp; Taxes"><PARENT>Primary</PARENT></GROUP>
+          <LEDGER NAME="Test Kirana">
+            <PARENT>Sundry Debtors Dhariawad</PARENT>
+          </LEDGER>
+          <LEDGER NAME="Test Wholesaler">
+            <PARENT>Sundry Creditors Udaipur</PARENT>
+          </LEDGER>
+          <LEDGER NAME="Sales GST">
+            <PARENT>Sales Accounts</PARENT>
+          </LEDGER>
+          <LEDGER NAME="CGST">
+            <PARENT>Duties &amp; Taxes</PARENT>
+          </LEDGER>
+        </TALLYMESSAGE>
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+
+  it('keeps the direct parent group and resolves the role through the group chain', () => {
+    const result = parseTallyMastersXml(mastersXml);
+
+    expect(result.parties).toHaveLength(2);
+    expect(result.parties[0]).toMatchObject({
+      tallyName: 'Test Kirana',
+      role: 'CUSTOMER',
+      group: 'Sundry Debtors Dhariawad',
+    });
+    expect(result.parties[1]).toMatchObject({
+      tallyName: 'Test Wholesaler',
+      role: 'SUPPLIER',
+      group: 'Sundry Creditors Udaipur',
+    });
+
+    const shared = toSharedParties(result.parties, 'shop-test');
+    expect(shared[0]).toMatchObject({
+      role: 'CUSTOMER',
+      group: 'Sundry Debtors Dhariawad',
+    });
+    expect(PartySchema.parse(shared[0])).toMatchObject({ group: 'Sundry Debtors Dhariawad' });
+  });
+
+  it('does not treat sales or duty ledgers as parties', () => {
+    const result = parseTallyMastersXml(mastersXml);
+    const names = result.parties.map((p) => p.tallyName);
+    expect(names).not.toContain('Sales GST');
+    expect(names).not.toContain('CGST');
+  });
+
+  it('terminates on a cyclic group chain without crashing', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE><BODY><IMPORTDATA><REQUESTDATA><TALLYMESSAGE>
+  <GROUP NAME="Loop X"><PARENT>Loop Y</PARENT></GROUP>
+  <GROUP NAME="Loop Y"><PARENT>Loop X</PARENT></GROUP>
+  <LEDGER NAME="Stuck Ledger"><PARENT>Loop X</PARENT></LEDGER>
+</TALLYMESSAGE></REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>`;
+    const result = parseTallyMastersXml(xml);
+    expect(result.parties).toEqual([]);
+    expect(result.warnings.some((w) => w.includes('Cyclic'))).toBe(true);
+  });
+});
