@@ -13,6 +13,7 @@ import { createAdminGuard, signAdminToken, ADMIN_TOKEN_TTL_SECONDS } from '../se
 import { computeShopMetrics, lineAccuracyOf } from '../services/adminMetrics.js';
 import { decideChange, undoChange, type KnowledgeChangeDeps } from '../services/knowledgeChanges.js';
 import { AppError, type AppContext } from '../types.js';
+import { registerAdminExportRoutes } from './adminExport.js';
 
 const LOGIN_WINDOW_MS = 60 * 1000;
 const LOGIN_MAX_ATTEMPTS = 5;
@@ -361,6 +362,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     await requireShop(ctx, shopId);
     return ctx.repo.listDrafts(shopId);
   });
+
+  // --- Export (JSONL, see adminExport.ts) --------------------------------------------------
+
+  registerAdminExportRoutes(app, ctx, adminOnly);
 }
 
 function undoMessage(code: 'CHANGED_SINCE' | 'NOT_APPLIED'): string {
