@@ -86,7 +86,7 @@ export function TallyScreen() {
     EXPORTED_XML: t('outboxExported'),
     SYNCED_LIVE: t('outboxSynced'),
     FAILED: 'Failed',
-    HELD_PRACTICE: 'Practice (held)',
+    HELD_PRACTICE: t('tallyHeldPractice'),
   };
   const pendingGstItems = items.filter((it) => it.gstPending === true);
   const recentOutbox = [...tallyOutbox]

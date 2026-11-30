@@ -29,6 +29,42 @@ describe('Hindi / English i18n translations parity (S14)', () => {
     }
   });
 
+  it('has every Kacha to Pakka batch screen string in English and Hindi', () => {
+    const batchKeys: TranslationKey[] = [
+      'kachaBatchTitle',
+      'kachaBatchPracticeBanner',
+      'kachaBatchPhoto',
+      'kachaBatchSpeak',
+      'kachaBatchReading',
+      'kachaBatchReady',
+      'kachaBatchToCheck',
+      'kachaBatchTallyNumber',
+      'kachaBatchNotInTally',
+      'kachaBatchIncludeInBill',
+      'kachaBatchKeepOutOfTally',
+      'kachaBatchApprove',
+      'kachaBatchApproveAll',
+      'kachaBatchDiscard',
+      'kachaBatchCash',
+      'kachaBatchUdhaar',
+      'kachaBatchBillDate',
+      'kachaBatchEntry',
+      'kachaBatchEmpty',
+      'kachaBatchRetry',
+      'kachaBatchNeedsServer',
+      'kachaBatchApproveAllConfirm',
+      'kachaBatchDiscardConfirm',
+      'kachaBatchNoCustomer',
+      'kachaBatchChecksLeft',
+      'kachaBatchStop',
+      'tallyHeldPractice',
+    ];
+    for (const key of batchKeys) {
+      expect(en[key], `en.${key}`).toBeTruthy();
+      expect(hi[key], `hi.${key}`).toBeTruthy();
+    }
+  });
+
   it('interpolates parameters cleanly in both languages', () => {
     expect(translate('en', 'finalizeBillBtn', { amount: 245 })).toContain('245');
     expect(translate('hi', 'finalizeBillBtn', { amount: 245 })).toContain('245');
