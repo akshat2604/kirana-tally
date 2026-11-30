@@ -42,3 +42,10 @@ Found while moving code verbatim into `apps/mobile/src/store/billing/`. Behaviou
 
 12. **Invoice and voucher dates use the UTC calendar day.** `getTodayIso()` (`billing/ids.ts`) is `new Date().toISOString().slice(0, 10)`, and it supplies the default `invoiceDate` (counter finalize, draft confirm) and `voucherDate` (receipts). For an IST shop, bills made between 00:00 and 05:30 IST get the previous day's date. Owner or code review should decide whether this should use the local date. (`billing/ids.ts` `getTodayIso`; callers in `billingLogic.ts`.)
 13. **Unit-differs check reason is English only.** `UNIT_DIFFERS_CHECK_REASON` (`billing/units.ts`) is a plain English string with no `hi` entry, already noted in AGENTS.md section 6 item 34. (`billing/units.ts`.)
+
+## Phase 1 re-split (billing.ts against current main, 2026-12-01) findings, not fixed
+
+Found while moving code verbatim into `apps/api/src/services/billing/`. Behaviour is unchanged; 505 API tests and tsc pass after every extraction. Items 12 and 13 are placement and layout drift, not bugs.
+
+12. **Spec module list drift.** The spec's list was extended to keep modules under about 400 lines and to avoid cycles: `sideEffects.ts` also holds `updatePriceIntelligence` (a price side effect, not in the spec's list), `draftConfirm.ts` holds `confirmDraft` (drafts.ts would be about 440 lines with it), and `common.ts` holds `ensureShop`, `round3`, `todayIsoDate` and the `BillingDeps` type. Spec 1 should be updated to match. (`billing/sideEffects.ts`, `billing/draftConfirm.ts`, `billing/common.ts`.)
+13. **Moved code is not byte-identical.** Class methods became module functions with a leading `deps: BillingDeps` parameter where they use `this.repo`, `this.voiceLog`, `this.adminStore`, `this.correctionLog` or `this.deps`. `this.repo` becomes `deps.repo`, and `this.x(...)` calls become `x(deps, ...)`. Bodies are de-indented by two spaces and parameter lists are one per line. Every moved top-level name is exported from its module (the barrel in `billing.ts` re-exports only the names that were exported before). Narrow the exports in a later pass.
