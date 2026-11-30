@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "khata mein likh lo..."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_khata_mein",
+        "itemName": "Khata Mein",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "Khata Mein",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_khata_mein",
+          "itemName": "Khata Mein",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Khata Mein",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "khata mein",
+        "lineIndex": 0,
+        "parsedQty": 1,
+        "rawText": "khata mein ...",
+        "reason": "Item \"khata mein\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_khata_mein"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CREDIT",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "khata mein ...",
+          "qty": 1,
+          "rawText": "khata mein ...",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CREDIT",
+      "transcript": "khata mein likh lo...",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "khata mein likh lo...",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

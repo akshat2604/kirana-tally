@@ -1,0 +1,190 @@
+{
+  "input": {
+    "transcript": "kaju 200, maggi hata do"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "0801",
+        "isTaxInclusive": true,
+        "itemId": "new_kaju",
+        "itemName": "Kaju",
+        "qty": 1,
+        "rate": 200,
+        "tallyItemName": "Kaju",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 200,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "0801",
+          "isTaxInclusive": true,
+          "itemId": "new_kaju",
+          "itemName": "Kaju",
+          "qty": 1,
+          "rate": 200,
+          "tallyItemName": "Kaju",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "kaju",
+        "lineIndex": 0,
+        "rawText": "kaju 200",
+        "reason": "Item \"kaju\" not found in shop catalog",
+        "spokenAmount": 200,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Dry Fruits & Nuts",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "0801",
+        "targetItemId": "new_kaju"
+      },
+      {
+        "action": "REMOVE",
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-maggi-70g",
+            "itemName": "Maggi 2-Minute Noodles 70g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 14
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Britannia Marie Gold 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 35
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Frooti Mango Drink 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Haldiram Moong Dal Namkeen 150g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 45
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Maaza Mango Drink 600ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 40
+          }
+        ],
+        "itemText": "maggi",
+        "lineIndex": 1,
+        "matchedItem": {
+          "aliases": [
+            "magi",
+            "maggi",
+            "noodles",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 12,
+              "mrp": 168,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851434",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item-maggi-70g",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 14,
+          "name": "Maggi 2-Minute Noodles 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "priceStats": {
+            "sampleCount": 70,
+            "shopAvgSellingPrice": 14,
+            "shopLastSellingPrice": 14
+          },
+          "sellingPrice": 14,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Maggi Noodles 70g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Pkt",
+        "rawText": "maggi",
+        "reason": "Matched Maggi 2-Minute Noodles 70g: 1 Pkt (1 Pkt) @ ₹14/Pkt",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-maggi-70g"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kaju",
+          "qty": null,
+          "rawText": "kaju 200",
+          "spokenAmount": 200,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "REMOVE",
+          "itemText": "maggi",
+          "qty": 1,
+          "rawText": "maggi",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "kaju 200, maggi hata do",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "kaju 200, maggi hata do",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

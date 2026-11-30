@@ -1,0 +1,154 @@
+{
+  "input": {
+    "transcript": "surf 2 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 18,
+        "hsnCode": "3402",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Surf Excel Easy Wash 1Kg",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Surf Excel Easy Wash 1Kg",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 18,
+          "hsnCode": "3402",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Surf Excel Easy Wash 1Kg",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Surf Excel Easy Wash 1Kg",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Surf Excel Easy Wash 1Kg",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 140
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Saunf Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Gemini Sunflower Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 165
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-saras-ghee-500ml",
+            "itemName": "Saras Desi Ghee 500ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 390
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Saras Gold Milk 500ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 34
+          }
+        ],
+        "itemText": "surf",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "surf",
+            "surf excel",
+            "सर्फ"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [],
+              "conversionFactor": 12,
+              "mrp": 1680,
+              "sellingPrice": 1680,
+              "tallyUnitName": "Carton",
+              "unit": "Carton"
+            }
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 18,
+          "hsnCode": "3402",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 140,
+          "name": "Surf Excel Easy Wash 1Kg",
+          "openingRate": 121,
+          "openingStock": 25,
+          "sellingPrice": 140,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Surf Excel Easy Wash 1Kg"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "surf 2 kilo",
+        "reason": "Best guess for \"surf (unit differs from the item's unit)\": Matched Surf Excel Easy Wash 1Kg: 2 Kg (2 Pkt) @ ₹0/Kg",
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "surf",
+          "qty": 2,
+          "rawText": "surf 2 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "surf 2 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "surf 2 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

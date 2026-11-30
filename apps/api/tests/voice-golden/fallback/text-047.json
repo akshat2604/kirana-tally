@@ -1,0 +1,162 @@
+{
+  "input": {
+    "transcript": "maggi 2"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1902",
+        "isTaxInclusive": true,
+        "itemId": "item-maggi-70g",
+        "itemName": "Maggi 2-Minute Noodles 70g",
+        "qty": 2,
+        "rate": 14,
+        "tallyItemName": "Maggi Noodles 70g",
+        "unit": "Pkt"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 28,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item-maggi-70g",
+          "itemName": "Maggi 2-Minute Noodles 70g",
+          "qty": 2,
+          "rate": 14,
+          "tallyItemName": "Maggi Noodles 70g",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-maggi-70g",
+            "itemName": "Maggi 2-Minute Noodles 70g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 14
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Britannia Marie Gold 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 35
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Frooti Mango Drink 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Haldiram Moong Dal Namkeen 150g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 45
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Maaza Mango Drink 600ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 40
+          }
+        ],
+        "itemText": "maggi",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "magi",
+            "maggi",
+            "noodles",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 12,
+              "mrp": 168,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851434",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item-maggi-70g",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 14,
+          "name": "Maggi 2-Minute Noodles 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "priceStats": {
+            "sampleCount": 70,
+            "shopAvgSellingPrice": 14,
+            "shopLastSellingPrice": 14
+          },
+          "sellingPrice": 14,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Maggi Noodles 70g"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Pkt",
+        "rawText": "maggi 2",
+        "reason": "Matched Maggi 2-Minute Noodles 70g: 2 Pkt (2 Pkt) @ ₹14/Pkt",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-maggi-70g"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "maggi",
+          "qty": 2,
+          "rawText": "maggi 2",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "maggi 2",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "maggi 2",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

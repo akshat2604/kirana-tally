@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0401",
+        "isTaxInclusive": true,
+        "itemId": "new_aloo_pyaj_doodh_ek_katta_vimal_ka_ek_katta_baje",
+        "itemName": "Aloo Pyaj Doodh Ek Katta Vimal Ka Ek Katta Baje",
+        "qty": 1,
+        "rate": 100,
+        "tallyItemName": "Aloo Pyaj Doodh Ek Katta Vimal Ka Ek Katta Baje",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 100,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0401",
+          "isTaxInclusive": true,
+          "itemId": "new_aloo_pyaj_doodh_ek_katta_vimal_ka_ek_katta_baje",
+          "itemName": "Aloo Pyaj Doodh Ek Katta Vimal Ka Ek Katta Baje",
+          "qty": 1,
+          "rate": 100,
+          "tallyItemName": "Aloo Pyaj Doodh Ek Katta Vimal Ka Ek Katta Baje",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "aloo pyaj doodh ek katta vimal ka ek katta baje",
+        "lineIndex": 0,
+        "rawText": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+        "reason": "Item \"aloo pyaj doodh ek katta vimal ka ek katta baje\" not found in shop catalog",
+        "spokenAmount": 100,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Fresh Milk / Doodh",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0401",
+        "targetItemId": "new_aloo_pyaj_doodh_ek_katta_vimal_ka_ek_katta_baje"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "customer_1 2 kilo aloo 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+          "qty": null,
+          "rawText": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+          "spokenAmount": 100,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

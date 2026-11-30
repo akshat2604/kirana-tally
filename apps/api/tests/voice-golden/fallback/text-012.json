@@ -1,0 +1,136 @@
+{
+  "input": {
+    "transcript": "Mahendra ji Jain ke khate mein 16mm sariya 2 kilo 10000 rupaye, 12mm sariya 5 kilo 10000 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16mm_sariya_2_kilo",
+        "itemName": "16mm Sariya 2 Kilo",
+        "qty": 1,
+        "rate": 10000,
+        "tallyItemName": "16mm Sariya 2 Kilo",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_12mm_sariya_5_kilo",
+        "itemName": "12mm Sariya 5 Kilo",
+        "qty": 1,
+        "rate": 10000,
+        "tallyItemName": "12mm Sariya 5 Kilo",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 20000,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16mm_sariya_2_kilo",
+          "itemName": "16mm Sariya 2 Kilo",
+          "qty": 1,
+          "rate": 10000,
+          "tallyItemName": "16mm Sariya 2 Kilo",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16mm sariya 2 kilo",
+        "lineIndex": 0,
+        "rawText": "16mm sariya 2 kilo 10000 rupaye",
+        "reason": "Item \"16mm sariya 2 kilo\" not found in shop catalog",
+        "spokenAmount": 10000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_16mm_sariya_2_kilo"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_12mm_sariya_5_kilo",
+          "itemName": "12mm Sariya 5 Kilo",
+          "qty": 1,
+          "rate": 10000,
+          "tallyItemName": "12mm Sariya 5 Kilo",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "12mm sariya 5 kilo",
+        "lineIndex": 1,
+        "rawText": "12mm sariya 5 kilo 10000 rupaye",
+        "reason": "Item \"12mm sariya 5 kilo\" not found in shop catalog",
+        "spokenAmount": 10000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_12mm_sariya_5_kilo"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "Mahendra ji Jain",
+      "spokenName": "Mahendra ji Jain"
+    },
+    "paymentMode": "CREDIT",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya 2 kilo",
+          "qty": null,
+          "rawText": "16mm sariya 2 kilo 10000 rupaye",
+          "spokenAmount": 10000,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "12mm sariya 5 kilo",
+          "qty": null,
+          "rawText": "12mm sariya 5 kilo 10000 rupaye",
+          "spokenAmount": 10000,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": "Mahendra ji Jain",
+      "paymentMode": "CREDIT",
+      "transcript": "Mahendra ji Jain ke khate mein 16mm sariya 2 kilo 10000 rupaye, 12mm sariya 5 kilo 10000 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "Mahendra ji Jain ke khate mein 16mm sariya 2 kilo 10000 rupaye, 12mm sariya 5 kilo 10000 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

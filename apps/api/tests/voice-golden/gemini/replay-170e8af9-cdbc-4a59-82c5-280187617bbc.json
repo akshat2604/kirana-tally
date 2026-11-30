@@ -1,0 +1,342 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "pyaj",
+          "qty": 2,
+          "rawText": "pyaj 2 kilo 100 rupaye",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 5,
+          "rawText": "Vimal 5 kilo 250 rupaye",
+          "spokenAmount": 250,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tansen",
+          "qty": 4,
+          "rawText": "Tansen char 450 rupaye",
+          "spokenAmount": 450,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "special bidi",
+          "qty": 10,
+          "rawText": "special bidi 10 1215 rupaye",
+          "spokenAmount": 1215,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+      "voucherType": "SALES"
+    },
+    "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0709",
+        "isTaxInclusive": true,
+        "itemId": "new_pyaj",
+        "itemName": "Pyaj",
+        "qty": 2,
+        "rate": 50,
+        "tallyItemName": "Pyaj",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 5,
+        "rate": 50,
+        "tallyItemName": "Vimal",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 4,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_tansen",
+        "itemName": "Tansen",
+        "qty": 4,
+        "rate": 112.5,
+        "tallyItemName": "Tansen",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 10,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 40,
+        "gstSource": "HINT",
+        "hsnCode": "2106",
+        "isTaxInclusive": true,
+        "itemId": "new_special_bidi",
+        "itemName": "Special Bidi",
+        "qty": 10,
+        "rate": 121.5,
+        "tallyItemName": "Special Bidi",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 2015,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0709",
+          "isTaxInclusive": true,
+          "itemId": "new_pyaj",
+          "itemName": "Pyaj",
+          "qty": 2,
+          "rate": 50,
+          "tallyItemName": "Pyaj",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "pyaj",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "pyaj 2 kilo 100 rupaye",
+        "reason": "Item \"pyaj\" not found in shop catalog",
+        "spokenAmount": 100,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Fresh Vegetables & Fruits / Sabzi",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0709",
+        "targetItemId": "new_pyaj"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 5,
+          "rate": 50,
+          "tallyItemName": "Vimal",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Vim Dishwash Bar 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Butter 100g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 58
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Cow Ghee 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 700
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Paneer 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 95
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Cadbury Oreo Vanilla 120g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 35
+          }
+        ],
+        "itemText": "Vimal",
+        "lineIndex": 1,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "Vimal 5 kilo 250 rupaye",
+        "reason": "Spoken weight \"Vimal\" only resembles packet item \"Vim Dishwash Bar 200g\". Item \"Vimal\" not found in shop catalog",
+        "spokenAmount": 250,
+        "status": "CLARIFY",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 4,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_tansen",
+          "itemName": "Tansen",
+          "qty": 4,
+          "rate": 112.5,
+          "tallyItemName": "Tansen",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Tansen",
+        "lineIndex": 2,
+        "parsedQty": 4,
+        "rawText": "Tansen char 450 rupaye",
+        "reason": "Item \"Tansen\" not found in shop catalog",
+        "spokenAmount": 450,
+        "status": "UNKNOWN",
+        "targetItemId": "new_tansen"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 10,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 40,
+          "gstSource": "HINT",
+          "hsnCode": "2106",
+          "isTaxInclusive": true,
+          "itemId": "new_special_bidi",
+          "itemName": "Special Bidi",
+          "qty": 10,
+          "rate": 121.5,
+          "tallyItemName": "Special Bidi",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "special bidi",
+        "lineIndex": 3,
+        "parsedQty": 10,
+        "rawText": "special bidi 10 1215 rupaye",
+        "reason": "Item \"special bidi\" not found in shop catalog",
+        "spokenAmount": 1215,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Pan Masala & Tobacco Products",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 40,
+        "suggestedHsnCode": "2106",
+        "targetItemId": "new_special_bidi"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_1",
+      "spokenName": "CUSTOMER_1"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "pyaj",
+          "qty": 2,
+          "rawText": "pyaj 2 kilo 100 rupaye",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 5,
+          "rawText": "Vimal 5 kilo 250 rupaye",
+          "spokenAmount": 250,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tansen",
+          "qty": 4,
+          "rawText": "Tansen char 450 rupaye",
+          "spokenAmount": 450,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "special bidi",
+          "qty": 10,
+          "rawText": "special bidi 10 1215 rupaye",
+          "spokenAmount": 1215,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

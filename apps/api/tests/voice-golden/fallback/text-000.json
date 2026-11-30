@@ -1,0 +1,319 @@
+{
+  "input": {
+    "transcript": "2 forchun tel aur 1 box lux, shrma ji ra khata mein"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Ltr",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "item-fortune-oil-1l",
+        "itemName": "Fortune Refined Soyabean Oil 1L",
+        "qty": 2,
+        "rate": 145,
+        "tallyItemName": "Fortune Soyabean Oil 1L",
+        "unit": "Ltr"
+      },
+      {
+        "baseQty": 12,
+        "baseUnit": "Pcs",
+        "conversionFactor": 12,
+        "gstSlab": 5,
+        "hsnCode": "3401",
+        "isTaxInclusive": true,
+        "itemId": "item-lux-soap",
+        "itemName": "Lux International Soap 100g",
+        "qty": 1,
+        "rate": 220,
+        "tallyItemName": "Lux Soap 100g",
+        "unit": "Box"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 510,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Ltr",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item-fortune-oil-1l",
+          "itemName": "Fortune Refined Soyabean Oil 1L",
+          "qty": 2,
+          "rate": 145,
+          "tallyItemName": "Fortune Soyabean Oil 1L",
+          "unit": "Ltr"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item-fortune-oil-1l",
+            "itemName": "Fortune Refined Soyabean Oil 1L",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Fortune Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "phonetic",
+            "score": 0.8533,
+            "sellingPrice": 185
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Engine Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.5451,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Parachute Coconut Oil 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.5114,
+            "sellingPrice": 115
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Gemini Sunflower Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.4784,
+            "sellingPrice": 165
+          }
+        ],
+        "itemText": "forchun tel",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "fortune oil",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "पेटी"
+              ],
+              "barcode": "8906007280115-BOX",
+              "conversionFactor": 16,
+              "mrp": 2480,
+              "sellingPrice": 2240,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280115",
+          "baseUnit": "Ltr",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item-fortune-oil-1l",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 155,
+          "name": "Fortune Refined Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 80,
+          "priceStats": {
+            "sampleCount": 40,
+            "shopAvgSellingPrice": 145,
+            "shopLastSellingPrice": 145
+          },
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Fortune Soyabean Oil 1L"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Ltr",
+        "rawText": "2 forchun tel",
+        "reason": "Matched Fortune Refined Soyabean Oil 1L: 2 Ltr (2 Ltr) @ ₹145/Ltr",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-fortune-oil-1l"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 12,
+          "baseUnit": "Pcs",
+          "conversionFactor": 12,
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "isTaxInclusive": true,
+          "itemId": "item-lux-soap",
+          "itemName": "Lux International Soap 100g",
+          "qty": 1,
+          "rate": 220,
+          "tallyItemName": "Lux Soap 100g",
+          "unit": "Box"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item-lux-soap",
+            "itemName": "Lux International Soap 100g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Badam Almond Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 750
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Basmati Rice Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 110
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Britannia Milk Bikis 150g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 30
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Chana Dal Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 95
+          }
+        ],
+        "itemText": "lux",
+        "lineIndex": 1,
+        "matchedItem": {
+          "aliases": [
+            "lux sabun",
+            "lux",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030890123-BOX",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030890123",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item-lux-soap",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 22,
+          "name": "Lux International Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "priceStats": {
+            "sampleCount": 52,
+            "shopAvgSellingPrice": 20,
+            "shopLastSellingPrice": 20
+          },
+          "sellingPrice": 20,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Lux Soap 100g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Box",
+        "rawText": "1 box lux",
+        "reason": "Matched Lux International Soap 100g: 1 Box (12 Pcs) @ ₹220/Box",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-lux-soap"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [
+        {
+          "matchedOn": "alias",
+          "partyId": "party-ramesh-sharma",
+          "partyName": "Ramesh Sharma",
+          "phone": "+919829055501",
+          "score": 0.93
+        },
+        {
+          "matchedOn": "alias",
+          "partyId": "party-suresh-sharma",
+          "partyName": "Suresh Sharma",
+          "phone": "+919829055502",
+          "score": 0.93
+        }
+      ],
+      "decision": "CLARIFY",
+      "rawText": "shrma ji",
+      "spokenName": "shrma ji"
+    },
+    "paymentMode": "CREDIT",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "forchun tel",
+          "qty": 2,
+          "rawText": "2 forchun tel",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "lux",
+          "qty": 1,
+          "rawText": "1 box lux",
+          "spokenAmount": null,
+          "unit": "Box",
+          "unitRate": null
+        }
+      ],
+      "partyText": "shrma ji",
+      "paymentMode": "CREDIT",
+      "transcript": "2 forchun tel aur 1 box lux, shrma ji ra khata mein",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 forchun tel aur 1 box lux, shrma ji ra khata mein",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

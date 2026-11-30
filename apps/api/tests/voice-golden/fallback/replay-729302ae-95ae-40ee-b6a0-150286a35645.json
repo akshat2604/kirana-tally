@@ -1,0 +1,33 @@
+{
+  "input": {
+    "transcript": "rameh ji prasad"
+  },
+  "result": {
+    "draftLines": [],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "rameh ji prasad",
+      "spokenName": "rameh ji prasad"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [],
+      "partyText": "rameh ji prasad",
+      "paymentMode": "CASH",
+      "transcript": "rameh ji prasad",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "rameh ji prasad",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

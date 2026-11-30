@@ -1,0 +1,205 @@
+{
+  "input": {
+    "transcript": "Ramesh ji ko 2 kilo cheeni, phone 9876543210"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_phone",
+        "itemName": "Phone",
+        "qty": 1,
+        "rate": 9876543210,
+        "tallyItemName": "Phone",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 9876543298,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "cheeni",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "2 kilo cheeni",
+        "reason": "Matched Sugar (Loose Cheeni): 2 Kg (2 Kg) @ ₹44/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_phone",
+          "itemName": "Phone",
+          "qty": 1,
+          "rate": 9876543210,
+          "tallyItemName": "Phone",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "phone",
+        "lineIndex": 1,
+        "rawText": "phone 9876543210",
+        "reason": "Item \"phone\" not found in shop catalog",
+        "spokenAmount": 9876543210,
+        "status": "UNKNOWN",
+        "targetItemId": "new_phone"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [
+        {
+          "matchedOn": "alias",
+          "partyId": "party-ramesh-sharma",
+          "partyName": "Ramesh Sharma",
+          "phone": "+919829055501",
+          "score": 0.99
+        }
+      ],
+      "decision": "AUTO_MATCH",
+      "party": {
+        "aliases": [
+          "ramesh ji",
+          "ramesh bhaiya",
+          "रमेश शर्मा"
+        ],
+        "gstin": "08AABCR1234C1Z2",
+        "id": "party-ramesh-sharma",
+        "name": "Ramesh Sharma",
+        "openingBalance": 1250,
+        "phone": "+919829055501",
+        "role": "CUSTOMER",
+        "shopId": "shop-demo-rajasthan",
+        "stateCode": "08",
+        "stateName": "Rajasthan",
+        "tallyName": "Ramesh Sharma"
+      },
+      "rawText": "Ramesh ji",
+      "spokenName": "Ramesh ji"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "cheeni",
+          "qty": 2,
+          "rawText": "2 kilo cheeni",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "phone",
+          "qty": null,
+          "rawText": "phone 9876543210",
+          "spokenAmount": 9876543210,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": "Ramesh ji",
+      "paymentMode": "CASH",
+      "transcript": "Ramesh ji ko 2 kilo cheeni, phone 9876543210",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "Ramesh ji ko 2 kilo cheeni, phone 9876543210",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

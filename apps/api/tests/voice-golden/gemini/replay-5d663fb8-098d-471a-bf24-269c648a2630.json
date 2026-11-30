@@ -1,0 +1,40 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CREDIT",
+      "transcript": "khata mein likh lo...",
+      "voucherType": "SALES"
+    },
+    "transcript": "khata mein likh lo..."
+  },
+  "result": {
+    "draftLines": [],
+    "draftStatus": "DRAFT",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CREDIT",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CREDIT",
+      "transcript": "khata mein likh lo...",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "khata mein likh lo...",
+    "unreadText": [
+      "lo"
+    ],
+    "voucherType": "SALES"
+  }
+}

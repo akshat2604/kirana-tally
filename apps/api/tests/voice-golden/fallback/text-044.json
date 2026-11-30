@@ -1,0 +1,97 @@
+{
+  "input": {
+    "transcript": "kaju 250 gram 1000 rupaye kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 0.25,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "0801",
+        "isTaxInclusive": true,
+        "itemId": "new_kaju",
+        "itemName": "Kaju",
+        "qty": 0.25,
+        "rate": 1000,
+        "tallyItemName": "Kaju",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 250,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 0.25,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "0801",
+          "isTaxInclusive": true,
+          "itemId": "new_kaju",
+          "itemName": "Kaju",
+          "qty": 0.25,
+          "rate": 1000,
+          "tallyItemName": "Kaju",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Bikaji Aloo Bhujia 400g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 110
+          }
+        ],
+        "itemText": "kaju",
+        "lineIndex": 0,
+        "parsedQty": 0.25,
+        "parsedUnit": "Kg",
+        "rawText": "kaju 250 gram 1000 rupaye kilo",
+        "reason": "Spoken weight \"kaju\" only resembles packet item \"Bikaji Aloo Bhujia 400g\". Item \"kaju\" not found in shop catalog",
+        "status": "CLARIFY",
+        "suggestedGstCategory": "Dry Fruits & Nuts",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "0801",
+        "targetItemId": "new_kaju"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kaju",
+          "qty": 0.25,
+          "rawText": "kaju 250 gram 1000 rupaye kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 1000
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "kaju 250 gram 1000 rupaye kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "kaju 250 gram 1000 rupaye kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

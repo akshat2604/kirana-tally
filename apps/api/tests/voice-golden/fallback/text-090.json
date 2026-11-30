@@ -1,0 +1,123 @@
+{
+  "input": {
+    "transcript": "sawla 2 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_sawla",
+        "itemName": "Sawla",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Sawla",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_sawla",
+          "itemName": "Sawla",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Sawla",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-tata-salt-1kg",
+            "itemName": "Tata Iodized Salt 1Kg",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 28
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Basmati Rice Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 110
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Cycle Agarbatti 3-in-1",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 50
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Eveready AA Battery Pack of 2",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 40
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Eveready AAA Battery Pack of 2",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 30
+          }
+        ],
+        "itemText": "sawla",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "sawla 2 kilo",
+        "reason": "Spoken weight \"sawla\" only resembles packet item \"Tata Iodized Salt 1Kg\". Item \"sawla\" not found in shop catalog",
+        "status": "CLARIFY",
+        "targetItemId": "new_sawla"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "sawla",
+          "qty": 2,
+          "rawText": "sawla 2 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "sawla 2 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "sawla 2 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

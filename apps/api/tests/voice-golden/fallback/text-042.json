@@ -1,0 +1,495 @@
+{
+  "input": {
+    "transcript": "forchun tel 290, pachas rupiya ri cheeni, item A 1950, ramesh bhaiya ke khate mein"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Ltr",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "item-fortune-oil-1l",
+        "itemName": "Fortune Refined Soyabean Oil 1L",
+        "qty": 2,
+        "rate": 145,
+        "tallyItemName": "Fortune Soyabean Oil 1L",
+        "unit": "Ltr"
+      },
+      {
+        "baseQty": 1.136,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "overrideLineTotal": 50,
+        "qty": 1.136,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "0405",
+        "isTaxInclusive": true,
+        "itemId": "item-saras-ghee-500ml",
+        "itemName": "Saras Desi Ghee 500ml",
+        "qty": 5,
+        "rate": 390,
+        "tallyItemName": "Saras Desi Ghee 500ml",
+        "unit": "Pkt"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 2290,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Ltr",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item-fortune-oil-1l",
+          "itemName": "Fortune Refined Soyabean Oil 1L",
+          "qty": 2,
+          "rate": 145,
+          "tallyItemName": "Fortune Soyabean Oil 1L",
+          "unit": "Ltr"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item-fortune-oil-1l",
+            "itemName": "Fortune Refined Soyabean Oil 1L",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Fortune Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "phonetic",
+            "score": 0.8533,
+            "sellingPrice": 185
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Engine Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.5451,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Parachute Coconut Oil 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.5114,
+            "sellingPrice": 115
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Gemini Sunflower Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.4784,
+            "sellingPrice": 165
+          }
+        ],
+        "itemText": "forchun tel",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "fortune oil",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "पेटी"
+              ],
+              "barcode": "8906007280115-BOX",
+              "conversionFactor": 16,
+              "mrp": 2480,
+              "sellingPrice": 2240,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280115",
+          "baseUnit": "Ltr",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item-fortune-oil-1l",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 155,
+          "name": "Fortune Refined Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 80,
+          "priceStats": {
+            "sampleCount": 40,
+            "shopAvgSellingPrice": 145,
+            "shopLastSellingPrice": 145
+          },
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Fortune Soyabean Oil 1L"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Ltr",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 2,
+              "confidence": 0.95,
+              "conversionFactor": 1,
+              "deviationPct": 0,
+              "effectiveRate": 145,
+              "kind": "EXACT_UNIT_MULTIPLE",
+              "qty": 2,
+              "reason": "2 Ltr @ ₹145/Ltr = ₹290",
+              "referenceRate": 145,
+              "total": 290,
+              "unit": "Ltr"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 145,
+          "selected": {
+            "baseQty": 2,
+            "confidence": 0.95,
+            "conversionFactor": 1,
+            "deviationPct": 0,
+            "effectiveRate": 145,
+            "kind": "EXACT_UNIT_MULTIPLE",
+            "qty": 2,
+            "reason": "2 Ltr @ ₹145/Ltr = ₹290",
+            "referenceRate": 145,
+            "total": 290,
+            "unit": "Ltr"
+          }
+        },
+        "rawText": "forchun tel 290",
+        "reason": "Matched Fortune Refined Soyabean Oil 1L: 2 Ltr @ ₹145/Ltr = ₹290",
+        "spokenAmount": 290,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-fortune-oil-1l"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 1.136,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "overrideLineTotal": 50,
+          "qty": 1.136,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "cheeni",
+        "lineIndex": 1,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 1.136,
+        "parsedUnit": "Kg",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 1.136,
+              "confidence": 0.94,
+              "conversionFactor": 1,
+              "deviationPct": 0,
+              "effectiveRate": 44,
+              "kind": "LOOSE_WEIGHT_RUPEE_BILLING",
+              "qty": 1.136,
+              "reason": "Loose ₹50 ÷ ₹44/Kg = 1.136 Kg",
+              "referenceRate": 44,
+              "total": 50,
+              "unit": "Kg"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 44,
+          "selected": {
+            "baseQty": 1.136,
+            "confidence": 0.94,
+            "conversionFactor": 1,
+            "deviationPct": 0,
+            "effectiveRate": 44,
+            "kind": "LOOSE_WEIGHT_RUPEE_BILLING",
+            "qty": 1.136,
+            "reason": "Loose ₹50 ÷ ₹44/Kg = 1.136 Kg",
+            "referenceRate": 44,
+            "total": 50,
+            "unit": "Kg"
+          }
+        },
+        "rawText": "pachas rupiya ri cheeni",
+        "reason": "Matched Sugar (Loose Cheeni): Loose ₹50 ÷ ₹44/Kg = 1.136 Kg",
+        "spokenAmount": 50,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "0405",
+          "isTaxInclusive": true,
+          "itemId": "item-saras-ghee-500ml",
+          "itemName": "Saras Desi Ghee 500ml",
+          "qty": 5,
+          "rate": 390,
+          "tallyItemName": "Saras Desi Ghee 500ml",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-saras-ghee-500ml",
+            "itemName": "Saras Desi Ghee 500ml",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 390
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Eveready AA Battery Pack of 2",
+            "matchedOn": "fuzzy",
+            "score": 0.5117,
+            "sellingPrice": 40
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Eveready AAA Battery Pack of 2",
+            "matchedOn": "fuzzy",
+            "score": 0.5117,
+            "sellingPrice": 30
+          }
+        ],
+        "itemText": "item A",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "ghee",
+            "saras ghee",
+            "desi ghee",
+            "item a",
+            "घी"
+          ],
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "0405",
+          "id": "item-saras-ghee-500ml",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 405,
+          "name": "Saras Desi Ghee 500ml",
+          "openingRate": 355,
+          "openingStock": 35,
+          "priceStats": {
+            "sampleCount": 25,
+            "shopAvgSellingPrice": 390,
+            "shopLastSellingPrice": 390
+          },
+          "sellingPrice": 390,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Saras Desi Ghee 500ml"
+        },
+        "parsedQty": 5,
+        "parsedUnit": "Pkt",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 5,
+              "confidence": 0.95,
+              "conversionFactor": 1,
+              "deviationPct": 0,
+              "effectiveRate": 390,
+              "kind": "EXACT_UNIT_MULTIPLE",
+              "qty": 5,
+              "reason": "5 Pkt @ ₹390/Pkt = ₹1950",
+              "referenceRate": 390,
+              "total": 1950,
+              "unit": "Pkt"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 390,
+          "selected": {
+            "baseQty": 5,
+            "confidence": 0.95,
+            "conversionFactor": 1,
+            "deviationPct": 0,
+            "effectiveRate": 390,
+            "kind": "EXACT_UNIT_MULTIPLE",
+            "qty": 5,
+            "reason": "5 Pkt @ ₹390/Pkt = ₹1950",
+            "referenceRate": 390,
+            "total": 1950,
+            "unit": "Pkt"
+          }
+        },
+        "rawText": "item A 1950",
+        "reason": "Matched Saras Desi Ghee 500ml: 5 Pkt @ ₹390/Pkt = ₹1950",
+        "spokenAmount": 1950,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-saras-ghee-500ml"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": {
+      "candidates": [
+        {
+          "matchedOn": "alias",
+          "partyId": "party-ramesh-sharma",
+          "partyName": "Ramesh Sharma",
+          "phone": "+919829055501",
+          "score": 0.99
+        }
+      ],
+      "decision": "AUTO_MATCH",
+      "party": {
+        "aliases": [
+          "ramesh ji",
+          "ramesh bhaiya",
+          "रमेश शर्मा"
+        ],
+        "gstin": "08AABCR1234C1Z2",
+        "id": "party-ramesh-sharma",
+        "name": "Ramesh Sharma",
+        "openingBalance": 1250,
+        "phone": "+919829055501",
+        "role": "CUSTOMER",
+        "shopId": "shop-demo-rajasthan",
+        "stateCode": "08",
+        "stateName": "Rajasthan",
+        "tallyName": "Ramesh Sharma"
+      },
+      "rawText": "ramesh bhaiya",
+      "spokenName": "ramesh bhaiya"
+    },
+    "paymentMode": "CREDIT",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "forchun tel",
+          "qty": null,
+          "rawText": "forchun tel 290",
+          "spokenAmount": 290,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "cheeni",
+          "qty": null,
+          "rawText": "pachas rupiya ri cheeni",
+          "spokenAmount": 50,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "item A",
+          "qty": null,
+          "rawText": "item A 1950",
+          "spokenAmount": 1950,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": "ramesh bhaiya",
+      "paymentMode": "CREDIT",
+      "transcript": "forchun tel 290, pachas rupiya ri cheeni, item A 1950, ramesh bhaiya ke khate mein",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "forchun tel 290, pachas rupiya ri cheeni, item A 1950, ramesh bhaiya ke khate mein",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

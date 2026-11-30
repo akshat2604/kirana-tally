@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "0910",
+        "isTaxInclusive": true,
+        "itemId": "new_lehsun_pyaj_shimla_mirch_ek_lehenga_ek_saadi_ek_shoes_ek_ticket",
+        "itemName": "Lehsun Pyaj Shimla Mirch Ek Lehenga Ek Saadi Ek Shoes Ek Ticket",
+        "qty": 1,
+        "rate": 120,
+        "tallyItemName": "Lehsun Pyaj Shimla Mirch Ek Lehenga Ek Saadi Ek Shoes Ek Ticket",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 120,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "0910",
+          "isTaxInclusive": true,
+          "itemId": "new_lehsun_pyaj_shimla_mirch_ek_lehenga_ek_saadi_ek_shoes_ek_ticket",
+          "itemName": "Lehsun Pyaj Shimla Mirch Ek Lehenga Ek Saadi Ek Shoes Ek Ticket",
+          "qty": 1,
+          "rate": 120,
+          "tallyItemName": "Lehsun Pyaj Shimla Mirch Ek Lehenga Ek Saadi Ek Shoes Ek Ticket",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "lehsun pyaj shimla mirch ek lehenga ek saadi ek shoes ek ticket",
+        "lineIndex": 0,
+        "rawText": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+        "reason": "Item \"lehsun pyaj shimla mirch ek lehenga ek saadi ek shoes ek ticket\" not found in shop catalog",
+        "spokenAmount": 120,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Spices & Masala",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "0910",
+        "targetItemId": "new_lehsun_pyaj_shimla_mirch_ek_lehenga_ek_saadi_ek_shoes_ek_ticket"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "customer_2 2 kilo lehsun 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+          "qty": null,
+          "rawText": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+          "spokenAmount": 120,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "CUSTOMER_2 2 kilo lehsun 120 rupaye 2 kilo pyaj 240 rupaye 2 kilo shimla mirch 120 rupaye ek lehenga 50000 rupaye ek saadi 2000 rupaye ek shoes 4000 rupaye ek ticket 2000 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

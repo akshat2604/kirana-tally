@@ -1,0 +1,166 @@
+{
+  "input": {
+    "transcript": "2 packet forchun tel"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Ltr",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "item-fortune-oil-1l",
+        "itemName": "Fortune Refined Soyabean Oil 1L",
+        "qty": 2,
+        "rate": 145,
+        "tallyItemName": "Fortune Soyabean Oil 1L",
+        "unit": "Pkt"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 290,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Ltr",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item-fortune-oil-1l",
+          "itemName": "Fortune Refined Soyabean Oil 1L",
+          "qty": 2,
+          "rate": 145,
+          "tallyItemName": "Fortune Soyabean Oil 1L",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item-fortune-oil-1l",
+            "itemName": "Fortune Refined Soyabean Oil 1L",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Fortune Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "phonetic",
+            "score": 0.8533,
+            "sellingPrice": 185
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Engine Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.5451,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Parachute Coconut Oil 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.5114,
+            "sellingPrice": 115
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Gemini Sunflower Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.4784,
+            "sellingPrice": 165
+          }
+        ],
+        "itemText": "forchun tel",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "fortune oil",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "पेटी"
+              ],
+              "barcode": "8906007280115-BOX",
+              "conversionFactor": 16,
+              "mrp": 2480,
+              "sellingPrice": 2240,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280115",
+          "baseUnit": "Ltr",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item-fortune-oil-1l",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 155,
+          "name": "Fortune Refined Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 80,
+          "priceStats": {
+            "sampleCount": 40,
+            "shopAvgSellingPrice": 145,
+            "shopLastSellingPrice": 145
+          },
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Fortune Soyabean Oil 1L"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Pkt",
+        "rawText": "2 packet forchun tel",
+        "reason": "Best guess for \"forchun tel (unit differs from the item's unit)\": Matched Fortune Refined Soyabean Oil 1L: 2 Pkt (2 Ltr) @ ₹145/Pkt",
+        "status": "CLARIFY",
+        "targetItemId": "item-fortune-oil-1l"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "forchun tel",
+          "qty": 2,
+          "rawText": "2 packet forchun tel",
+          "spokenAmount": null,
+          "unit": "Pkt",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 packet forchun tel",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 packet forchun tel",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

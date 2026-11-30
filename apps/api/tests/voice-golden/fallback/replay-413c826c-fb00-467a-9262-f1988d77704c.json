@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "aur do sahi hai fair"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_aur_sahi_hai_fair",
+        "itemName": "Aur Sahi Hai Fair",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Aur Sahi Hai Fair",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_aur_sahi_hai_fair",
+          "itemName": "Aur Sahi Hai Fair",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Aur Sahi Hai Fair",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "aur sahi hai fair",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "aur do sahi hai fair",
+        "reason": "Item \"aur sahi hai fair\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_aur_sahi_hai_fair"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "aur sahi hai fair",
+          "qty": 2,
+          "rawText": "aur do sahi hai fair",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "aur do sahi hai fair",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "aur do sahi hai fair",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

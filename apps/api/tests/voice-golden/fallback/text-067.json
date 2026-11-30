@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "500 ml oil 2 bottle"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "new_500_ml_oil",
+        "itemName": "500 Ml Oil",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "500 Ml Oil",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "new_500_ml_oil",
+          "itemName": "500 Ml Oil",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "500 Ml Oil",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "500 ml oil",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "500 ml oil 2 bottle",
+        "reason": "Item \"500 ml oil\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Edible Cooking Oil / Tel",
+        "suggestedGstConfidence": "MEDIUM",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1507",
+        "targetItemId": "new_500_ml_oil"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "500 ml oil",
+          "qty": 2,
+          "rawText": "500 ml oil 2 bottle",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "500 ml oil 2 bottle",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "500 ml oil 2 bottle",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

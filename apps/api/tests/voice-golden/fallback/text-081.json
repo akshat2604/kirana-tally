@@ -1,0 +1,88 @@
+{
+  "input": {
+    "transcript": "cheeni ji 2 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "new_cheeni_ji",
+        "itemName": "Cheeni Ji",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Cheeni Ji",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "new_cheeni_ji",
+          "itemName": "Cheeni Ji",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Cheeni Ji",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "cheeni ji",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "cheeni ji 2 kilo",
+        "reason": "Item \"cheeni ji\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Sugar / Cheeni (5% even when loose)",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1701",
+        "targetItemId": "new_cheeni_ji"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "cheeni ji",
+          "qty": 2,
+          "rawText": "cheeni ji 2 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "cheeni ji 2 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "cheeni ji 2 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

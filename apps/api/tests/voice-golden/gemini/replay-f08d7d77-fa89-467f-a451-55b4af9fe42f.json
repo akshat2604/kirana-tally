@@ -1,0 +1,268 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16 mm sariya",
+          "qty": 5,
+          "rawText": "16 mm sariya 5 kg, price per kg is 1200 rupees",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 1200
+        },
+        {
+          "action": "ADD",
+          "itemText": "Ring",
+          "qty": 5,
+          "rawText": "Ring 5 kg, price per kg is 200 rupees",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 200
+        },
+        {
+          "action": "ADD",
+          "itemText": "Cement",
+          "qty": 10,
+          "rawText": "Cement 10 bags, price per bag is 500 rupees",
+          "spokenAmount": null,
+          "unit": "bags",
+          "unitRate": 500
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_2",
+      "paymentMode": "CASH",
+      "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees.",
+      "voucherType": "SALES"
+    },
+    "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16_mm_sariya",
+        "itemName": "16 Mm Sariya",
+        "qty": 5,
+        "rate": 1200,
+        "tallyItemName": "16 Mm Sariya",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_ring",
+        "itemName": "Ring",
+        "qty": 5,
+        "rate": 200,
+        "tallyItemName": "Ring",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 10,
+        "baseUnit": "bags",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_cement",
+        "itemName": "Cement",
+        "qty": 10,
+        "rate": 500,
+        "tallyItemName": "Cement",
+        "unit": "bags"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 12000,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16_mm_sariya",
+          "itemName": "16 Mm Sariya",
+          "qty": 5,
+          "rate": 1200,
+          "tallyItemName": "16 Mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16 mm sariya",
+        "lineIndex": 0,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "16 mm sariya 5 kg, price per kg is 1200 rupees",
+        "reason": "Item \"16 mm sariya\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_16_mm_sariya"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_ring",
+          "itemName": "Ring",
+          "qty": 5,
+          "rate": 200,
+          "tallyItemName": "Ring",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Rin Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.66,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Bingo Mad Angles Achaari Masti 90g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Frooti Mango Drink 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Haldiram Moong Dal Namkeen 150g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 45
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Maaza Mango Drink 600ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 40
+          }
+        ],
+        "itemText": "Ring",
+        "lineIndex": 1,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "Ring 5 kg, price per kg is 200 rupees",
+        "reason": "Spoken weight \"Ring\" only resembles packet item \"Rin Detergent Bar 250g\". Item \"Ring\" not found in shop catalog",
+        "status": "CLARIFY",
+        "targetItemId": "new_ring"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 10,
+          "baseUnit": "bags",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_cement",
+          "itemName": "Cement",
+          "qty": 10,
+          "rate": 500,
+          "tallyItemName": "Cement",
+          "unit": "bags"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Cement",
+        "lineIndex": 2,
+        "parsedQty": 10,
+        "parsedUnit": "bags",
+        "rawText": "Cement 10 bags, price per bag is 500 rupees",
+        "reason": "Item \"Cement\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_cement"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_2",
+      "spokenName": "CUSTOMER_2"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16 mm sariya",
+          "qty": 5,
+          "rawText": "16 mm sariya 5 kg, price per kg is 1200 rupees",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 1200
+        },
+        {
+          "action": "ADD",
+          "itemText": "Ring",
+          "qty": 5,
+          "rawText": "Ring 5 kg, price per kg is 200 rupees",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 200
+        },
+        {
+          "action": "ADD",
+          "itemText": "Cement",
+          "qty": 10,
+          "rawText": "Cement 10 bags, price per bag is 500 rupees",
+          "spokenAmount": null,
+          "unit": "bags",
+          "unitRate": 500
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_2",
+      "paymentMode": "CASH",
+      "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees.",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "Customer CUSTOMER_2, Items 16 mm sariya 5 kg, price per kg is 1200 rupees. Ring 5 kg, price per kg is 200 rupees. Cement 10 bags, price per bag is 500 rupees.",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

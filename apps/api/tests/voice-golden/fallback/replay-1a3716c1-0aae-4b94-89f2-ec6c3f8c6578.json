@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "Vimal do tansen do char char saw rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal_tansen_do_char_char_saw",
+        "itemName": "Vimal Tansen Do Char Char Saw",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Vimal Tansen Do Char Char Saw",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal_tansen_do_char_char_saw",
+          "itemName": "Vimal Tansen Do Char Char Saw",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Vimal Tansen Do Char Char Saw",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "vimal tansen do char char saw",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "Vimal do tansen do char char saw rupaye",
+        "reason": "Item \"vimal tansen do char char saw\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal_tansen_do_char_char_saw"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "vimal tansen do char char saw rupaye",
+          "qty": 2,
+          "rawText": "Vimal do tansen do char char saw rupaye",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Vimal do tansen do char char saw rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "Vimal do tansen do char char saw rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

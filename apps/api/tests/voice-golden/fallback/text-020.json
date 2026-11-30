@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "forchun tel 290\ncheeni 50\n220\n28"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "new_forchun_tel_cheeni",
+        "itemName": "Forchun Tel Cheeni",
+        "qty": 1,
+        "rate": 28,
+        "tallyItemName": "Forchun Tel Cheeni",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 28,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "new_forchun_tel_cheeni",
+          "itemName": "Forchun Tel Cheeni",
+          "qty": 1,
+          "rate": 28,
+          "tallyItemName": "Forchun Tel Cheeni",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "forchun tel cheeni",
+        "lineIndex": 0,
+        "rawText": "forchun tel 290 cheeni 50 220 28",
+        "reason": "Item \"forchun tel cheeni\" not found in shop catalog",
+        "spokenAmount": 28,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Edible Cooking Oil / Tel",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1507",
+        "targetItemId": "new_forchun_tel_cheeni"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "forchun tel 290 cheeni 50 220",
+          "qty": null,
+          "rawText": "forchun tel 290 cheeni 50 220 28",
+          "spokenAmount": 28,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "forchun tel 290\ncheeni 50\n220\n28",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "forchun tel 290\ncheeni 50\n220\n28",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

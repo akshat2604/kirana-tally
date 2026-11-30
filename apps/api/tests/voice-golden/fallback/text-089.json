@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "peda bunni 200 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_peda_bunni",
+        "itemName": "Peda Bunni",
+        "qty": 1,
+        "rate": 200,
+        "tallyItemName": "Peda Bunni",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 200,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_peda_bunni",
+          "itemName": "Peda Bunni",
+          "qty": 1,
+          "rate": 200,
+          "tallyItemName": "Peda Bunni",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "peda bunni",
+        "lineIndex": 0,
+        "rawText": "peda bunni 200 rupaye",
+        "reason": "Item \"peda bunni\" not found in shop catalog",
+        "spokenAmount": 200,
+        "status": "UNKNOWN",
+        "targetItemId": "new_peda_bunni"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "peda bunni",
+          "qty": null,
+          "rawText": "peda bunni 200 rupaye",
+          "spokenAmount": 200,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "peda bunni 200 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "peda bunni 200 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

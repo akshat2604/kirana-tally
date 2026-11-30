@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "do vimal do tansen char char sau rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_do_vimal_do_tansen_char",
+        "itemName": "Do Vimal Do Tansen Char",
+        "qty": 1,
+        "rate": 400,
+        "tallyItemName": "Do Vimal Do Tansen Char",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 400,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_do_vimal_do_tansen_char",
+          "itemName": "Do Vimal Do Tansen Char",
+          "qty": 1,
+          "rate": 400,
+          "tallyItemName": "Do Vimal Do Tansen Char",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "do vimal do tansen char",
+        "lineIndex": 0,
+        "rawText": "do vimal do tansen char char sau rupaye",
+        "reason": "Item \"do vimal do tansen char\" not found in shop catalog",
+        "spokenAmount": 400,
+        "status": "UNKNOWN",
+        "targetItemId": "new_do_vimal_do_tansen_char"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "do vimal do tansen char",
+          "qty": null,
+          "rawText": "do vimal do tansen char char sau rupaye",
+          "spokenAmount": 400,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "do vimal do tansen char char sau rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "do vimal do tansen char char sau rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

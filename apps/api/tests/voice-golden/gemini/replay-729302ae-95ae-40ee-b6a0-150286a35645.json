@@ -1,0 +1,78 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [],
+      "partyGstin": "08AABCR1234C1Z2",
+      "partyText": "Ramesh Sharma",
+      "paymentMode": "CASH",
+      "transcript": "rameh ji prasad",
+      "voucherType": "SALES"
+    },
+    "transcript": "rameh ji prasad"
+  },
+  "result": {
+    "draftLines": [],
+    "draftStatus": "DRAFT",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": {
+      "candidates": [
+        {
+          "matchedOn": "exact",
+          "partyId": "party-ramesh-sharma",
+          "partyName": "Ramesh Sharma",
+          "phone": "+919829055501",
+          "score": 1
+        },
+        {
+          "matchedOn": "fuzzy",
+          "partyId": "party-suresh-sharma",
+          "partyName": "Suresh Sharma",
+          "phone": "+919829055502",
+          "score": 0.6769
+        }
+      ],
+      "decision": "AUTO_MATCH",
+      "party": {
+        "aliases": [
+          "ramesh ji",
+          "ramesh bhaiya",
+          "रमेश शर्मा"
+        ],
+        "gstin": "08AABCR1234C1Z2",
+        "id": "party-ramesh-sharma",
+        "name": "Ramesh Sharma",
+        "openingBalance": 1250,
+        "phone": "+919829055501",
+        "role": "CUSTOMER",
+        "shopId": "shop-demo-rajasthan",
+        "stateCode": "08",
+        "stateName": "Rajasthan",
+        "tallyName": "Ramesh Sharma"
+      },
+      "rawText": "Ramesh Sharma",
+      "spokenName": "Ramesh Sharma"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [],
+      "partyGstin": "08AABCR1234C1Z2",
+      "partyText": "Ramesh Sharma",
+      "paymentMode": "CASH",
+      "transcript": "rameh ji prasad",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "rameh ji prasad",
+    "unreadText": [
+      "rameh",
+      "prasad"
+    ],
+    "voucherType": "SALES"
+  }
+}

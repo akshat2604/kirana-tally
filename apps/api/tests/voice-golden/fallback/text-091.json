@@ -1,0 +1,125 @@
+{
+  "input": {
+    "transcript": "sugar 2 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 88,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "sugar",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "sugar 2 kilo",
+        "reason": "Matched Sugar (Loose Cheeni): 2 Kg (2 Kg) @ ₹44/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "sugar",
+          "qty": 2,
+          "rawText": "sugar 2 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "sugar 2 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "sugar 2 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

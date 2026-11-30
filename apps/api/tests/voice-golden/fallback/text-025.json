@@ -1,0 +1,33 @@
+{
+  "input": {
+    "transcript": "voice order"
+  },
+  "result": {
+    "draftLines": [],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "voice order",
+      "spokenName": "voice order"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [],
+      "partyText": "voice order",
+      "paymentMode": "CASH",
+      "transcript": "voice order",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "voice order",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "input": {
+    "transcript": "2 kurkure masala, 1 indori poha"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "2106",
+        "isTaxInclusive": true,
+        "itemId": "new_kurkure_masala",
+        "itemName": "Kurkure Masala",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Kurkure Masala",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1104",
+        "isTaxInclusive": true,
+        "itemId": "new_indori_poha",
+        "itemName": "Indori Poha",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "Indori Poha",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "2106",
+          "isTaxInclusive": true,
+          "itemId": "new_kurkure_masala",
+          "itemName": "Kurkure Masala",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Kurkure Masala",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "kurkure masala",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "2 kurkure masala",
+        "reason": "Item \"kurkure masala\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Branded Chips & Packaged Snacks",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "2106",
+        "targetItemId": "new_kurkure_masala"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1104",
+          "isTaxInclusive": true,
+          "itemId": "new_indori_poha",
+          "itemName": "Indori Poha",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Indori Poha",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "indori poha",
+        "lineIndex": 1,
+        "parsedQty": 1,
+        "rawText": "1 indori poha",
+        "reason": "Item \"indori poha\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Poha, Suji & Rava",
+        "suggestedGstConfidence": "MEDIUM",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1104",
+        "targetItemId": "new_indori_poha"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kurkure masala",
+          "qty": 2,
+          "rawText": "2 kurkure masala",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "indori poha",
+          "qty": 1,
+          "rawText": "1 indori poha",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 kurkure masala, 1 indori poha",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 kurkure masala, 1 indori poha",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

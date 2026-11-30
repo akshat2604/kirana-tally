@@ -1,0 +1,485 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal do packet",
+          "spokenAmount": null,
+          "unit": "packet",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tata namak",
+          "qty": null,
+          "rawText": "Tata namak chhatis rupaye",
+          "spokenAmount": 36,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "chini",
+          "qty": 1,
+          "rawText": "ek kilo chini pachas rupaye",
+          "spokenAmount": 50,
+          "unit": "kilo",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "shakkar",
+          "qty": 2,
+          "rawText": "shakkardochi kilo",
+          "spokenAmount": null,
+          "unit": "kilo",
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+      "voucherType": "SALES"
+    },
+    "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Vimal",
+        "unit": "Pkt"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "hsnCode": "2501",
+        "isTaxInclusive": true,
+        "itemId": "item-tata-salt-1kg",
+        "itemName": "Tata Iodized Salt 1Kg",
+        "qty": 1,
+        "rate": 36,
+        "tallyItemName": "Tata Salt 1Kg",
+        "unit": "Pkt"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 1,
+        "rate": 50,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 174,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Vimal",
+          "unit": "Pkt"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Vimal",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "packet",
+        "rawText": "Vimal do packet",
+        "reason": "Item \"Vimal\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "PRICING_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "isTaxInclusive": true,
+          "itemId": "item-tata-salt-1kg",
+          "itemName": "Tata Iodized Salt 1Kg",
+          "qty": 1,
+          "rate": 36,
+          "tallyItemName": "Tata Salt 1Kg",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-tata-salt-1kg",
+            "itemName": "Tata Iodized Salt 1Kg",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 28
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Tata Tea Premium 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Sendha Namak Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.5133,
+            "sellingPrice": 30
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Tata Sampann Toor Dal 1Kg",
+            "matchedOn": "fuzzy",
+            "score": 0.4747,
+            "sellingPrice": 175
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Annapurna Iodised Salt 1Kg",
+            "matchedOn": "fuzzy",
+            "score": 0.4693,
+            "sellingPrice": 22
+          }
+        ],
+        "itemText": "Tata namak",
+        "lineIndex": 1,
+        "matchedItem": {
+          "aliases": [
+            "namak",
+            "tata namak",
+            "salt",
+            "नमक"
+          ],
+          "barcode": "8904043901015",
+          "baseUnit": "Pkt",
+          "gstSlab": 0,
+          "hsnCode": "2501",
+          "id": "item-tata-salt-1kg",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 28,
+          "name": "Tata Iodized Salt 1Kg",
+          "openingRate": 23,
+          "openingStock": 60,
+          "sellingPrice": 28,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Tata Salt 1Kg"
+        },
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 1,
+              "confidence": 0.4371,
+              "conversionFactor": 1,
+              "deviationPct": 28.57,
+              "effectiveRate": 36,
+              "kind": "CUSTOM_TOTAL_ASSUMING_SINGLE",
+              "qty": 1,
+              "reason": "Large price deviation (28.57% vs avg ₹28): confirm if 1 Pkt @ ₹36",
+              "referenceRate": 28,
+              "total": 36,
+              "unit": "Pkt"
+            },
+            {
+              "baseQty": 2,
+              "confidence": 0.3814,
+              "conversionFactor": 1,
+              "deviationPct": 35.71,
+              "effectiveRate": 18,
+              "kind": "NEGOTIATED_UNIT_MULTIPLE",
+              "qty": 2,
+              "reason": "Or 2 Pkt @ ₹18/Pkt (35.71% diff vs avg ₹28)",
+              "referenceRate": 28,
+              "total": 36,
+              "unit": "Pkt"
+            }
+          ],
+          "decision": "CLARIFY",
+          "priceSource": "CATALOG",
+          "referenceBasePrice": 28,
+          "selected": {
+            "baseQty": 1,
+            "confidence": 0.4371,
+            "conversionFactor": 1,
+            "deviationPct": 28.57,
+            "effectiveRate": 36,
+            "kind": "CUSTOM_TOTAL_ASSUMING_SINGLE",
+            "qty": 1,
+            "reason": "Large price deviation (28.57% vs avg ₹28): confirm if 1 Pkt @ ₹36",
+            "referenceRate": 28,
+            "total": 36,
+            "unit": "Pkt"
+          }
+        },
+        "rawText": "Tata namak chhatis rupaye",
+        "reason": "Matched Tata Iodized Salt 1Kg, guessed 1 Pkt for ₹36",
+        "spokenAmount": 36,
+        "status": "CLARIFY",
+        "targetItemId": "item-tata-salt-1kg"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 1,
+          "rate": 50,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Lays Classic Salted 52g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "chini",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Kg",
+        "rawText": "ek kilo chini pachas rupaye",
+        "reason": "Matched Sugar (Loose Cheeni): 1 Kg (1 Kg) @ ₹50/Kg",
+        "spokenAmount": 50,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "shakkar",
+        "lineIndex": 3,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "shakkardochi kilo",
+        "reason": "Matched Sugar (Loose Cheeni): 2 Kg (2 Kg) @ ₹44/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal do packet",
+          "spokenAmount": null,
+          "unit": "packet",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tata namak",
+          "qty": null,
+          "rawText": "Tata namak chhatis rupaye",
+          "spokenAmount": 36,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "chini",
+          "qty": 1,
+          "rawText": "ek kilo chini pachas rupaye",
+          "spokenAmount": 50,
+          "unit": "kilo",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "shakkar",
+          "qty": 2,
+          "rawText": "shakkardochi kilo",
+          "spokenAmount": null,
+          "unit": "kilo",
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "maggi 2 Maheshwari Wholesale Traders"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1902",
+        "isTaxInclusive": true,
+        "itemId": "new_maggi_maheshwari_wholesale_traders",
+        "itemName": "Maggi Maheshwari Wholesale Traders",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Maggi Maheshwari Wholesale Traders",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "new_maggi_maheshwari_wholesale_traders",
+          "itemName": "Maggi Maheshwari Wholesale Traders",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Maggi Maheshwari Wholesale Traders",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "maggi maheshwari wholesale traders",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "maggi 2 Maheshwari Wholesale Traders",
+        "reason": "Item \"maggi maheshwari wholesale traders\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Noodles, Pasta & Vermicelli",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1902",
+        "targetItemId": "new_maggi_maheshwari_wholesale_traders"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "maggi maheshwari wholesale traders",
+          "qty": 2,
+          "rawText": "maggi 2 Maheshwari Wholesale Traders",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "maggi 2 Maheshwari Wholesale Traders",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "maggi 2 Maheshwari Wholesale Traders",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "input": {
+    "transcript": "16mm sariya 10000 rupaye 5000 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16mm_sariya_10000",
+        "itemName": "16mm Sariya 10000",
+        "qty": 1,
+        "rate": 5000,
+        "tallyItemName": "16mm Sariya 10000",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 5000,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16mm_sariya_10000",
+          "itemName": "16mm Sariya 10000",
+          "qty": 1,
+          "rate": 5000,
+          "tallyItemName": "16mm Sariya 10000",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16mm sariya 10000",
+        "lineIndex": 0,
+        "parsedQty": 1,
+        "parsedUnit": "Kg",
+        "rawText": "16mm sariya 10000 rupaye 5000 kilo",
+        "reason": "Item \"16mm sariya 10000\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_16mm_sariya_10000"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya 10000",
+          "qty": 1,
+          "rawText": "16mm sariya 10000 rupaye 5000 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 5000
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "16mm sariya 10000 rupaye 5000 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "16mm sariya 10000 rupaye 5000 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

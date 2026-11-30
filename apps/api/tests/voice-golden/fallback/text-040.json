@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "chocolate 50"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1806",
+        "isTaxInclusive": true,
+        "itemId": "new_chocolate",
+        "itemName": "Chocolate",
+        "qty": 1,
+        "rate": 50,
+        "tallyItemName": "Chocolate",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 50,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1806",
+          "isTaxInclusive": true,
+          "itemId": "new_chocolate",
+          "itemName": "Chocolate",
+          "qty": 1,
+          "rate": 50,
+          "tallyItemName": "Chocolate",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "chocolate",
+        "lineIndex": 0,
+        "rawText": "chocolate 50",
+        "reason": "Item \"chocolate\" not found in shop catalog",
+        "spokenAmount": 50,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Chocolates & Confectionery",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1806",
+        "targetItemId": "new_chocolate"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "chocolate",
+          "qty": null,
+          "rawText": "chocolate 50",
+          "spokenAmount": 50,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "chocolate 50",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "chocolate 50",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

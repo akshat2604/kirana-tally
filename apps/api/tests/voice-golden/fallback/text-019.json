@@ -1,0 +1,198 @@
+{
+  "input": {
+    "transcript": "forchun tel 290\n50"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Ltr",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "item-fortune-oil-1l",
+        "itemName": "Fortune Refined Soyabean Oil 1L",
+        "qty": 1,
+        "rate": 50,
+        "tallyItemName": "Fortune Soyabean Oil 1L",
+        "unit": "Ltr"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 50,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "PRICING_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Ltr",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "item-fortune-oil-1l",
+          "itemName": "Fortune Refined Soyabean Oil 1L",
+          "qty": 1,
+          "rate": 50,
+          "tallyItemName": "Fortune Soyabean Oil 1L",
+          "unit": "Ltr"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item-fortune-oil-1l",
+            "itemName": "Fortune Refined Soyabean Oil 1L",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Fortune Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "phonetic",
+            "score": 0.8533,
+            "sellingPrice": 185
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Engine Kachi Ghani Mustard Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.5451,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Parachute Coconut Oil 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.5114,
+            "sellingPrice": 115
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item_<uuid>",
+            "itemName": "Gemini Sunflower Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.4784,
+            "sellingPrice": 165
+          }
+        ],
+        "itemText": "forchun tel",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "forchun tel",
+            "fortune tel",
+            "fortune oil",
+            "tel",
+            "फॉर्च्यून तेल"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "carton",
+                "पेटी"
+              ],
+              "barcode": "8906007280115-BOX",
+              "conversionFactor": 16,
+              "mrp": 2480,
+              "sellingPrice": 2240,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8906007280115",
+          "baseUnit": "Ltr",
+          "gstSlab": 5,
+          "hsnCode": "1507",
+          "id": "item-fortune-oil-1l",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 155,
+          "name": "Fortune Refined Soyabean Oil 1L",
+          "openingRate": 132,
+          "openingStock": 80,
+          "priceStats": {
+            "sampleCount": 40,
+            "shopAvgSellingPrice": 145,
+            "shopLastSellingPrice": 145
+          },
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Fortune Soyabean Oil 1L"
+        },
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 1,
+              "confidence": 0.2524,
+              "conversionFactor": 1,
+              "deviationPct": 65.52,
+              "effectiveRate": 50,
+              "kind": "CUSTOM_TOTAL_ASSUMING_SINGLE",
+              "qty": 1,
+              "reason": "Large price deviation (65.52% vs avg ₹145): confirm if 1 Ltr @ ₹50",
+              "referenceRate": 145,
+              "total": 50,
+              "unit": "Ltr"
+            }
+          ],
+          "decision": "CLARIFY",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 145,
+          "selected": {
+            "baseQty": 1,
+            "confidence": 0.2524,
+            "conversionFactor": 1,
+            "deviationPct": 65.52,
+            "effectiveRate": 50,
+            "kind": "CUSTOM_TOTAL_ASSUMING_SINGLE",
+            "qty": 1,
+            "reason": "Large price deviation (65.52% vs avg ₹145): confirm if 1 Ltr @ ₹50",
+            "referenceRate": 145,
+            "total": 50,
+            "unit": "Ltr"
+          }
+        },
+        "rawText": "forchun tel 290 50",
+        "reason": "Matched Fortune Refined Soyabean Oil 1L, guessed 1 Ltr for ₹50",
+        "spokenAmount": 50,
+        "status": "CLARIFY",
+        "targetItemId": "item-fortune-oil-1l"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "forchun tel 290",
+          "qty": null,
+          "rawText": "forchun tel 290 50",
+          "spokenAmount": 50,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "forchun tel 290\n50",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "forchun tel 290\n50",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

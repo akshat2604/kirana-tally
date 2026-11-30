@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "one sugar 500"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "new_one_sugar",
+        "itemName": "One Sugar",
+        "qty": 1,
+        "rate": 500,
+        "tallyItemName": "One Sugar",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 500,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "new_one_sugar",
+          "itemName": "One Sugar",
+          "qty": 1,
+          "rate": 500,
+          "tallyItemName": "One Sugar",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "one sugar",
+        "lineIndex": 0,
+        "rawText": "one sugar 500",
+        "reason": "Item \"one sugar\" not found in shop catalog",
+        "spokenAmount": 500,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Sugar / Cheeni (5% even when loose)",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1701",
+        "targetItemId": "new_one_sugar"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "one sugar",
+          "qty": null,
+          "rawText": "one sugar 500",
+          "spokenAmount": 500,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "one sugar 500",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "one sugar 500",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}
