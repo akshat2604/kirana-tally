@@ -2,11 +2,20 @@ import type {} from '@fastify/multipart';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  defaultOnPakkaBill,
   InvoiceVoucherTypeSchema,
   IsoDateSchema,
   KachaBillLineInputSchema,
+  type InvoiceLineInput,
+  type PaymentMode,
 } from '@kirana/shared';
-import { AppError, type AppContext } from '../types.js';
+import {
+  AppError,
+  type AppContext,
+  type DraftBillRecord,
+  type DraftClarificationMeta,
+  type DraftLineClarificationMeta,
+} from '../types.js';
 import {
   GeminiService,
   type GeminiUsage,
@@ -17,6 +26,11 @@ import {
 } from '../services/gemini.js';
 import { buildClarificationMetaFromParseResult } from '../services/whatsapp.js';
 import { flagUnusualPrices } from '../services/priceStats.js';
+import {
+  decidePaymentMode,
+  slipInvoiceDate,
+  suggestLineRate,
+} from '../services/slipDefaults.js';
 import { captureVoiceLog, type VoiceLogCapture } from '../services/voiceLogStore.js';
 import { recordGeminiUsage } from '../services/adminMetrics.js';
 import type { VoiceLogCartLine, VoiceLogParsedLine } from '@kirana/knowledge';
@@ -75,6 +89,126 @@ function withoutRawModelOutput(parsed: AiParseResult): Omit<AiParseResult, 'rawM
   return rest;
 }
 
+interface SlipDraftPlan {
+  invoiceDate: string;
+  paymentMode: PaymentMode;
+  lines: InvoiceLineInput[];
+  clarificationMeta?: DraftClarificationMeta;
+}
+
+/** Each line with no rate read from the slip gets a suggested rate (when history allows) and a check. */
+function rawLinesOf(parsed: AiParseResult): Array<{ unitRate?: number | null }> {
+  return (parsed.rawModelOutput as { lines?: Array<{ unitRate?: number | null }> } | undefined)?.lines ?? [];
+}
+
+/**
+ * Turns a parsed slip or dictation into the draft fields of a batch item: bill date (slip date or
+ * capture day), payment mode, suggested rates for rate-less lines, and pakka defaults per line.
+ */
+async function planSlipDraft(
+  ctx: AppContext,
+  shopId: string,
+  shopCtx: ShopCatalogContext,
+  parsed: AiParseResult,
+  slip: { slipDate: string | null; slipCue?: 'PAID' | 'CREDIT'; capturedAt: string },
+): Promise<SlipDraftPlan> {
+  const observations = await ctx.repo.listPriceObservations({ shopId });
+  const partyId =
+    parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party?.id : undefined;
+  const payment = decidePaymentMode({
+    ...(slip.slipCue ? { slipCue: slip.slipCue } : {}),
+    ...(partyId ? { partyId } : {}),
+    history: partyId ? observations.filter((o) => o.partyId === partyId) : [],
+  });
+
+  const lines: InvoiceLineInput[] = parsed.draftLines.map((line) => {
+    const item = shopCtx.items.find((i) => i.id === line.itemId);
+    return { ...line, onPakkaBill: item ? defaultOnPakkaBill(item) : false };
+  });
+
+  const rawLines = rawLinesOf(parsed);
+  const suggestedChecks: DraftLineClarificationMeta[] = [];
+  for (const pl of parsed.lines) {
+    if (!pl.draftLine || pl.spokenAmount != null) continue;
+    if (rawLines[pl.lineIndex]?.unitRate != null) continue;
+    const index = parsed.draftLines.indexOf(pl.draftLine);
+    if (index < 0) continue;
+    const line = lines[index]!;
+    const conversionFactor = line.conversionFactor ?? 1;
+    const suggestion = suggestLineRate(
+      {
+        itemId: line.itemId,
+        unit: line.baseUnit ?? line.unit,
+        ...(partyId ? { partyId } : {}),
+      },
+      observations,
+    );
+    if (!suggestion) continue;
+    // Stored rates are rupees per billed unit; observations are paise per base unit.
+    lines[index] = {
+      ...line,
+      rate: Math.round(suggestion.ratePaise * conversionFactor) / 100,
+    };
+    suggestedChecks.push({
+      lineIndex: pl.lineIndex,
+      rawText: pl.rawText,
+      ...(pl.itemText ? { itemText: pl.itemText } : {}),
+      candidateItemIds: [line.itemId],
+      status: 'CLARIFY',
+      reason: 'SUGGESTED_RATE',
+    });
+  }
+
+  const base = buildClarificationMetaFromParseResult(parsed);
+  const lineClarifications = [...(base?.lineClarifications ?? []), ...suggestedChecks];
+  const clarificationMeta: DraftClarificationMeta | undefined =
+    base || suggestedChecks.length > 0
+      ? { ...base, ...(lineClarifications.length > 0 ? { lineClarifications } : {}) }
+      : undefined;
+
+  return {
+    invoiceDate: slipInvoiceDate(slip.slipDate, slip.capturedAt),
+    paymentMode: payment.mode,
+    lines,
+    ...(clarificationMeta ? { clarificationMeta } : {}),
+  };
+}
+
+/** Creates a draft for a batch item and stamps its batch fields (source, batch, capture time, media). */
+async function createBatchDraft(
+  ctx: AppContext,
+  shopId: string,
+  parsed: AiParseResult,
+  plan: SlipDraftPlan,
+  stamp: Pick<DraftBillRecord, 'inputSource' | 'capturedAt' | 'mediaRef'> & { batchId?: string },
+): Promise<DraftBillRecord> {
+  const resolvedParty =
+    parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party : undefined;
+  const draft = await ctx.billingService.createDraft(shopId, {
+    channel: 'COUNTER_APP',
+    voucherType: parsed.voucherType,
+    invoiceDate: plan.invoiceDate,
+    ...(resolvedParty
+      ? {
+          partyId: resolvedParty.id,
+          partyName: resolvedParty.name,
+          ...(resolvedParty.gstin ? { partyGstin: resolvedParty.gstin } : {}),
+          ...(resolvedParty.stateCode ? { partyStateCode: resolvedParty.stateCode } : {}),
+        }
+      : {}),
+    paymentMode: plan.paymentMode,
+    lines: plan.lines,
+    rawInputText: parsed.transcript,
+    status: parsed.draftStatus,
+    ...(parsed.kachaBillResult ? { kachaBillResult: parsed.kachaBillResult } : {}),
+    ...(plan.clarificationMeta ? { clarificationMeta: plan.clarificationMeta } : {}),
+  });
+  // The billing service does not take batch fields yet; stamp them on the draft we just made.
+  return ctx.repo.withShopTransaction(shopId, (tx) =>
+    tx.upsertDraft({ ...draft, ...stamp, updatedAt: new Date().toISOString() }),
+  );
+}
+
 const ShopParamsSchema = z.object({
   shopId: z.string().min(1),
 });
@@ -87,6 +221,11 @@ const ParseVoiceBodySchema = z
     text: z.string().min(1).optional(),
     voucherType: InvoiceVoucherTypeSchema.optional(),
     invoiceDate: IsoDateSchema.optional(),
+    /** Groups drafts captured in one session (batch review). Used with asDraft. */
+    batchId: z.string().min(1).optional(),
+    capturedAt: z.string().datetime({ offset: true }).optional(),
+    /** true: create a draft (like parse-image) instead of returning cart lines. */
+    asDraft: z.boolean().optional(),
     /** Lines already on the counter bill, so a recording can correct them. */
     currentCart: z
       .array(
@@ -116,6 +255,8 @@ const ParseImageBodySchema = z
     fallbackText: z.string().optional(),
     rawKachaLines: z.array(KachaBillLineInputSchema).optional(),
     invoiceDate: IsoDateSchema.optional(),
+    batchId: z.string().min(1).optional(),
+    capturedAt: z.string().datetime({ offset: true }).optional(),
   })
   .refine(
     (data) =>
@@ -205,6 +346,9 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
           ...(mp.fields['voucherType'] ? { voucherType: mp.fields['voucherType'] } : {}),
           ...(mp.fields['invoiceDate'] ? { invoiceDate: mp.fields['invoiceDate'] } : {}),
           ...(mp.fields['currentCart'] ? { currentCart: safeJson(mp.fields['currentCart']) } : {}),
+          ...(mp.fields['batchId'] ? { batchId: mp.fields['batchId'] } : {}),
+          ...(mp.fields['capturedAt'] ? { capturedAt: mp.fields['capturedAt'] } : {}),
+          ...(mp.fields['asDraft'] ? { asDraft: mp.fields['asDraft'] === 'true' } : {}),
         };
       } else {
         rawBody = (request.body as Record<string, unknown>) ?? {};
@@ -252,6 +396,33 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         ...(parsedInput.data.text ? { inputText: parsedInput.data.text } : {}),
         ...voiceLogCommon(ctx, parsed, shopCtx, parsedInput.data.currentCart),
       });
+
+      if (parsedInput.data.asDraft) {
+        // Batch dictation: a draft in the batch, not cart lines.
+        const capturedAt = parsedInput.data.capturedAt ?? new Date().toISOString();
+        const plan = await planSlipDraft(ctx, shopId, shopCtx, parsed, {
+          slipDate: parsedInput.data.invoiceDate ?? null,
+          capturedAt,
+        });
+        const draft = await createBatchDraft(ctx, shopId, parsed, plan, {
+          inputSource: 'VOICE',
+          capturedAt,
+          ...(voiceLogId ? { mediaRef: voiceLogId } : {}),
+          ...(parsedInput.data.batchId ? { batchId: parsedInput.data.batchId } : {}),
+        });
+        await recordGeminiUsage(ctx.adminStore, usages, {
+          shopId,
+          channel: 'COUNTER_APP',
+          voiceLogId,
+          draftId: draft.id,
+        });
+        const lines = await flagUnusualPrices(ctx.repo, shopId, parsed.lines);
+        return reply.code(201).send({
+          parsed: { ...withoutRawModelOutput(parsed), lines },
+          draft,
+          voiceLogId,
+        });
+      }
 
       const clarificationMeta = buildClarificationMetaFromParseResult(parsed);
       const resolvedParty =
@@ -321,6 +492,8 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
           ...(mp.fields['fallbackText'] ? { fallbackText: mp.fields['fallbackText'] } : {}),
           ...(mp.fields['invoiceDate'] ? { invoiceDate: mp.fields['invoiceDate'] } : {}),
           ...(parsedRawKachaLines ? { rawKachaLines: parsedRawKachaLines } : {}),
+          ...(mp.fields['batchId'] ? { batchId: mp.fields['batchId'] } : {}),
+          ...(mp.fields['capturedAt'] ? { capturedAt: mp.fields['capturedAt'] } : {}),
         };
       } else {
         rawBody = (request.body as Record<string, unknown>) ?? {};
@@ -369,30 +542,17 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
         ...voiceLogCommon(ctx, parsed, shopCtx, undefined),
       });
 
-      const clarificationMeta = buildClarificationMetaFromParseResult(parsed);
-      const resolvedParty =
-        parsed.party?.decision === 'AUTO_MATCH' ? parsed.party.party : undefined;
-
-      const draft = await ctx.billingService.createDraft(shopId, {
-        channel: 'COUNTER_APP',
-        voucherType: parsed.voucherType,
-        invoiceDate: parsed.invoiceDate,
-        ...(resolvedParty
-          ? {
-              partyId: resolvedParty.id,
-              partyName: resolvedParty.name,
-              ...(resolvedParty.gstin ? { partyGstin: resolvedParty.gstin } : {}),
-              ...(resolvedParty.stateCode
-                ? { partyStateCode: resolvedParty.stateCode }
-                : {}),
-            }
-          : {}),
-        paymentMode: parsed.paymentMode,
-        lines: parsed.draftLines,
-        rawInputText: parsed.transcript,
-        status: parsed.draftStatus,
-        ...(parsed.kachaBillResult ? { kachaBillResult: parsed.kachaBillResult } : {}),
-        ...(clarificationMeta ? { clarificationMeta } : {}),
+      const capturedAt = parsedInput.data.capturedAt ?? new Date().toISOString();
+      const plan = await planSlipDraft(ctx, shopId, shopCtx, parsed, {
+        slipDate: parsed.invoiceDateRead ?? null,
+        ...(parsed.paymentCue ? { slipCue: parsed.paymentCue } : {}),
+        capturedAt,
+      });
+      const draft = await createBatchDraft(ctx, shopId, parsed, plan, {
+        inputSource: 'PHOTO',
+        capturedAt,
+        ...(voiceLogId ? { mediaRef: voiceLogId } : {}),
+        ...(parsedInput.data.batchId ? { batchId: parsedInput.data.batchId } : {}),
       });
       await recordGeminiUsage(ctx.adminStore, usages, {
         shopId,
