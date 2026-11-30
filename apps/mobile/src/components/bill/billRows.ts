@@ -1,28 +1,9 @@
 // Pure helpers for the Bill tab rows. No React Native imports, so they run under vitest.
-import { suggestKiranaHsnGst } from '@kirana/shared';
+import { phoneticSkeleton, suggestKiranaHsnGst, transliterateDevanagari } from '@kirana/shared';
 import type { CartLine, KnowledgeItemSummary, StockItemWithLive } from '../../types';
 import { cartLineAmount, unitWord } from '../../store/billingLogic';
 
 type Lang = Parameters<typeof unitWord>[1];
-
-/**
- * Catalog items matching a typed name, barcode or alias (case-insensitive), at most `limit`.
- * Used by the inline item search and by the product dropdown in the item editor.
- */
-export function searchCatalogItems<
-  T extends { name: string; barcode?: string | null; aliases?: string[] },
->(items: readonly T[], query: string, limit = 8): T[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  return items
-    .filter(
-      (item) =>
-        item.name.toLowerCase().includes(needle) ||
-        (item.barcode ?? '').includes(needle) ||
-        (item.aliases ?? []).some((a) => a.toLowerCase().includes(needle)),
-    )
-    .slice(0, limit);
-}
 
 /** Amount shown on a row: the override total when set, else qty x rate. */
 export function billRowAmount(line: CartLine): number {
@@ -124,4 +105,48 @@ export function editorGstSuggestion(
   if (slab !== undefined) return { gstSlab: slab as CartLine['gstSlab'] };
   const guess = suggestKiranaHsnGst(line.itemName);
   return guess ? { gstSlab: guess.gstSlab, hsnCode: guess.hsnCode } : null;
+}
+
+export interface SearchableItem {
+  name: string;
+  barcode?: string | null;
+  aliases?: readonly string[] | null;
+}
+
+/** Name form used for search: Devanagari to Latin, lower case, no diacritics or punctuation. */
+function normaliseForSearch(text: string): string {
+  return transliterateDevanagari(text)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Item search for the Bill tab. Hindi and English queries find each other ("चीनी" finds
+ * "Sugar (Loose Cheeni)"). Pass 1 is a substring match on the normalised text; pass 2 (only when
+ * pass 1 finds fewer than 3) compares phonetic skeletons. Barcodes match exactly as typed.
+ */
+export function searchCatalogItems<T extends SearchableItem>(items: readonly T[], query: string, limit = 8): T[] {
+  const raw = query.trim();
+  if (!raw) return [];
+  const needle = normaliseForSearch(raw);
+  const skelNeedle = needle ? phoneticSkeleton(needle) : '';
+  const names = (item: T) => [item.name, ...(item.aliases ?? [])].map(normaliseForSearch);
+
+  const byText = items.filter((item) => {
+    if ((item.barcode ?? '').includes(raw)) return true;
+    return needle !== '' && names(item).some((n) => n.includes(needle));
+  });
+  const out = [...byText];
+  if (out.length < 3 && skelNeedle) {
+    for (const item of items) {
+      if (out.includes(item)) continue;
+      const hit = names(item).some((n) => phoneticSkeleton(n).includes(skelNeedle));
+      if (hit) out.push(item);
+    }
+  }
+  return out.slice(0, limit);
 }

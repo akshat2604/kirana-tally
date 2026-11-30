@@ -24,6 +24,7 @@ import {
   kachaSummary,
   searchCatalogItems,
 } from '../components/bill/billRows';
+import { itemCategoryFor } from '../components/bill/itemCategory';
 import { cartKachaLines, cartLinesNeedingVerification, cartPakkaLines } from '../store/billingLogic';
 import { ui } from './ui';
 
@@ -470,6 +471,7 @@ export function BillingScreen() {
               {results.length === 0 ? <Text style={styles.small}>{t('billNoItemFound')}</Text> : null}
               {results.map((item) => {
                 const usual = item.sellingPrice === 0 ? getItemSuggestedRate(item) : undefined;
+                const category = itemCategoryFor(item.name);
                 return (
                   <Pressable
                     key={item.id}
@@ -491,6 +493,11 @@ export function BillingScreen() {
                         ? `${t('usualRateHint', { rate: formatRupees(usual) })}/${item.baseUnit}`
                         : `${formatRupees(item.sellingPrice)}/${item.baseUnit}`}
                     </Text>
+                    {category ? (
+                      <Text style={styles.categoryTag} numberOfLines={1}>
+                        {category.emoji} {language === 'hi' ? category.labelHi : category.labelEn}
+                      </Text>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -742,7 +749,8 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: ledger.tealDark },
   customerText: { flex: 1, gap: 2, minHeight: 44, justifyContent: 'center' },
-  customerLabel: { fontSize: typography.small, color: ledger.inkMuted },
+  customerLabel: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
+  categoryTag: { fontSize: typography.small, fontWeight: typography.weight.regular, color: ledger.inkMuted },
   customerName: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: ledger.ink },
   searchBlock: { gap: spacing.xs },
   searchField: {
