@@ -1,23 +1,39 @@
-import { randomUUID } from 'node:crypto';
+import { type AdminStore, MemoryAdminStore } from '../db/adminStore.js';
+import { type KiranRepository, type KiranStoreOperations } from '../db/repository.js';
 import {
-  GstSlabSchema,
-  buildStockItemFromLine,
-  canonicalPriceKey,
-  calculateGstInvoice,
-  formatInvoiceNumber,
-  getIndianFinancialYear,
-  getInvoiceSeriesForChannel,
-  isProvisionalItemId,
-  linesNeedingVerification,
-  suggestKiranaHsnGst,
-  isValidGstInvoiceNumber,
-  parseInvoiceNumber,
-  phoneticSkeleton,
-  round2,
-  toBaseUnits,
+  AppError,
+  type BillingService,
+  type ConfirmDraftOptions,
+  type ConfirmDraftResult,
+  type CounterSyncBatchResult,
+  type CounterSyncInvoiceInput,
+  type CounterSyncItemResult,
+  type CreateDraftInput,
+  type CreateReceiptInput,
+  type DraftBillRecord,
+  type InvoiceListFilter,
+  type ReceiptListFilter,
+  type ShopRecord,
+  type UpdateDraftInput,
+} from '../types.js';
+import {
+  type BillingDeps,
+  ensureShop,
+  round3,
+  todayIsoDate,
+} from './billing/common.js';
+import { logItemCreatedAtCounter } from './correctionEvents.js';
+import { type CorrectionLogStore, recordCorrection } from './correctionLog.js';
+import { type UsualGstReading, readUsualGst } from './knowledge.js';
+import { type ConfirmedDraftLine, diffConfirmedLines } from './lineCorrections.js';
+import { resolvePhoneParty } from './phoneParty.js';
+import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
+import { type VoiceLogFinalLine, type VoiceLogStore, labelFromFinalBill } from '@kirana/knowledge';
+import {
   type DraftBillStatus,
   type FinalizedInvoice,
   type GlobalPriceBenchmark,
+  GstSlabSchema,
   type InvoiceChannel,
   type InvoiceLineInput,
   type InvoiceLineItem,
@@ -26,17 +42,23 @@ import {
   type PaymentMode,
   type ReceiptVoucher,
   type StockItem,
+  buildStockItemFromLine,
+  calculateGstInvoice,
+  canonicalPriceKey,
+  formatInvoiceNumber,
+  getIndianFinancialYear,
+  getInvoiceSeriesForChannel,
+  isProvisionalItemId,
+  isValidGstInvoiceNumber,
+  linesNeedingVerification,
+  parseInvoiceNumber,
+  phoneticSkeleton,
+  round2,
+  suggestKiranaHsnGst,
+  toBaseUnits,
 } from '@kirana/shared';
 import { deterministicTallyGuid } from '@kirana/tally-xml';
-import { labelFromFinalBill, type VoiceLogFinalLine, type VoiceLogStore } from '@kirana/knowledge';
-import { recordCorrection, type CorrectionLogStore } from './correctionLog.js';
-import { diffConfirmedLines, type ConfirmedDraftLine } from './lineCorrections.js';
-import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
-import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
-import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
-import { readUsualGst, type UsualGstReading } from './knowledge.js';
-import { resolvePhoneParty } from './phoneParty.js';
-import { logItemCreatedAtCounter } from './correctionEvents.js';
+import { randomUUID } from 'node:crypto';
 
 /**
  * Stock item for a new item heard in a bill. Its GST comes from the global knowledge base when that
@@ -56,35 +78,14 @@ async function provisionalStockItem(
   }
   return item;
 }
-import {
-  AppError,
-  type BillingService,
-  type ConfirmDraftOptions,
-  type ConfirmDraftResult,
-  type CounterSyncBatchResult,
-  type CounterSyncInvoiceInput,
-  type CounterSyncItemResult,
-  type CreateDraftInput,
-  type CreateReceiptInput,
-  type DraftBillRecord,
-  type InvoiceListFilter,
-  type ReceiptListFilter,
-  type ShopRecord,
-  type UpdateDraftInput,
-} from '../types.js';
 
 /** Counter key for draft short references ("D-<n>"); not a real financial year, so it cannot clash with invoice counters. */
 export const DRAFT_REF_COUNTER_YEAR = 'DRAFT';
+
 export const DRAFT_REF_COUNTER_SERIES = 'D';
 
 export function formatDraftShortRef(shortRef: number | undefined): string | undefined {
   return shortRef === undefined ? undefined : `D-${shortRef}`;
-}
-
-function round3(value: number): number {
-  const rounded =
-    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
 }
 
 /** Human-readable list of what still needs a person's check on a draft (empty = ready). */
@@ -246,28 +247,22 @@ export function kachaLedgerEventId(clientEventId: string): string {
   return `kacha:${clientEventId}`;
 }
 
-function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export class BillingServiceImpl implements BillingService {
+  private readonly deps: BillingDeps;
   constructor(
     private readonly repo: KiranRepository,
     private readonly voiceLog?: VoiceLogStore,
     private readonly adminStore: AdminStore = new MemoryAdminStore(),
     private readonly correctionLog?: CorrectionLogStore,
-  ) {}
-
-  private async ensureShop(
-    tx: KiranStoreOperations,
-    shopId: string,
-  ): Promise<ShopRecord> {
-    const shop = await tx.getShop(shopId);
-    if (!shop) {
-      throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${shopId}" not found`);
-    }
-    return shop;
+  ) {
+    this.deps = {
+      repo: this.repo,
+      voiceLog: this.voiceLog,
+      adminStore: this.adminStore,
+      correctionLog: this.correctionLog,
+    };
   }
+
 
   private async enrichLines(
     tx: KiranStoreOperations,
@@ -650,7 +645,7 @@ export class BillingServiceImpl implements BillingService {
       const pakkaLines = input.lines ?? [];
       const kachaLines = input.kachaLines ?? [];
       const save = this.repo.withShopTransaction(shopId, async (tx) => {
-        const shop = await this.ensureShop(tx, shopId);
+        const shop = await ensureShop(tx, shopId);
         const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
         if (existing) {
           return {
@@ -849,18 +844,18 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     filter?: { status?: DraftBillStatus; channel?: InvoiceChannel },
   ): Promise<DraftBillRecord[]> {
-    await this.ensureShop(this.repo, shopId);
+    await ensureShop(this.repo, shopId);
     return this.repo.listDrafts(shopId, filter);
   }
 
   async getDraft(shopId: string, draftId: string): Promise<DraftBillRecord | null> {
-    await this.ensureShop(this.repo, shopId);
+    await ensureShop(this.repo, shopId);
     return this.repo.getDraft(shopId, draftId);
   }
 
   async createDraft(shopId: string, input: CreateDraftInput): Promise<DraftBillRecord> {
     return this.repo.withShopTransaction(shopId, async (tx) => {
-      await this.ensureShop(tx, shopId);
+      await ensureShop(tx, shopId);
       const now = new Date().toISOString();
       const draftId = `draft_${randomUUID()}`;
       // Short "D-<n>" reference: a shop-wide running number shared by every channel. Uses the same
@@ -937,7 +932,7 @@ export class BillingServiceImpl implements BillingService {
     patch: UpdateDraftInput,
   ): Promise<DraftBillRecord> {
     return this.repo.withShopTransaction(shopId, async (tx) => {
-      await this.ensureShop(tx, shopId);
+      await ensureShop(tx, shopId);
       const existing = await tx.getDraftForUpdate(shopId, draftId);
       if (!existing) {
         throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
@@ -1002,7 +997,7 @@ export class BillingServiceImpl implements BillingService {
 
   async deleteDraft(shopId: string, draftId: string): Promise<DraftBillRecord> {
     return this.repo.withShopTransaction(shopId, async (tx) => {
-      await this.ensureShop(tx, shopId);
+      await ensureShop(tx, shopId);
       const existing = await tx.getDraftForUpdate(shopId, draftId);
       if (!existing) {
         throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
@@ -1125,7 +1120,7 @@ export class BillingServiceImpl implements BillingService {
       | { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] }
       | undefined;
     const result = await this.repo.withShopTransaction(shopId, async (tx) => {
-      const shop = await this.ensureShop(tx, shopId);
+      const shop = await ensureShop(tx, shopId);
       const draft = await tx.getDraftForUpdate(shopId, draftId);
       if (!draft) {
         throw new AppError(404, 'DRAFT_NOT_FOUND', `Draft "${draftId}" not found`);
@@ -1357,12 +1352,12 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     filter?: InvoiceListFilter,
   ): Promise<FinalizedInvoice[]> {
-    await this.ensureShop(this.repo, shopId);
+    await ensureShop(this.repo, shopId);
     return this.repo.listInvoices(shopId, filter);
   }
 
   async getInvoice(shopId: string, invoiceId: string): Promise<FinalizedInvoice | null> {
-    await this.ensureShop(this.repo, shopId);
+    await ensureShop(this.repo, shopId);
     return this.repo.getInvoice(shopId, invoiceId);
   }
 
@@ -1370,7 +1365,7 @@ export class BillingServiceImpl implements BillingService {
     shopId: string,
     filter?: ReceiptListFilter,
   ): Promise<ReceiptVoucher[]> {
-    await this.ensureShop(this.repo, shopId);
+    await ensureShop(this.repo, shopId);
     return this.repo.listReceipts(shopId, filter);
   }
 
@@ -1385,7 +1380,7 @@ export class BillingServiceImpl implements BillingService {
     }
 
     return this.repo.withShopTransaction(shopId, async (tx) => {
-      const shop = await this.ensureShop(tx, shopId);
+      const shop = await ensureShop(tx, shopId);
 
       const existing = await tx.getReceiptByClientEventId(shopId, clientEventId);
       if (existing) {
