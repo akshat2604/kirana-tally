@@ -10,14 +10,40 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { colors, radius, shadow, spacing, typography } from '../theme';
+import { colors, fontFamily, radius, spacing, typography, wallet } from '../theme';
+
+// Touch targets are at least 44pt (MIN_TOUCH) for anything a shopkeeper taps.
+const MIN_TOUCH = 44;
 
 export function Card({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[ui.card, style]}>{children}</View>;
 }
 
-export function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <Text style={ui.sectionTitle}>{children}</Text>;
+// Section header: 16 semibold, with an optional grey link on the right (e.g. "See all").
+export function SectionTitle({
+  children,
+  linkLabel,
+  onLinkPress,
+}: {
+  children: React.ReactNode;
+  linkLabel?: string;
+  onLinkPress?: () => void;
+}) {
+  return (
+    <View style={ui.sectionHeader}>
+      <Text style={ui.sectionTitle}>{children}</Text>
+      {linkLabel && onLinkPress ? (
+        <Pressable
+          onPress={onLinkPress}
+          accessibilityRole="link"
+          style={ui.sectionLink}
+          hitSlop={8}
+        >
+          <Text style={ui.sectionLinkText}>{linkLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger' | 'whatsapp';
@@ -39,10 +65,18 @@ export function Button({
   small?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  // Filled variants: near-black (primary, secondary), WhatsApp green text on white, soft red danger.
   const bg: Record<ButtonVariant, string> = {
     primary: colors.primary,
     secondary: colors.secondary,
     outline: colors.surface,
+    danger: wallet.dangerSoft,
+    whatsapp: colors.whatsappLight,
+  };
+  const textColor: Record<ButtonVariant, string> = {
+    primary: colors.textOnPrimary,
+    secondary: colors.textOnPrimary,
+    outline: colors.textPrimary,
     danger: colors.danger,
     whatsapp: colors.whatsapp,
   };
@@ -54,7 +88,6 @@ export function Button({
       disabled={disabled || loading}
       style={({ pressed }) => [
         ui.button,
-        variant === 'primary' && !small && ui.buttonPrimary,
         small && ui.buttonSmall,
         { backgroundColor: bg[variant] },
         isOutline && ui.buttonOutline,
@@ -64,13 +97,13 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isOutline ? colors.primary : colors.textOnPrimary} />
+        <ActivityIndicator color={textColor[variant]} />
       ) : (
         <Text
           style={[
             ui.buttonText,
             small && ui.buttonTextSmall,
-            { color: isOutline ? colors.primaryDark : colors.textOnPrimary },
+            { color: textColor[variant] },
           ]}
           numberOfLines={1}
         >
@@ -109,6 +142,7 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [ui.chip, active && ui.chipActive, pressed && ui.buttonPressed]}
       accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
     >
       <Text style={[ui.chipText, active && ui.chipTextActive]}>{label}</Text>
     </Pressable>
@@ -118,10 +152,10 @@ export function Chip({
 export function Badge({ label, tone = 'info' }: { label: string; tone?: 'info' | 'warning' | 'success' | 'danger' | 'whatsapp' }) {
   const map = {
     info: [colors.infoLight, colors.info],
-    warning: [colors.warningLight, colors.warning],
-    success: [colors.whatsappLight, colors.whatsapp],
-    danger: [colors.dangerLight, colors.danger],
-    whatsapp: [colors.whatsappLight, colors.whatsapp],
+    warning: [wallet.checkPill, wallet.checkText],
+    success: [wallet.softGreen, wallet.softGreenText],
+    danger: [wallet.dangerSoft, wallet.danger],
+    whatsapp: [wallet.softGreen, wallet.softGreenText],
   } as const;
   const [bg, fg] = map[tone];
   return (
@@ -147,21 +181,32 @@ export function Row({ children, style }: { children: React.ReactNode; style?: St
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xl * 2, gap: spacing.lg },
-  // Cards: no hard border; a hairline plus the soft shadow. No overflow:hidden here because
-  // iOS clips its own shadow when overflow is hidden; clip inner children instead.
+  // Wallet cards: white, 1px hairline border, no shadow. No overflow:hidden here so that
+  // children can still draw their own edges; clip inner children instead.
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderLight,
+    borderWidth: 1,
+    borderColor: wallet.cardBorder,
     padding: spacing.lg,
     gap: spacing.sm,
-    ...shadow.soft,
   },
-  sectionTitle: { fontSize: typography.title, fontWeight: '800', color: colors.textPrimary },
-  muted: { fontSize: typography.small, color: colors.textMuted },
-  body: { fontSize: typography.body, color: colors.textPrimary },
-  strong: { fontSize: typography.body, fontWeight: '700', color: colors.textPrimary },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: typography.body,
+    fontFamily: fontFamily.semibold,
+    color: colors.textPrimary,
+  },
+  sectionLink: { minHeight: MIN_TOUCH, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  sectionLinkText: { fontSize: typography.small, fontFamily: fontFamily.regular, color: colors.textSecondary },
+  muted: { fontSize: typography.small, fontFamily: fontFamily.regular, color: colors.textMuted },
+  body: { fontSize: typography.body, fontFamily: fontFamily.regular, color: colors.textPrimary },
+  strong: { fontSize: typography.body, fontFamily: fontFamily.semibold, color: colors.textPrimary },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   spread: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   button: {
@@ -171,29 +216,29 @@ export const ui = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Primary CTA: taller and pill-shaped.
-  buttonPrimary: { minHeight: 56, borderRadius: radius.pill },
-  buttonSmall: { minHeight: 36, paddingHorizontal: spacing.md },
-  buttonOutline: { borderWidth: 1.5, borderColor: colors.primary },
+  buttonSmall: { minHeight: MIN_TOUCH, paddingHorizontal: spacing.md, borderRadius: radius.md },
+  // Outline: white with a hairline border, dark text.
+  buttonOutline: { borderWidth: 1, borderColor: colors.border },
   buttonDisabled: { opacity: 0.5 },
   // Press feedback for buttons and chips: a slight dip in opacity and size.
   buttonPressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
-  buttonText: { fontSize: typography.body, fontWeight: '700' },
-  buttonTextSmall: { fontSize: typography.small },
+  buttonText: { fontSize: typography.body, fontFamily: fontFamily.semibold },
+  buttonTextSmall: { fontSize: typography.text },
   field: { gap: spacing.xs },
-  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+  fieldLabel: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: colors.textSecondary },
   input: {
-    minHeight: 48,
+    minHeight: 52,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
-    fontSize: 16,
+    fontSize: typography.body,
+    fontFamily: fontFamily.regular,
     color: colors.textPrimary,
     backgroundColor: colors.surface,
   },
   chip: {
-    minHeight: 40,
+    minHeight: MIN_TOUCH,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
@@ -203,13 +248,13 @@ export const ui = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: typography.small, fontWeight: '600', color: colors.textSecondary },
+  chipText: { fontSize: typography.small, fontFamily: fontFamily.medium, color: colors.textSecondary },
   chipTextActive: { color: colors.textOnPrimary },
   badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.pill, alignSelf: 'flex-start' },
-  badgeText: { fontSize: 12, fontWeight: '700' },
+  badgeText: { fontSize: typography.small, fontFamily: fontFamily.semibold },
   empty: { alignItems: 'center', padding: spacing.xl, gap: spacing.sm },
-  emptyTitle: { fontSize: typography.body, fontWeight: '700', color: colors.textSecondary },
-  emptyHint: { fontSize: typography.small, color: colors.textMuted, textAlign: 'center' },
+  emptyTitle: { fontSize: typography.body, fontFamily: fontFamily.semibold, color: colors.textSecondary },
+  emptyHint: { fontSize: typography.small, fontFamily: fontFamily.regular, color: colors.textMuted, textAlign: 'center' },
   divider: { height: 1, backgroundColor: colors.borderLight, marginVertical: spacing.xs },
   readOnlyBanner: {
     backgroundColor: colors.readOnlyBannerBg,
@@ -218,5 +263,5 @@ export const ui = StyleSheet.create({
     borderRadius: radius.md,
     padding: spacing.md,
   },
-  readOnlyText: { color: colors.readOnlyBannerText, fontWeight: '700' },
+  readOnlyText: { color: colors.readOnlyBannerText, fontFamily: fontFamily.semibold },
 });

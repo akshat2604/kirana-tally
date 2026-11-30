@@ -48,7 +48,8 @@
           "cameraPermission": "Allow Kiran to capture photos of handwritten kacha bills."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-font"
     ],
     "extra": {
       "apiBaseUrl": "http://localhost:4000"

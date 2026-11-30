@@ -12,6 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/vector-icons": "^15.0.2",
     "@kirana/shared": "*",
     "babel-preset-expo": "~58.0.0",
@@ -21,6 +22,7 @@
     "expo-constants": "~58.0.16",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.15",
+    "expo-font": "~58.0.12",
     "expo-image-picker": "~58.0.10",
     "expo-print": "~58.0.9",
     "expo-sharing": "~58.0.24",

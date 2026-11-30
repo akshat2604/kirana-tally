@@ -2,6 +2,12 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+import {
+  Poppins_400Regular,
+  Poppins_500Medium,
+  Poppins_600SemiBold,
+} from '@expo-google-fonts/poppins';
 import { KiranProvider, useKiranStore } from './src/store/useKiranStore';
 import { HeaderBar } from './src/components/HeaderBar';
 import { BottomTabs } from './src/components/BottomTabs';
@@ -78,6 +84,15 @@ function Shell() {
 }
 
 export default function App() {
+  // Poppins is required before any screen draws, so the first frame never shows a fallback font.
+  // If loading fails we still render (system font) rather than stay blank forever.
+  const [fontsLoaded, fontError] = useFonts({
+    Poppins_400Regular,
+    Poppins_500Medium,
+    Poppins_600SemiBold,
+  });
+  if (!fontsLoaded && !fontError) return null;
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom']}>

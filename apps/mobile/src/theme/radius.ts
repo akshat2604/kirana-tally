@@ -1,10 +1,9 @@
-// Corner radii. Soft, rounded shapes for a friendly counter feel.
-// sm: chips inside cards, tab tiles. md: buttons and inputs. lg: cards and list groups.
-// xl: modals and bottom sheets (top corners). pill: chips, badges, handles, primary CTAs.
+// Corner radii (wallet style). sm: small tiles and inner chips. md: inputs and buttons (16).
+// lg: cards (20). xl: hero and bottom sheets (24). pill: chips, badges, handles, round icon circles.
 export const radius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
+  sm: 10,
+  md: 16,
+  lg: 20,
   xl: 24,
   pill: 999,
 } as const;
