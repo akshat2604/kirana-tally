@@ -1,19 +1,19 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchParty, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
-import { WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
+import { packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
 import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
-import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
+import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
-import { requireItemText, dropCustomerNameLine } from './voice/postProcess/matchItem.js';
+import { requireItemText, dropCustomerNameLine, matchItem } from './voice/postProcess/matchItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -128,51 +128,7 @@ function postProcessRawLines(
 
     if (dropCustomerNameLine(line, state) === 'done') continue;
 
-    // @@stage matchItem
-    line.itemMatch = matchCatalogItem(line.itemText, ctx.items);
-    // A spoken weight or volume ("2 Kg", "2 Ltr") is loose goods. A packet item that only shares
-    // a word or sounds alike is never matched for it: a loose candidate that scores well wins,
-    // otherwise the line becomes a new loose item with the packet offered as a candidate.
-    const spokenWeightOrVolume = [line.raw.unit, line.unit, line.rateUnit].some(
-      (u) => typeof u === 'string' && WEIGHT_VOLUME_UNIT_RE.test(u.trim()),
-    );
-    const topMatch = line.itemMatch.candidates[0];
-    line.looseVsPacketGuard =
-      spokenWeightOrVolume &&
-      topMatch !== undefined &&
-      !topMatch.item.isLooseItem &&
-      // Only an exact name or alias ("doodh" taught for the packet) may match; a partial alias
-      // ("aloo" against "aloo bhujia") or a look-alike does not.
-      topMatch.matchedOn !== 'identifier' &&
-      topMatch.matchedText.trim().toLowerCase().replace(/\s+/g, ' ') !==
-        (line.itemText ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (line.looseVsPacketGuard) {
-      const looseWinner = line.itemMatch.candidates
-        .filter((c) => c.item.isLooseItem && c.score >= LOOSE_WINS_OVER_PACKET_SCORE)
-        .sort((a, b) => b.score - a.score)[0];
-      line.itemMatch = looseWinner
-        ? { decision: 'AUTO_MATCH', bestMatch: looseWinner.item, candidates: line.itemMatch.candidates }
-        : { decision: 'UNKNOWN', candidates: line.itemMatch.candidates };
-      if (!looseWinner) {
-        line.lineFlag = joinFlags(
-          line.lineFlag,
-          `Spoken weight "${line.itemText}" only resembles packet item "${topMatch.item.name}"`,
-        );
-      }
-    }
-    line.itemCandidates = line.itemMatch.candidates.map((c) => ({
-      itemId: c.item.id,
-      itemName: c.item.name,
-      score: c.score,
-      matchedOn: c.matchedOn,
-      sellingPrice: c.item.sellingPrice,
-      baseUnit: c.item.baseUnit,
-    }));
-
-    // A weak fuzzy guess ("chocolate" ~ "Colgate") is worse than a new item the owner can rename.
-    line.topScore = line.itemMatch.candidates[0]?.score ?? 0;
-    line.hasStrongItemMatch =
-      line.itemMatch.decision === 'AUTO_MATCH' || line.topScore >= MIN_GUESS_SCORE;
+    matchItem(line, state);
 
     // @@stage dropBareCustomerLine
     // Drop spurious customer/party lines before creating a provisional item or weak match.
