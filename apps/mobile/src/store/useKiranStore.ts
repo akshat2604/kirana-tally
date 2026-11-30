@@ -39,6 +39,7 @@ import {
   type TranslationKey,
 } from '../i18n';
 import { KiranApiClient } from '../services/api';
+import type { PendingCapture } from './kachaBatch';
 import { mergeInvoicesById, runOfflineSync } from '../services/sync';
 import type {
   AppPersistedSnapshot,
@@ -114,6 +115,11 @@ import { createVoiceSubmitGuard } from './voiceSubmitGuard';
 import { decideVoiceNoItemsOutcome, type VoiceNoItemsOutcome } from './voiceNoItemsOutcome';
 import Constants from 'expo-constants';
 import { refreshSavedApiUrl } from '../services/defaultApiUrl';
+
+/** Result of confirming a draft. `invoice` is absent when every line was kacha. */
+export interface ConfirmedDraft {
+  invoice?: FinalizedInvoice;
+}
 
 export interface KiranStoreValue {
   // Hydration & Navigation
@@ -220,7 +226,16 @@ export interface KiranStoreValue {
   dismissClarification: () => void;
 
   // Drafts & Kacha Bills
-  confirmDraft: (draftId: string) => Promise<FinalizedInvoice | null>;
+  /** Null when not confirmed. `invoice` is absent when every line was kacha (no GST invoice). */
+  confirmDraft: (draftId: string) => Promise<ConfirmedDraft | null>;
+  approveDrafts: (draftIds: string[]) => Promise<number>;
+  /** Batch of the current kacha to pakka sitting (undefined until the first capture). */
+  kachaBatchId?: string;
+  startNewKachaBatch: () => void;
+  pendingCaptures: PendingCapture[];
+  addPendingCapture: (input: { kind: PendingCapture['kind']; uri: string; capturedAt?: string }) => PendingCapture;
+  removePendingCapture: (captureId: string) => void;
+  retryPendingCapture: (captureId: string) => void;
   tagKachaHint: (draftId: string, lineIndex: number, hint: KachaBillPriceHint) => void;
   resolveDraftCustomer: (draftId: string, partyId: string, saveAlias?: string) => Promise<void>;
   approveDraftGst: (draftId: string, lineIndex: number, gstSlab: number) => Promise<void>;
@@ -280,6 +295,9 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
   const [isReady, setIsReady] = useState(false);
   const [snapshot, setSnapshot] = useState<AppPersistedSnapshot>(createEmptySnapshot);
+  // Latest snapshot for actions that run several writes in a row (approveDrafts).
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
   const [activeTab, setActiveTab] = useState<AppTab>('billing');
   const [cart, setCart] = useState<CartLine[]>([]);
   // Identifies the bill being built. A recording queued now carries it; a late result joins only while this bill is still open.
@@ -327,6 +345,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   }, []);
 
   const persistSnapshot = useCallback((next: AppPersistedSnapshot) => {
+    snapshotRef.current = next;
     setSnapshot(next);
     void storageRef.current.saveSnapshot(next);
   }, []);
@@ -1323,9 +1342,10 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   );
 
   const confirmDraft = useCallback(
-    async (draftId: string): Promise<FinalizedInvoice | null> => {
-      if (!guardWrite() || !snapshot.shop) return null;
-      const draft = snapshot.drafts.find((d) => d.id === draftId);
+    async (draftId: string): Promise<ConfirmedDraft | null> => {
+      const current = snapshotRef.current;
+      if (!guardWrite() || !current.shop) return null;
+      const draft = current.drafts.find((d) => d.id === draftId);
       if (!draft) return null;
       if (draftVerificationChecks(draft).length > 0) {
         showToast(t('draftNeedsVerificationToast'));
@@ -1333,38 +1353,42 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
       }
 
       try {
-        if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
+        if (current.session && !current.session.isDemoMode && isOnline) {
           // Kacha tags and the chosen customer live on this phone; send them up first so the
           // server bills exactly what was checked here (not its older copy of the draft).
-          await apiRef.current.updateDraft(snapshot.session.shopId, draftId, {
+          await apiRef.current.updateDraft(current.session.shopId, draftId, {
             lines: draft.lines,
             ...(draft.partyId ? { partyId: draft.partyId, partyName: draft.partyName } : {}),
             status: 'READY',
             clarificationMeta: {},
           } as Partial<MobileDraft>);
-          const remote = await apiRef.current.confirmDraft(snapshot.session.shopId, draftId);
-          const updatedDrafts = snapshot.drafts.map((d) =>
+          const remote = await apiRef.current.confirmDraft(current.session.shopId, draftId);
+          const updatedDrafts = current.drafts.map((d) =>
             d.id === draftId ? remote.draft : d,
           );
           const next: AppPersistedSnapshot = {
-            ...snapshot,
+            ...current,
             drafts: updatedDrafts,
-            invoices: [remote.invoice, ...snapshot.invoices],
+            invoices: remote.invoice ? [remote.invoice, ...current.invoices] : current.invoices,
           };
           persistSnapshot(next);
-          setLastFinalizedInvoice(remote.invoice);
-          showToast(t('draftConfirmedToast', { invoiceNo: remote.invoice.invoiceNumber }));
-          return remote.invoice;
+          if (remote.invoice) {
+            setLastFinalizedInvoice(remote.invoice);
+            showToast(t('draftConfirmedToast', { invoiceNo: remote.invoice.invoiceNumber }));
+          } else {
+            showToast(t('draftConfirmedNoGstToast'));
+          }
+          return { invoice: remote.invoice };
         }
 
         const result = confirmDraftLocally({
           role,
-          shop: snapshot.shop,
+          shop: current.shop,
           draft,
-          drafts: snapshot.drafts,
-          items: snapshot.items,
-          parties: snapshot.parties,
-          counterSequence: snapshot.counterSequence,
+          drafts: current.drafts,
+          items: current.items,
+          parties: current.parties,
+          counterSequence: current.counterSequence,
         });
 
         // Drafts are always GST bills (draftToCartLines marks every line pakka).
@@ -1377,22 +1401,87 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
           drafts: result.updatedDrafts,
           items: result.updatedItems,
           parties: result.updatedParties,
-          invoices: [confirmed, ...snapshot.invoices],
-          pendingInvoices: [...snapshot.pendingInvoices, result.pendingSync],
+          invoices: [confirmed, ...current.invoices],
+          pendingInvoices: [...current.pendingInvoices, result.pendingSync],
           counterSequence: result.nextCounterSequence,
-          tallyOutbox: [result.outboxEvent, ...snapshot.tallyOutbox],
+          tallyOutbox: [result.outboxEvent, ...current.tallyOutbox],
         };
 
         persistSnapshot(next);
         setLastFinalizedInvoice(confirmed);
         showToast(t('draftConfirmedToast', { invoiceNo: confirmed.invoiceNumber }));
-        return confirmed;
+        return { invoice: confirmed };
       } catch (err) {
         showToast(err instanceof Error ? err.message : t('errorGeneric'));
         return null;
       }
     },
-    [guardWrite, isOnline, persistSnapshot, role, showToast, snapshot, t],
+    [guardWrite, isOnline, persistSnapshot, role, showToast, t],
+  );
+
+  /** Approves the given drafts one after another (READY rows from the batch). Returns how many were confirmed. */
+  const approveDrafts = useCallback(
+    async (draftIds: string[]): Promise<number> => {
+      let confirmed = 0;
+      for (const draftId of draftIds) {
+        const result = await confirmDraft(draftId);
+        if (result) confirmed += 1;
+      }
+      return confirmed;
+    },
+    [confirmDraft],
+  );
+
+  const startNewKachaBatch = useCallback(() => {
+    const current = snapshotRef.current;
+    persistSnapshot({ ...current, kachaBatchId: makeClientId('batch') });
+  }, [persistSnapshot]);
+
+  const addPendingCapture = useCallback(
+    (input: { kind: PendingCapture['kind']; uri: string; capturedAt?: string }): PendingCapture => {
+      const current = snapshotRef.current;
+      const batchId = current.kachaBatchId ?? makeClientId('batch');
+      const capture: PendingCapture = {
+        id: makeClientId('capture'),
+        batchId,
+        kind: input.kind,
+        uri: input.uri,
+        capturedAt: input.capturedAt ?? new Date().toISOString(),
+        tries: 0,
+      };
+      persistSnapshot({
+        ...current,
+        kachaBatchId: batchId,
+        pendingCaptures: [...(current.pendingCaptures ?? []), capture],
+      });
+      return capture;
+    },
+    [persistSnapshot],
+  );
+
+  const removePendingCapture = useCallback(
+    (captureId: string) => {
+      const current = snapshotRef.current;
+      persistSnapshot({
+        ...current,
+        pendingCaptures: (current.pendingCaptures ?? []).filter((c) => c.id !== captureId),
+      });
+    },
+    [persistSnapshot],
+  );
+
+  /** Gives a capture that ran out of tries a fresh set of three attempts. */
+  const retryPendingCapture = useCallback(
+    (captureId: string) => {
+      const current = snapshotRef.current;
+      persistSnapshot({
+        ...current,
+        pendingCaptures: (current.pendingCaptures ?? []).map((c) =>
+          c.id === captureId ? { ...c, tries: 0 } : c,
+        ),
+      });
+    },
+    [persistSnapshot],
   );
 
   const loadDraftIntoCart = useCallback(
@@ -1993,6 +2082,13 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     resolveClarification,
     dismissClarification: () => setActiveClarification(null),
     confirmDraft,
+    approveDrafts,
+    kachaBatchId: snapshot.kachaBatchId,
+    startNewKachaBatch,
+    pendingCaptures: snapshot.pendingCaptures ?? [],
+    addPendingCapture,
+    removePendingCapture,
+    retryPendingCapture,
     tagKachaHint,
     resolveDraftCustomer,
     approveDraftGst,

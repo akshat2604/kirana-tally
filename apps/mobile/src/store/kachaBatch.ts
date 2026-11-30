@@ -1,0 +1,103 @@
+/**
+ * Kacha to pakka batch: the phone's view of one sitting of photographed slips and dictated bills.
+ * Pure functions only, so the screen and the store share one definition of READY / CHECK / DONE.
+ */
+import { calculateGstInvoice, type FinalizedInvoice } from '@kirana/shared';
+import type { MobileDraft } from '../types';
+import { draftVerificationChecks } from './billingLogic';
+
+/** A capture (photo or recording) is retried at most this many times, then waits for the owner. */
+export const MAX_CAPTURE_TRIES = 3;
+
+export interface BatchRow {
+  draftId: string;
+  /** Bill date (the date written on the slip, else the capture date). */
+  date: string;
+  customer: string;
+  /** Pakka total in paise. Kacha lines are excluded. */
+  totalPaise: number;
+  status: 'READY' | 'CHECK' | 'DONE';
+  /** Number of open verification checks (mirror of `draftVerificationChecks`). */
+  checks: number;
+  source: 'PHOTO' | 'VOICE';
+  /** Tally voucher number of the linked invoice, once the draft is finalized. */
+  tallyNumber?: string;
+}
+
+export interface PendingCapture {
+  id: string;
+  batchId: string;
+  kind: 'PHOTO' | 'VOICE';
+  uri: string;
+  capturedAt: string;
+  tries: number;
+}
+
+function pakkaTotalPaise(draft: MobileDraft): number {
+  const pakkaLines = draft.lines.filter((line) => line.onPakkaBill !== false);
+  if (pakkaLines.length === 0) return 0;
+  const result = calculateGstInvoice(pakkaLines, {
+    shopStateCode: '',
+    gstMode: 'REGULAR',
+  });
+  return Math.round(result.grandTotal * 100);
+}
+
+function batchSource(draft: MobileDraft): 'PHOTO' | 'VOICE' {
+  if (draft.inputSource) return draft.inputSource;
+  return draft.kachaBillResult ? 'PHOTO' : 'VOICE';
+}
+
+function sortKey(draft: MobileDraft): string {
+  return draft.capturedAt ?? draft.createdAt;
+}
+
+/** One row per draft in the batch, newest capture first. */
+export function summarizeBatch(
+  drafts: MobileDraft[],
+  invoices: FinalizedInvoice[],
+): BatchRow[] {
+  // A finalized draft points at its invoice by `finalizedInvoiceId` (server draft record);
+  // an invoice may also carry its `draftId`. Either link is enough.
+  const invoiceById = new Map(invoices.map((invoice) => [invoice.id, invoice] as const));
+  const invoiceByDraftId = new Map<string, FinalizedInvoice>();
+  for (const invoice of invoices) {
+    const draftId = (invoice as { draftId?: string }).draftId;
+    if (draftId) invoiceByDraftId.set(draftId, invoice);
+  }
+
+  return [...drafts]
+    .filter((draft) => draft.status !== 'CANCELLED')
+    .sort((a, b) => (sortKey(a) < sortKey(b) ? 1 : sortKey(a) > sortKey(b) ? -1 : 0))
+    .map((draft) => {
+      const checks = draftVerificationChecks(draft).length;
+      const linkedId = (draft as MobileDraft & { finalizedInvoiceId?: string }).finalizedInvoiceId;
+      const invoice = (linkedId ? invoiceById.get(linkedId) : undefined) ?? invoiceByDraftId.get(draft.id);
+      const status: BatchRow['status'] =
+        draft.status === 'FINALIZED' ? 'DONE' : checks > 0 ? 'CHECK' : 'READY';
+      return {
+        draftId: draft.id,
+        date: draft.invoiceDate,
+        customer: draft.partyName ?? draft.partyClarificationQuery ?? '',
+        totalPaise: pakkaTotalPaise(draft),
+        status,
+        checks,
+        source: batchSource(draft),
+        ...(status === 'DONE' && invoice?.tallyVoucherNumber
+          ? { tallyNumber: invoice.tallyVoucherNumber }
+          : {}),
+      };
+    });
+}
+
+/** Draft ids the owner can approve in one go: READY rows only. */
+export function readyToApprove(rows: BatchRow[]): string[] {
+  return rows.filter((row) => row.status === 'READY').map((row) => row.draftId);
+}
+
+/** The oldest capture that still has tries left, or undefined when none is sendable. */
+export function nextCaptureToSend(queue: PendingCapture[]): PendingCapture | undefined {
+  return queue
+    .filter((capture) => capture.tries < MAX_CAPTURE_TRIES)
+    .sort((a, b) => (a.capturedAt < b.capturedAt ? -1 : a.capturedAt > b.capturedAt ? 1 : 0))[0];
+}

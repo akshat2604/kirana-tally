@@ -225,6 +225,7 @@ export const en = {
   clarifyCustomerBtn: 'Confirm Customer',
   cancelDraftBtn: 'Discard',
   draftConfirmedToast: 'Draft confirmed as {invoiceNo}!',
+  draftConfirmedNoGstToast: 'Draft saved. All lines were kacha, so no GST bill was made.',
   addSampleKachaBtn: '+ Demo Kacha Slip',
 
   // Inventory Screen
@@ -623,6 +624,7 @@ export const hi: Record<TranslationKey, string> = {
   clarifyCustomerBtn: 'ग्राहक चुनें',
   cancelDraftBtn: 'हटाएं',
   draftConfirmedToast: 'ड्राफ्ट पक्का बिल {invoiceNo} बन गया!',
+  draftConfirmedNoGstToast: 'ड्राफ्ट सहेजा गया। सभी लाइनें कच्ची थीं, इसलिए GST बिल नहीं बना।',
   addSampleKachaBtn: '+ डेमो कच्ची पर्ची',
 
   // Inventory Screen
