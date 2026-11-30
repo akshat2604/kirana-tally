@@ -130,7 +130,7 @@ export function PartiesScreen() {
               <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary, paddingVertical: spacing.md }}>
                 {t('partiesLoadingMore')}
               </Text>
-            ) : null
+            ) : undefined
           }
           onEndReached={loadMore}
           onEndReachedThreshold={0.5}
