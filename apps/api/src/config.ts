@@ -37,6 +37,12 @@ export interface AppConfig {
   voiceLogEnabled: boolean;
   voiceLogDir: string;
   /**
+   * Correction log (CORRECTION_LOG=off disables). Append-only record of every correction the
+   * shopkeeper makes; kept on the server, never committed.
+   */
+  correctionLogEnabled: boolean;
+  correctionLogDir: string;
+  /**
    * ADMIN_PASSWORD. When unset, every /api/admin/* route is off (404).
    */
   adminPassword?: string;
@@ -59,6 +65,28 @@ export function loadVoiceLogSettings(
   const explicitDir = cleanOptionalEnv(env['VOICE_LOG_DIR']);
   const enabled = flag !== 'off' && (nodeEnv !== 'test' || explicitDir !== undefined);
   return { voiceLogEnabled: enabled, voiceLogDir: explicitDir ?? DEFAULT_VOICE_LOG_DIR };
+}
+
+/** Default correction-log folder: `<repo>/data/corrections` (git-ignored via `data/`). */
+export const DEFAULT_CORRECTION_LOG_DIR = fileURLToPath(
+  new URL('../../../data/corrections', import.meta.url),
+);
+
+/**
+ * CORRECTION_LOG=off disables logging. Under NODE_ENV=test it is also off unless CORRECTION_LOG_DIR
+ * is set, so test runs never write into the repo.
+ */
+export function loadCorrectionLogSettings(
+  env: NodeJS.ProcessEnv,
+  nodeEnv: NodeEnv,
+): { correctionLogEnabled: boolean; correctionLogDir: string } {
+  const flag = cleanOptionalEnv(env['CORRECTION_LOG'])?.toLowerCase();
+  const explicitDir = cleanOptionalEnv(env['CORRECTION_LOG_DIR']);
+  const enabled = flag !== 'off' && (nodeEnv !== 'test' || explicitDir !== undefined);
+  return {
+    correctionLogEnabled: enabled,
+    correctionLogDir: explicitDir ?? DEFAULT_CORRECTION_LOG_DIR,
+  };
 }
 
 function cleanOptionalEnv(val: string | undefined): string | undefined {
@@ -146,6 +174,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     geminiPricing: loadGeminiPricing(env),
     tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
     ...loadVoiceLogSettings(env, nodeEnv),
+    ...loadCorrectionLogSettings(env, nodeEnv),
     ...(cleanOptionalEnv(env['ADMIN_PASSWORD'])
       ? { adminPassword: cleanOptionalEnv(env['ADMIN_PASSWORD']) }
       : {}),

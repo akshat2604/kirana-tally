@@ -1,0 +1,164 @@
+import { randomUUID } from 'node:crypto';
+import { appendFile, mkdir, readFile, readdir } from 'node:fs/promises';
+import path from 'node:path';
+
+/**
+ * Correction log (append-only): every correction the shopkeeper makes is one labelled event.
+ * Files: <dir>/<shopId>/<yyyy-mm>.jsonl, one JSON event per line. Events are never rewritten.
+ * A failed write never fails the user's action: callers use `recordCorrection`, which swallows errors.
+ */
+
+export type CorrectionKind =
+  | 'PARTY_MERGED'
+  | 'PARTY_NOT_DUPLICATE'
+  | 'PARTY_RENAMED'
+  | 'PARTY_ALIAS_ADDED'
+  | 'PARTY_CREATED_ON_PHONE'
+  | 'ITEM_CREATED_AT_COUNTER'
+  | 'ITEM_RENAMED'
+  | 'ITEM_MERGED'
+  | 'ITEM_ALIAS_ADDED'
+  | 'LINE_CORRECTED'
+  | 'LINE_PAKKA_TOGGLED';
+
+export interface CorrectionEvent {
+  id: string;
+  shopId: string;
+  /** ISO timestamp. */
+  at: string;
+  deviceId?: string;
+  kind: CorrectionKind;
+  entity: { type: string; id: string };
+  before: unknown;
+  after: unknown;
+  context?: unknown;
+}
+
+/** Inclusive date range; both bounds are YYYY-MM-DD. */
+export interface CorrectionRange {
+  from?: string;
+  to?: string;
+}
+
+export interface CorrectionLogStore {
+  append(event: CorrectionEvent): Promise<void>;
+  list(shopId: string, range?: CorrectionRange): Promise<CorrectionEvent[]>;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Event day as YYYY-MM-DD (UTC, from the ISO timestamp). */
+function dayOf(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+function inRange(event: CorrectionEvent, range: CorrectionRange): boolean {
+  const day = dayOf(event.at);
+  if (range.from && day < range.from) return false;
+  if (range.to && day > range.to) return false;
+  return true;
+}
+
+function byTime(a: CorrectionEvent, b: CorrectionEvent): number {
+  return a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
+}
+
+/** Keeps ids and shop ids usable as path segments (no traversal, no separators). */
+function safeSegment(value: string): string {
+  const cleaned = value.replace(/[^A-Za-z0-9_-]/g, '_');
+  if (!cleaned || cleaned.startsWith('.')) throw new Error(`Unsafe correction-log path segment: ${value}`);
+  return cleaned;
+}
+
+export class MemoryCorrectionLogStore implements CorrectionLogStore {
+  private readonly events: CorrectionEvent[] = [];
+
+  async append(event: CorrectionEvent): Promise<void> {
+    this.events.push(structuredClone(event));
+  }
+
+  async list(shopId: string, range: CorrectionRange = {}): Promise<CorrectionEvent[]> {
+    return this.events
+      .filter((e) => e.shopId === shopId && inRange(e, range))
+      .sort(byTime)
+      .map((e) => structuredClone(e));
+  }
+}
+
+export class FileCorrectionLogStore implements CorrectionLogStore {
+  constructor(private readonly dir: string) {}
+
+  private shopDir(shopId: string): string {
+    return path.join(this.dir, safeSegment(shopId));
+  }
+
+  async append(event: CorrectionEvent): Promise<void> {
+    const month = event.at.slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(`Correction event has no valid time: ${event.at}`);
+    const dir = this.shopDir(event.shopId);
+    await mkdir(dir, { recursive: true });
+    await appendFile(path.join(dir, `${month}.jsonl`), `${JSON.stringify(event)}\n`, 'utf8');
+  }
+
+  async list(shopId: string, range: CorrectionRange = {}): Promise<CorrectionEvent[]> {
+    const dir = this.shopDir(shopId);
+    let files: string[];
+    try {
+      files = await readdir(dir);
+    } catch {
+      return [];
+    }
+    // Skip month files that cannot hold any event in range.
+    const fromMonth = range.from?.slice(0, 7);
+    const toMonth = range.to?.slice(0, 7);
+    const monthFiles = files
+      .filter((f) => /^\d{4}-\d{2}\.jsonl$/.test(f))
+      .filter((f) => {
+        const month = f.slice(0, 7);
+        return (!fromMonth || month >= fromMonth) && (!toMonth || month <= toMonth);
+      })
+      .sort();
+
+    const out: CorrectionEvent[] = [];
+    for (const file of monthFiles) {
+      const text = await readFile(path.join(dir, file), 'utf8');
+      for (const raw of text.split('\n')) {
+        if (!raw.trim()) continue;
+        let event: CorrectionEvent;
+        try {
+          event = JSON.parse(raw) as CorrectionEvent;
+        } catch {
+          continue; // torn last line after a crash
+        }
+        if (event && typeof event.at === 'string' && inRange(event, range)) out.push(event);
+      }
+    }
+    return out.sort(byTime);
+  }
+}
+
+/** True when the value is a YYYY-MM-DD date bound. Used by the export route to validate input. */
+export function isDateBound(value: string): boolean {
+  return DATE_RE.test(value);
+}
+
+/**
+ * Writes one correction event. Fills `id` and `at` (unless given). Never throws: a logging failure
+ * must not fail the user's action. No store (logging off) is a no-op.
+ */
+export async function recordCorrection(
+  ctx: { correctionLog?: CorrectionLogStore },
+  input: Omit<CorrectionEvent, 'id' | 'at'> & { at?: string },
+): Promise<void> {
+  if (!ctx.correctionLog) return;
+  try {
+    const event: CorrectionEvent = {
+      ...input,
+      id: randomUUID(),
+      at: input.at ?? new Date().toISOString(),
+    };
+    await ctx.correctionLog.append(event);
+  } catch (err) {
+    console.error('[correction-log] failed to record correction', err);
+  }
+}

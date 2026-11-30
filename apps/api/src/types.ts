@@ -26,6 +26,7 @@ import type { AppConfig } from './config.js';
 import type { KiranRepository } from './db/repository.js';
 import type { AdminStore } from './db/adminStore.js';
 import type { VoiceLogStore } from '@kirana/knowledge';
+import type { CorrectionLogStore } from './services/correctionLog.js';
 
 // ---------------------------------------------------------------------------
 // Auth & Device Models
@@ -568,6 +569,8 @@ export interface AppContext {
   tallyService: TallyServiceInterface;
   /** Voice training log; undefined when VOICE_LOG=off. */
   voiceLog?: VoiceLogStore;
+  /** Correction log; undefined when CORRECTION_LOG=off. */
+  correctionLog?: CorrectionLogStore;
   /** Admin tables: AI usage, knowledge changes, parser reviews. */
   adminStore: AdminStore;
   /** Injectable fetch implementation (defaults to globalThis.fetch) for Gemini & WhatsApp APIs. */

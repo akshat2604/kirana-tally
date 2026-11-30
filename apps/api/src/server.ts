@@ -22,6 +22,7 @@ import { BillingServiceImpl } from './services/billing.js';
 import { CatalogService } from './services/catalog.js';
 import { TallyService } from './services/tally.js';
 import { FileVoiceLogStore } from './services/voiceLogStore.js';
+import { FileCorrectionLogStore } from './services/correctionLog.js';
 import { AppError, type AppContext } from './types.js';
 
 export interface BuildServerOptions {
@@ -86,6 +87,9 @@ export function createAppContext(
   const voiceLog = config.voiceLogEnabled
     ? new FileVoiceLogStore(config.voiceLogDir)
     : undefined;
+  const correctionLog = config.correctionLogEnabled
+    ? new FileCorrectionLogStore(config.correctionLogDir)
+    : undefined;
   const adminStore =
     extras.adminStore ??
     (repo instanceof PostgresRepository ? repo.createAdminStore() : new MemoryAdminStore());
@@ -99,6 +103,7 @@ export function createAppContext(
     billingService: new BillingServiceImpl(repo, voiceLog, adminStore),
     tallyService: new TallyService(repo),
     ...(voiceLog ? { voiceLog } : {}),
+    ...(correctionLog ? { correctionLog } : {}),
     fetchImpl: extras.fetchImpl ?? globalThis.fetch.bind(globalThis),
     ...(extras.whatsappTransport !== undefined
       ? { whatsappTransport: extras.whatsappTransport }
