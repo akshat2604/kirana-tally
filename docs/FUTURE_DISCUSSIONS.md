@@ -64,3 +64,39 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 
 - **Clear button for the Bill tab:** one tap resets the current bill (items, customer, payment) to empty, with a confirmation so a shopkeeper doesn't lose a bill by mistake.
 - **More visible UI change:** the Bill tab feels like an old government website. Needs a visual pass: modern type and spacing, clearer hierarchy, bigger tap targets, friendlier colours, and a more obvious primary action. Judge it by a shopkeeper's first look, not by a checklist.
+
+## Owner pointers for the future (1 December 2026) — not started
+
+### 1. Customer profile / edit section (shop owner side)
+One screen per customer the owner can edit: name, phone numbers (more than one), village, GSTIN,
+and **all history in one place**: bills (pakka and kacha), purchases, receipts/payments, udhaar
+ledger, Tally voucher numbers. Today this is spread over Khata, Past bills and Orders.
+
+### 2. Customise Kiran per shop category
+Kiran is built around kacha → pakka for a kirana/pan shop. Other categories (hardware, medical,
+cloth, wholesale) write slips and abbreviations differently. The system must be teachable per shop:
+- a per-shop **config file** (or admin-editable record) for slip conventions: how quantities, units
+  and rates are written, common abbreviations ("TB" → Telephone Beedi, "ZB" → ZB pouch), and
+  default units/GST per category;
+- category **presets** a new shop starts from, then the shop's own learning (aliases, Dukaan
+  Dictionary, price history) on top;
+- the AI prompts read this config instead of hard-coded kirana assumptions.
+Related today: aliases, `generic-words.ts`, knowledge service, Tally profile per shop.
+
+### 3. One-time operations that can re-run (onboarding jobs)
+Onboarding a shop = a set of named jobs: import Tally history (masters + transactions), apply the
+category config, build knowledge (pakka/kacha classes, usual rates), find duplicate customers.
+Each job should be re-runnable (idempotent, like `tally:import-history`), triggerable from the
+server/admin tool, and schedulable (e.g. weekly Tally re-sync and knowledge refresh). Today these
+are manual scripts run by hand with the API stopped (PGlite single-process).
+
+### 4. App data for scale
+Owner needs the app's data for later scaling. To clarify: analytics across shops, training data
+(slip photos ↔ final bills, voice ↔ final bills), backups/export, or moving off PGlite to managed
+Postgres. Keep data structured and exportable meanwhile (voice log JSONL export exists).
+
+### 5. Keep the code clean as it grows (standing rule)
+Much has changed since the first commit. Refactor as part of normal work: when a file or function
+gets too complicated (e.g. `useKiranStore.ts`, `BillingScreen.tsx`, `gemini.ts`, `KachaBatchScreen.tsx`
+are very large), break it up behind the existing tests. Tests are the safety net; behaviour must not
+change in a refactor.
