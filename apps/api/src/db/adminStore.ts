@@ -5,7 +5,8 @@ import { aiUsage, dbSchema, knowledgeChanges, parserReviews } from './schema.js'
 
 export type KnowledgeChangeKind = 'ALIAS' | 'PAKKA_FLAG' | 'USUAL_RATE' | 'USUAL_GST' | 'PAKKA_CATEGORY';
 export type KnowledgeChangeStatus = 'APPLIED' | 'PENDING_APPROVAL' | 'UNDONE' | 'REJECTED';
-export type ParserReviewVerdict = 'CORRECT' | 'FIXED';
+/** DISCARDED = junk recording (noise, test, wrong shop); never pulled into replay cases. */
+export type ParserReviewVerdict = 'CORRECT' | 'FIXED' | 'DISCARDED';
 
 export interface AiUsageInput {
   shopId: string;

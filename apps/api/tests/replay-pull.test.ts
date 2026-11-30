@@ -92,6 +92,21 @@ describe('pullReviews', () => {
     expect(JSON.stringify(replayCase)).not.toContain('Ramesh');
   });
 
+  it('never pulls a recording whose newest review is DISCARDED', async () => {
+    await store.saveParserReview({
+      voiceLogId: RECORD_ID,
+      shopId: SHOP,
+      reviewedAt: '2099-01-01T00:00:00.000Z',
+      verdict: 'DISCARDED',
+      expected: null,
+    });
+
+    const result = await pullReviews(store, voiceLog, casesDir);
+
+    expect(result).toEqual({ written: [], skipped: [] });
+    expect(await readdir(casesDir).catch(() => [])).toEqual([]);
+  });
+
   it('skips a review whose recording is missing and leaves it unpulled', async () => {
     await store.saveParserReview({
       voiceLogId: 'missing-record',

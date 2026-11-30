@@ -28,7 +28,7 @@ const RecordingsQuerySchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'to must be YYYY-MM-DD').optional(),
 });
 const ReviewBodySchema = z.object({
-  verdict: z.enum(['CORRECT', 'FIXED']),
+  verdict: z.enum(['CORRECT', 'FIXED', 'DISCARDED']),
   expected: z.unknown().optional(),
 });
 const KnowledgeQuerySchema = z.object({
@@ -228,6 +228,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
           transcript: r.transcript,
           lineAccuracy: lineAccuracyOf(r),
           reviewed: review !== undefined,
+          verdict: review?.verdict ?? null,
           pulled: review?.pulledAt !== undefined,
         };
       })
@@ -278,8 +279,10 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     const { id } = IdParamsSchema.parse(request.params);
     const body = ReviewBodySchema.parse(request.body ?? {});
     const record = await findRecord(ctx, id);
-    let expected: unknown;
-    if (body.verdict === 'CORRECT') {
+    let expected: unknown = null;
+    if (body.verdict === 'DISCARDED') {
+      expected = null;
+    } else if (body.verdict === 'CORRECT') {
       if (!record.label) {
         throw new AppError(409, 'NOT_LABELLED', 'Only a recording labelled from a final bill can be marked correct');
       }

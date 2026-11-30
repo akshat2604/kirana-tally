@@ -18,7 +18,7 @@ export interface RecordingDetailData {
     diffs: LabelDiff[];
   } | null;
   lineAccuracy: number | null;
-  review: { verdict: 'CORRECT' | 'FIXED'; pulledAt?: string; createdAt?: string } | null;
+  review: { verdict: 'CORRECT' | 'FIXED' | 'DISCARDED'; pulledAt?: string; createdAt?: string } | null;
 }
 
 interface ExpectedLine {
@@ -162,6 +162,16 @@ export function RecordingDetail({ id }: { id: string }) {
       lines: initialEditLines(data),
     });
 
+  const discard = () => {
+    if (!confirm('Discard this recording? It will never be used in replay tests.')) return;
+    void submit({ verdict: 'DISCARDED' }, 'Recording discarded.');
+  };
+
+  // Skip saves nothing: it just goes back to the list, where the owner can pick the next recording.
+  const skip = () => {
+    window.location.hash = '#/recordings';
+  };
+
   const saveFix = () => {
     if (!editing) return;
     const lines: ExpectedLine[] = editing.lines.map((l) => ({
@@ -188,8 +198,12 @@ export function RecordingDetail({ id }: { id: string }) {
       <div className="detail-meta">
         <span>Accuracy {formatPercent(data.lineAccuracy)}</span>
         <span>Approved bill: {data.label ? data.label.invoiceNumber : 'not labelled yet'}</span>
-        <span>Review: {reviewStatus({ reviewed: data.review !== null, pulled: data.review?.pulledAt !== undefined })}</span>
+        <span>Review: {reviewStatus({ reviewed: data.review !== null, pulled: data.review?.pulledAt !== undefined, verdict: data.review?.verdict })}</span>
       </div>
+
+      {data.review?.verdict === 'DISCARDED' ? (
+        <p role="status" className="muted">This recording was discarded. It is not used in replay tests.</p>
+      ) : null}
 
       {data.audio ? <RecordingAudio id={id} /> : <p className="muted">No audio was kept for this recording.</p>}
 
@@ -247,6 +261,12 @@ export function RecordingDetail({ id }: { id: string }) {
         </button>
         <button type="button" disabled={saving} onClick={startFix}>
           Fix
+        </button>
+        <button type="button" disabled={saving} onClick={discard}>
+          Discard
+        </button>
+        <button type="button" disabled={saving} onClick={skip}>
+          Skip
         </button>
       </div>
       {message ? <p role="status" className="muted">{message}</p> : null}
