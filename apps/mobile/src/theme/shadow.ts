@@ -1,18 +1,19 @@
-import { colors } from './colors';
+import { wallet } from './colors';
 
-// Soft elevation tinted with the navy ink colour. iOS uses shadow*, Android uses elevation.
-// `soft` for cards and modals; `sheetTop` for things that sit on the bottom edge (tab bar).
+// Wallet style is flat: cards use a 1px border, not a shadow. `soft` is kept for modals and
+// floating toasts; `sheetTop` for things that sit on the bottom edge.
+// iOS uses shadow*, Android uses elevation.
 export const shadow = {
   soft: {
-    shadowColor: colors.secondary,
-    shadowOpacity: 0.08,
+    shadowColor: wallet.ink,
+    shadowOpacity: 0.06,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 2,
   },
   sheetTop: {
-    shadowColor: colors.secondary,
-    shadowOpacity: 0.08,
+    shadowColor: wallet.ink,
+    shadowOpacity: 0.06,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: -4 },
     elevation: 3,
