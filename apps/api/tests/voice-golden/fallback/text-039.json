@@ -1,0 +1,111 @@
+{
+  "input": {
+    "transcript": "chai patti 1"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "0902",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Tata Tea Premium 250g",
+        "qty": 1,
+        "rate": 145,
+        "tallyItemName": "Tata Tea Premium 250g",
+        "unit": "Pkt"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 145,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Tata Tea Premium 250g",
+          "qty": 1,
+          "rate": 145,
+          "tallyItemName": "Tata Tea Premium 250g",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Tata Tea Premium 250g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 145
+          }
+        ],
+        "itemText": "chai patti",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "tata chai",
+            "चाय पत्ती"
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 145,
+          "name": "Tata Tea Premium 250g",
+          "openingRate": 128,
+          "openingStock": 30,
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Tata Tea Premium 250g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Pkt",
+        "rawText": "chai patti 1",
+        "reason": "Best guess for \"chai patti\": Matched Tata Tea Premium 250g: 1 Pkt (1 Pkt) @ ₹145/Pkt",
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "chai patti",
+          "qty": 1,
+          "rawText": "chai patti 1",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "chai patti 1",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "chai patti 1",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

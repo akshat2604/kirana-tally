@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "16mm sariya 2 kilo 50 rupaye 500"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16mm_sariya_2_kilo_500",
+        "itemName": "16mm Sariya 2 Kilo 500",
+        "qty": 1,
+        "rate": 50,
+        "tallyItemName": "16mm Sariya 2 Kilo 500",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 50,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16mm_sariya_2_kilo_500",
+          "itemName": "16mm Sariya 2 Kilo 500",
+          "qty": 1,
+          "rate": 50,
+          "tallyItemName": "16mm Sariya 2 Kilo 500",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16mm sariya 2 kilo 500",
+        "lineIndex": 0,
+        "rawText": "16mm sariya 2 kilo 50 rupaye 500",
+        "reason": "Item \"16mm sariya 2 kilo 500\" not found in shop catalog",
+        "spokenAmount": 50,
+        "status": "UNKNOWN",
+        "targetItemId": "new_16mm_sariya_2_kilo_500"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya 2 kilo 500",
+          "qty": null,
+          "rawText": "16mm sariya 2 kilo 50 rupaye 500",
+          "spokenAmount": 50,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "16mm sariya 2 kilo 50 rupaye 500",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "16mm sariya 2 kilo 50 rupaye 500",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

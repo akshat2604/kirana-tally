@@ -1,0 +1,443 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "aloo",
+          "qty": 2,
+          "rawText": "2 kilo aloo 100 rupaye",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "pyaj",
+          "qty": 2,
+          "rawText": "2 kilo pyaj 500 rupaye",
+          "spokenAmount": 500,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "doodh",
+          "qty": 2,
+          "rawText": "2 liter doodh 500 rupaye",
+          "spokenAmount": 500,
+          "unit": "Ltr",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "vimal",
+          "qty": 1,
+          "rawText": "ek katta vimal ka 5250 rupaye",
+          "spokenAmount": 5250,
+          "unit": "katta",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "baje",
+          "qty": 1,
+          "rawText": "ek katta baje ka 5050 rupaye",
+          "spokenAmount": 5050,
+          "unit": "katta",
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+      "voucherType": "SALES"
+    },
+    "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0709",
+        "isTaxInclusive": true,
+        "itemId": "new_aloo",
+        "itemName": "Aloo",
+        "qty": 2,
+        "rate": 50,
+        "tallyItemName": "Aloo",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0709",
+        "isTaxInclusive": true,
+        "itemId": "new_pyaj",
+        "itemName": "Pyaj",
+        "qty": 2,
+        "rate": 250,
+        "tallyItemName": "Pyaj",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "hsnCode": "0401",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Saras Gold Milk 500ml",
+        "qty": 2,
+        "rate": 250,
+        "tallyItemName": "Saras Gold Milk 500ml",
+        "unit": "Ltr"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "katta",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 1,
+        "rate": 5250,
+        "tallyItemName": "Vimal",
+        "unit": "katta"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "katta",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_baje",
+        "itemName": "Baje",
+        "qty": 1,
+        "rate": 5050,
+        "tallyItemName": "Baje",
+        "unit": "katta"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 11400,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0709",
+          "isTaxInclusive": true,
+          "itemId": "new_aloo",
+          "itemName": "Aloo",
+          "qty": 2,
+          "rate": 50,
+          "tallyItemName": "Aloo",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Bikaji Aloo Bhujia 400g",
+            "matchedOn": "alias",
+            "score": 0.93,
+            "sellingPrice": 110
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Butter 100g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 58
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Cow Ghee 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 700
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Paneer 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 95
+          }
+        ],
+        "itemText": "aloo",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "2 kilo aloo 100 rupaye",
+        "reason": "Spoken weight \"aloo\" only resembles packet item \"Bikaji Aloo Bhujia 400g\". Item \"aloo\" not found in shop catalog",
+        "spokenAmount": 100,
+        "status": "CLARIFY",
+        "suggestedGstCategory": "Fresh Vegetables & Fruits / Sabzi",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0709",
+        "targetItemId": "new_aloo"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0709",
+          "isTaxInclusive": true,
+          "itemId": "new_pyaj",
+          "itemName": "Pyaj",
+          "qty": 2,
+          "rate": 250,
+          "tallyItemName": "Pyaj",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "pyaj",
+        "lineIndex": 1,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "2 kilo pyaj 500 rupaye",
+        "reason": "Item \"pyaj\" not found in shop catalog",
+        "spokenAmount": 500,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Fresh Vegetables & Fruits / Sabzi",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0709",
+        "targetItemId": "new_pyaj"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "hsnCode": "0401",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Saras Gold Milk 500ml",
+          "qty": 2,
+          "rate": 250,
+          "tallyItemName": "Saras Gold Milk 500ml",
+          "unit": "Ltr"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Saras Gold Milk 500ml",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 34
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Britannia Milk Bikis 150g",
+            "matchedOn": "alias",
+            "score": 0.93,
+            "sellingPrice": 30
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Dalda Vanaspati 1Kg",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 150
+          }
+        ],
+        "itemText": "doodh",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "doodh",
+            "milk",
+            "दूध"
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 0,
+          "hsnCode": "0401",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 34,
+          "name": "Saras Gold Milk 500ml",
+          "openingRate": 31,
+          "openingStock": 60,
+          "sellingPrice": 34,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Saras Gold Milk 500ml"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Ltr",
+        "rawText": "2 liter doodh 500 rupaye",
+        "reason": "Best guess for \"doodh (unit differs from the item's unit)\": Matched Saras Gold Milk 500ml: 2 Ltr (2 Pkt) @ ₹250/Ltr",
+        "spokenAmount": 500,
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "katta",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 1,
+          "rate": 5250,
+          "tallyItemName": "Vimal",
+          "unit": "katta"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "vimal",
+        "lineIndex": 3,
+        "parsedQty": 1,
+        "parsedUnit": "katta",
+        "rawText": "ek katta vimal ka 5250 rupaye",
+        "reason": "Item \"vimal\" not found in shop catalog",
+        "spokenAmount": 5250,
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "katta",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_baje",
+          "itemName": "Baje",
+          "qty": 1,
+          "rate": 5050,
+          "tallyItemName": "Baje",
+          "unit": "katta"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "baje",
+        "lineIndex": 4,
+        "parsedQty": 1,
+        "parsedUnit": "katta",
+        "rawText": "ek katta baje ka 5050 rupaye",
+        "reason": "Item \"baje\" not found in shop catalog",
+        "spokenAmount": 5050,
+        "status": "UNKNOWN",
+        "targetItemId": "new_baje"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_1",
+      "spokenName": "CUSTOMER_1"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "aloo",
+          "qty": 2,
+          "rawText": "2 kilo aloo 100 rupaye",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "pyaj",
+          "qty": 2,
+          "rawText": "2 kilo pyaj 500 rupaye",
+          "spokenAmount": 500,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "doodh",
+          "qty": 2,
+          "rawText": "2 liter doodh 500 rupaye",
+          "spokenAmount": 500,
+          "unit": "Ltr",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "vimal",
+          "qty": 1,
+          "rawText": "ek katta vimal ka 5250 rupaye",
+          "spokenAmount": 5250,
+          "unit": "katta",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "baje",
+          "qty": 1,
+          "rawText": "ek katta baje ka 5050 rupaye",
+          "spokenAmount": 5050,
+          "unit": "katta",
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "CUSTOMER_1 2 kilo aloo 100 rupaye 2 kilo pyaj 500 rupaye 2 liter doodh 500 rupaye ek katta vimal ka 5250 rupaye ek katta baje ka 5050 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

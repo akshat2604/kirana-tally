@@ -1,0 +1,172 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya",
+          "qty": 5,
+          "rawText": "16mm sariya 5 kgs",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "SET",
+          "itemText": "12mm sariya",
+          "qty": 6,
+          "rawText": "12mm sariya 6 kgs",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 2000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_3",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
+      "voucherType": "SALES"
+    },
+    "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16mm_sariya",
+        "itemName": "16mm Sariya",
+        "qty": 5,
+        "rate": 5000,
+        "tallyItemName": "16mm Sariya",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 6,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_12mm_sariya",
+        "itemName": "12mm Sariya",
+        "qty": 6,
+        "rate": 2000,
+        "tallyItemName": "12mm Sariya",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 37000,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16mm_sariya",
+          "itemName": "16mm Sariya",
+          "qty": 5,
+          "rate": 5000,
+          "tallyItemName": "16mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16mm sariya",
+        "lineIndex": 0,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "16mm sariya 5 kgs",
+        "reason": "Item \"16mm sariya\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_16mm_sariya"
+      },
+      {
+        "action": "SET",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 6,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_12mm_sariya",
+          "itemName": "12mm Sariya",
+          "qty": 6,
+          "rate": 2000,
+          "tallyItemName": "12mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "12mm sariya",
+        "lineIndex": 1,
+        "parsedQty": 6,
+        "parsedUnit": "Kg",
+        "rawText": "12mm sariya 6 kgs",
+        "reason": "Item \"12mm sariya\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_12mm_sariya"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_3",
+      "spokenName": "CUSTOMER_3"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya",
+          "qty": 5,
+          "rawText": "16mm sariya 5 kgs",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "SET",
+          "itemText": "12mm sariya",
+          "qty": 6,
+          "rawText": "12mm sariya 6 kgs",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 2000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_3",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "CUSTOMER_3, 16mm sariya, 5 kgs, price per kg is 5000 rupees. 12mm sariya, price per kg is 2000 rupees, and they need 10 kgs... No, they don't need 10 kgs, they need 6 kgs.",
+    "unreadText": [
+      "kg",
+      "5000 rupees",
+      "2000 rupees",
+      "they need 10 kgs No they don't need 10 kgs they need"
+    ],
+    "voucherType": "SALES"
+  }
+}

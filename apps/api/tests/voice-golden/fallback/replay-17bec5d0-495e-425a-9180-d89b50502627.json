@@ -1,0 +1,454 @@
+{
+  "input": {
+    "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 1,
+        "rate": 430,
+        "tallyItemName": "Vimal",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_ek_katta_tansen",
+        "itemName": "Ek Katta Tansen",
+        "qty": 1,
+        "rate": 5500,
+        "tallyItemName": "Ek Katta Tansen",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 9.545,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "overrideLineTotal": 420,
+        "qty": 9.545,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "2106",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Bikaji Aloo Bhujia 400g",
+        "qty": 5,
+        "rate": 104,
+        "tallyItemName": "Bikaji Aloo Bhujia 400g",
+        "unit": "Pkt"
+      },
+      {
+        "baseQty": 16,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "3401",
+        "isTaxInclusive": true,
+        "itemId": "new_mm_sariya_5_kilo_price_per_kg_5000",
+        "itemName": "Mm Sariya 5 Kilo Price Per Kg 5000",
+        "qty": 16,
+        "rate": 0,
+        "tallyItemName": "Mm Sariya 5 Kilo Price Per Kg 5000",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 6870,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 1,
+          "rate": 430,
+          "tallyItemName": "Vimal",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "vimal",
+        "lineIndex": 0,
+        "rawText": "CUSTOMER_5: 2 vimal 430 rupaye",
+        "reason": "Item \"vimal\" not found in shop catalog",
+        "spokenAmount": 430,
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_ek_katta_tansen",
+          "itemName": "Ek Katta Tansen",
+          "qty": 1,
+          "rate": 5500,
+          "tallyItemName": "Ek Katta Tansen",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "ek katta tansen",
+        "lineIndex": 1,
+        "rawText": "ek katta tansen 5500 rupaye",
+        "reason": "Item \"ek katta tansen\" not found in shop catalog",
+        "spokenAmount": 5500,
+        "status": "UNKNOWN",
+        "targetItemId": "new_ek_katta_tansen"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 9.545,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "overrideLineTotal": 420,
+          "qty": 9.545,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Ghadi Detergent Bar 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 28
+          }
+        ],
+        "itemText": "shakkar",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 9.545,
+        "parsedUnit": "Kg",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 9.545,
+              "confidence": 0.94,
+              "conversionFactor": 1,
+              "deviationPct": 0,
+              "effectiveRate": 44,
+              "kind": "LOOSE_WEIGHT_RUPEE_BILLING",
+              "qty": 9.545,
+              "reason": "Loose ₹420 ÷ ₹44/Kg = 9.545 Kg",
+              "referenceRate": 44,
+              "total": 420,
+              "unit": "Kg"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 44,
+          "selected": {
+            "baseQty": 9.545,
+            "confidence": 0.94,
+            "conversionFactor": 1,
+            "deviationPct": 0,
+            "effectiveRate": 44,
+            "kind": "LOOSE_WEIGHT_RUPEE_BILLING",
+            "qty": 9.545,
+            "reason": "Loose ₹420 ÷ ₹44/Kg = 9.545 Kg",
+            "referenceRate": 44,
+            "total": 420,
+            "unit": "Kg"
+          }
+        },
+        "rawText": "2 kilo shakkar 420 rupaye",
+        "reason": "Matched Sugar (Loose Cheeni): Loose ₹420 ÷ ₹44/Kg = 9.545 Kg",
+        "spokenAmount": 420,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "2106",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Bikaji Aloo Bhujia 400g",
+          "qty": 5,
+          "rate": 104,
+          "tallyItemName": "Bikaji Aloo Bhujia 400g",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Bikaji Aloo Bhujia 400g",
+            "matchedOn": "alias",
+            "score": 0.93,
+            "sellingPrice": 110
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Butter 100g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 58
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Cow Ghee 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 700
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Amul Paneer 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 95
+          }
+        ],
+        "itemText": "aloo",
+        "lineIndex": 3,
+        "matchedItem": {
+          "aliases": [
+            "aloo bhujia",
+            "आलू भुजिया"
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 5,
+          "hsnCode": "2106",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 110,
+          "name": "Bikaji Aloo Bhujia 400g",
+          "openingRate": 92,
+          "openingStock": 20,
+          "sellingPrice": 110,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Bikaji Aloo Bhujia 400g"
+        },
+        "parsedQty": 5,
+        "parsedUnit": "Pkt",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 5,
+              "confidence": 0.7927,
+              "conversionFactor": 1,
+              "deviationPct": 5.45,
+              "effectiveRate": 104,
+              "kind": "NEGOTIATED_UNIT_MULTIPLE",
+              "qty": 5,
+              "reason": "5 Pkt @ ₹104/Pkt (avg ₹110, 5.45% diff)",
+              "referenceRate": 110,
+              "total": 520,
+              "unit": "Pkt"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "CATALOG",
+          "referenceBasePrice": 110,
+          "selected": {
+            "baseQty": 5,
+            "confidence": 0.7927,
+            "conversionFactor": 1,
+            "deviationPct": 5.45,
+            "effectiveRate": 104,
+            "kind": "NEGOTIATED_UNIT_MULTIPLE",
+            "qty": 5,
+            "reason": "5 Pkt @ ₹104/Pkt (avg ₹110, 5.45% diff)",
+            "referenceRate": 110,
+            "total": 520,
+            "unit": "Pkt"
+          }
+        },
+        "rawText": "2 kilo aloo 520 rupaye",
+        "reason": "Matched Bikaji Aloo Bhujia 400g: 5 Pkt @ ₹104/Pkt (avg ₹110, 5.45% diff)",
+        "spokenAmount": 520,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item_<uuid>"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 16,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "3401",
+          "isTaxInclusive": true,
+          "itemId": "new_mm_sariya_5_kilo_price_per_kg_5000",
+          "itemName": "Mm Sariya 5 Kilo Price Per Kg 5000",
+          "qty": 16,
+          "rate": 0,
+          "tallyItemName": "Mm Sariya 5 Kilo Price Per Kg 5000",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "mm sariya 5 kilo price per kg 5000",
+        "lineIndex": 4,
+        "parsedQty": 16,
+        "rawText": "16 mm sariya 5 kilo price per kg 5000",
+        "reason": "Item \"mm sariya 5 kilo price per kg 5000\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Bath Soap & Handwash",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "3401",
+        "targetItemId": "new_mm_sariya_5_kilo_price_per_kg_5000"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "customer_5: 2 vimal",
+          "qty": null,
+          "rawText": "CUSTOMER_5: 2 vimal 430 rupaye",
+          "spokenAmount": 430,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "ek katta tansen",
+          "qty": null,
+          "rawText": "ek katta tansen 5500 rupaye",
+          "spokenAmount": 5500,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "2 kilo shakkar",
+          "qty": null,
+          "rawText": "2 kilo shakkar 420 rupaye",
+          "spokenAmount": 420,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "2 kilo aloo",
+          "qty": null,
+          "rawText": "2 kilo aloo 520 rupaye",
+          "spokenAmount": 520,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "mm sariya 5 kilo price per kg 5000",
+          "qty": 16,
+          "rawText": "16 mm sariya 5 kilo price per kg 5000",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "CUSTOMER_5: 2 vimal 430 rupaye, ek katta tansen 5500 rupaye, 2 kilo shakkar 420 rupaye, 2 kilo aloo 520 rupaye, 16 mm sariya 5 kilo price per kg 5000",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

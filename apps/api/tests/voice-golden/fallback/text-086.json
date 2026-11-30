@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "lehsun 120 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0709",
+        "isTaxInclusive": true,
+        "itemId": "new_lehsun",
+        "itemName": "Lehsun",
+        "qty": 1,
+        "rate": 120,
+        "tallyItemName": "Lehsun",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 120,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0709",
+          "isTaxInclusive": true,
+          "itemId": "new_lehsun",
+          "itemName": "Lehsun",
+          "qty": 1,
+          "rate": 120,
+          "tallyItemName": "Lehsun",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "lehsun",
+        "lineIndex": 0,
+        "rawText": "lehsun 120 rupaye",
+        "reason": "Item \"lehsun\" not found in shop catalog",
+        "spokenAmount": 120,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Fresh Vegetables & Fruits / Sabzi",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0709",
+        "targetItemId": "new_lehsun"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "lehsun",
+          "qty": null,
+          "rawText": "lehsun 120 rupaye",
+          "spokenAmount": 120,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "lehsun 120 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "lehsun 120 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

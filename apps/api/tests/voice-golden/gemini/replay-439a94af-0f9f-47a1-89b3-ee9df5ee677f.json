@@ -1,0 +1,439 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal 2 chaar suti",
+          "spokenAmount": null,
+          "unit": "suthi",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tansen",
+          "qty": 2,
+          "rawText": "Tansen 2 chaar suti",
+          "spokenAmount": null,
+          "unit": "suthi",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rawText": "Shakkar 2 kilo 100",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tata Tea Premium 250g",
+          "qty": 1,
+          "rawText": "Taj chai patti 1 kilo 520",
+          "spokenAmount": 520,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "60 mm sariya",
+          "qty": 5,
+          "rawText": "60 mm sariya 5 kg",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 1000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
+      "voucherType": "SALES"
+    },
+    "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "suthi",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Vimal",
+        "unit": "suthi"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "suthi",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_tansen",
+        "itemName": "Tansen",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Tansen",
+        "unit": "suthi"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "rate": 50,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "0902",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Tata Tea Premium 250g",
+        "qty": 1,
+        "rate": 520,
+        "tallyItemName": "Tata Tea Premium 250g",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_60_mm_sariya",
+        "itemName": "60 Mm Sariya",
+        "qty": 5,
+        "rate": 1000,
+        "tallyItemName": "60 Mm Sariya",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 5620,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "suthi",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Vimal",
+          "unit": "suthi"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Vimal",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "suthi",
+        "rawText": "Vimal 2 chaar suti",
+        "reason": "Item \"Vimal\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "suthi",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_tansen",
+          "itemName": "Tansen",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Tansen",
+          "unit": "suthi"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Tansen",
+        "lineIndex": 1,
+        "parsedQty": 2,
+        "parsedUnit": "suthi",
+        "rawText": "Tansen 2 chaar suti",
+        "reason": "Item \"Tansen\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_tansen"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rate": 50,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "exact",
+            "score": 1,
+            "sellingPrice": 44
+          }
+        ],
+        "itemText": "Sugar (Loose Cheeni)",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "Shakkar 2 kilo 100",
+        "reason": "Matched Sugar (Loose Cheeni): 2 Kg (2 Kg) @ ₹50/Kg",
+        "spokenAmount": 100,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Tata Tea Premium 250g",
+          "qty": 1,
+          "rate": 520,
+          "tallyItemName": "Tata Tea Premium 250g",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Tata Tea Premium 250g",
+            "matchedOn": "exact",
+            "score": 1,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Wagh Bakri Premium Tea 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.684,
+            "sellingPrice": 165
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Taj Mahal Tea 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.4951,
+            "sellingPrice": 165
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Lipton Yellow Label Tea 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.4584,
+            "sellingPrice": 160
+          }
+        ],
+        "itemText": "Tata Tea Premium 250g",
+        "lineIndex": 3,
+        "matchedItem": {
+          "aliases": [
+            "tata chai",
+            "चाय पत्ती"
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 145,
+          "name": "Tata Tea Premium 250g",
+          "openingRate": 128,
+          "openingStock": 30,
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Tata Tea Premium 250g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Kg",
+        "rawText": "Taj chai patti 1 kilo 520",
+        "reason": "Best guess for \"Tata Tea Premium 250g (unit differs from the item's unit)\": Matched Tata Tea Premium 250g: 1 Kg (1 Pkt) @ ₹520/Kg",
+        "spokenAmount": 520,
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_60_mm_sariya",
+          "itemName": "60 Mm Sariya",
+          "qty": 5,
+          "rate": 1000,
+          "tallyItemName": "60 Mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "60 mm sariya",
+        "lineIndex": 4,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "60 mm sariya 5 kg",
+        "reason": "Item \"60 mm sariya\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_60_mm_sariya"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_1",
+      "spokenName": "CUSTOMER_1"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal 2 chaar suti",
+          "spokenAmount": null,
+          "unit": "suthi",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tansen",
+          "qty": 2,
+          "rawText": "Tansen 2 chaar suti",
+          "spokenAmount": null,
+          "unit": "suthi",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rawText": "Shakkar 2 kilo 100",
+          "spokenAmount": 100,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "Tata Tea Premium 250g",
+          "qty": 1,
+          "rawText": "Taj chai patti 1 kilo 520",
+          "spokenAmount": 520,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "60 mm sariya",
+          "qty": 5,
+          "rawText": "60 mm sariya 5 kg",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 1000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_1",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "CUSTOMER_1 Vimal 2 chaar suthi, Tansen 2 chaar suti, Shakkar 2 kilo 100, Taj chai patti 1 kilo 520, 60 mm sariya 5 kg, price per kg 1000 rupees",
+    "unreadText": [
+      "kg 1000 rupees"
+    ],
+    "voucherType": "SALES"
+  }
+}

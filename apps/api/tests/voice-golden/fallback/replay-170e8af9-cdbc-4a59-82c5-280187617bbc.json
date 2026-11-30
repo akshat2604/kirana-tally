@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "0709",
+        "isTaxInclusive": true,
+        "itemId": "new_pyaj_vimal_tansen_char_special_bidi",
+        "itemName": "Pyaj Vimal Tansen Char Special Bidi",
+        "qty": 1,
+        "rate": 100,
+        "tallyItemName": "Pyaj Vimal Tansen Char Special Bidi",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 100,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "0709",
+          "isTaxInclusive": true,
+          "itemId": "new_pyaj_vimal_tansen_char_special_bidi",
+          "itemName": "Pyaj Vimal Tansen Char Special Bidi",
+          "qty": 1,
+          "rate": 100,
+          "tallyItemName": "Pyaj Vimal Tansen Char Special Bidi",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "pyaj vimal tansen char special bidi",
+        "lineIndex": 0,
+        "rawText": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+        "reason": "Item \"pyaj vimal tansen char special bidi\" not found in shop catalog",
+        "spokenAmount": 100,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Fresh Vegetables & Fruits / Sabzi",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "0709",
+        "targetItemId": "new_pyaj_vimal_tansen_char_special_bidi"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "customer_1 pyaj 2 kilo vimal 5 kilo 250 rupaye tansen char 450 rupaye special bidi 10 1215 rupaye",
+          "qty": null,
+          "rawText": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+          "spokenAmount": 100,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "CUSTOMER_1 pyaj 2 kilo 100 rupaye Vimal 5 kilo 250 rupaye Tansen char 450 rupaye special bidi 10 1215 rupaye",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

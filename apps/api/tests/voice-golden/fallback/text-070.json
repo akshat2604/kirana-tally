@@ -1,0 +1,127 @@
+{
+  "input": {
+    "transcript": "atta 3 kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 3,
+        "baseUnit": "Bag",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1101",
+        "isTaxInclusive": true,
+        "itemId": "item-atta-10kg",
+        "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+        "qty": 3,
+        "rate": 0,
+        "tallyItemName": "Aashirvaad Atta 10Kg",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 3,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "isTaxInclusive": true,
+          "itemId": "item-atta-10kg",
+          "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "qty": 3,
+          "rate": 0,
+          "tallyItemName": "Aashirvaad Atta 10Kg",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Bag",
+            "itemId": "item-atta-10kg",
+            "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 420
+          },
+          {
+            "baseUnit": "Bag",
+            "itemId": "item_<uuid>",
+            "itemName": "Sharbati Gehu Chakki 50Kg",
+            "matchedOn": "alias",
+            "score": 0.8933,
+            "sellingPrice": 2050
+          }
+        ],
+        "itemText": "atta",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvaad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725121112",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item-atta-10kg",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 450,
+          "name": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "openingRate": 375,
+          "openingStock": 40,
+          "priceStats": {
+            "sampleCount": 18,
+            "shopAvgSellingPrice": 420,
+            "shopLastSellingPrice": 420
+          },
+          "sellingPrice": 420,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Aashirvaad Atta 10Kg"
+        },
+        "parsedQty": 3,
+        "parsedUnit": "Kg",
+        "rawText": "atta 3 kilo",
+        "reason": "Best guess for \"atta (unit differs from the item's unit)\": Matched Aashirvaad Shudh Chakki Atta 10Kg: 3 Kg (3 Bag) @ ₹0/Kg",
+        "status": "CLARIFY",
+        "targetItemId": "item-atta-10kg"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "atta",
+          "qty": 3,
+          "rawText": "atta 3 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "atta 3 kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "atta 3 kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "input": {
+    "transcript": "2 kilo cheeni bolo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "new_cheeni_bolo",
+        "itemName": "Cheeni Bolo",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Cheeni Bolo",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "new_cheeni_bolo",
+          "itemName": "Cheeni Bolo",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Cheeni Bolo",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "cheeni bolo",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "2 kilo cheeni bolo",
+        "reason": "Item \"cheeni bolo\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Sugar / Cheeni (5% even when loose)",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1701",
+        "targetItemId": "new_cheeni_bolo"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "cheeni bolo",
+          "qty": 2,
+          "rawText": "2 kilo cheeni bolo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 kilo cheeni bolo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 kilo cheeni bolo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

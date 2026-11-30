@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "16 mm area"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16_mm_area",
+        "itemName": "16 Mm Area",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "16 Mm Area",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16_mm_area",
+          "itemName": "16 Mm Area",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "16 Mm Area",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16 mm area",
+        "lineIndex": 0,
+        "parsedQty": 1,
+        "rawText": "16 mm area",
+        "reason": "Item \"16 mm area\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_16_mm_area"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16 mm area",
+          "qty": 1,
+          "rawText": "16 mm area",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "16 mm area",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "16 mm area",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,127 @@
+{
+  "input": {
+    "transcript": "badam aadha kilo 800 kilo wala"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 0.5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "0802",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Badam Almond Loose",
+        "qty": 0.5,
+        "rate": 800,
+        "tallyItemName": "Badam Almond Loose",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 400,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 0.5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "0802",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Badam Almond Loose",
+          "qty": 0.5,
+          "rate": 800,
+          "tallyItemName": "Badam Almond Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Badam Almond Loose",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 750
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Lijjat Masala Papad 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.5029,
+            "sellingPrice": 60
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Kheta Broom Jhadu",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 80
+          }
+        ],
+        "itemText": "badam",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "badam",
+            "बादाम"
+          ],
+          "baseUnit": "Kg",
+          "gstPending": false,
+          "gstSlab": 5,
+          "hsnCode": "0802",
+          "id": "item_<uuid>",
+          "isLooseItem": true,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 750,
+          "name": "Badam Almond Loose",
+          "openingRate": 680,
+          "openingStock": 5,
+          "sellingPrice": 750,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Badam Almond Loose"
+        },
+        "parsedQty": 0.5,
+        "parsedUnit": "Kg",
+        "rawText": "badam aadha kilo 800 kilo wala",
+        "reason": "Matched Badam Almond Loose: 0.5 Kg (0.5 Kg) @ ₹800/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item_<uuid>"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "badam",
+          "qty": 0.5,
+          "rawText": "badam aadha kilo 800 kilo wala",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 800
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "badam aadha kilo 800 kilo wala",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "badam aadha kilo 800 kilo wala",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

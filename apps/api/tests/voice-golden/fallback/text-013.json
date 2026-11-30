@@ -1,0 +1,88 @@
+{
+  "input": {
+    "transcript": "Maheshwari Wholesale Traders - 2 Box Fortune Oil @ 2100"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Box",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1507",
+        "isTaxInclusive": true,
+        "itemId": "new_maheshwari_wholesale_traders_fortune_oil",
+        "itemName": "Maheshwari Wholesale Traders - Fortune Oil @",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Maheshwari Wholesale Traders - Fortune Oil @",
+        "unit": "Box"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Box",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1507",
+          "isTaxInclusive": true,
+          "itemId": "new_maheshwari_wholesale_traders_fortune_oil",
+          "itemName": "Maheshwari Wholesale Traders - Fortune Oil @",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Maheshwari Wholesale Traders - Fortune Oil @",
+          "unit": "Box"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "maheshwari wholesale traders - fortune oil @",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Box",
+        "rawText": "Maheshwari Wholesale Traders - 2 Box Fortune Oil @ 2100",
+        "reason": "Item \"maheshwari wholesale traders - fortune oil @\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Edible Cooking Oil / Tel",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1507",
+        "targetItemId": "new_maheshwari_wholesale_traders_fortune_oil"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "maheshwari wholesale traders - fortune oil @ 2100",
+          "qty": 2,
+          "rawText": "Maheshwari Wholesale Traders - 2 Box Fortune Oil @ 2100",
+          "spokenAmount": null,
+          "unit": "Box",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Maheshwari Wholesale Traders - 2 Box Fortune Oil @ 2100",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "Maheshwari Wholesale Traders - 2 Box Fortune Oil @ 2100",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

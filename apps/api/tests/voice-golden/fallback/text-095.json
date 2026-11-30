@@ -1,0 +1,136 @@
+{
+  "input": {
+    "transcript": "chawal 3 kilo, 60 rupees per kg"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 3,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "hsnCode": "1006",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Basmati Rice Loose",
+        "qty": 3,
+        "rate": 60,
+        "tallyItemName": "Basmati Rice Loose",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 180,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 3,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "hsnCode": "1006",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Basmati Rice Loose",
+          "qty": 3,
+          "rate": 60,
+          "tallyItemName": "Basmati Rice Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Basmati Rice Loose",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 110
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Kohinoor Basmati Rice 5Kg",
+            "matchedOn": "phonetic",
+            "score": 0.835,
+            "sellingPrice": 460
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Sona Masoori Rice Loose",
+            "matchedOn": "phonetic",
+            "score": 0.835,
+            "sellingPrice": 62
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Chana Dal Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.4889,
+            "sellingPrice": 95
+          }
+        ],
+        "itemText": "chawal",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "chawal",
+            "basmati",
+            "चावल"
+          ],
+          "baseUnit": "Kg",
+          "gstPending": false,
+          "gstSlab": 0,
+          "hsnCode": "1006",
+          "id": "item_<uuid>",
+          "isLooseItem": true,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 110,
+          "name": "Basmati Rice Loose",
+          "openingRate": 92,
+          "openingStock": 150,
+          "sellingPrice": 110,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Basmati Rice Loose"
+        },
+        "parsedQty": 3,
+        "parsedUnit": "Kg",
+        "rawText": "chawal 3 kilo",
+        "reason": "Matched Basmati Rice Loose: 3 Kg (3 Kg) @ ₹60/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item_<uuid>"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "chawal",
+          "qty": 3,
+          "rawText": "chawal 3 kilo",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": 60
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "chawal 3 kilo, 60 rupees per kg",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "chawal 3 kilo, 60 rupees per kg",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

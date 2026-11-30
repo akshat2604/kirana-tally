@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "2 layz magic masala"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "0910",
+        "isTaxInclusive": true,
+        "itemId": "new_layz_magic_masala",
+        "itemName": "Layz Magic Masala",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Layz Magic Masala",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "0910",
+          "isTaxInclusive": true,
+          "itemId": "new_layz_magic_masala",
+          "itemName": "Layz Magic Masala",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Layz Magic Masala",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "layz magic masala",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "2 layz magic masala",
+        "reason": "Item \"layz magic masala\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Spices & Masala",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "0910",
+        "targetItemId": "new_layz_magic_masala"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "layz magic masala",
+          "qty": 2,
+          "rawText": "2 layz magic masala",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 layz magic masala",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 layz magic masala",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

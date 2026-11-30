@@ -1,0 +1,195 @@
+{
+  "input": {
+    "transcript": "2 kilo anda, 50 rupe kilo"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "hsnCode": "0407",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Eggs (Anda)",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Eggs (Anda)",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 50,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_rupe",
+        "itemName": "Rupe",
+        "qty": 50,
+        "rate": 0,
+        "tallyItemName": "Rupe",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "hsnCode": "0407",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Eggs (Anda)",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Eggs (Anda)",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Eggs (Anda)",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 7
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Krackjack Sweet and Salty 200g",
+            "matchedOn": "phonetic",
+            "score": 0.824,
+            "sellingPrice": 30
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Lassi and Dahi Cup 200g",
+            "matchedOn": "phonetic",
+            "score": 0.824,
+            "sellingPrice": 25
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Pears Pure and Gentle Soap 75g",
+            "matchedOn": "phonetic",
+            "score": 0.8167,
+            "sellingPrice": 48
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Dalda Vanaspati 1Kg",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 150
+          }
+        ],
+        "itemText": "anda",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "anda",
+            "ande",
+            "egg",
+            "अंडा"
+          ],
+          "baseUnit": "Pcs",
+          "gstPending": false,
+          "gstSlab": 0,
+          "hsnCode": "0407",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 7,
+          "name": "Eggs (Anda)",
+          "openingRate": 5.8,
+          "openingStock": 180,
+          "sellingPrice": 7,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Eggs (Anda)"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "2 kilo anda",
+        "reason": "Best guess for \"anda (unit differs from the item's unit)\": Matched Eggs (Anda): 2 Kg (2 Pcs) @ ₹0/Kg",
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 50,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_rupe",
+          "itemName": "Rupe",
+          "qty": 50,
+          "rate": 0,
+          "tallyItemName": "Rupe",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "rupe",
+        "lineIndex": 1,
+        "parsedQty": 50,
+        "rawText": "50 rupe kilo",
+        "reason": "Item \"rupe\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_rupe"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "anda",
+          "qty": 2,
+          "rawText": "2 kilo anda",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "rupe kilo",
+          "qty": 50,
+          "rawText": "50 rupe kilo",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 kilo anda, 50 rupe kilo",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 kilo anda, 50 rupe kilo",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

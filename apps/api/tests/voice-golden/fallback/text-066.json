@@ -1,0 +1,107 @@
+{
+  "input": {
+    "transcript": "3 kilo kele"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 3,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_kele",
+        "itemName": "Kele",
+        "qty": 3,
+        "rate": 0,
+        "tallyItemName": "Kele",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 3,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_kele",
+          "itemName": "Kele",
+          "qty": 3,
+          "rate": 0,
+          "tallyItemName": "Kele",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Close Up Toothpaste 100g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 85
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Cycle Agarbatti 3-in-1",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 50
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Mother's Recipe Mango Pickle 500g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 145
+          }
+        ],
+        "itemText": "kele",
+        "lineIndex": 0,
+        "parsedQty": 3,
+        "parsedUnit": "Kg",
+        "rawText": "3 kilo kele",
+        "reason": "Spoken weight \"kele\" only resembles packet item \"Close Up Toothpaste 100g\". Item \"kele\" not found in shop catalog",
+        "status": "CLARIFY",
+        "targetItemId": "new_kele"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kele",
+          "qty": 3,
+          "rawText": "3 kilo kele",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "3 kilo kele",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "3 kilo kele",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

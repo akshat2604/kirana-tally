@@ -1,0 +1,87 @@
+{
+  "input": {
+    "transcript": "kaju 200"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "0801",
+        "isTaxInclusive": true,
+        "itemId": "new_kaju",
+        "itemName": "Kaju",
+        "qty": 1,
+        "rate": 200,
+        "tallyItemName": "Kaju",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 200,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "0801",
+          "isTaxInclusive": true,
+          "itemId": "new_kaju",
+          "itemName": "Kaju",
+          "qty": 1,
+          "rate": 200,
+          "tallyItemName": "Kaju",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "kaju",
+        "lineIndex": 0,
+        "rawText": "kaju 200",
+        "reason": "Item \"kaju\" not found in shop catalog",
+        "spokenAmount": 200,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Dry Fruits & Nuts",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "0801",
+        "targetItemId": "new_kaju"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kaju",
+          "qty": null,
+          "rawText": "kaju 200",
+          "spokenAmount": 200,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "kaju 200",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "kaju 200",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

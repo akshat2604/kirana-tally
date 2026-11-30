@@ -1,0 +1,162 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal do",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "tansen",
+          "qty": 2,
+          "rawText": "tansen do",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Vimal do tansen do char char saw rupaye",
+      "voucherType": "SALES"
+    },
+    "transcript": "Vimal do tansen do char char saw rupaye"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_vimal",
+        "itemName": "Vimal",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Vimal",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_tansen",
+        "itemName": "Tansen",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Tansen",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_vimal",
+          "itemName": "Vimal",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Vimal",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "Vimal",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "rawText": "Vimal do",
+        "reason": "Item \"Vimal\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_vimal"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_tansen",
+          "itemName": "Tansen",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Tansen",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "tansen",
+        "lineIndex": 1,
+        "parsedQty": 2,
+        "rawText": "tansen do",
+        "reason": "Item \"tansen\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_tansen"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "Vimal",
+          "qty": 2,
+          "rawText": "Vimal do",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "tansen",
+          "qty": 2,
+          "rawText": "tansen do",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Vimal do tansen do char char saw rupaye",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "Vimal do tansen do char char saw rupaye",
+    "unreadText": [
+      "char char saw rupaye"
+    ],
+    "voucherType": "SALES"
+  }
+}

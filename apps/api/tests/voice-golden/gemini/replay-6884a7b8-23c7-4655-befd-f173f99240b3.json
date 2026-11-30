@@ -1,0 +1,356 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya",
+          "qty": 2,
+          "rawText": "16mm sariya 2 kg price per kg is 5000",
+          "spokenAmount": 10000,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "ADD",
+          "itemText": "12mm sariya",
+          "qty": 5,
+          "rawText": "12mm sariya 5 kg price per kg is 2000",
+          "spokenAmount": 10000,
+          "unit": "Kg",
+          "unitRate": 2000
+        },
+        {
+          "action": "ADD",
+          "itemText": "sugar loose",
+          "qty": 2,
+          "rawText": "sugar loose 2 kg",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "peda bunni",
+          "qty": 1,
+          "rawText": "peda bunni one 200 rupees",
+          "spokenAmount": 200,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_4",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees.",
+      "voucherType": "SALES"
+    },
+    "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16mm_sariya",
+        "itemName": "16mm Sariya",
+        "qty": 2,
+        "rate": 5000,
+        "tallyItemName": "16mm Sariya",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 5,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_12mm_sariya",
+        "itemName": "12mm Sariya",
+        "qty": 5,
+        "rate": 2000,
+        "tallyItemName": "12mm Sariya",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 2,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "item-cheeni-loose",
+        "itemName": "Sugar (Loose Cheeni)",
+        "qty": 2,
+        "rate": 44,
+        "tallyItemName": "Sugar Loose",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_peda_bunni",
+        "itemName": "Peda Bunni",
+        "qty": 1,
+        "rate": 200,
+        "tallyItemName": "Peda Bunni",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 20288,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16mm_sariya",
+          "itemName": "16mm Sariya",
+          "qty": 2,
+          "rate": 5000,
+          "tallyItemName": "16mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16mm sariya",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "16mm sariya 2 kg price per kg is 5000",
+        "reason": "Item \"16mm sariya\" not found in shop catalog",
+        "spokenAmount": 10000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_16mm_sariya"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 5,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_12mm_sariya",
+          "itemName": "12mm Sariya",
+          "qty": 5,
+          "rate": 2000,
+          "tallyItemName": "12mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "12mm sariya",
+        "lineIndex": 1,
+        "parsedQty": 5,
+        "parsedUnit": "Kg",
+        "rawText": "12mm sariya 5 kg price per kg is 2000",
+        "reason": "Item \"12mm sariya\" not found in shop catalog",
+        "spokenAmount": 10000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_12mm_sariya"
+      },
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "item-cheeni-loose",
+          "itemName": "Sugar (Loose Cheeni)",
+          "qty": 2,
+          "rate": 44,
+          "tallyItemName": "Sugar Loose",
+          "unit": "Kg"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Kg",
+            "itemId": "item-cheeni-loose",
+            "itemName": "Sugar (Loose Cheeni)",
+            "matchedOn": "exact",
+            "score": 1,
+            "sellingPrice": 44
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Poha Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.56,
+            "sellingPrice": 55
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Saunf Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.56,
+            "sellingPrice": 180
+          },
+          {
+            "baseUnit": "Kg",
+            "itemId": "item_<uuid>",
+            "itemName": "Jeera Loose",
+            "matchedOn": "fuzzy",
+            "score": 0.5117,
+            "sellingPrice": 520
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Lassi and Dahi Cup 200g",
+            "matchedOn": "fuzzy",
+            "score": 0.5,
+            "sellingPrice": 25
+          }
+        ],
+        "itemText": "sugar loose",
+        "lineIndex": 2,
+        "matchedItem": {
+          "aliases": [
+            "cheeni",
+            "chini",
+            "shakkar",
+            "sugar",
+            "चीनी",
+            "शक्कर"
+          ],
+          "baseUnit": "Kg",
+          "gstSlab": 5,
+          "hsnCode": "1701",
+          "id": "item-cheeni-loose",
+          "isLooseItem": true,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "name": "Sugar (Loose Cheeni)",
+          "openingRate": 39,
+          "openingStock": 120,
+          "priceStats": {
+            "sampleCount": 65,
+            "shopAvgSellingPrice": 44,
+            "shopLastSellingPrice": 44
+          },
+          "sellingPrice": 44,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Sugar Loose"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Kg",
+        "rawText": "sugar loose 2 kg",
+        "reason": "Matched Sugar (Loose Cheeni): 2 Kg (2 Kg) @ ₹44/Kg",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-cheeni-loose"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_peda_bunni",
+          "itemName": "Peda Bunni",
+          "qty": 1,
+          "rate": 200,
+          "tallyItemName": "Peda Bunni",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "peda bunni",
+        "lineIndex": 3,
+        "parsedQty": 1,
+        "rawText": "peda bunni one 200 rupees",
+        "reason": "Item \"peda bunni\" not found in shop catalog",
+        "spokenAmount": 200,
+        "status": "UNKNOWN",
+        "targetItemId": "new_peda_bunni"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [],
+      "decision": "UNKNOWN",
+      "rawText": "CUSTOMER_4",
+      "spokenName": "CUSTOMER_4"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16mm sariya",
+          "qty": 2,
+          "rawText": "16mm sariya 2 kg price per kg is 5000",
+          "spokenAmount": 10000,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "ADD",
+          "itemText": "12mm sariya",
+          "qty": 5,
+          "rawText": "12mm sariya 5 kg price per kg is 2000",
+          "spokenAmount": 10000,
+          "unit": "Kg",
+          "unitRate": 2000
+        },
+        {
+          "action": "ADD",
+          "itemText": "sugar loose",
+          "qty": 2,
+          "rawText": "sugar loose 2 kg",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "peda bunni",
+          "qty": 1,
+          "rawText": "peda bunni one 200 rupees",
+          "spokenAmount": 200,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyGstin": null,
+      "partyText": "CUSTOMER_4",
+      "paymentMode": "CASH",
+      "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees.",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "CUSTOMER_4 customer name, 16mm sariya 2 kg price per kg is 5000, 12mm sariya 5 kg price per kg is 2000, sugar loose 2 kg, peda bunni one 200 rupees.",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

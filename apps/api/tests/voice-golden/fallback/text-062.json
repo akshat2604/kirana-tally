@@ -1,0 +1,163 @@
+{
+  "input": {
+    "transcript": "2 bottle maggi"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1902",
+        "isTaxInclusive": true,
+        "itemId": "item-maggi-70g",
+        "itemName": "Maggi 2-Minute Noodles 70g",
+        "qty": 2,
+        "rate": 14,
+        "tallyItemName": "Maggi Noodles 70g",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 28,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "isTaxInclusive": true,
+          "itemId": "item-maggi-70g",
+          "itemName": "Maggi 2-Minute Noodles 70g",
+          "qty": 2,
+          "rate": 14,
+          "tallyItemName": "Maggi Noodles 70g",
+          "unit": "Pcs"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item-maggi-70g",
+            "itemName": "Maggi 2-Minute Noodles 70g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 14
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Britannia Marie Gold 250g",
+            "matchedOn": "fuzzy",
+            "score": 0.528,
+            "sellingPrice": 35
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Frooti Mango Drink 200ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Haldiram Moong Dal Namkeen 150g",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 45
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Maaza Mango Drink 600ml",
+            "matchedOn": "fuzzy",
+            "score": 0.468,
+            "sellingPrice": 40
+          }
+        ],
+        "itemText": "maggi",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "magi",
+            "maggi",
+            "noodles",
+            "मैगी"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "peti",
+                "dabba"
+              ],
+              "conversionFactor": 12,
+              "mrp": 168,
+              "sellingPrice": 160,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901058851434",
+          "baseUnit": "Pkt",
+          "gstSlab": 5,
+          "hsnCode": "1902",
+          "id": "item-maggi-70g",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 14,
+          "name": "Maggi 2-Minute Noodles 70g",
+          "openingRate": 11.8,
+          "openingStock": 96,
+          "priceStats": {
+            "sampleCount": 70,
+            "shopAvgSellingPrice": 14,
+            "shopLastSellingPrice": 14
+          },
+          "sellingPrice": 14,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Maggi Noodles 70g"
+        },
+        "parsedQty": 2,
+        "parsedUnit": "Pcs",
+        "rawText": "2 bottle maggi",
+        "reason": "Best guess for \"maggi (unit differs from the item's unit)\": Matched Maggi 2-Minute Noodles 70g: 2 Pcs (2 Pkt) @ ₹14/Pcs",
+        "status": "CLARIFY",
+        "targetItemId": "item-maggi-70g"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "maggi",
+          "qty": 2,
+          "rawText": "2 bottle maggi",
+          "spokenAmount": null,
+          "unit": "Pcs",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "2 bottle maggi",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "2 bottle maggi",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

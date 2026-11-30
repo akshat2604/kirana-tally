@@ -1,0 +1,146 @@
+{
+  "input": {
+    "transcript": "atta 1, grahak Sharma"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Bag",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "1101",
+        "isTaxInclusive": true,
+        "itemId": "item-atta-10kg",
+        "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+        "qty": 1,
+        "rate": 420,
+        "tallyItemName": "Aashirvaad Atta 10Kg",
+        "unit": "Bag"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 420,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Bag",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "isTaxInclusive": true,
+          "itemId": "item-atta-10kg",
+          "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "qty": 1,
+          "rate": 420,
+          "tallyItemName": "Aashirvaad Atta 10Kg",
+          "unit": "Bag"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Bag",
+            "itemId": "item-atta-10kg",
+            "itemName": "Aashirvaad Shudh Chakki Atta 10Kg",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 420
+          },
+          {
+            "baseUnit": "Bag",
+            "itemId": "item_<uuid>",
+            "itemName": "Sharbati Gehu Chakki 50Kg",
+            "matchedOn": "alias",
+            "score": 0.8933,
+            "sellingPrice": 2050
+          }
+        ],
+        "itemText": "atta",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "atta",
+            "aata",
+            "aashirvaad",
+            "10kg atta",
+            "आटा"
+          ],
+          "barcode": "8901725121112",
+          "baseUnit": "Bag",
+          "gstSlab": 5,
+          "hsnCode": "1101",
+          "id": "item-atta-10kg",
+          "isLooseItem": false,
+          "isQuickItem": true,
+          "isTaxInclusive": true,
+          "mrp": 450,
+          "name": "Aashirvaad Shudh Chakki Atta 10Kg",
+          "openingRate": 375,
+          "openingStock": 40,
+          "priceStats": {
+            "sampleCount": 18,
+            "shopAvgSellingPrice": 420,
+            "shopLastSellingPrice": 420
+          },
+          "sellingPrice": 420,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Aashirvaad Atta 10Kg"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Bag",
+        "rawText": "atta 1",
+        "reason": "Matched Aashirvaad Shudh Chakki Atta 10Kg: 1 Bag (1 Bag) @ ₹420/Bag",
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-atta-10kg"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": {
+      "candidates": [
+        {
+          "matchedOn": "alias",
+          "partyId": "party-ramesh-sharma",
+          "partyName": "Ramesh Sharma",
+          "phone": "+919829055501",
+          "score": 0.93
+        },
+        {
+          "matchedOn": "alias",
+          "partyId": "party-suresh-sharma",
+          "partyName": "Suresh Sharma",
+          "phone": "+919829055502",
+          "score": 0.93
+        }
+      ],
+      "decision": "CLARIFY",
+      "rawText": "Sharma",
+      "spokenName": "Sharma"
+    },
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "atta",
+          "qty": 1,
+          "rawText": "atta 1",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": "Sharma",
+      "paymentMode": "CASH",
+      "transcript": "atta 1, grahak Sharma",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "atta 1, grahak Sharma",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "input": {
+    "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 2,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 0,
+        "gstSource": "HINT",
+        "hsnCode": "2501",
+        "isTaxInclusive": true,
+        "itemId": "new_ram_ram_sa_vimal_tata_namak_chhatis",
+        "itemName": "Ram Ram Sa! Vimal Tata Namak Chhatis",
+        "qty": 2,
+        "rate": 0,
+        "tallyItemName": "Ram Ram Sa! Vimal Tata Namak Chhatis",
+        "unit": "Pkt"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "new_ek_chini",
+        "itemName": "Ek Chini",
+        "qty": 1,
+        "rate": 50,
+        "tallyItemName": "Ek Chini",
+        "unit": "Pcs"
+      },
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_shakkardochi",
+        "itemName": "Shakkardochi",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "Shakkardochi",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 50,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 2,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 0,
+          "gstSource": "HINT",
+          "hsnCode": "2501",
+          "isTaxInclusive": true,
+          "itemId": "new_ram_ram_sa_vimal_tata_namak_chhatis",
+          "itemName": "Ram Ram Sa! Vimal Tata Namak Chhatis",
+          "qty": 2,
+          "rate": 0,
+          "tallyItemName": "Ram Ram Sa! Vimal Tata Namak Chhatis",
+          "unit": "Pkt"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "ram ram sa! vimal tata namak chhatis",
+        "lineIndex": 0,
+        "parsedQty": 2,
+        "parsedUnit": "Pkt",
+        "rawText": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye",
+        "reason": "Item \"ram ram sa! vimal tata namak chhatis\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Edible Salt / Namak",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 0,
+        "suggestedHsnCode": "2501",
+        "targetItemId": "new_ram_ram_sa_vimal_tata_namak_chhatis"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "new_ek_chini",
+          "itemName": "Ek Chini",
+          "qty": 1,
+          "rate": 50,
+          "tallyItemName": "Ek Chini",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "ek chini",
+        "lineIndex": 1,
+        "rawText": "ek kilo chini pachas rupaye",
+        "reason": "Item \"ek chini\" not found in shop catalog",
+        "spokenAmount": 50,
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Sugar / Cheeni (5% even when loose)",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1701",
+        "targetItemId": "new_ek_chini"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_shakkardochi",
+          "itemName": "Shakkardochi",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Shakkardochi",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "shakkardochi",
+        "lineIndex": 2,
+        "parsedQty": 1,
+        "rawText": "shakkardochi kilo.",
+        "reason": "Item \"shakkardochi\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_shakkardochi"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "ram ram sa! vimal tata namak chhatis rupaye",
+          "qty": 2,
+          "rawText": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye",
+          "spokenAmount": null,
+          "unit": "Pkt",
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "ek kilo chini",
+          "qty": null,
+          "rawText": "ek kilo chini pachas rupaye",
+          "spokenAmount": 50,
+          "unit": null,
+          "unitRate": null
+        },
+        {
+          "action": "ADD",
+          "itemText": "shakkardochi kilo.",
+          "qty": 1,
+          "rawText": "shakkardochi kilo.",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "Ram Ram sa! Vimal do packet Tata namak chhatis rupaye, ek kilo chini pachas rupaye, shakkardochi kilo.",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

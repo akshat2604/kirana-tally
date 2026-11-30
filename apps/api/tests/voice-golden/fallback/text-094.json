@@ -1,0 +1,143 @@
+{
+  "input": {
+    "transcript": "tea 1 pkt"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pkt",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "hsnCode": "0902",
+        "isTaxInclusive": true,
+        "itemId": "item_<uuid>",
+        "itemName": "Tata Tea Premium 250g",
+        "qty": 1,
+        "rate": 145,
+        "tallyItemName": "Tata Tea Premium 250g",
+        "unit": "Pkt"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 145,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "ITEM_AMBIGUOUS",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pkt",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "isTaxInclusive": true,
+          "itemId": "item_<uuid>",
+          "itemName": "Tata Tea Premium 250g",
+          "qty": 1,
+          "rate": 145,
+          "tallyItemName": "Tata Tea Premium 250g",
+          "unit": "Pkt"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Tata Tea Premium 250g",
+            "matchedOn": "alias",
+            "score": 0.93,
+            "sellingPrice": 145
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Wagh Bakri Premium Tea 250g",
+            "matchedOn": "alias",
+            "score": 0.93,
+            "sellingPrice": 165
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Taj Mahal Tea 250g",
+            "matchedOn": "phonetic",
+            "score": 0.835,
+            "sellingPrice": 165
+          },
+          {
+            "baseUnit": "Pkt",
+            "itemId": "item_<uuid>",
+            "itemName": "Lipton Yellow Label Tea 250g",
+            "matchedOn": "phonetic",
+            "score": 0.824,
+            "sellingPrice": 160
+          },
+          {
+            "baseUnit": "Ltr",
+            "itemId": "item-fortune-oil-1l",
+            "itemName": "Fortune Refined Soyabean Oil 1L",
+            "matchedOn": "fuzzy",
+            "score": 0.5867,
+            "sellingPrice": 145
+          }
+        ],
+        "itemText": "tea",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "tata chai",
+            "चाय पत्ती"
+          ],
+          "baseUnit": "Pkt",
+          "gstPending": false,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "id": "item_<uuid>",
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 145,
+          "name": "Tata Tea Premium 250g",
+          "openingRate": 128,
+          "openingStock": 30,
+          "sellingPrice": 145,
+          "shopId": "shop-demo-rajasthan",
+          "tallyGuid": "<uuid>",
+          "tallyName": "Tata Tea Premium 250g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Pkt",
+        "rawText": "tea 1 pkt",
+        "reason": "Best guess for \"tea\": Matched Tata Tea Premium 250g: 1 Pkt (1 Pkt) @ ₹145/Pkt",
+        "status": "CLARIFY",
+        "targetItemId": "item_<uuid>"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "tea",
+          "qty": 1,
+          "rawText": "tea 1 pkt",
+          "spokenAmount": null,
+          "unit": "Pkt",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "tea 1 pkt",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "tea 1 pkt",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

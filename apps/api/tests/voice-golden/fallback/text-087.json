@@ -1,0 +1,212 @@
+{
+  "input": {
+    "transcript": "lux sabun 220"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 12,
+        "baseUnit": "Pcs",
+        "conversionFactor": 12,
+        "gstSlab": 5,
+        "hsnCode": "3401",
+        "isTaxInclusive": true,
+        "itemId": "item-lux-soap",
+        "itemName": "Lux International Soap 100g",
+        "qty": 1,
+        "rate": 220,
+        "tallyItemName": "Lux Soap 100g",
+        "unit": "Box"
+      }
+    ],
+    "draftStatus": "READY",
+    "estimatedTotal": 220,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "draftLine": {
+          "baseQty": 12,
+          "baseUnit": "Pcs",
+          "conversionFactor": 12,
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "isTaxInclusive": true,
+          "itemId": "item-lux-soap",
+          "itemName": "Lux International Soap 100g",
+          "qty": 1,
+          "rate": 220,
+          "tallyItemName": "Lux Soap 100g",
+          "unit": "Box"
+        },
+        "itemCandidates": [
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item-lux-soap",
+            "itemName": "Lux International Soap 100g",
+            "matchedOn": "alias",
+            "score": 0.99,
+            "sellingPrice": 20
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Medimix Ayurvedic Soap 75g",
+            "matchedOn": "fuzzy",
+            "score": 0.4927,
+            "sellingPrice": 48
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Cinthol Lime Soap 100g",
+            "matchedOn": "fuzzy",
+            "score": 0.4801,
+            "sellingPrice": 45
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Lifebuoy Total Soap 75g",
+            "matchedOn": "fuzzy",
+            "score": 0.4801,
+            "sellingPrice": 36
+          },
+          {
+            "baseUnit": "Pcs",
+            "itemId": "item_<uuid>",
+            "itemName": "Pears Pure and Gentle Soap 75g",
+            "matchedOn": "fuzzy",
+            "score": 0.4696,
+            "sellingPrice": 48
+          }
+        ],
+        "itemText": "lux sabun",
+        "lineIndex": 0,
+        "matchedItem": {
+          "aliases": [
+            "lux sabun",
+            "lux",
+            "sabun",
+            "लक्स साबुन"
+          ],
+          "alternateUnits": [
+            {
+              "aliases": [
+                "dabba",
+                "peti",
+                "darjan",
+                "डब्बा"
+              ],
+              "barcode": "8901030890123-BOX",
+              "conversionFactor": 12,
+              "mrp": 264,
+              "sellingPrice": 220,
+              "tallyUnitName": "Box",
+              "unit": "Box"
+            }
+          ],
+          "barcode": "8901030890123",
+          "baseUnit": "Pcs",
+          "gstSlab": 5,
+          "hsnCode": "3401",
+          "id": "item-lux-soap",
+          "isLooseItem": false,
+          "isQuickItem": false,
+          "isTaxInclusive": true,
+          "mrp": 22,
+          "name": "Lux International Soap 100g",
+          "openingRate": 16.5,
+          "openingStock": 144,
+          "priceStats": {
+            "sampleCount": 52,
+            "shopAvgSellingPrice": 20,
+            "shopLastSellingPrice": 20
+          },
+          "sellingPrice": 20,
+          "shopId": "shop-demo-rajasthan",
+          "tallyName": "Lux Soap 100g"
+        },
+        "parsedQty": 1,
+        "parsedUnit": "Box",
+        "pricingInference": {
+          "candidates": [
+            {
+              "baseQty": 12,
+              "confidence": 0.96,
+              "conversionFactor": 12,
+              "deviationPct": 0,
+              "effectiveRate": 220,
+              "kind": "EXACT_PACK_MULTIPLE",
+              "qty": 1,
+              "reason": "1 Box (12 Pcs) @ ₹220/Box = ₹220",
+              "referenceRate": 220,
+              "total": 220,
+              "unit": "Box"
+            },
+            {
+              "baseQty": 11,
+              "confidence": 0.72,
+              "conversionFactor": 1,
+              "deviationPct": 0,
+              "effectiveRate": 20,
+              "kind": "EXACT_UNIT_MULTIPLE",
+              "qty": 11,
+              "reason": "11 Pcs @ ₹20/Pcs = ₹220",
+              "referenceRate": 20,
+              "total": 220,
+              "unit": "Pcs"
+            }
+          ],
+          "decision": "AUTO_INFER",
+          "priceSource": "SHOP_AVG",
+          "referenceBasePrice": 20,
+          "selected": {
+            "baseQty": 12,
+            "confidence": 0.96,
+            "conversionFactor": 12,
+            "deviationPct": 0,
+            "effectiveRate": 220,
+            "kind": "EXACT_PACK_MULTIPLE",
+            "qty": 1,
+            "reason": "1 Box (12 Pcs) @ ₹220/Box = ₹220",
+            "referenceRate": 220,
+            "total": 220,
+            "unit": "Box"
+          }
+        },
+        "rawText": "lux sabun 220",
+        "reason": "Matched Lux International Soap 100g: 1 Box (12 Pcs) @ ₹220/Box = ₹220",
+        "spokenAmount": 220,
+        "status": "AUTO_MATCH",
+        "targetItemId": "item-lux-soap"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": false,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "lux sabun",
+          "qty": null,
+          "rawText": "lux sabun 220",
+          "spokenAmount": 220,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "lux sabun 220",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "lux sabun 220",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "input": {
+    "modelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16 mm sariya",
+          "qty": 12,
+          "rawText": "16 mm sariya 12 kg, price per kg is 5000",
+          "spokenAmount": 60000,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "ADD",
+          "itemText": "sariya",
+          "qty": 6,
+          "rawText": "12 kg sariya 6 pieces and price per pieces is 2000 rupees",
+          "spokenAmount": 12000,
+          "unit": "Pcs",
+          "unitRate": 2000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Add 16 mm sariya 12 kg, price per kg is 5000 and add 12 kg sariya 6 pieces and price per pieces is 2000 rupees.",
+      "voucherType": "SALES"
+    },
+    "transcript": "Add 16 mm sariya 12 kg, price per kg is 5000 and add 12 kg sariya 6 pieces and price per pieces is 2000 rupees."
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 12,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_16_mm_sariya",
+        "itemName": "16 Mm Sariya",
+        "qty": 12,
+        "rate": 5000,
+        "tallyItemName": "16 Mm Sariya",
+        "unit": "Kg"
+      },
+      {
+        "baseQty": 6,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_sariya",
+        "itemName": "Sariya",
+        "qty": 6,
+        "rate": 2000,
+        "tallyItemName": "Sariya",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 72000,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 12,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_16_mm_sariya",
+          "itemName": "16 Mm Sariya",
+          "qty": 12,
+          "rate": 5000,
+          "tallyItemName": "16 Mm Sariya",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "16 mm sariya",
+        "lineIndex": 0,
+        "parsedQty": 12,
+        "parsedUnit": "Kg",
+        "rawText": "16 mm sariya 12 kg, price per kg is 5000",
+        "reason": "Item \"16 mm sariya\" not found in shop catalog",
+        "spokenAmount": 60000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_16_mm_sariya"
+      },
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 6,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_sariya",
+          "itemName": "Sariya",
+          "qty": 6,
+          "rate": 2000,
+          "tallyItemName": "Sariya",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "sariya",
+        "lineIndex": 1,
+        "parsedQty": 6,
+        "parsedUnit": "Pcs",
+        "rawText": "12 kg sariya 6 pieces and price per pieces is 2000 rupees",
+        "reason": "Item \"sariya\" not found in shop catalog",
+        "spokenAmount": 12000,
+        "status": "UNKNOWN",
+        "targetItemId": "new_sariya"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": null,
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "16 mm sariya",
+          "qty": 12,
+          "rawText": "16 mm sariya 12 kg, price per kg is 5000",
+          "spokenAmount": 60000,
+          "unit": "Kg",
+          "unitRate": 5000
+        },
+        {
+          "action": "ADD",
+          "itemText": "sariya",
+          "qty": 6,
+          "rawText": "12 kg sariya 6 pieces and price per pieces is 2000 rupees",
+          "spokenAmount": 12000,
+          "unit": "Pcs",
+          "unitRate": 2000
+        }
+      ],
+      "partyGstin": null,
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "Add 16 mm sariya 12 kg, price per kg is 5000 and add 12 kg sariya 6 pieces and price per pieces is 2000 rupees.",
+      "voucherType": "SALES"
+    },
+    "source": "GEMINI",
+    "transcript": "Add 16 mm sariya 12 kg, price per kg is 5000 and add 12 kg sariya 6 pieces and price per pieces is 2000 rupees.",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

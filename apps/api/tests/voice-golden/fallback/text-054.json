@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "1 unclear item to pick"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_unclear_item_to_pick",
+        "itemName": "Unclear Item To Pick",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "Unclear Item To Pick",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_unclear_item_to_pick",
+          "itemName": "Unclear Item To Pick",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "Unclear Item To Pick",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "unclear item to pick",
+        "lineIndex": 0,
+        "parsedQty": 1,
+        "rawText": "1 unclear item to pick",
+        "reason": "Item \"unclear item to pick\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_unclear_item_to_pick"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "unclear item to pick",
+          "qty": 1,
+          "rawText": "1 unclear item to pick",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "1 unclear item to pick",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "1 unclear item to pick",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "input": {
+    "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 3,
+        "baseUnit": "Kg",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "HINT",
+        "hsnCode": "1701",
+        "isTaxInclusive": true,
+        "itemId": "new_kele_kela_rupe_tarbooj_tarbooj_rupe_shakkar_shakkar_rupe_doodh_doodh_rupe_paneer_paneer_rupe_ek_dinon",
+        "itemName": "Kele Kela Rupe Tarbooj Tarbooj Rupe Shakkar Shakkar Rupe Doodh Doodh Rupe Paneer Paneer Rupe Ek Dinon",
+        "qty": 3,
+        "rate": 0,
+        "tallyItemName": "Kele Kela Rupe Tarbooj Tarbooj Rupe Shakkar Shakkar Rupe Doodh Doodh Rupe Paneer Paneer Rupe Ek Dinon",
+        "unit": "Kg"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 3,
+          "baseUnit": "Kg",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "HINT",
+          "hsnCode": "1701",
+          "isTaxInclusive": true,
+          "itemId": "new_kele_kela_rupe_tarbooj_tarbooj_rupe_shakkar_shakkar_rupe_doodh_doodh_rupe_paneer_paneer_rupe_ek_dinon",
+          "itemName": "Kele Kela Rupe Tarbooj Tarbooj Rupe Shakkar Shakkar Rupe Doodh Doodh Rupe Paneer Paneer Rupe Ek Dinon",
+          "qty": 3,
+          "rate": 0,
+          "tallyItemName": "Kele Kela Rupe Tarbooj Tarbooj Rupe Shakkar Shakkar Rupe Doodh Doodh Rupe Paneer Paneer Rupe Ek Dinon",
+          "unit": "Kg"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "kele kela rupe tarbooj tarbooj rupe shakkar shakkar rupe doodh doodh rupe paneer paneer rupe ek dinon",
+        "lineIndex": 0,
+        "parsedQty": 3,
+        "parsedUnit": "Kg",
+        "rawText": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+        "reason": "Item \"kele kela rupe tarbooj tarbooj rupe shakkar shakkar rupe doodh doodh rupe paneer paneer rupe ek dinon\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "suggestedGstCategory": "Sugar / Cheeni (5% even when loose)",
+        "suggestedGstConfidence": "HIGH",
+        "suggestedGstSlab": 5,
+        "suggestedHsnCode": "1701",
+        "targetItemId": "new_kele_kela_rupe_tarbooj_tarbooj_rupe_shakkar_shakkar_rupe_doodh_doodh_rupe_paneer_paneer_rupe_ek_dinon"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+          "qty": 3,
+          "rawText": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+          "spokenAmount": null,
+          "unit": "Kg",
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}

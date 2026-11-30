@@ -1,0 +1,81 @@
+{
+  "input": {
+    "transcript": "t"
+  },
+  "result": {
+    "draftLines": [
+      {
+        "baseQty": 1,
+        "baseUnit": "Pcs",
+        "conversionFactor": 1,
+        "gstSlab": 5,
+        "gstSource": "DEFAULT",
+        "isTaxInclusive": true,
+        "itemId": "new_t",
+        "itemName": "T",
+        "qty": 1,
+        "rate": 0,
+        "tallyItemName": "T",
+        "unit": "Pcs"
+      }
+    ],
+    "draftStatus": "PENDING_CLARIFICATION",
+    "estimatedTotal": 0,
+    "invoiceDate": "2026-12-01",
+    "lines": [
+      {
+        "action": "ADD",
+        "clarificationType": "UNKNOWN_ITEM",
+        "draftLine": {
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstSlab": 5,
+          "gstSource": "DEFAULT",
+          "isTaxInclusive": true,
+          "itemId": "new_t",
+          "itemName": "T",
+          "qty": 1,
+          "rate": 0,
+          "tallyItemName": "T",
+          "unit": "Pcs"
+        },
+        "isNewItem": true,
+        "itemCandidates": [],
+        "itemText": "t",
+        "lineIndex": 0,
+        "parsedQty": 1,
+        "rawText": "t",
+        "reason": "Item \"t\" not found in shop catalog",
+        "status": "UNKNOWN",
+        "targetItemId": "new_t"
+      }
+    ],
+    "mode": "VOICE",
+    "needsClarification": true,
+    "party": null,
+    "paymentMode": "CASH",
+    "rawModelOutput": {
+      "invoiceDate": "2026-12-01",
+      "lines": [
+        {
+          "action": "ADD",
+          "itemText": "t",
+          "qty": 1,
+          "rawText": "t",
+          "spokenAmount": null,
+          "unit": null,
+          "unitRate": null
+        }
+      ],
+      "partyText": null,
+      "paymentMode": "CASH",
+      "transcript": "t",
+      "voucherType": "SALES"
+    },
+    "source": "FALLBACK",
+    "transcript": "t",
+    "unreadText": [],
+    "voucherType": "SALES"
+  }
+}
