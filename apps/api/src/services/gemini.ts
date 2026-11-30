@@ -48,6 +48,7 @@ import {
   type AlternateUnit,
 } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
+import { EXPLICIT_RUPEE_RE, todayIsoDate, normalizeMewariQuantityText, stripMewariLinkers, stripCodeFences, spokenWords, normalizePartyKey, spokenTokens } from './voice/text.js';
 export { estimateGeminiCostInr } from './voice/cost.js';
 export type { GeminiUsage } from './voice/cost.js';
 
@@ -367,13 +368,6 @@ const PURCHASE_HINT_RE =
 const EXPLICIT_UNIT_TOKEN_RE =
   /\b(?:kg|kgs|kilo|kilos|kilogram|g|gm|gms|grm|gram|grams|chhatak|chhatank|chatak|pao|pav|paav|l|lt|ltr|ltrs|litre|liter|ml|darjan|dozen|doz|nag|pc|pcs|piece|pieces|nos|packet|packets|pkt|pkts|pack|packs|thaili|theli|pudiya|pouch|dabba|dibba|box|boxes|peti|tin|bori|bora|katta|bag|bags)\b|किलो|ग्राम|पाव|छटांक|लीटर|मिली|दर्जन|पीस|नग|पैकेट|थैली|डब्बा|पेटी|बोरी|कट्टा/i;
 
-const EXPLICIT_RUPEE_RE =
-  /₹|\/-|\b(?:rs\.?|inr|rupee|rupees|rupaye|rupay|rupya|rupiya|rupiye)\b|रुपये|रुपए|रुपया|रु\b/i;
-
-function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 function findBenchmarkForItem(
   item: StockItem,
   benchmarks: readonly GlobalPriceBenchmark[] = [],
@@ -392,36 +386,6 @@ function findBenchmarkForItem(
       phoneticSkeleton(b.canonicalKey) === itemSkel &&
       b.unit.trim().toLowerCase() === item.baseUnit.trim().toLowerCase(),
   );
-}
-
-/**
- * Normalizes Mewari / Marwari postpositions (`ra`, `ri`, `re`, `रा`, `री`, `रे`) into
- * standard Hindi (`ki`) right after rupee/quantity terms so `@kirana/shared`'s
- * `parseIndianQuantity` strips them cleanly (e.g. `"pachas rupiya ri cheeni"` -> `"cheeni"`).
- */
-function normalizeMewariQuantityText(text: string): string {
-  return text
-    .replace(
-      /(\b(?:rs\.?|rupiya|rupiye|rupaye|rupay|rupya|rupees?|pao|kilo|kg|ltr|litre|gram|gm|darjan|box|peti|pkt|packet)\b|₹|\/-|रुपया|रुपये|पाव|किलो)\s+(?:ri|ra|re|री|रा|रे)\b/gi,
-      '$1 ki',
-    )
-    .replace(/\b(?:de\s+do|dedo|dena|chahiye|bhej\s+do|add\s+karo|kar\s+do|दे\s*दो|देना)\b/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function stripMewariLinkers(text: string): string {
-  return text
-    .replace(/^(?:for|of|ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)\s+/i, '')
-    .replace(/\s+(?:ri|ra|re|ki|ka|ke|ko|ne|री|रा|रे|की|का|के)$/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function stripCodeFences(raw: string): string {
-  const trimmed = raw.trim();
-  const match = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return match ? match[1].trim() : trimmed;
 }
 
 /**
@@ -459,11 +423,6 @@ function looksLikeCatalogItem(
   if (!parties || parties.length === 0) return true;
   if (matchesItemByWords(text, items)) return true;
   return !partyMatchesStrongly(text, parties);
-}
-
-/** Lowercase words of a spoken name, without punctuation. */
-function spokenWords(text: string): string[] {
-  return normalizePartyKey(text).split(' ').filter(Boolean);
 }
 
 /** True when the words are an exact name, alias, or every word appears exactly in an item label. */
@@ -1019,10 +978,6 @@ const PARTY_CUE_RE =
 /** "for Ramesh" at the start of a spoken clause is a customer cue ("for" alone is not). */
 const PARTY_CLAUSE_FOR_RE = /(?:^|[,;\n])\s*for\s+\p{L}/iu;
 
-function normalizePartyKey(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-}
-
 const AUTO_PARTY_SCORE = 0.85;
 /** Party look-alikes below this score are dropped from the suggestions (the spokenName is kept). */
 const MIN_PARTY_CANDIDATE_SCORE = 0.6;
@@ -1200,13 +1155,6 @@ const PACK_WORD_GROUPS: Readonly<Record<'BOX' | 'BAG', readonly string[]>> = {
   BOX: ['box', 'boxes', 'dabba', 'carton', 'cartons', 'peti', 'पेटी', 'डब्बा', 'बॉक्स'],
   BAG: ['bag', 'bags', 'bori', 'bora', 'katta', 'katte', 'बोरी', 'बोरा', 'कट्टा', 'बैग'],
 };
-
-function spokenTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^\p{L}\p{M}]+/u)
-    .filter(Boolean);
-}
 
 function packGroupOf(word: string): 'BOX' | 'BAG' | undefined {
   const w = word.toLowerCase();
