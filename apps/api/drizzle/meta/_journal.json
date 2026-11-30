@@ -71,6 +71,13 @@
       "when": 1796069977676,
       "tag": "0009_fancy_fantastic_four",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796073771420,
+      "tag": "0010_spooky_blue_blade",
+      "breakpoints": true
     }
   ]
 }

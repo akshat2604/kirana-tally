@@ -28,8 +28,9 @@ import {
   type StockItem,
 } from '@kirana/shared';
 import { deterministicTallyGuid } from '@kirana/tally-xml';
-import { labelFromFinalBill, type VoiceLogStore } from '@kirana/knowledge';
-import type { CorrectionLogStore } from './correctionLog.js';
+import { labelFromFinalBill, type VoiceLogFinalLine, type VoiceLogStore } from '@kirana/knowledge';
+import { recordCorrection, type CorrectionLogStore } from './correctionLog.js';
+import { diffConfirmedLines, type ConfirmedDraftLine } from './lineCorrections.js';
 import type { KiranRepository, KiranStoreOperations } from '../db/repository.js';
 import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { recordInvoicePrices, recordKachaPrices, refreshGlobalBenchmarks } from './priceStats.js';
@@ -1078,7 +1079,6 @@ export class BillingServiceImpl implements BillingService {
     voiceLogIds: string[] | undefined,
     invoice: FinalizedInvoice,
   ): Promise<void> {
-    if (!this.voiceLog || !voiceLogIds?.length) return;
     const finalLines = invoice.lines.map((l) => ({
       itemId: l.itemId,
       itemName: l.itemName,
@@ -1087,17 +1087,28 @@ export class BillingServiceImpl implements BillingService {
       rate: l.rate,
       lineTotal: l.lineTotal,
     }));
+    await this.labelVoiceRecordsSafely(shopId, voiceLogIds, finalLines, {
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.invoiceNumber,
+    });
+  }
+
+  /** Writes the final-bill label onto each voice-log record that has none yet. Never throws. */
+  private async labelVoiceRecordsSafely(
+    shopId: string,
+    voiceLogIds: string[] | undefined,
+    finalLines: VoiceLogFinalLine[],
+    meta: { invoiceId: string; invoiceNumber: string },
+  ): Promise<void> {
+    if (!this.voiceLog || !voiceLogIds?.length) return;
     for (const id of new Set(voiceLogIds)) {
       try {
         const record = await this.voiceLog.get(shopId, id);
         if (!record || record.label) continue;
-        const label = labelFromFinalBill(record, finalLines, {
-          invoiceId: invoice.id,
-          invoiceNumber: invoice.invoiceNumber,
-        });
+        const label = labelFromFinalBill(record, finalLines, meta);
         await this.voiceLog.attachLabel(shopId, id, label);
       } catch (err) {
-        console.error('[voice-log] failed to label record', id, 'for invoice', invoice.id, err);
+        console.error('[voice-log] failed to label record', id, 'for invoice', meta.invoiceId, err);
       }
     }
   }
@@ -1107,6 +1118,10 @@ export class BillingServiceImpl implements BillingService {
     draftId: string,
     options: ConfirmDraftOptions = {},
   ): Promise<ConfirmDraftResult> {
+    // Set inside the transaction when this confirm writes the bill; used after it commits.
+    let confirmedForLog:
+      | { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] }
+      | undefined;
     const result = await this.repo.withShopTransaction(shopId, async (tx) => {
       const shop = await this.ensureShop(tx, shopId);
       const draft = await tx.getDraftForUpdate(shopId, draftId);
@@ -1250,6 +1265,26 @@ export class BillingServiceImpl implements BillingService {
       };
       await tx.upsertDraft(finalizedDraft);
 
+      // Every confirmed line (pakka and kacha) is the owner's final reading of the bill.
+      confirmedForLog = {
+        lines: gstLines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.qty,
+          unit: l.unit,
+          rate: l.rate,
+          gstSlab: l.gstSlab,
+          onPakkaBill: !isKachaLine(l),
+        })),
+        labelLines: gstLines.map((l) => ({
+          itemId: l.itemId,
+          itemName: l.itemName,
+          qty: l.qty,
+          unit: l.unit,
+          rate: l.rate,
+          lineTotal: l.overrideLineTotal ?? round2(l.qty * l.rate),
+        })),
+      };
+
       return {
         ...(invoice ? { invoice } : {}),
         ...(kachaSlipId ? { kachaSlipId } : {}),
@@ -1261,7 +1296,55 @@ export class BillingServiceImpl implements BillingService {
     if (!result.alreadyFinalized && result.invoice) {
       await this.recordPricesSafely(shopId, result.invoice);
     }
+    if (!result.alreadyFinalized && confirmedForLog) {
+      await this.labelAndLogDraftSafely(shopId, result.draft, result.invoice?.id, result.invoice?.invoiceNumber, confirmedForLog);
+    }
     return result;
+  }
+
+  /**
+   * Confirm of a draft made from a voice or photo: labels its voice-log record with the final
+   * lines, and logs each line the owner corrected against the parser's first proposal.
+   * Never fails the confirm.
+   */
+  private async labelAndLogDraftSafely(
+    shopId: string,
+    draft: DraftBillRecord,
+    invoiceId: string | undefined,
+    invoiceNumber: string | undefined,
+    confirmed: { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] },
+  ): Promise<void> {
+    if (!draft.mediaRef) return;
+    await this.labelVoiceRecordsSafely(shopId, [draft.mediaRef], confirmed.labelLines, {
+      invoiceId: invoiceId ?? '',
+      invoiceNumber: invoiceNumber ?? '',
+    });
+    try {
+      const diff = diffConfirmedLines(draft.aiLines, confirmed.lines);
+      const context = { draftId: draft.id, mediaRef: draft.mediaRef, invoiceId: invoiceId ?? null };
+      for (const c of diff.corrected) {
+        await recordCorrection({ correctionLog: this.correctionLog }, {
+          shopId,
+          kind: 'LINE_CORRECTED',
+          entity: { type: 'draft_line', id: `${draft.id}:${c.lineIndex}` },
+          before: c.before,
+          after: c.after,
+          context,
+        });
+      }
+      for (const t of diff.pakkaToggled) {
+        await recordCorrection({ correctionLog: this.correctionLog }, {
+          shopId,
+          kind: 'LINE_PAKKA_TOGGLED',
+          entity: { type: 'draft_line', id: `${draft.id}:${t.lineIndex}` },
+          before: t.before,
+          after: t.after,
+          context,
+        });
+      }
+    } catch (err) {
+      console.error('[correction-log] failed to log corrections for draft', draft.id, err);
+    }
   }
 
   // -------------------------------------------------------------------------
