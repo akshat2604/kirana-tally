@@ -6,14 +6,14 @@ import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.j
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
 import { isPlainObject, readGeminiExtraction } from './voice/rawExtraction.js';
 import { WEIGHT_VOLUME_UNIT_RE, packGroupOf, spokenPackWord, findSpokenPackAlternate, spokenUnitDisplay, GENERIC_COUNT_UNITS, spokenUnitDiffersFromItem, rateInUnit } from './voice/units.js';
-import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically, looksLikePartyNotItem } from './voice/party.js';
+import { stripPartyLabels, extractPartyAndCleanUtterance, resolvePartyDeterministically } from './voice/party.js';
 import { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './voice/fallbackParser.js';
 import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInputFromItem, MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, computeLineRecommendation, recoFieldsForResolution, joinFlags, newItemPriceFlag } from './voice/lineBuild.js';
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
-import { requireItemText } from './voice/postProcess/matchItem.js';
+import { requireItemText, dropCustomerNameLine } from './voice/postProcess/matchItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -126,15 +126,7 @@ function postProcessRawLines(
       continue;
     }
 
-    // @@stage dropCustomerNameLine
-    // Gemini sometimes returns a customer's name as an item line. A strong party match that is not an
-    // exact item name (name, alias or whole word) becomes a customer suggestion, never an item.
-    if (looksLikePartyNotItem(line.itemText, ctx.items, ctx.parties)) {
-      if (!state.options.partyText && !state.detectedPartyText) {
-        state.detectedPartyText = line.itemText;
-      }
-      continue;
-    }
+    if (dropCustomerNameLine(line, state) === 'done') continue;
 
     // @@stage matchItem
     line.itemMatch = matchCatalogItem(line.itemText, ctx.items);
