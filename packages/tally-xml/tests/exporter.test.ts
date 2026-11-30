@@ -6,9 +6,11 @@ import {
   type Party,
   type ReceiptVoucher,
   type Shop,
+  type ShopTallyProfile,
   type StockItem,
 } from '@kirana/shared';
 import {
+  TallyProfileMissingLedgerError,
   TallyVoucherBalanceError,
   exportMastersToTallyXml,
   exportVouchersToTallyXml,
@@ -800,5 +802,191 @@ describe('GST 2.0 40% slab ledgers', () => {
     expect(XMLValidator.validate(xml)).toBe(true);
     expect(xml).toContain('<GSTRATE>20</GSTRATE>');
     expect(xml).toContain('<GSTRATE>40</GSTRATE>');
+  });
+});
+
+describe('exportVouchersToTallyXml with the shop Tally profile', () => {
+  const profile: ShopTallyProfile = {
+    salesVoucherTypes: ['Sales Gst All'],
+    purchaseVoucherTypes: [],
+    salesVoucherTypeForExport: 'Sales Gst All',
+    salesLedger: 'Sales GST',
+    cgstLedger: 'CGST',
+    sgstLedger: 'SGST',
+    igstLedger: 'IGST',
+    roundOffLedger: 'Round Off',
+    cashLedger: 'Cash',
+    genericCreditLedger: 'DEBTORS',
+  };
+
+  const oneLine = (gstSlab: 0 | 5 | 12 | 18 | 28 | 40 = 5) => [
+    {
+      itemId: 'item-cheeni',
+      itemName: 'Loose Cheeni',
+      tallyItemName: 'Loose Cheeni',
+      hsnCode: '17019990',
+      qty: 1,
+      unit: 'Kg',
+      rate: 100,
+      isTaxInclusive: false,
+      gstSlab,
+    },
+  ];
+
+  function catchError(fn: () => unknown): unknown {
+    try {
+      fn();
+    } catch (err) {
+      return err;
+    }
+    return undefined;
+  }
+
+  it('writes a 5% intrastate cash invoice with the shop ledger and voucher type names', () => {
+    const cash = makeInvoice({
+      invoiceNumber: '26-27/C-0001',
+      voucherType: 'SALES',
+      paymentMode: 'CASH',
+      tallyPartyName: 'Cash',
+      lineInputs: oneLine(5),
+    });
+
+    const xml = exportVouchersToTallyXml({
+      shop: testShop,
+      invoices: [cash],
+      cashMode: 'INDIVIDUAL',
+      profile,
+    });
+
+    expect(xml).toContain('VCHTYPE="Sales Gst All"');
+    expect(xml).toContain('<VOUCHERTYPENAME>Sales Gst All</VOUCHERTYPENAME>');
+    expect(xml).toContain('<LEDGERNAME>Sales GST</LEDGERNAME>');
+    expect(xml).toContain('<LEDGERNAME>CGST</LEDGERNAME>');
+    expect(xml).toContain('<LEDGERNAME>SGST</LEDGERNAME>');
+    expect(xml).toContain('<LEDGERNAME>Cash</LEDGERNAME>');
+    expect(xml).not.toContain('<VOUCHERNUMBER>');
+    expect(xml).not.toContain('Sales @ 5%');
+    expect(xml).toContain('<NARRATION>Kiran 26-27/C-0001');
+    expect(validateTallyVoucherBalance(xml).valid).toBe(true);
+  });
+
+  it('keeps the profile names in the daily cash summary', () => {
+    const cash = makeInvoice({
+      invoiceNumber: '26-27/C-0001',
+      voucherType: 'SALES',
+      paymentMode: 'CASH',
+      tallyPartyName: 'Cash',
+      lineInputs: oneLine(5),
+    });
+
+    const xml = exportVouchersToTallyXml({
+      shop: testShop,
+      invoices: [cash],
+      cashMode: 'DAILY_SUMMARY',
+      profile,
+    });
+
+    expect(xml).toContain('VCHTYPE="Sales Gst All"');
+    expect(xml).toContain('<LEDGERNAME>Sales GST</LEDGERNAME>');
+    expect(xml).not.toContain('<VOUCHERNUMBER>');
+    expect(xml).toContain('<NARRATION>Kiran 26-27/C-0001');
+    expect(validateTallyVoucherBalance(xml).valid).toBe(true);
+  });
+
+  it('posts a credit sale to a non-Tally party on the generic credit ledger, never Cash', () => {
+    const udhaar = makeInvoice({
+      invoiceNumber: '26-27/C-0002',
+      voucherType: 'SALES',
+      paymentMode: 'CREDIT',
+      tallyPartyName: 'Mohan Lal',
+      lineInputs: oneLine(5),
+    });
+
+    const xml = exportVouchersToTallyXml({
+      shop: testShop,
+      invoices: [udhaar],
+      cashMode: 'INDIVIDUAL',
+      profile,
+    });
+
+    expect(xml).toContain('<LEDGERNAME>DEBTORS</LEDGERNAME>');
+    expect(xml).not.toContain('<LEDGERNAME>Cash</LEDGERNAME>');
+    expect(xml).not.toContain('<LEDGERNAME>Mohan Lal</LEDGERNAME>');
+    expect(validateTallyVoucherBalance(xml).valid).toBe(true);
+  });
+
+  it('uses the party tallyName for a credit sale to a party that exists in Tally', () => {
+    const ramesh = makeInvoice({
+      invoiceNumber: '26-27/C-0003',
+      voucherType: 'SALES',
+      paymentMode: 'CREDIT',
+      partyId: 'party-ramesh',
+      tallyPartyName: 'Ramesh & Sons',
+      lineInputs: oneLine(5),
+    });
+
+    const xml = exportVouchersToTallyXml({
+      shop: testShop,
+      invoices: [ramesh],
+      cashMode: 'INDIVIDUAL',
+      profile,
+      tallyPartyIds: new Set(['party-ramesh']),
+    });
+
+    expect(xml).toContain('<LEDGERNAME>Ramesh &amp; Sons</LEDGERNAME>');
+    expect(xml).not.toContain('<LEDGERNAME>DEBTORS</LEDGERNAME>');
+    expect(validateTallyVoucherBalance(xml).valid).toBe(true);
+  });
+
+  it('throws TallyProfileMissingLedgerError for an interstate bill when the profile has no IGST ledger', () => {
+    const interstate = makeInvoice({
+      invoiceNumber: '26-27/C-0004',
+      voucherType: 'SALES',
+      paymentMode: 'CASH',
+      tallyPartyName: 'Cash',
+      partyGstin: '27AABCM9876D1Z2',
+      partyStateCode: '27',
+      lineInputs: oneLine(5),
+    });
+    const { igstLedger: _omit, ...noIgst } = profile;
+
+    const err = catchError(() =>
+      exportVouchersToTallyXml({
+        shop: testShop,
+        invoices: [interstate],
+        cashMode: 'INDIVIDUAL',
+        profile: noIgst,
+      }),
+    );
+
+    expect(err).toBeInstanceOf(TallyProfileMissingLedgerError);
+    expect(err).toMatchObject({
+      code: 'TALLY_PROFILE_MISSING_LEDGER',
+      invoiceNumber: '26-27/C-0004',
+      ledgerRole: 'igstLedger',
+    });
+  });
+
+  it('throws when a credit sale has no party and the profile has no generic credit ledger', () => {
+    const udhaar = makeInvoice({
+      invoiceNumber: '26-27/C-0005',
+      voucherType: 'SALES',
+      paymentMode: 'CREDIT',
+      tallyPartyName: 'Mohan Lal',
+      lineInputs: oneLine(5),
+    });
+    const { genericCreditLedger: _omit, ...noGeneric } = profile;
+
+    const err = catchError(() =>
+      exportVouchersToTallyXml({
+        shop: testShop,
+        invoices: [udhaar],
+        cashMode: 'INDIVIDUAL',
+        profile: noGeneric,
+      }),
+    );
+
+    expect(err).toBeInstanceOf(TallyProfileMissingLedgerError);
+    expect(err).toMatchObject({ invoiceNumber: '26-27/C-0005', ledgerRole: 'genericCreditLedger' });
   });
 });
