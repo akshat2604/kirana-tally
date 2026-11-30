@@ -1,6 +1,7 @@
-import { matchCatalogItem, toPaise } from '@kirana/shared';
+import { matchCatalogItem, matchParty, toPaise } from '@kirana/shared';
+import { normalizePartyKey } from '../text.js';
 import { WEIGHT_VOLUME_UNIT_RE } from '../units.js';
-import { looksLikePartyNotItem } from '../party.js';
+import { stripPartyLabels, looksLikePartyNotItem } from '../party.js';
 import { MIN_GUESS_SCORE, LOOSE_WINS_OVER_PACKET_SCORE, joinFlags } from '../lineBuild.js';
 import { type LineContext, type LineWithItem, type PostProcessState, pushResolution } from './context.js';
 
@@ -75,4 +76,30 @@ export function matchItem(line: LineWithItem, state: PostProcessState): 'done' |
   line.topScore = line.itemMatch.candidates[0]?.score ?? 0;
   line.hasStrongItemMatch =
     line.itemMatch.decision === 'AUTO_MATCH' || line.topScore >= MIN_GUESS_SCORE;
+}
+
+export function dropBareCustomerLine(line: LineWithItem, state: PostProcessState): 'done' | void {
+  // Drop spurious customer/party lines before creating a provisional item or weak match.
+  const isBareNameLine =
+    line.spokenAmount === undefined &&
+    line.unitRate === undefined &&
+    !line.unitWasExplicit &&
+    (line.qty === undefined || line.qty === 1);
+  if (isBareNameLine && !line.hasStrongItemMatch) {
+    const cleanLineParty = stripPartyLabels(line.itemText).name;
+    const linePartyKey = normalizePartyKey(cleanLineParty);
+    const matchesPartyText = Boolean(
+      state.normTargetPartyKey && linePartyKey && linePartyKey === state.normTargetPartyKey,
+    );
+    const partyProbe = matchParty(cleanLineParty, state.ctx.parties);
+    const partyTopScore = partyProbe.candidates[0]?.score ?? 0;
+    const matchesKnownParty =
+      partyProbe.decision !== 'UNKNOWN' && partyTopScore >= MIN_GUESS_SCORE;
+    if (matchesPartyText || matchesKnownParty) {
+      if (!state.options.partyText && !state.detectedPartyText) {
+        state.detectedPartyText = line.itemText;
+      }
+      return 'done';
+    }
+  }
 }

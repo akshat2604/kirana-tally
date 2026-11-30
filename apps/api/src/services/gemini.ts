@@ -1,6 +1,6 @@
 import { findUnreadSpans } from './voiceCoverage.js';
 import { VOICE_PROMPT_EXAMPLES } from './voicePromptExamples.js';
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, matchParty, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, buildStockItemFromLine, canonicalProvisionalUnit, inferPricingFromSpokenAmount, reconcileKachaBillLines, resolveUnitPrice, round2, suggestKiranaHsnGst, toBaseUnits, toPaise, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode, type Shop, type StockItem } from '@kirana/shared';
 import { estimateGeminiCostInr, type GeminiUsage } from './voice/cost.js';
 import { todayIsoDate, stripCodeFences, normalizePartyKey } from './voice/text.js';
 import { type BillImageMode, type GeminiServiceOptions, type ShopCatalogContext, type VoiceOrderInput, type CartContextLine, type VoiceLineAction, type BillImageInput, type ParsedPartyResolution, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction } from './voice/types.js';
@@ -13,7 +13,7 @@ import { normalizeExtractedHsn, normalizeExtractedGstSlab, buildInvoiceLineInput
 import { deriveDraftStatus } from './voice/draftStatus.js';
 import { type LineContext, type PostProcessState, pushResolution, findBenchmarkForItem, hasItemText } from './voice/postProcess/context.js';
 import { applySpokenRate, indianQuantityProbe, cleanSpokenName, normalizeQtyUnit, reconcileQtyRate } from './voice/postProcess/lineIntake.js';
-import { requireItemText, dropCustomerNameLine, matchItem } from './voice/postProcess/matchItem.js';
+import { requireItemText, dropCustomerNameLine, matchItem, dropBareCustomerLine } from './voice/postProcess/matchItem.js';
 export { detectSpokenCorrection, consolidateLineActions } from './voice/corrections.js';
 export { readGeminiExtraction } from './voice/rawExtraction.js';
 export type { BillImageMode, GeminiServiceOptions, ShopCatalogContext, VoiceOrderInput, CartContextLine, VoiceLineAction, BillImageInput, PartyCandidateSummary, ParsedPartyResolution, ItemCandidateSummary, ParsedLineResolution, AiParseResult, RawExtractedLine, RawGeminiExtraction } from './voice/types.js';
@@ -130,30 +130,7 @@ function postProcessRawLines(
 
     matchItem(line, state);
 
-    // @@stage dropBareCustomerLine
-    // Drop spurious customer/party lines before creating a provisional item or weak match.
-    const isBareNameLine =
-      line.spokenAmount === undefined &&
-      line.unitRate === undefined &&
-      !line.unitWasExplicit &&
-      (line.qty === undefined || line.qty === 1);
-    if (isBareNameLine && !line.hasStrongItemMatch) {
-      const cleanLineParty = stripPartyLabels(line.itemText).name;
-      const linePartyKey = normalizePartyKey(cleanLineParty);
-      const matchesPartyText = Boolean(
-        state.normTargetPartyKey && linePartyKey && linePartyKey === state.normTargetPartyKey,
-      );
-      const partyProbe = matchParty(cleanLineParty, ctx.parties);
-      const partyTopScore = partyProbe.candidates[0]?.score ?? 0;
-      const matchesKnownParty =
-        partyProbe.decision !== 'UNKNOWN' && partyTopScore >= MIN_GUESS_SCORE;
-      if (matchesPartyText || matchesKnownParty) {
-        if (!state.options.partyText && !state.detectedPartyText) {
-          state.detectedPartyText = line.itemText;
-        }
-        continue;
-      }
-    }
+    if (dropBareCustomerLine(line, state) === 'done') continue;
 
     // @@stage newItemLine
     line.decision =
