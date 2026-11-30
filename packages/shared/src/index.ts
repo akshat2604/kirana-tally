@@ -13,3 +13,6 @@ export * from './price-stats.js';
 export * from './spoken-rate.js';
 export * from './pakka-default.js';
 export * from './qty-rate-amount.js';
+// price-stats.ts already exports a different canonicalUnit (used by the API), so the synonym
+// table's canonicalUnit is re-exported under a distinct name.
+export { COMMON_UNITS, sameUnit, canonicalUnit as canonicalUnitSpelling } from './unit-synonyms.js';
