@@ -31,6 +31,7 @@ import { computeWhatsappSignature, verifyWebhookSubscription, verifyWhatsappSign
 import { type IncomingWhatsappMessage, type WhatsappHandledEvent, type WhatsappWebhookPayload } from './whatsapp/payload.js';
 import { applyVoiceLinesToDraftLines } from './whatsapp/draftLines.js';
 import { buildClarificationMetaFromParseResult } from './whatsapp/clarificationMeta.js';
+import { compactPaymentLabel, compactRupees, lineAmount } from './whatsapp/messages.js';
 export { isWhatsappTransport, MetaCloudWhatsappTransport } from './whatsapp/transport.js';
 export type { WhatsappButton, WhatsappListOption, WhatsappMediaDownload, WhatsappTransport, MetaCloudTransportOptions } from './whatsapp/transport.js';
 export { verifyWebhookSubscription, computeWhatsappSignature, verifyWhatsappSignature } from './whatsapp/signature.js';
@@ -47,11 +48,6 @@ export { buildClarificationMetaFromParseResult } from './whatsapp/clarificationM
 // ---------------------------------------------------------------------------
 
 const MAX_BOT_MESSAGE_IDS_PER_DRAFT = 20;
-
-/** Rupee amount in the compact draft message (the rest of the bot uses formatIndianCurrency). */
-function compactRupees(amount: number): string {
-  return `₹${formatIndianNumber(amount, 2)}`;
-}
 
 // ---------------------------------------------------------------------------
 // Helper: Build Clarification Metadata from AiParseResult
@@ -853,25 +849,6 @@ export class WhatsappBotService {
     };
   }
 
-  private compactPaymentLabel(mode: DraftBillRecord['paymentMode']): string {
-    switch (mode) {
-      case 'CASH':
-        return 'Cash';
-      case 'UPI':
-        return 'UPI';
-      case 'CREDIT':
-        return 'Udhaar';
-      case 'MIXED':
-        return 'Mixed';
-      default:
-        return String(mode);
-    }
-  }
-
-  private lineAmount(l: InvoiceLineInput): number {
-    return l.overrideLineTotal ?? round2(l.qty * l.rate);
-  }
-
   /**
    * Compact draft message: header with the draft reference, up to 6 item lines, and the total.
    * Buttons: Make bill (confirm), Change (swipe-reply hint), Cancel.
@@ -887,12 +864,12 @@ export class WhatsappBotService {
     const MAX_ITEM_LINES = 6;
     const refLabel = formatDraftShortRef(draft.shortRef);
     const partyLabel = draft.partyName ?? 'Walk-in';
-    const paymentLabel = this.compactPaymentLabel(draft.paymentMode);
+    const paymentLabel = compactPaymentLabel(draft.paymentMode);
 
     const total =
       draft.kachaBillResult?.instantGrandTotal ??
       estimatedTotalOverride ??
-      round2(draft.lines.reduce((sum, l) => sum + this.lineAmount(l), 0));
+      round2(draft.lines.reduce((sum, l) => sum + lineAmount(l), 0));
 
     const bodyLines: string[] = [];
     if (prefixNote) bodyLines.push(prefixNote);
@@ -904,7 +881,7 @@ export class WhatsappBotService {
     }
     for (const l of draft.lines.slice(0, MAX_ITEM_LINES)) {
       bodyLines.push(
-        `${l.itemName} ${l.qty} ${l.unit} · ${compactRupees(this.lineAmount(l))}`,
+        `${l.itemName} ${l.qty} ${l.unit} · ${compactRupees(lineAmount(l))}`,
       );
     }
     if (draft.lines.length > MAX_ITEM_LINES) {
@@ -962,7 +939,7 @@ export class WhatsappBotService {
       headerParts.push(
         draft.lines
           .map((l, idx) => {
-            const amt = this.lineAmount(l);
+            const amt = lineAmount(l);
             return `${idx + 1}. ${l.itemName} (${l.qty} ${l.unit}) - ${formatIndianCurrency(amt)}`;
           })
           .join('\n'),
@@ -971,7 +948,7 @@ export class WhatsappBotService {
     const computedTotal =
       draft.kachaBillResult?.instantGrandTotal ??
       estimatedTotalOverride ??
-      round2(draft.lines.reduce((sum, l) => sum + this.lineAmount(l), 0));
+      round2(draft.lines.reduce((sum, l) => sum + lineAmount(l), 0));
     headerParts.push(`Est. Total: ${formatIndianCurrency(computedTotal)}`);
 
     // Priority 1: Clarify Party via interactive buttons/list
