@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
-import { colors, radius, shadow, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import type { AppTab } from '../types';
 import type { TranslationKey } from '../i18n';
 
@@ -30,7 +30,7 @@ export function BottomTabs() {
     <View style={styles.container}>
       {TABS.map((tab) => {
         const isActive = activeTab === tab.id;
-        const color = isActive ? colors.primary : colors.textMuted;
+        const color = isActive ? '#111111' : '#8A8D88';
         return (
           <Pressable
             key={tab.id}
@@ -62,13 +62,11 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.borderLight,
+    height: 80,
+    borderTopWidth: 1,
+    borderTopColor: '#ECEEEA',
     paddingTop: spacing.xs,
     paddingBottom: spacing.sm,
-    ...shadow.sheetTop,
   },
   tab: {
     flex: 1,
@@ -101,11 +99,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   label: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontFamily: 'Poppins_500Medium',
     marginTop: 2,
   },
   labelActive: {
-    fontWeight: '800',
+    fontFamily: 'Poppins_600SemiBold',
   },
 });
