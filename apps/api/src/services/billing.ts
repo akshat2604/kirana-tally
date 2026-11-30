@@ -415,6 +415,8 @@ export class BillingServiceImpl implements BillingService {
       enableRoundOff?: boolean;
       clientEventId: string;
       skipStockDeduction?: boolean;
+      /** Draft confirm in practice mode (tally send off) holds the Tally row instead of queueing it. */
+      outboxStatus?: 'PENDING' | 'HELD_PRACTICE';
     },
   ): Promise<FinalizedInvoice> {
     if (params.lines.length === 0) {
@@ -601,7 +603,7 @@ export class BillingServiceImpl implements BillingService {
       entityType: 'INVOICE',
       entityId: invoice.id,
       tallyGuid: invoice.tallyGuid,
-      status: 'PENDING',
+      status: params.outboxStatus ?? 'PENDING',
       payload: {
         invoiceNumber: invoice.invoiceNumber,
         voucherType: invoice.voucherType,
@@ -766,8 +768,10 @@ export class BillingServiceImpl implements BillingService {
       partyId?: string;
       paymentMode: PaymentMode;
       lines: readonly InvoiceLineInput[];
+      /** True when a kacha slip already deducted this stock (draft created with deductStockOnKacha). */
+      skipStockDeduction?: boolean;
     },
-  ): Promise<void> {
+  ): Promise<string> {
     const now = new Date().toISOString();
     const slipId = `kacha_${randomUUID()}`;
     const ledgerEventId = kachaLedgerEventId(params.clientEventId);
@@ -787,19 +791,21 @@ export class BillingServiceImpl implements BillingService {
       const baseQty = line.baseQty ?? round3(line.qty * cf);
       const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
       const qtyDelta = params.voucherType === 'SALES' ? -baseQty : baseQty;
-      await tx.appendStockLedgerEntry({
-        id: `sle_${randomUUID()}`,
-        shopId: params.shop.id,
-        itemId: line.itemId,
-        channel: 'COUNTER_APP',
-        sourceType: params.voucherType,
-        sourceId: slipId,
-        qtyDelta: round3(qtyDelta),
-        unit: baseUnit,
-        rate: line.rate,
-        clientEventId: ledgerEventId,
-        createdAt: now,
-      });
+      if (!params.skipStockDeduction) {
+        await tx.appendStockLedgerEntry({
+          id: `sle_${randomUUID()}`,
+          shopId: params.shop.id,
+          itemId: line.itemId,
+          channel: 'COUNTER_APP',
+          sourceType: params.voucherType,
+          sourceId: slipId,
+          qtyDelta: round3(qtyDelta),
+          unit: baseUnit,
+          rate: line.rate,
+          clientEventId: ledgerEventId,
+          createdAt: now,
+        });
+      }
       total += line.overrideLineTotal ?? round2(line.qty * line.rate);
     }
 
@@ -819,6 +825,7 @@ export class BillingServiceImpl implements BillingService {
         });
       }
     }
+    return slipId;
   }
 
   // -------------------------------------------------------------------------
@@ -1122,6 +1129,15 @@ export class BillingServiceImpl implements BillingService {
           };
         }
 
+        // An all-kacha draft has no invoice; its retry is recognised by the kacha stock movements.
+        if (
+          options.clientEventId &&
+          !draft.finalizedInvoiceId &&
+          (await tx.hasStockLedgerClientEventId(shopId, kachaLedgerEventId(options.clientEventId)))
+        ) {
+          return { draft, alreadyFinalized: true };
+        }
+
         throw new AppError(
           409,
           'DRAFT_ALREADY_FINALIZED',
@@ -1159,47 +1175,79 @@ export class BillingServiceImpl implements BillingService {
       const channel = options.channel ?? draft.channel;
       const clientEventId = options.clientEventId ?? `draft-confirm:${draft.id}`;
 
-      const invoice = await this.finalizeInvoiceInTx(tx, {
-        shop,
-        channel,
-        voucherType: draft.voucherType,
-        invoiceDate: options.invoiceDate ?? draft.invoiceDate,
-        ...(options.partyId ?? draft.partyId
-          ? { partyId: options.partyId ?? draft.partyId }
-          : {}),
-        ...(options.partyName ?? draft.partyName
-          ? { partyName: options.partyName ?? draft.partyName }
-          : {}),
-        ...(draft.partyGstin ? { partyGstin: draft.partyGstin } : {}),
-        ...(draft.partyStateCode ? { partyStateCode: draft.partyStateCode } : {}),
-        paymentMode: options.paymentMode ?? draft.paymentMode,
-        lines: draft.lines.map(stripDraftGstFields),
-        ...(options.narration ?? draft.narration
-          ? { narration: options.narration ?? draft.narration }
-          : {}),
-        ...(options.enableRoundOff !== undefined
-          ? { enableRoundOff: options.enableRoundOff }
-          : {}),
-        clientEventId,
-        skipStockDeduction: Boolean(draft.stockDeductedOnKacha),
-      });
+      // Kacha lines (not on the GST bill) become a kacha slip; pakka lines become the invoice.
+      // Verification above already covered every line, kacha included.
+      const { itemMap } = await this.enrichLines(tx, shopId, draft.lines);
+      const isKachaLine = (line: DraftStoredLine): boolean => {
+        if (line.onPakkaBill === false) return true;
+        return line.onPakkaBill === undefined && itemMap.get(line.itemId)?.onPakkaBillByDefault === false;
+      };
+      const pakkaLines = draft.lines.filter((line) => !isKachaLine(line)).map(stripDraftGstFields);
+      const kachaLines = draft.lines.filter(isKachaLine).map(stripDraftGstFields);
+      const skipStockDeduction = Boolean(draft.stockDeductedOnKacha);
+      const invoiceDate = options.invoiceDate ?? draft.invoiceDate;
+      const paymentMode = options.paymentMode ?? draft.paymentMode;
+      const partyId = options.partyId ?? draft.partyId;
+
+      const invoice =
+        pakkaLines.length > 0
+          ? await this.finalizeInvoiceInTx(tx, {
+              shop,
+              channel,
+              voucherType: draft.voucherType,
+              invoiceDate,
+              ...(partyId ? { partyId } : {}),
+              ...(options.partyName ?? draft.partyName
+                ? { partyName: options.partyName ?? draft.partyName }
+                : {}),
+              ...(draft.partyGstin ? { partyGstin: draft.partyGstin } : {}),
+              ...(draft.partyStateCode ? { partyStateCode: draft.partyStateCode } : {}),
+              paymentMode,
+              lines: pakkaLines,
+              ...(options.narration ?? draft.narration
+                ? { narration: options.narration ?? draft.narration }
+                : {}),
+              ...(options.enableRoundOff !== undefined
+                ? { enableRoundOff: options.enableRoundOff }
+                : {}),
+              clientEventId,
+              skipStockDeduction,
+              // Practice mode (tally send off) keeps the Tally row but never sends it to TallyPrime.
+              outboxStatus: shop.tallySendEnabled === true ? 'PENDING' : 'HELD_PRACTICE',
+            })
+          : undefined;
+
+      const kachaSlipId =
+        kachaLines.length > 0
+          ? await this.recordKachaSlipInTx(tx, {
+              shop,
+              clientEventId,
+              voucherType: draft.voucherType,
+              invoiceDate,
+              ...(partyId ? { partyId } : {}),
+              paymentMode,
+              lines: kachaLines,
+              skipStockDeduction,
+            })
+          : undefined;
 
       const finalizedDraft: DraftBillRecord = {
         ...draft,
         status: 'FINALIZED',
-        finalizedInvoiceId: invoice.id,
+        ...(invoice ? { finalizedInvoiceId: invoice.id } : {}),
         updatedAt: new Date().toISOString(),
       };
       await tx.upsertDraft(finalizedDraft);
 
       return {
-        invoice,
+        ...(invoice ? { invoice } : {}),
+        ...(kachaSlipId ? { kachaSlipId } : {}),
         draft: finalizedDraft,
         alreadyFinalized: false,
       };
     });
 
-    if (!result.alreadyFinalized) {
+    if (!result.alreadyFinalized && result.invoice) {
       await this.recordPricesSafely(shopId, result.invoice);
     }
     return result;

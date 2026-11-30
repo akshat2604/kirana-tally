@@ -1179,6 +1179,21 @@ export class WhatsappBotService {
         clientEventId: `wa_confirm_${draftId}`,
       });
 
+      if (!result.invoice) {
+        // Every line was a kacha line: stock and udhaar are recorded, but no GST bill exists.
+        await this.transport.sendText(
+          from,
+          'Recorded as a kacha (not on bill) sale. No GST bill was made.',
+        );
+        return {
+          messageId,
+          from,
+          shopId: shop.id,
+          action: result.alreadyFinalized ? 'ALREADY_FINALIZED' : 'CONFIRM_DRAFT',
+          draftId,
+        };
+      }
+
       if (result.alreadyFinalized) {
         await this.transport.sendText(
           from,
