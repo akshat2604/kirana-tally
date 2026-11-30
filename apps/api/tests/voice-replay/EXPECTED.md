@@ -60,7 +60,7 @@ Heard: "Vimal do tansen do char char saw rupaye"
 
 Heard: "3 kilo kele 1 kilo kela 50 rupe 2 kilo tarbooj 1 kilo tarbooj 50 rupe 3 kilo shakkar 1 kilo shakkar 30 rupe 2 liter doodh 1 liter doodh 60 rupe 1 kilo paneer 1 kilo paneer 9000 rupe ek 31 dinon"
 
-- Party: none
+- Party: Saurabh Patil (owner, 30 Nov: the name at the start of the recording is the customer)
 - Payment: CASH
 - Kele: 3 Kg @ ₹50, total ₹150 (ADD)
 - Tarbooj: 2 Kg @ ₹50, total ₹100 (ADD)

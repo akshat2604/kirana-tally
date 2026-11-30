@@ -104,7 +104,7 @@
     ]
   },
   "expected": {
-    "party": null,
+    "party": "Saurabh Patil",
     "paymentMode": "CASH",
     "lines": [
       {

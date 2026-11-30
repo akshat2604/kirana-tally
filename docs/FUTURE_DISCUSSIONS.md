@@ -9,7 +9,7 @@ Source: the design review of 29 November 2026 (https://claude.ai/artifact/RM8DA5
 | A line the app cannot understand | Show it as transcript text for the shopkeeper to fix. Do not guess an item. (built) |
 | New item with unknown GST | The counter asks before billing. No silent 5%. (built) |
 | Customer names and GSTINs sent to the AI | Stop sending them. (built) |
-| Kacha sales and Tally | NOT BUILT. Build a review tab. Once the entries are approved, they are passed to Tally. |
+| Kacha sales and Tally | Changed 30 Nov: kacha sales never go to Tally. Only items the customer gets a bill for are pakka and go to Tally. No review tab needed. |
 | Voice recordings | Keep up to 100 for testing. Revisit when we scale. (built) |
 
 ## To discuss later
