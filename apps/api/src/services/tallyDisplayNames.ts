@@ -1,5 +1,5 @@
 import { cleanTallyDisplayName } from '@kirana/tally-xml';
-import type { Repository } from '../db/repository.js';
+import type { KiranRepository } from '../db/repository.js';
 
 export interface DisplayNameChange {
   kind: 'PARTY' | 'ITEM';
@@ -16,7 +16,7 @@ export interface DisplayNameChange {
  * Tally export and import match ledgers and stock items by it. Safe to run again.
  */
 export async function cleanTallyDisplayNames(
-  repo: Repository,
+  repo: KiranRepository,
   shopId: string,
   options: { apply: boolean },
 ): Promise<DisplayNameChange[]> {
