@@ -1,6 +1,6 @@
 import { buildProvisionalInvoiceLine, reconcileKachaBillLines, round2, type InvoiceLineInput, type InvoiceVoucherType, type KachaBillLineInput, type MatchDecision, type PaymentMode } from '@kirana/shared';
 import { todayIsoDate } from './text.js';
-import { type ShopCatalogContext, type BillImageInput, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawGeminiExtraction, type GeminiJsonTransport } from './types.js';
+import { type ShopCatalogContext, type BillImageInput, type ItemCandidateSummary, type ParsedLineResolution, type AiParseResult, type RawExtractedLine, type RawGeminiExtraction, type GeminiJsonTransport } from './types.js';
 import { extractPartyAndCleanUtterance, resolvePartyDeterministically } from './party.js';
 import { CREDIT_HINT_RE, UPI_HINT_RE, deterministicParseTextOrder, parseFallbackKachaTextToLines } from './fallbackParser.js';
 import { buildInvoiceLineInputFromItem } from './lineBuild.js';
@@ -8,6 +8,25 @@ import { deriveDraftStatus } from './draftStatus.js';
 import { buildImagePrompt } from './prompts.js';
 import { postProcessRawLines } from './postProcess/index.js';
 import { applyNameChecks, cleanPhotoLines } from './photoLines.js';
+
+/**
+ * Qty for a provisional new-item line: the reconciliation input's qty, else the photo's own qty,
+ * else amount / unitRate when that is a whole number of units. Undefined means the line is billed
+ * as 1 at the amount.
+ */
+function provisionalQtyFor(
+  kacha: KachaBillLineInput | undefined,
+  src: RawExtractedLine | undefined,
+  amount: number,
+): number | undefined {
+  if (kacha?.qty !== undefined) return kacha.qty;
+  if (src?.qty !== undefined && src.qty !== null) return src.qty;
+  if (src?.unitRate && src.unitRate > 0) {
+    const units = amount / src.unitRate;
+    if (Number.isInteger(round2(units)) && round2(units) > 0) return round2(units);
+  }
+  return undefined;
+}
 
 /**
  * Parses a handwritten grocery list (`ORDER`), wholesaler bill (`PURCHASE`), or
@@ -95,6 +114,9 @@ export async function executeParseBillImage(
   if (input.mode === 'KACHA_BILL') {
     const kachaInputs: KachaBillLineInput[] = [];
     const kachaChecks = new Map<number, string>();
+    // The Gemini line behind each kachaInputs entry (photo only): keeps its qty, unit and rate for
+    // a provisional new item, which the reconciliation input does not carry.
+    const kachaSource: Array<RawExtractedLine | undefined> = [];
 
     if (source === 'FALLBACK' && input.rawKachaLines && input.rawKachaLines.length > 0) {
       kachaInputs.push(...input.rawKachaLines);
@@ -107,6 +129,7 @@ export async function executeParseBillImage(
         if (amount === undefined || amount <= 0) continue;
         const check = nameChecks.get(i);
         if (check !== undefined) kachaChecks.set(kachaInputs.length, check);
+        kachaSource.push(rl);
         kachaInputs.push({
           lineId: `kacha_${i + 1}`,
           rawText: rl.rawText || `${rl.itemText ?? ''} ${amount}`.trim(),
@@ -193,6 +216,9 @@ export async function executeParseBillImage(
         // PRICE_ONLY lines are never converted (no name to bill).
         const rawKacha = kachaInputs[kl.lineIndex];
         let provisionalLine: ReturnType<typeof buildProvisionalInvoiceLine> | undefined;
+        const src = kachaSource[kl.lineIndex];
+        const provisionalQty = provisionalQtyFor(rawKacha, src, kl.amount);
+        const provisionalUnit = rawKacha?.unit ?? src?.unit?.trim() ?? undefined;
         if (
           Boolean(input.fillUnresolvedLines) &&
           kl.status === 'UNKNOWN_ITEM' &&
@@ -200,8 +226,8 @@ export async function executeParseBillImage(
         ) {
           provisionalLine = buildProvisionalInvoiceLine({
             spokenName: kl.itemText!.trim(),
-            ...(rawKacha?.qty !== undefined ? { qty: rawKacha.qty } : {}),
-            ...(rawKacha?.unit ? { unit: rawKacha.unit } : {}),
+            ...(provisionalQty !== undefined ? { qty: provisionalQty } : {}),
+            ...(provisionalUnit ? { unit: provisionalUnit } : {}),
             spokenAmount: kl.amount,
             ...(kl.suggestedHsnCode ? { hsnCode: kl.suggestedHsnCode } : {}),
             ...(kl.suggestedGstSlab !== undefined ? { gstSlab: kl.suggestedGstSlab } : {}),
@@ -234,8 +260,8 @@ export async function executeParseBillImage(
                 draftLine: provisionalLine,
                 isNewItem: true,
                 targetItemId: provisionalLine.itemId,
-                ...(rawKacha?.qty !== undefined ? { parsedQty: rawKacha.qty } : {}),
-                ...(rawKacha?.unit ? { parsedUnit: rawKacha.unit } : {}),
+                ...(provisionalQty !== undefined ? { parsedQty: provisionalQty } : {}),
+                ...(provisionalUnit ? { parsedUnit: provisionalUnit } : {}),
               }
             : {}),
         });
