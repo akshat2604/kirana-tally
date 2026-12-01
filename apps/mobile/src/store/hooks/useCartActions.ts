@@ -235,7 +235,9 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
         narration: options?.narration,
       });
 
-      let savedDraft = localDraft;
+      // Marked for upload until the server has it, so the next sync does not drop it.
+      const isRealShop = Boolean(snapshot.session && !snapshot.session.isDemoMode);
+      let savedDraft: MobileDraft = { ...localDraft, ...(isRealShop ? { pendingUpload: true } : {}) };
       if (snapshot.session && !snapshot.session.isDemoMode && isOnline) {
         try {
           savedDraft = await apiRef.current.createDraft(

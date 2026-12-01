@@ -586,6 +586,7 @@ export class KiranApiClient {
   async createDraft(
     shopId: string,
     payload: {
+      id?: string;
       channel: 'COUNTER_APP' | 'WHATSAPP_BOT';
       voucherType?: 'SALES' | 'PURCHASE';
       invoiceDate?: string;

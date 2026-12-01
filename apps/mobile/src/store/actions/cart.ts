@@ -95,6 +95,7 @@ export function buildKachaSlipDraftPayload(params: {
 }): Parameters<KiranApiClient['createDraft']>[1] {
   const { localDraft, party, paymentMode, narration, deductStock } = params;
   return {
+    id: localDraft.id,
     channel: 'COUNTER_APP',
     voucherType: 'SALES',
     invoiceDate: localDraft.invoiceDate,

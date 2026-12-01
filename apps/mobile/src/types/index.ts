@@ -135,6 +135,8 @@ export interface KachaSlip {
 }
 
 export interface MobileDraft extends DraftBill {
+  /** Saved on the phone and not yet on the server; sync uploads it and keeps it until then. */
+  pendingUpload?: boolean;
   /** Present when draft originated from a Kacha Bill photo or rough slip. */
   kachaBillResult?: KachaBillResult;
   /** Clarification candidates when spoken customer name was ambiguous. */

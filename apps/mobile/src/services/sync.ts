@@ -9,6 +9,7 @@ import type {
   SyncFlushReport,
   PartyWithLive,
   PendingSyncParty,
+  MobileDraft,
 } from '../types';
 import { VOICE_TIMEOUT_MS } from './api';
 import type { CounterSyncInvoicePayload, KiranApiClient } from './api';
@@ -130,7 +131,31 @@ export function mergeSyncedSnapshot(
   keepAdded<{ id: string }>('pendingParties', (e) => e.id);
   keepAdded<{ clientEventId: string }>('invoices', (e) => e.clientEventId);
   keepAdded<{ id: string }>('parties', (e) => e.id);
+  keepAdded<{ id: string }>('drafts', (e) => e.id);
   return merged as unknown as AppPersistedSnapshot;
+}
+
+/** A phone-only draft still worth sending: not billed or cancelled on the phone meanwhile. */
+function awaitsUpload(draft: MobileDraft): boolean {
+  return Boolean(draft.pendingUpload) && draft.status !== 'FINALIZED' && draft.status !== 'CANCELLED';
+}
+
+/** Server body for a slip saved on the phone; its id makes a repeated upload harmless. */
+export function draftUploadPayload(draft: MobileDraft): Parameters<KiranApiClient['createDraft']>[1] {
+  return {
+    id: draft.id,
+    channel: draft.channel,
+    voucherType: draft.voucherType,
+    invoiceDate: draft.invoiceDate,
+    ...(draft.partyId ? { partyId: draft.partyId } : {}),
+    ...(draft.partyName ? { partyName: draft.partyName } : {}),
+    paymentMode: draft.paymentMode,
+    lines: draft.lines,
+    ...(draft.narration ? { narration: draft.narration } : {}),
+    status: draft.status,
+    ...(draft.documentKind ? { documentKind: draft.documentKind } : {}),
+    ...(draft.deductStockOnKacha !== undefined ? { deductStockOnKacha: draft.deductStockOnKacha } : {}),
+  };
 }
 
 function unsentParties(
@@ -148,9 +173,10 @@ function unsentParties(
  *    (treats both `CREATED` and `DUPLICATE` as safely synced!).
  * 2. Pushes `pendingReceipts` idempotently via `POST /api/shops/:shopId/receipts`.
  * 3. Replays queued offline voice/photo AI inputs (`pendingAiQueue`).
- * 4. Pulls fresh catalog items (with live stock), parties (with live udhaar),
+ * 4. Uploads slips saved on the phone (`pendingUpload` drafts).
+ * 5. Pulls fresh catalog items (with live stock), parties (with live udhaar),
  *    concurrent WhatsApp Bot drafts, and Tally outbox status.
- * 5. Persists everything atomically into `KiranStorage`.
+ * 6. Persists everything atomically into `KiranStorage`.
  */
 export async function runOfflineSync(params: {
   snapshot: AppPersistedSnapshot;
@@ -366,7 +392,24 @@ export async function runOfflineSync(params: {
     };
   }
 
-  // 4. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox, knowledge)
+  // 4. Upload slips saved on the phone, before the pull replaces the draft list.
+  if (writable) {
+    for (const draft of next.drafts.filter(awaitsUpload)) {
+      if (waitsForParty(draft.partyId)) continue;
+      try {
+        await apiClient.createDraft(shopId, draftUploadPayload(draft));
+        reachedServer = true;
+        next = {
+          ...next,
+          drafts: next.drafts.map((d) => (d.id === draft.id ? { ...d, pendingUpload: false } : d)),
+        };
+      } catch (err) {
+        report.errors.push(err instanceof Error ? err.message : 'Slip upload failed');
+      }
+    }
+  }
+
+  // 5. Pull fresh server state (shop, items, parties, concurrent WhatsApp drafts, outbox, knowledge)
   try {
     const [shop, items, parties, drafts, outbox, knowledgeItems] = await Promise.all([
       apiClient.getShop(shopId),
@@ -388,7 +431,11 @@ export async function runOfflineSync(params: {
       items,
       // A party still waiting to upload is not on the server's list yet; keep it on the phone.
       parties: [...unsentParties(next, parties), ...parties],
-      drafts,
+      // Slips that could not upload are not on the server's list; keep them on the phone.
+      drafts: [
+        ...next.drafts.filter((d) => awaitsUpload(d) && !drafts.some((s) => s.id === d.id)),
+        ...drafts,
+      ],
       tallyOutbox: outbox,
       knowledgeItems,
       lastSyncedAt: new Date().toISOString(),

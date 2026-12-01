@@ -333,6 +333,8 @@ export interface CounterSyncBatchResult {
 }
 
 export interface CreateDraftInput {
+  /** Phone-made id of a slip saved offline; sending it again returns the draft already stored. */
+  id?: string;
   channel: InvoiceChannel;
   voucherType?: InvoiceVoucherType;
   invoiceDate?: string;

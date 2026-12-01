@@ -17,6 +17,7 @@ import {
   updateDraftFieldsSnapshot,
   withRemotePhotoDraft,
 } from '../actions/drafts';
+import { draftUploadPayload } from '../../services/sync';
 import type { ConfirmedDraft, DraftFieldsPatch, KiranStoreValue } from './storeTypes';
 import type { StoreCore } from './types';
 
@@ -117,6 +118,10 @@ export function useDraftActions(core: StoreCore): DraftActions {
         if (current.session && !current.session.isDemoMode && isOnline) {
           // Kacha tags and the chosen customer live on this phone; send them up first so the
           // server bills exactly what was checked here (not its older copy of the draft).
+          // A slip still waiting to upload goes up first (harmless if the server already has it).
+          if (draft.pendingUpload) {
+            await apiRef.current.createDraft(current.session.shopId, draftUploadPayload(draft));
+          }
           await apiRef.current.updateDraft(current.session.shopId, draftId, buildDraftConfirmPatch(draft));
           const remote = await apiRef.current.confirmDraft(current.session.shopId, draftId);
           persistSnapshot(applyConfirmDraftOnline(current, draftId, remote));

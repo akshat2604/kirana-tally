@@ -34,6 +34,9 @@ export async function getDraft(
   return deps.repo.getDraft(shopId, draftId);
 }
 
+/** Shape of `makeClientId('kacha')` on the phone; any other client id is ignored. */
+const PHONE_DRAFT_ID_RE = /^kacha_[a-z0-9]+_[a-z0-9]+$/;
+
 export async function createDraft(
   deps: BillingDeps,
   shopId: string,
@@ -41,8 +44,14 @@ export async function createDraft(
 ): Promise<DraftBillRecord> {
   return deps.repo.withShopTransaction(shopId, async (tx) => {
     await ensureShop(tx, shopId);
+    // A phone uploading an offline slip names it, so a repeated upload cannot move stock twice.
+    const phoneId = input.id && PHONE_DRAFT_ID_RE.test(input.id) ? input.id : undefined;
+    if (phoneId) {
+      const existing = await tx.getDraft(shopId, phoneId);
+      if (existing) return existing;
+    }
     const now = new Date().toISOString();
-    const draftId = `draft_${randomUUID()}`;
+    const draftId = phoneId ?? `draft_${randomUUID()}`;
     // Short "D-<n>" reference: a shop-wide running number shared by every channel. Uses the same
     // per-shop counter table as invoice numbers, under a financial-year key no invoice uses.
     const shortRef = await tx.allocateSequence(shopId, DRAFT_REF_COUNTER_YEAR, DRAFT_REF_COUNTER_SERIES);
