@@ -18,6 +18,9 @@ const MAX_AUDIO_PER_SHOP = 100;
 /** A list never returns more than this many records (newest kept), so one call stays bounded. */
 const MAX_LIST = 5000;
 
+/** Sorts after any ISO timestamp. */
+const NO_ROW_YET = '\uffff';
+
 type Db = PgDatabase<any, typeof dbSchema>;
 
 function blobPrefix(shopId: string): string {
@@ -151,7 +154,8 @@ export class PostgresVoiceLogStore implements VoiceLogStoreWithAudio {
       .map((key) => {
         const id = key.slice(key.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
         const row = info.get(id);
-        return { key, pinned: row?.pinned ?? false, createdAt: row?.createdAt ?? '' };
+        // A blob with no row yet is the one being saved (audio is stored before its record): newest.
+        return { key, pinned: row?.pinned ?? false, createdAt: row?.createdAt ?? NO_ROW_YET };
       })
       .filter((c) => !c.pinned)
       .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.key < b.key ? -1 : 1));
