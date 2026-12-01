@@ -1,4 +1,5 @@
 import { useCallback, useRef } from 'react';
+import { flagUnusualCartPrices, shopPriceHistory } from '../billing/priceCheck';
 import { audioMimeTypeForUri, readFileBase64 } from '../../services/audioFile';
 import {
   applyVoiceLinesToCart,
@@ -118,10 +119,10 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
         }
 
         if (parsed.lines.length > 0) {
-          const enrichedLines = enrichLinesWithSuggestedRate(
-            parsed.lines,
-            snapshot.items,
-            getItemSuggestedRate,
+          // Same unusual-price check as the server, on the shop's own recent bills (drift item 5).
+          const enrichedLines = flagUnusualCartPrices(
+            enrichLinesWithSuggestedRate(parsed.lines, snapshot.items, getItemSuggestedRate),
+            shopPriceHistory(snapshot.invoices, snapshot.kachaSlips ?? []),
           );
           setCart((prev) => enrichedLines.reduce((acc, l) => upsertCartLine(acc, l), prev));
         }
