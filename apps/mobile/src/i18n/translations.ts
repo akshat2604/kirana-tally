@@ -110,6 +110,7 @@ export const en = {
   lateVoiceJoinedToast: 'An earlier voice order joined this bill. Check the new lines.',
   aiInputFailed: 'Could not read this recording',
   aiInputFailedPhoto: 'Could not read this photo',
+  draftChecksCount: '{count} to check',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'Scan Product Barcode',
@@ -653,6 +654,7 @@ export const hi: Record<TranslationKey, string> = {
   lateVoiceJoinedToast: 'पहले की आवाज़ वाला ऑर्डर इस बिल में जुड़ गया। नई लाइनें जाँच लें।',
   aiInputFailed: 'यह रिकॉर्डिंग पढ़ी नहीं जा सकी',
   aiInputFailedPhoto: 'यह फ़ोटो पढ़ी नहीं जा सकी',
+  draftChecksCount: '{count} जाँच बाकी',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'प्रोडक्ट बारकोड स्कैन करें',

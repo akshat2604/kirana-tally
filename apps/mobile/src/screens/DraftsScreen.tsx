@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
+import { draftRef } from '../store/actions/draftRef';
 import {
   draftGstSourceKey,
   draftVerificationChecks,
@@ -50,6 +51,8 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
     syncStatus,
   } = useKiranStore();
   const [busy, setBusy] = useState(false);
+  // Every draft starts closed (owner, 2026-12-01); leaving the tab closes them again.
+  const [open, setOpen] = useState(false);
 
   const kacha = draft.kachaBillResult;
   const isWhatsapp = draft.channel === 'WHATSAPP_BOT';
@@ -97,21 +100,56 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
     const failed = syncStatus.failedAiInputs?.some((q) => q.id === draft.awaitingImageId);
     return (
       <Card>
-        <Text style={ui.strong}>{t(failed ? 'draftPhotoFailed' : 'draftPhotoWaiting')}</Text>
-        <Text style={ui.muted}>{draft.invoiceDate}</Text>
-        <Button
-          small
-          variant="danger"
-          label={t('cancelDraftBtn')}
-          disabled={!isWritable}
-          onPress={() => void run(() => discardDraft(draft.id))}
-        />
+        <DraftHeader open={open} onToggle={() => setOpen(!open)}>
+          <Text style={ui.strong}>{t(failed ? 'draftPhotoFailed' : 'draftPhotoWaiting')}</Text>
+          <Text style={ui.muted}>
+            {draftRef(draft.id)} · {draft.invoiceDate}
+          </Text>
+        </DraftHeader>
+        {open && (
+          <>
+            <Text style={ui.muted} selectable>
+              {draft.id}
+            </Text>
+            <Button
+              small
+              variant="danger"
+              label={t('cancelDraftBtn')}
+              disabled={!isWritable}
+              onPress={() => void run(() => discardDraft(draft.id))}
+            />
+          </>
+        )}
       </Card>
     );
   }
 
+  const header = (
+    <DraftHeader open={open} onToggle={() => setOpen(!open)}>
+      <View style={ui.spread}>
+        <Text style={[ui.strong, { flex: 1 }]} numberOfLines={1}>
+          {draft.partyName ?? t('walkInCashCustomer')}
+        </Text>
+        <Text style={ui.strong}>{formatRupees(kacha ? kacha.instantGrandTotal : linesTotal)}</Text>
+      </View>
+      <View style={ui.spread}>
+        <Text style={ui.muted}>
+          {draftRef(draft.id)} · {draft.invoiceDate}
+          {checkTexts.length > 0 ? ` · ${t('draftChecksCount', { count: String(checkTexts.length) })}` : ''}
+        </Text>
+        <Badge label={statusLabel} tone={draft.status === 'READY' ? 'success' : 'warning'} />
+      </View>
+    </DraftHeader>
+  );
+
+  if (!open) return <Card>{header}</Card>;
+
   return (
     <Card>
+      {header}
+      <Text style={ui.muted} selectable>
+        {draft.id}
+      </Text>
       <View style={ui.spread}>
         <Row>
           <Badge
@@ -122,16 +160,12 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
             <Badge label={t('kachaSlipBadge')} tone="warning" />
           ) : null}
         </Row>
-        <Badge label={statusLabel} tone={draft.status === 'READY' ? 'success' : 'warning'} />
       </View>
 
       {draft.stockDeductedOnKacha ? (
         <Text style={ui.muted}>{t('kachaStockDeductedNote')}</Text>
       ) : null}
 
-      <Text style={ui.strong}>
-        {draft.partyName ?? t('walkInCashCustomer')} · {draft.invoiceDate}
-      </Text>
       {draft.rawInputText ? <Text style={ui.muted}>“{draft.rawInputText}”</Text> : null}
 
       {candidates.length > 0 && !draft.partyId && (
@@ -284,5 +318,28 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
         />
       </Row>
     </Card>
+  );
+}
+
+/** The always-visible top of a draft; tapping it opens or closes the rest. */
+function DraftHeader({
+  open,
+  onToggle,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 }}
+    >
+      <View style={{ flex: 1, gap: 2 }}>{children}</View>
+      <Text style={ui.muted}>{open ? '▲' : '▼'}</Text>
+    </Pressable>
   );
 }
