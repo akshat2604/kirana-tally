@@ -1,0 +1,77 @@
+# Kiran: progress
+
+How the project grew, where it is now, and where it is going. Replaces the old `STATUS.md`.
+Detail lives elsewhere: rules and known issues in [`AGENTS.md`](AGENTS.md), pilot decisions in
+[`docs/PILOT_PLAN.md`](docs/PILOT_PLAN.md), session checkpoints in [`docs/HANDOVER.md`](docs/HANDOVER.md),
+open questions in [`docs/FUTURE_DISCUSSIONS.md`](docs/FUTURE_DISCUSSIONS.md).
+
+> **Keep this file current.** Every session that finishes a feature, changes the plan or the order of
+> work, or removes something updates it in the same commit: add a line to *How it grew*, move items
+> in *Next steps*, and fix *Where we are now*. Keep it short; link to specs instead of copying them.
+
+Last updated: 2026-12-02.
+
+## How it grew
+
+| When | What changed |
+|---|---|
+| 29 Nov 2026 | First commit. `@kirana/shared` (GST engine, Indian units, Hindi/Mewari matching, invoice series) and `@kirana/tally-xml` (master import, voucher export) built and verified. API (Fastify, memory/Postgres repository, OTP/JWT, billing, Gemini parsing, WhatsApp bot, PDF) and the Expo app written by a Gemini swarm, then wired up by Claude Code. |
+| 29 Nov | Expo SDK 52 → 58, Postgres migrations, voice recordings actually sent to the AI, unknown spoken items billed as new items, spoken corrections (ADD/SET/REMOVE). Pilot plan locked (one shop first, Tally before WhatsApp). Wave 1: Bahi-khata look, five tabs, cart survives restart, DigitalOcean files (never built). |
+| 29 Nov | Knowledge service (`services/knowledge`), voice training log, price history with cross-shop medians, pakka/kacha class per item, demo Tally bridge (fake TallyPrime, push/pull). Minimal Bill tab. ~518 tests. |
+| 30 Nov | Voice parser split (AI decides meaning, app decides money; "Not understood" rows block the bill), admin tool, loose vs packet rules, Bill tab "clean ledger" redesign, product picker, Hindi/English search, customers added on the phone. |
+| 1 Dec | Kacha → Pakka batch (slip photos and dictation into drafts, practice mode), real October Tally history of the pilot shop (Bhuta Pan) imported, wallet-style redesign, customer required before a bill, spoken unit kept, correction log + admin export, duplicate finders (customers, stock), draft merge, auto sync, offline slips, backups + logout guard, photo replay set. **Hotspot refactor:** the five biggest files (`gemini.ts`, `billing.ts`, `whatsapp.ts`, `billingLogic.ts`, `useKiranStore.ts`, ~10k lines) split into modules behind golden tests. ~1,380 tests. |
+| 2 Dec | Whole-system architecture review (server, phone, AI/Tally/ops). Upgrade order agreed with the owner (below). Hosting-basics design written. Temporary fixed login PIN `120620`. `npm run share` gives the app today's API tunnel address. 26 stale branches deleted. |
+
+About 400 commits in 4 days; ~56k lines of TypeScript (shared 6.5k, tally-xml 3.6k, API 20.6k, mobile 23k, admin 1.9k, knowledge 1k) plus ~27k lines of tests.
+
+## Where we are now (2 Dec 2026)
+
+- **Works in code, checked by tests:** counter billing with voice/photo/typed input, kacha slips, drafts, udhaar, receipts, Tally XML export, practice-mode Tally outbox, admin tool, offline phone with sync.
+- **Checked on a real phone:** only voice on the Bill tab. Everything since 30 Nov is "not verified on a device" (AGENTS.md §6).
+- **Not done yet:** hosting (never deployed), a real TallyPrime connection, real Postgres server (PGlite only), OTP delivery, phone error reporting, BLE printer build.
+- **Pilot shop:** Bhuta Pan, data in local PGlite (`data/kiran-db`), reached through a Cloudflare tunnel, Tally sending off (practice).
+- **Login:** the fixed PIN `120620` works for every phone. **Temporary, to be removed** when WhatsApp OTP lands (AGENTS.md §6 item 55). Until login is limited to members, any phone can reach any shop: do not deploy publicly before hosting-basics step 1.
+
+## Next steps
+
+Target (owner, 2 Dec): **pilot with 3–4 shops, designed so 50 shops needs no rewrite.**
+
+### Architecture upgrade, in this order
+
+1. **Hosting basics**: design [`docs/superpowers/specs/2026-12-02-hosting-basics-design.md`](docs/superpowers/specs/2026-12-02-hosting-basics-design.md). Members-only login and admin login codes, limits on OTP guesses, CI, Dockerfile fix, request ids + Sentry + `/ready`, voice/correction logs in Postgres and audio in Spaces, `db:copy` to move the pilot shop, switch-over runbook. *Status: design written, awaiting owner approval.*
+2. **Background jobs**: a Postgres `jobs` table that workers pick jobs from; move benchmark refresh, knowledge refresh, Tally pulls, voice labelling and backups out of requests.
+3. **Phone storage and sync**: bills, customers, items and drafts in their own SQLite tables, read a page at a time; sync fetches only what changed since the last sync; the server lists are paged.
+4. **Tally bridge**: a small program on the shop's Windows PC (on during shop hours; owner confirmed) that connects out to the server, collects the bills waiting for Tally and posts them into TallyPrime; manual XML import stays as the fallback.
+5. **AI requests**: send Gemini a shortlist of likely items instead of the whole catalog; record the prompt version with every reading.
+
+### Pilot work running alongside
+
+- Hands-on phone check of everything since 30 Nov (AGENTS.md §6, docs/USER_TESTING.md).
+- Real Tally import test into a copy of the father's company (with the accountant).
+- Practice weeks on the pilot shop, then `npm run kacha:score` and switch `tallySendEnabled` on.
+- Android development build (EAS APK) + 58 mm BLE printer.
+- Credit notes (cancel / partial return), day close, udhaar reminder via share sheet.
+
+### Later (long term)
+
+- WhatsApp OTP (removes the fixed PIN), then the WhatsApp voice bot.
+- Shared line rules for voice, photo, typed text and WhatsApp (`resolveLine` with per-source policies; FUTURE_DISCUSSIONS pointer 6).
+- Per-shop-category config (slip conventions, abbreviations) and onboarding as re-runnable jobs (pointers 2–3).
+- Customer profile page with full history (pointer 1); analytics and training data from corrections (pointer 4).
+- Phone error reporting, iPhone release build, recording retention and privacy rules, regional prices, Open Food Facts for barcodes.
+- Apparel / untagged-stock identity (saree question) and RFID/NFC khata cards: purpose still to decide.
+- More than one server instance; database row-level security once shops are many.
+
+## Run it
+
+```bash
+npm install
+npm run typecheck && npm test        # before calling anything done
+npm run dev:api                      # demo API, no keys
+npm run admin:local                  # API on the local pilot database + admin tool (.env)
+npm run dev:mobile                   # Expo on the same Wi-Fi
+npm run share                        # API + Expo through tunnels; the app gets today's API address
+npm run tally:mock                   # fake TallyPrime for the demo (docs/TALLY_DEMO.md)
+```
+
+Login: any phone with the temporary PIN `120620` (or the on-screen code in dev). Offline: "Try Offline Demo Shop".

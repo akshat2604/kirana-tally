@@ -101,7 +101,7 @@ Read [`AGENTS.md`](../AGENTS.md) first; this file tracks the latest incremental 
 - **Decided this round:** WhatsApp integration moved after Tally (user, 2026-11-29). Knowledge work kept in `services/knowledge` and labelled as movable. Recordings are kept in `data/` (git-ignored); retention still open.
 - **Not verified:** nothing on a phone or Simulator since checkpoint 6; no real TallyPrime; Postgres migrations only on PGlite; the SQLite upgrade path for older carts and snapshots.
 - **Open decisions for the owner / CA:** GST 2.0 rates on every demo item (AGENTS.md §6 item 17); whether kacha-slip sales go to Tally (e.g. daily cash summary); real pack sizes and prices; recording retention period; where the saree/untagged-stock identity work belongs.
-- **Next:** device tap-through of the list in STATUS.md; use knowledge recommendations while billing; the demo Tally company as the "pilot day" dry run.
+- **Next:** device tap-through of the list in PROGRESS.md; use knowledge recommendations while billing; the demo Tally company as the "pilot day" dry run.
 
 ## Checkpoint 6 — Pilot plan locked, wave 1 merged (Claude Code + Haiku agents)
 
