@@ -48,7 +48,7 @@ Kiran has never been hosted. The pilot shop (Bhuta Pan) runs on the owner's Mac 
 
 (The PGlite daily backup only runs for `DATABASE_URL=file:`, so it is not a multi-instance problem on managed Postgres.)
 
-**Database tier (owner, 2026-12-02): stay on the free/dev managed Postgres tier** (`production: false`) for the pilot. Its automatic backups are not guaranteed, so Kiran keeps its own: `db:copy` also runs in reverse (hosted Postgres → a new dated PGlite folder on the owner's Mac, `npm run db:pull-backup`), run nightly by cron, keeping the last 7. Moving to the production tier is a one-line change in `.do/app.yaml` when shops grow.
+**Database tier (owner, 2026-12-02): stay on the free/dev managed Postgres tier** (`production: false`) for the pilot. Its automatic backups are not guaranteed. **Backups are skipped for now (owner, 2026-12-02)**; the planned fallback is `db:copy` in reverse (hosted Postgres → a dated PGlite folder, nightly), to build when the owner asks. Moving to the production tier is a one-line change in `.do/app.yaml` when shops grow.
 
 ## Approaches considered
 
@@ -114,7 +114,6 @@ The stores already sit behind interfaces (`VoiceLogStore` in `services/knowledge
 ### 5. Moving the pilot shop (goal 6)
 
 - **`npm run db:copy -- --from file:./data/kiran-db --to <postgres url>`**: runs migrations on the target, refuses if the target already has any shop row (no merging into live data), copies every table in foreign-key order in batches inside one transaction, then prints a per-table row count for source and target and fails if any differ. Tested PGlite → PGlite.
-- **`npm run db:pull-backup -- --from <postgres url> [--dir data/hosted-backups] [--keep 7]`**: `db:copy` into a new folder `<dir>/kiran-<YYYY-MM-DD>` (never over an existing one), then deletes the oldest beyond `--keep`. `docs/DEPLOY.md` gives the cron line. Restore = `db:copy` from that folder into a fresh database.
 - **Switch-over runbook** (in `docs/DEPLOY.md`), done once, in the evening after the shop closes:
   1. On every pilot phone: Sync now; the logout guard's list of unsent work must be empty.
   2. Stop the local API. Take a PGlite backup (`data/kiran-db-backups`).
