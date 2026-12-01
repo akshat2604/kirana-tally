@@ -75,7 +75,7 @@ export function initSentry(dsn: string | undefined, release?: string): boolean {
     ...(release ? { release } : {}),
     sendDefaultPii: false,
     maxBreadcrumbs: 0,
-    beforeSend: (event) => scrubEvent(event),
+    beforeSend: (event) => scrubEvent(event) as typeof event,
     beforeBreadcrumb: () => null,
   });
   active = true;
