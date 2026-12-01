@@ -41,6 +41,10 @@ describe('request ids', () => {
     expect(health.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
     const missing = await app.inject({ method: 'GET', url: '/no/such/route' });
     expect(missing.headers['x-request-id']).toBeTruthy();
+    const body = missing.json();
+    expect(missing.statusCode).toBe(404);
+    expect(body.code).toBe('NOT_FOUND');
+    expect(body.requestId).toBe(missing.headers['x-request-id']);
   });
 
   it('echoes a valid incoming x-request-id', async () => {

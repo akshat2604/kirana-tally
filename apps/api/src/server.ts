@@ -165,6 +165,15 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   await app.register(cors, { origin: true });
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
 
+  app.setNotFoundHandler((request, reply) =>
+    reply.code(404).send({
+      error: 'NOT_FOUND',
+      code: 'NOT_FOUND',
+      message: 'Route not found',
+      requestId: request.id,
+    }),
+  );
+
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send({

@@ -3,6 +3,7 @@
 import type { VoiceLogRecord } from '@kirana/knowledge';
 import type { AdminStore, AiUsageRow } from '../db/adminStore.js';
 import type { GeminiUsage } from './gemini.js';
+import { logBackground } from '../platform/logging.js';
 
 export interface ShopMetrics {
   aiCostInr: number;
@@ -101,7 +102,7 @@ export async function recordGeminiUsage(
         ...(base.draftId ? { draftId: base.draftId } : {}),
       });
     } catch (err) {
-      console.error('[admin] failed to record AI usage', err);
+      logBackground(err, { event: 'record_ai_usage', shopId: base.shopId });
     }
   }
 }
