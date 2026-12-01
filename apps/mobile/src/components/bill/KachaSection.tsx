@@ -4,7 +4,7 @@ import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { fontFamily, spacing, typography, wallet } from '../../theme';
 import type { CartLine } from '../../types';
-import { billRowAmount, billRowQtyText, kachaSummary } from './billRows';
+import { billRowAmount, billRowQtyRateText, kachaSummary } from './billRows';
 
 interface KachaSectionProps {
   /** Lines the shop keeps off the GST bill. */
@@ -35,7 +35,7 @@ export function KachaSection({ lines, disabled, onOpenLine, onIncludeLine }: Kac
                   {line.itemName}
                 </Text>
                 <Text style={styles.small} numberOfLines={1}>
-                  {billRowQtyText(line, language)}
+                  {billRowQtyRateText(line, language)}
                 </Text>
               </View>
               <Pressable

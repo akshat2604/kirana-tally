@@ -5,7 +5,7 @@ import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { fontFamily, radius, spacing, typography, wallet } from '../../theme';
 import type { CartLine } from '../../types';
-import { billRowAmount, billRowNeedsCheck, billRowQtyText, billRowUnpriced } from './billRows';
+import { billRowAmount, billRowNeedsCheck, billRowQtyRateText, billRowUnpriced } from './billRows';
 import { itemCategoryFor } from './itemCategory';
 
 interface BillLineRowProps {
@@ -47,7 +47,7 @@ export function BillLineRow({ line, canUseAsCustomer, disabled, onOpen, onUseAsC
           ) : null}
         </View>
         <Text style={[styles.small, check && styles.checkText, unpriced && styles.warnText]} numberOfLines={1}>
-          {unpriced ? t('tapToSetPrice') : billRowQtyText(line, language)}
+          {unpriced ? t('tapToSetPrice') : billRowQtyRateText(line, language)}
         </Text>
         {line.heardText ? (
           <Text style={styles.small} numberOfLines={1}>

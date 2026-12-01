@@ -4,6 +4,7 @@ import {
   billRowAmount,
   billRowAwaitingVerify,
   billRowNeedsCheck,
+  billRowQtyRateText,
   billRowQtyText,
   billRowUnpriced,
   firstLineNeedingCheck,
@@ -49,6 +50,20 @@ describe('bill row amounts and checks', () => {
     const alsoBad = line({ lineId: 'c', rate: 0 });
     expect(firstLineNeedingCheck([ok, bad, alsoBad])?.lineId).toBe('b');
     expect(firstLineNeedingCheck([ok])).toBeUndefined();
+  });
+});
+
+describe('billRowQtyRateText', () => {
+  it('shows qty x price per unit, so a verified line still shows its price', () => {
+    expect(billRowQtyRateText(line({ qty: 2, rate: 44 }), 'en')).toMatch(/^2 .+ × ₹44$/);
+    expect(billRowQtyRateText(line({ qty: 1, rate: 12.5, verified: true, needsCheck: true }), 'en')).toMatch(
+      /× ₹12\.50$/,
+    );
+  });
+
+  it('shows only qty when a typed total overrides qty x rate, or there is no price', () => {
+    expect(billRowQtyRateText(line({ qty: 3, rate: 10, overrideLineTotal: 25 }), 'en')).toMatch(/^3 [^×]+$/);
+    expect(billRowQtyRateText(line({ qty: 3, rate: 0 }), 'en')).toMatch(/^3 [^×]+$/);
   });
 });
 

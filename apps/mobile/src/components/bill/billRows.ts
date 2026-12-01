@@ -3,6 +3,7 @@ import { phoneticSkeleton, suggestKiranaHsnGst, transliterateDevanagari } from '
 import type { CartLine, KnowledgeItemSummary, StockItemWithLive } from '../../types';
 import { itemCategoryFor } from './itemCategory';
 import { cartLineAmount, unitWord } from '../../store/billingLogic';
+import { formatRupees } from '../../i18n';
 
 type Lang = Parameters<typeof unitWord>[1];
 
@@ -30,6 +31,16 @@ export function billRowNeedsCheck(line: CartLine): boolean {
 export function billRowQtyText(line: CartLine, lang: Lang): string {
   const qty = Math.round(line.qty * 1000) / 1000;
   return `${qty} ${unitWord(line.unit, lang)}`;
+}
+
+/**
+ * Row subtitle: "2 kg × ₹44". The price per unit stays visible after Verify. A typed total that
+ * overrides qty x rate, or a missing price, shows the quantity only.
+ */
+export function billRowQtyRateText(line: CartLine, lang: Lang): string {
+  const qty = billRowQtyText(line, lang);
+  if (line.overrideLineTotal !== undefined || !(line.rate > 0)) return qty;
+  return `${qty} × ${formatRupees(line.rate)}`;
 }
 
 /** First cart line that blocks the bill, so the Make bill button can open it. */
