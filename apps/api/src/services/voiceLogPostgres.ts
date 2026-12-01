@@ -132,6 +132,17 @@ export class PostgresVoiceLogStore implements VoiceLogStoreWithAudio {
     });
   }
 
+  /** Marks records as pinned (their audio is never pruned). Returns how many were newly pinned. */
+  async setPinned(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    const changed = await this.db
+      .update(voiceLogRecords)
+      .set({ pinned: true })
+      .where(and(inArray(voiceLogRecords.id, ids), eq(voiceLogRecords.pinned, false)))
+      .returning({ id: voiceLogRecords.id });
+    return changed.length;
+  }
+
   async readAudio(shopId: string, id: string): Promise<Uint8Array | null> {
     const record = await this.get(shopId, id);
     if (!record?.audio) return null;
