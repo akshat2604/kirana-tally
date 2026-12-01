@@ -112,7 +112,7 @@ npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # o
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 24 admin + 566 api + 570 mobile = **1382 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
+**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 28 admin + 664 api + 624 mobile = **1538 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
