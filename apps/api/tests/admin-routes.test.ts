@@ -461,6 +461,48 @@ describe('admin shops, members and login codes (members-only server)', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('a removed member loses access at once: the same live token gets 403 on read and write routes', async () => {
+    const shop = await createShop('Live Token Kirana');
+    const phone = '9011100009';
+    await server.inject({
+      method: 'POST',
+      url: `/api/admin/shops/${shop.id}/members`,
+      headers: adminAuth(),
+      payload: { phone, role: 'PRIMARY_COUNTER' },
+    });
+    const otp = await requestCode(phone);
+    const verify = await server.inject({
+      method: 'POST',
+      url: '/api/auth/verify-otp',
+      payload: { phone, otp, deviceId: 'admin-live-token', shopId: shop.id },
+    });
+    expect(verify.statusCode).toBe(200);
+    const memberAuth = { authorization: `Bearer ${verify.json().token as string}` };
+
+    const before = await server.inject({ method: 'GET', url: `/api/shops/${shop.id}`, headers: memberAuth });
+    expect(before.statusCode).toBe(200);
+
+    const removed = await server.inject({
+      method: 'DELETE',
+      url: `/api/admin/shops/${shop.id}/members/${phone}`,
+      headers: adminAuth(),
+    });
+    expect(removed.json()).toEqual({ removed: true });
+
+    const read = await server.inject({ method: 'GET', url: `/api/shops/${shop.id}`, headers: memberAuth });
+    expect(read.statusCode).toBe(403);
+    expect(read.json().code).toBe('SHOP_ACCESS_DENIED');
+
+    const write = await server.inject({
+      method: 'PATCH',
+      url: `/api/shops/${shop.id}`,
+      headers: memberAuth,
+      payload: { name: 'Should Not Save' },
+    });
+    expect(write.statusCode).toBe(403);
+    expect(write.json().code).toBe('SHOP_ACCESS_DENIED');
+  });
+
   it('a removed member is refused at login with NOT_A_MEMBER; removing again reports removed false', async () => {
     const shop = await createShop('Removal Kirana');
     const phone = '9011100003';

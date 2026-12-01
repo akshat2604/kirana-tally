@@ -585,6 +585,21 @@ class PostgresStoreOperations implements KiranStoreOperations {
     }));
   }
 
+  async deactivateUserDevices(userId: string, shopId: string): Promise<number> {
+    const updated = await this.db
+      .update(devices)
+      .set({ isActive: false })
+      .where(
+        and(
+          eq(devices.shopId, shopId),
+          eq(devices.userId, userId),
+          eq(devices.isActive, true),
+        ),
+      )
+      .returning({ id: devices.id });
+    return updated.length;
+  }
+
   async removeUserShop(userId: string, shopId: string): Promise<boolean> {
     const removed = await this.db
       .delete(userShops)

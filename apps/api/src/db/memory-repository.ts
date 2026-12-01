@@ -244,6 +244,17 @@ class MemoryStoreOperations implements KiranStoreOperations {
     return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.phone.localeCompare(b.phone));
   }
 
+  async deactivateUserDevices(userId: string, shopId: string): Promise<number> {
+    let count = 0;
+    for (const dev of this.s.devices.values()) {
+      if (dev.shopId === shopId && dev.userId === userId && dev.isActive) {
+        dev.isActive = false;
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null> {
     const rec = this.s.devices.get(`${shopId}::${deviceId}`);
     return rec ? structuredClone(rec) : null;

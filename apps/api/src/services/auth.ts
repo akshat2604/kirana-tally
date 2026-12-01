@@ -2,6 +2,8 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config.js';
 import { normalizeIndianPhone } from '../db/memory-repository.js';
+
+export { normalizeIndianPhone };
 import type { KiranRepository } from '../db/repository.js';
 import {
   AppError,
@@ -460,14 +462,12 @@ export function createAuthMiddleware(
     const auth = request.auth!;
     const targetShopId = extractShopIdParam(request);
 
-    if (targetShopId && targetShopId !== auth.shopId) {
-      const membership = await repo.getUserShop(auth.userId, targetShopId);
+    // Checked on every request, not only for other shops: a removed member's live token must stop working.
+    const shopsToCheck = new Set([auth.shopId, targetShopId].filter((id): id is string => Boolean(id)));
+    for (const shopId of shopsToCheck) {
+      const membership = await repo.getUserShop(auth.userId, shopId);
       if (!membership) {
-        throw new AppError(
-          403,
-          'SHOP_ACCESS_DENIED',
-          `Not authorized to access shop "${targetShopId}"`,
-        );
+        throw new AppError(403, 'SHOP_ACCESS_DENIED', `Not authorized to access shop "${shopId}"`);
       }
     }
   };

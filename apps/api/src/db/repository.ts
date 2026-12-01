@@ -67,6 +67,8 @@ export interface KiranStoreOperations {
   /** Deletes one membership; false when the user was not a member of the shop. */
   removeUserShop(userId: string, shopId: string): Promise<boolean>;
   listShopMembers(shopId: string): Promise<ShopMemberRecord[]>;
+  /** Deactivates every device the user has in the shop; returns how many were active. */
+  deactivateUserDevices(userId: string, shopId: string): Promise<number>;
   getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null>;
   getActivePrimaryDevice(shopId: string): Promise<DeviceRecord | null>;
   listDevices(shopId: string): Promise<DeviceRecord[]>;

@@ -20,6 +20,7 @@ import {
   signAdminToken,
   ADMIN_TOKEN_TTL_SECONDS,
   OTP_MAX_WRONG_GUESSES,
+  normalizeIndianPhone,
 } from '../services/auth.js';
 import { computeShopMetrics, lineAccuracyOf } from '../services/adminMetrics.js';
 import { decideChange, undoChange, type KnowledgeChangeDeps } from '../services/knowledgeChanges.js';
@@ -418,11 +419,12 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     const body = MemberBodySchema.parse(request.body ?? {});
     await requireShop(ctx, shopId);
     const now = new Date().toISOString();
-    let user = await ctx.repo.getUserByPhone(body.phone);
+    const phone = normalizeIndianPhone(body.phone);
+    let user = await ctx.repo.getUserByPhone(phone);
     if (!user) {
       user = await ctx.repo.upsertUser({
         id: `user_${randomUUID()}`,
-        phone: body.phone,
+        phone,
         createdAt: now,
         updatedAt: now,
       });
@@ -440,8 +442,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
   app.delete('/api/admin/shops/:shopId/members/:phone', adminOnly, async (request: FastifyRequest) => {
     const { shopId, phone } = MemberParamsSchema.parse(request.params);
     await requireShop(ctx, shopId);
-    const user = await ctx.repo.getUserByPhone(phone);
-    const removed = user ? await ctx.repo.removeUserShop(user.id, shopId) : false;
+    const user = await ctx.repo.getUserByPhone(normalizeIndianPhone(phone));
+    if (!user) return { removed: false };
+    const removed = await ctx.repo.removeUserShop(user.id, shopId);
+    // Live JWTs of this member for this shop are refused by requireShopRead; their devices are deactivated too.
+    await ctx.repo.deactivateUserDevices(user.id, shopId);
     return { removed };
   });
 
