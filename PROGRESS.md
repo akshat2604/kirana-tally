@@ -51,6 +51,10 @@ Target (owner, 2 Dec): **pilot with 3–4 shops, designed so 50 shops needs no r
 - Run the `improve-codebase-architecture` audit before each upgrade piece, on the area it touches.
 - Keep [`GLOSSARY.md`](GLOSSARY.md) (written 2 Dec) current: a new shop word goes in the same commit that uses it.
 
+### Next after hosting basics
+
+- **Server settings in `config/application*.yaml`** with profile files, environment variables still winning, secrets only as `${…}` placeholders: [ADR 0005](docs/adr/0005-server-config-in-application-yaml.md) (server and scripts only; *proposed, waiting for owner approval*).
+
 ### Pilot work running alongside
 
 - Hands-on phone check of everything since 30 Nov (AGENTS.md §6, docs/USER_TESTING.md).
