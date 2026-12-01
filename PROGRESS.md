@@ -49,7 +49,7 @@ Target (owner, 2 Dec): **pilot with 3–4 shops, designed so 50 shops needs no r
 
 - Shrink the `lint:arch` baseline (42 on 2 Dec: 37 import cycles, mostly through the phone's `types/index.ts`, plus 5 layer breaks) whenever that code is touched; do the phone cycles before piece 3, which rewrites the phone store.
 - Run the `improve-codebase-architecture` audit before each upgrade piece, on the area it touches.
-- Write a `GLOSSARY.md` from the domain vocabulary in AGENTS.md §1 so the architecture skills use the shop's words.
+- Keep [`GLOSSARY.md`](GLOSSARY.md) (written 2 Dec) current: a new shop word goes in the same commit that uses it.
 
 ### Pilot work running alongside
 

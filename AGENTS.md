@@ -14,6 +14,8 @@ Last updated: 2026-12-01.
 
 **ADR before code.** For any change to a database schema, an API route's shape, the sync protocol or background/async work, first write a short ADR in `docs/adr/` (format: the `domain-modeling` skill's ADR-FORMAT: context, decision, why; plus bottlenecks at the scale target, idempotency, and how to roll back) and **wait for the owner's approval before writing implementation code**. A design spec in `docs/superpowers/specs/` that covers these points counts, if an ADR links to it. Read the ADRs in `docs/adr/` before proposing architecture changes; do not re-litigate them without new facts.
 
+**Words.** [`GLOSSARY.md`](GLOSSARY.md) holds the shop's words (Bill, Kacha slip, Parchi, Draft, Check, Udhaar…) and the words to avoid; use them in UI text, docs, ADRs and new code names.
+
 **Architecture skills** (installed for Claude Code, Antigravity, Gemini CLI and Codex from `~/.agents/skills`): `improve-codebase-architecture` (audit for shallow modules), `codebase-design`, `domain-modeling` (glossary + ADRs), `grilling` (walk decisions before code), `clean-architecture`, `domain-driven-design`, `system-design` (capacity maths), `ddia-systems` (transactions, isolation, partitioning), `architecture`, `architecture-decision-records`. Use them when designing, not after.
 
 ---
