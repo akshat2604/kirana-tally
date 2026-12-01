@@ -13,6 +13,19 @@ import {
   createItemLocally,
   resolveItemGstLocally,
 } from '../billingLogic';
+import { duplicatePairKey } from '../duplicates';
+
+/** Adds the item pair to the "Not the same" list; null when it is already there. */
+export function dismissDuplicateItemPairSnapshot(
+  current: AppPersistedSnapshot,
+  idA: string,
+  idB: string,
+): AppPersistedSnapshot | null {
+  const key = duplicatePairKey(idA, idB);
+  const dismissed = current.dismissedDuplicateItemPairs ?? [];
+  if (dismissed.includes(key)) return null;
+  return { ...current, dismissedDuplicateItemPairs: [...dismissed, key] };
+}
 
 /** New item added at the front; null when no shop is loaded. */
 export function createItemSnapshot(

@@ -5,6 +5,7 @@ import {
   addItemAliasSnapshot,
   buildItemGstPatch,
   createItemSnapshot,
+  dismissDuplicateItemPairSnapshot,
   mergeItemsSnapshot,
   recordStockInSnapshot,
   resolveItemGstSnapshot,
@@ -14,12 +15,21 @@ import type { StoreCore } from './types';
 
 export type MasterActions = Pick<
   KiranStoreValue,
-  'createItem' | 'resolveItemGst' | 'recordStockIn' | 'addItemAlias' | 'mergeDuplicateItems'
+  'createItem' | 'resolveItemGst' | 'recordStockIn' | 'addItemAlias' | 'mergeDuplicateItems' | 'dismissDuplicateItemPair'
 >;
 
 /** Inventory items, stock-in, GST tagging, item aliases and duplicate merges. */
 export function useMasterActions(core: StoreCore): MasterActions {
-  const { snapshot, persistSnapshot, apiRef, role, guardWrite, showToast, t } = core;
+  const { snapshot, snapshotRef, persistSnapshot, apiRef, role, guardWrite, showToast, t } = core;
+
+  // Local only: the server has no "not the same" log for items (customers have one).
+  const dismissDuplicateItemPair = useCallback(
+    (idA: string, idB: string) => {
+      const next = dismissDuplicateItemPairSnapshot(snapshotRef.current, idA, idB);
+      if (next) persistSnapshot(next);
+    },
+    [persistSnapshot, snapshotRef],
+  );
 
   const createItem = useCallback(
     async (payload: CreateItemPayload): Promise<StockItemWithLive | null> => {
@@ -92,5 +102,6 @@ export function useMasterActions(core: StoreCore): MasterActions {
     recordStockIn,
     addItemAlias,
     mergeDuplicateItems,
+    dismissDuplicateItemPair,
   };
 }

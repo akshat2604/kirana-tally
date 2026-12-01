@@ -179,6 +179,10 @@ export interface KiranStoreValue {
   recordStockIn: (itemId: string, qty: number, unit?: string) => Promise<boolean>;
   addItemAlias: (itemId: string, alias: string) => Promise<boolean>;
   mergeDuplicateItems: (primaryId: string, duplicateId: string) => Promise<boolean>;
+  /** Remembers "Not the same" for two stock items so the finder stops suggesting them (this phone only). */
+  dismissDuplicateItemPair: (idA: string, idB: string) => void;
+  /** Pair keys the owner marked "Not the same" for stock items (store/itemDuplicates). */
+  dismissedDuplicateItemPairs: readonly string[];
 
   // Parties & Udhaar Khata
   createParty: (payload: CreatePartyPayload) => Promise<PartyWithLive | null>;

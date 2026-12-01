@@ -73,20 +73,25 @@ function phoneKey(phone: string | undefined): string {
   return digits.length >= 10 ? digits.slice(-10) : '';
 }
 
-function profileOf(party: PartyWithLive, billCounts: ReadonlyMap<string, number> | undefined): Profile {
+/** Unique phonetic skeletons of the words of a normalized name, sorted, capped at MAX_WORD_TOKENS. */
+export function wordSkeletons(normalizedName: string): string[] {
   const words = [
     ...new Set(
-      normalizeDuplicateName(party.name)
+      normalizedName
         .split(' ')
         .filter(Boolean)
         .map((tok) => phoneticSkeleton(tok))
         .filter(Boolean),
     ),
   ].sort();
+  return words.slice(0, MAX_WORD_TOKENS);
+}
+
+function profileOf(party: PartyWithLive, billCounts: ReadonlyMap<string, number> | undefined): Profile {
   return {
     party,
     skeleton: phoneticSkeleton(normalizeDuplicateName(party.name)),
-    words: words.slice(0, MAX_WORD_TOKENS),
+    words: wordSkeletons(normalizeDuplicateName(party.name)),
     phone: phoneKey(party.phone),
     bills: billCounts?.get(party.id) ?? 0,
   };
@@ -106,7 +111,7 @@ function chooseKeep(a: Profile, b: Profile): { keep: Profile; duplicate: Profile
 }
 
 /** Every 2-word combination of a name; two names sharing 2 words always share one of these keys. */
-function wordPairKeys(words: readonly string[]): string[] {
+export function wordPairKeys(words: readonly string[]): string[] {
   const keys: string[] = [];
   for (let i = 0; i < words.length; i++) {
     for (let j = i + 1; j < words.length; j++) keys.push(`${words[i]}|${words[j]}`);
@@ -115,7 +120,7 @@ function wordPairKeys(words: readonly string[]): string[] {
 }
 
 /** Number of shared words when the shorter word set is fully inside the longer one (and >= 2 shared); else 0. */
-function wordsContained(a: readonly string[], b: readonly string[]): number {
+export function wordsContained(a: readonly string[], b: readonly string[]): number {
   const [small, large] = a.length <= b.length ? [a, b] : [b, a];
   const largeSet = new Set(large);
   let shared = 0;

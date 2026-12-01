@@ -102,6 +102,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     kachaBatchId: snapshot.kachaBatchId,
     pendingCaptures: snapshot.pendingCaptures ?? [],
     dismissedDuplicatePairs: snapshot.dismissedDuplicatePairs ?? EMPTY_PAIR_KEYS,
+    dismissedDuplicateItemPairs: snapshot.dismissedDuplicateItemPairs ?? EMPTY_PAIR_KEYS,
     syncStatus,
     toastMessage: core.toastMessage,
     showToast: core.showToast,
