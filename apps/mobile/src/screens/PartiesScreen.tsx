@@ -60,6 +60,9 @@ export function PartiesScreen() {
   );
   const groupCounts = useMemo(() => new Map(sections.map((s) => [s.title, s.data.length])), [sections]);
   const searching = search.trim() !== '';
+  // While searching, the cards around the search box go away so the matches sit above the keyboard.
+  const [searchFocused, setSearchFocused] = useState(false);
+  const searchMode = searchFocused || searching;
   const collapsed = useMemo(() => collapsedExcept(sections, openGroup), [sections, openGroup]);
   const layout = useMemo(
     () => layoutPartySections(sections, { limit, collapsed, searching }),
@@ -84,17 +87,21 @@ export function PartiesScreen() {
 
   const header = (
     <View style={{ gap: spacing.lg }}>
-      <View style={ui.spread}>
-        <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.title, color: wallet.ink }}>
-          {t('partiesCustomersTitle')}
-        </Text>
-        <MergeDuplicatesPill onPress={() => setMergeOpen(true)} count={duplicatePairs.length} />
-      </View>
+      {!searchMode && (
+        <View style={ui.spread}>
+          <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.title, color: wallet.ink }}>
+            {t('partiesCustomersTitle')}
+          </Text>
+          <MergeDuplicatesPill onPress={() => setMergeOpen(true)} count={duplicatePairs.length} />
+        </View>
+      )}
 
       <Field
         placeholder={t('partiesSearchPlaceholder')}
         value={search}
         onChangeText={changeSearch}
+        onFocus={() => setSearchFocused(true)}
+        onBlur={() => setSearchFocused(false)}
         accessibilityLabel={t('partiesSearchPlaceholder')}
         style={{ minHeight: 56, borderRadius: 18, borderColor: wallet.cardBorder }}
       />
@@ -106,8 +113,12 @@ export function PartiesScreen() {
         {isWritable && <Button small label={t('addPartyBtn')} onPress={() => setAddOpen(true)} />}
       </Row>
 
-      <RecentCustomersStrip customers={recent} onPick={openCustomer} />
-      <UdhaarTotalCard total={udhaar.total} count={udhaar.count} />
+      {!searchMode && (
+        <>
+          <RecentCustomersStrip customers={recent} onPick={openCustomer} />
+          <UdhaarTotalCard total={udhaar.total} count={udhaar.count} />
+        </>
+      )}
     </View>
   );
 
@@ -161,6 +172,8 @@ export function PartiesScreen() {
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          // iOS: lets the last matches scroll up from behind the keyboard.
+          automaticallyAdjustKeyboardInsets
           contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xl * 2 }}
         />
       </DismissKeyboard>
