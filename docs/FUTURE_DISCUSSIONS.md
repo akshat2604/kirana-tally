@@ -129,3 +129,16 @@ empty bill. Fix in `voice/parseImage.ts` + `voice/types.ts` + `routes/ai.ts`: op
 `fillUnresolvedLines` (counter app true, WhatsApp false) → `buildProvisionalInvoiceLine`, as voice does.
 Test written (parked in the session scratchpad; rewrite if lost): 1 UNKNOWN_ITEM line → 1 provisional
 line with rate = slip amount; no-fill → 0 lines; price-only line never becomes an item.
+
+## Open from the offline and double-billing fixes (1 December 2026), not started
+
+Found by reading the code, not reproduced.
+
+1. **A second bill for a draft billed elsewhere.** A draft billed another way (for example through
+   WhatsApp) while the phone is offline still gets a second bill when the phone's offline bill
+   uploads, with no warning. The customer already holds that bill, so the app should accept it and
+   warn the owner, not refuse it. Where: `apps/api/src/services/billing/counterSync.ts` (`draftId`
+   pointing at a draft that is already `FINALIZED`).
+2. **Voice training log misses some bills.** A dictated or photographed draft billed from the cart
+   ("Load into cart") or approved offline is not labelled with its final lines; approving it online
+   from Orders is. Label it in counter sync when `draftId` names a draft with a `mediaRef`.
