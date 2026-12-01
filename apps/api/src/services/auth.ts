@@ -21,6 +21,15 @@ import {
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 
+/**
+ * TEMPORARY, TO BE REMOVED (owner, 2026-12-02): a fixed login PIN accepted for every phone, in every
+ * environment, that never expires and is never used up. It exists only because the hosted server
+ * cannot deliver OTPs yet (no SMS / WhatsApp OTP). Anyone who knows it and a member's phone number can
+ * log in, so remove it (and tests/temp-master-pin.test.ts) as soon as WhatsApp OTP is built.
+ * Tracked in AGENTS.md §6 and docs/superpowers/specs/2026-12-02-hosting-basics-design.md.
+ */
+export const TEMP_MASTER_OTP = '120620';
+
 function base64UrlEncode(input: string | Buffer): string {
   return Buffer.from(input)
     .toString('base64')
@@ -209,18 +218,20 @@ export class AuthService implements AuthServiceInterface {
       throw new AppError(400, 'INVALID_OTP', 'OTP must be a 6-digit code');
     }
 
-    const latest = await this.repo.getLatestActiveOtp(trimmedPhone);
-    if (!latest) {
-      throw new AppError(401, 'INVALID_OTP', 'No active OTP found for this phone number');
+    // TEMPORARY, TO BE REMOVED: the fixed PIN skips the stored-code checks and uses nothing up.
+    if (!constantTimeEquals(TEMP_MASTER_OTP, otpInput)) {
+      const latest = await this.repo.getLatestActiveOtp(trimmedPhone);
+      if (!latest) {
+        throw new AppError(401, 'INVALID_OTP', 'No active OTP found for this phone number');
+      }
+      if (new Date(latest.expiresAt).getTime() <= Date.now()) {
+        throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
+      }
+      if (!constantTimeEquals(latest.code, otpInput)) {
+        throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
+      }
+      await this.repo.markOtpConsumed(latest.id);
     }
-    if (new Date(latest.expiresAt).getTime() <= Date.now()) {
-      throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
-    }
-    if (!constantTimeEquals(latest.code, otpInput)) {
-      throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
-    }
-
-    await this.repo.markOtpConsumed(latest.id);
 
     const now = new Date().toISOString();
     let user = await this.repo.getUserByPhone(trimmedPhone);
