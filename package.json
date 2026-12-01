@@ -30,7 +30,8 @@
     "replay:live": "npm run replay:live --workspace=@kirana/api",
     "replay:pull": "npm run replay:pull --workspace=@kirana/api --",
     "share:api": "cloudflared tunnel --no-autoupdate --url http://localhost:4000",
-    "share:mobile": "cd apps/mobile && npx expo start --tunnel"
+    "share:mobile": "cd apps/mobile && npx expo start --tunnel",
+    "share": "npm run build --workspace=@kirana/shared && node scripts/share.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

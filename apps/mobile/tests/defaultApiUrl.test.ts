@@ -28,3 +28,22 @@ describe('refreshSavedApiUrl', () => {
     expect(refreshSavedApiUrl('http://192.168.1.12:4000', 'abc.exp.direct:80')).toBe('http://192.168.1.12:4000');
   });
 });
+
+describe('shared API tunnel (EXPO_PUBLIC_API_URL from npm run share)', () => {
+  const tunnel = 'https://new-words.trycloudflare.com';
+  it('is the login default when set, even through an Expo tunnel', () => {
+    expect(apiUrlFromDevHost('abc-anonymous-8081.exp.direct', tunnel)).toBe(tunnel);
+    expect(apiUrlFromDevHost('192.168.1.12:8083', `${tunnel}/`)).toBe(tunnel);
+  });
+  it('replaces a saved old tunnel or LAN address', () => {
+    expect(refreshSavedApiUrl('https://old-words.trycloudflare.com', 'x.exp.direct:80', tunnel)).toBe(tunnel);
+    expect(refreshSavedApiUrl('http://192.168.1.12:4000', 'x.exp.direct:80', tunnel)).toBe(tunnel);
+  });
+  it('never replaces a real cloud server', () => {
+    expect(refreshSavedApiUrl('https://kiran.example.com', 'x.exp.direct:80', tunnel)).toBe('https://kiran.example.com');
+  });
+  it('ignores an empty or non-http value', () => {
+    expect(apiUrlFromDevHost('192.168.1.12:8083', '  ')).toBe('http://192.168.1.12:4000');
+    expect(apiUrlFromDevHost('192.168.1.12:8083', 'not a url')).toBe('http://192.168.1.12:4000');
+  });
+});
