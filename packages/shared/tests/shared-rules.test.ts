@@ -62,10 +62,19 @@ describe('shared-rules: DraftGstSource type', () => {
 });
 
 describe('shared-rules: todayIsoDate', () => {
-  it('returns valid YYYY-MM-DD string matching current UTC date', () => {
-    const dateStr = todayIsoDate();
-    expect(dateStr).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    expect(dateStr).toBe(new Date().toISOString().slice(0, 10));
+  it('returns a YYYY-MM-DD string', () => {
+    expect(todayIsoDate()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('uses the Indian calendar day (IST), not UTC (owner decision 2026-12-01)', () => {
+    // 00:30 IST on 2 Dec = 19:00 UTC on 1 Dec.
+    expect(todayIsoDate(new Date('2026-12-01T19:00:00Z'))).toBe('2026-12-02');
+    // 05:29 IST on 2 Dec = 23:59 UTC on 1 Dec.
+    expect(todayIsoDate(new Date('2026-12-01T23:59:00Z'))).toBe('2026-12-02');
+    // 23:59 IST on 1 Dec = 18:29 UTC on 1 Dec.
+    expect(todayIsoDate(new Date('2026-12-01T18:29:00Z'))).toBe('2026-12-01');
+    // Financial year turns at IST midnight on 1 April.
+    expect(todayIsoDate(new Date('2027-03-31T18:30:00Z'))).toBe('2027-04-01');
   });
 });
 

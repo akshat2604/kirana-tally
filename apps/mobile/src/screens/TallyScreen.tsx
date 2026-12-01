@@ -6,6 +6,7 @@ import * as Sharing from 'expo-sharing';
 import {
   CURRENT_GST_SLABS,
   suggestKiranaHsnGst,
+  todayIsoDate,
   type GstMode,
   type TallyCashMode,
   type TallySyncStatus,
@@ -67,7 +68,7 @@ export function TallyScreen() {
     run(kind, async () => {
       const xml = kind === 'masters' ? await exportTallyMastersXml() : await exportTallyVouchersXml();
       if (!xml) return;
-      const date = new Date().toISOString().slice(0, 10);
+      const date = todayIsoDate();
       await shareXml(xml, `Kiran_${kind}_${date}.xml`);
       showToast(t('exportSuccessToast'));
     });

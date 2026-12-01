@@ -11,9 +11,16 @@ export const PARTY_CUE_RE =
 /** GST source of a draft line: ITEM = catalog item with its own GST (approved on read). */
 export type DraftGstSource = 'ITEM' | 'KNOWLEDGE' | 'SUGGESTED' | 'UNKNOWN';
 
-/** Current calendar date as YYYY-MM-DD string. */
-export function todayIsoDate(): string {
-  return new Date().toISOString().slice(0, 10);
+/** India Standard Time is UTC+05:30 all year (no daylight saving). */
+export const IST_OFFSET_MS = 330 * 60 * 1000;
+
+/**
+ * Today's date in India as YYYY-MM-DD. Bills made between midnight and 05:30 IST get that day,
+ * not the previous UTC day. A fixed offset is used so it behaves the same on the server and on
+ * phones whatever their time zone setting.
+ */
+export function todayIsoDate(now: Date = new Date()): string {
+  return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 /**

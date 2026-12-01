@@ -1,8 +1,8 @@
-import { getIndianFinancialYear } from '@kirana/shared';
+import { getIndianFinancialYear, todayIsoDate } from '@kirana/shared';
 import type { AppPersistedSnapshot } from '../types';
 
 export function createEmptySnapshot(): AppPersistedSnapshot {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIsoDate();
   return {
     session: null,
     language: 'hi',
