@@ -51,6 +51,20 @@ describe('OTP guess limit', () => {
     expect(res.json().code).toBe('OTP_LOCKED');
   });
 
+  it('parallel wrong guesses cannot exceed the limit (atomic counter)', async () => {
+    const server = await startServer({ loginPolicy: 'open' });
+    const { devOtp } = (await requestOtp(server, DEMO_OWNER_PHONE)).json();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => verify(server, DEMO_OWNER_PHONE, wrongOf(devOtp))),
+    );
+    const codes = results.map((r) => r.json().code);
+    expect(results.every((r) => r.statusCode === 401)).toBe(true);
+    expect(codes.filter((c) => c === 'INVALID_OTP')).toHaveLength(5);
+    expect(codes.filter((c) => c === 'OTP_LOCKED')).toHaveLength(15);
+    const after = await verify(server, DEMO_OWNER_PHONE, devOtp);
+    expect(after.json().code).toBe('OTP_LOCKED');
+  });
+
   it('the fixed PIN is not counted or locked', async () => {
     const server = await startServer({ loginPolicy: 'open' });
     await requestOtp(server, DEMO_OWNER_PHONE);

@@ -277,11 +277,13 @@ export class AuthService implements AuthServiceInterface {
       if (new Date(latest.expiresAt).getTime() <= Date.now()) {
         throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
       }
-      if ((latest.failedAttempts ?? 0) >= OTP_MAX_WRONG_GUESSES) {
+      // Count this guess first (atomic in the repository), then compare. Parallel guesses each get a
+      // distinct count, so at most OTP_MAX_WRONG_GUESSES of them can reach the comparison.
+      const guessNumber = await this.repo.incrementOtpFailedAttempts(latest.id);
+      if (guessNumber > OTP_MAX_WRONG_GUESSES) {
         throw new AppError(401, 'OTP_LOCKED', 'Too many wrong codes; please request a new OTP');
       }
       if (!constantTimeEquals(latest.code, otpInput)) {
-        await this.repo.incrementOtpFailedAttempts(latest.id);
         throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
       }
       consumeOtpId = latest.id;

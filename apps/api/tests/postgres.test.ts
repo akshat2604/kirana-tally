@@ -473,4 +473,23 @@ describe('Postgres login limits', () => {
     });
     expect(verified.statusCode, verified.body).toBe(200);
   });
+
+  it('parallel wrong OTP guesses on Postgres burn the code after 5 (atomic counter)', async () => {
+    const { devOtp } = (
+      await app.inject({ method: 'POST', url: '/api/auth/request-otp', payload: { phone: DEMO_OWNER_PHONE } })
+    ).json();
+    const wrong = devOtp === '000000' ? '000001' : '000000';
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/verify-otp',
+          payload: { phone: DEMO_OWNER_PHONE, otp: wrong, deviceId: 'pg-counter', role: 'PRIMARY_COUNTER', shopId: DEMO_SHOP_ID },
+        }),
+      ),
+    );
+    const codes = results.map((r) => r.json().code);
+    expect(codes.filter((c) => c === 'INVALID_OTP')).toHaveLength(5);
+    expect(codes.filter((c) => c === 'OTP_LOCKED')).toHaveLength(15);
+  });
 });
