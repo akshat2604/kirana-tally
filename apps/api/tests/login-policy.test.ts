@@ -119,6 +119,32 @@ describe('members-only login policy', () => {
   });
 });
 
+describe('membership order', () => {
+  it('"first" membership is the oldest, then shopId, whatever the insertion order', async () => {
+    const { app, ctx } = await startServer('members-only');
+    await app.ready();
+    try {
+      const older = await createShopDirectly(ctx.repo, 'shop-zz-older');
+      // Inserted after the seeded demo membership, but created earlier.
+      await ctx.repo.upsertUserShop({
+        userId: 'user-demo-owner',
+        shopId: older.id,
+        role: 'PRIMARY_COUNTER',
+        createdAt: '2000-01-01T00:00:00.000Z',
+      });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/auth/verify-otp',
+        payload: { phone: DEMO_OWNER_PHONE, otp: PIN, deviceId: 'order-dev' },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().shopId).toBe(older.id);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('open login policy', () => {
   let app: FastifyInstance;
 

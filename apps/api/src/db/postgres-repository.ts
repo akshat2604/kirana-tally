@@ -1,6 +1,6 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { fileURLToPath } from 'node:url';
@@ -571,7 +571,8 @@ class PostgresStoreOperations implements KiranStoreOperations {
     const rows = await this.db
       .select()
       .from(userShops)
-      .where(eq(userShops.userId, userId));
+      .where(eq(userShops.userId, userId))
+      .orderBy(asc(userShops.createdAt), asc(userShops.shopId));
     return rows.map((r) => ({
       userId: r.userId,
       shopId: r.shopId,

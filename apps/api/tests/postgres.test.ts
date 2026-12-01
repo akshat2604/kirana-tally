@@ -400,3 +400,35 @@ describe('Postgres mode', () => {
     await repo.close();
   });
 });
+
+describe('Postgres membership order', () => {
+  it('getUserShops returns the oldest membership first, then shopId, whatever the insert order', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = '2026-12-02T00:00:00.000Z';
+      const shop = (id: string) => ({
+        id,
+        name: id,
+        tallyCompanyName: id,
+        stateCode: '08',
+        stateName: 'Rajasthan',
+        gstMode: 'REGULAR' as const,
+        tallyCashMode: 'INDIVIDUAL' as const,
+        phone: '+919999911199',
+        authorizedWhatsappPhones: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      await repo.createShop(shop('shop-order-b'));
+      await repo.createShop(shop('shop-order-a'));
+      await repo.upsertUser({ id: 'user-order-pg', phone: '+919999900077', createdAt: now, updatedAt: now });
+      // Inserted newer-first: the order must come from the data, not the insert order.
+      await repo.upsertUserShop({ userId: 'user-order-pg', shopId: 'shop-order-b', role: 'PRIMARY_COUNTER', createdAt: '2026-12-02T00:00:02.000Z' });
+      await repo.upsertUserShop({ userId: 'user-order-pg', shopId: 'shop-order-a', role: 'READ_ONLY_STAFF', createdAt: '2026-12-02T00:00:01.000Z' });
+      const rows = await repo.getUserShops('user-order-pg');
+      expect(rows.map((r) => r.shopId)).toEqual(['shop-order-a', 'shop-order-b']);
+    } finally {
+      await repo.close();
+    }
+  });
+});

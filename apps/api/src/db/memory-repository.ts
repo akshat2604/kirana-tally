@@ -206,7 +206,8 @@ class MemoryStoreOperations implements KiranStoreOperations {
     for (const rec of this.s.userShops.values()) {
       if (rec.userId === userId) out.push(structuredClone(rec));
     }
-    return out;
+    // Same order as Postgres: oldest membership first, then shopId (so "first" is deterministic).
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.shopId.localeCompare(b.shopId));
   }
 
   async getUserShop(userId: string, shopId: string): Promise<UserShopRecord | null> {

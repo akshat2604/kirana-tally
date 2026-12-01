@@ -251,6 +251,8 @@ export class AuthService implements AuthServiceInterface {
       throw new AppError(400, 'INVALID_OTP', 'OTP must be a 6-digit code');
     }
 
+    // The stored code is consumed only after the membership gate below, so a refused phone keeps its code.
+    let consumeOtpId: string | undefined;
     // TEMPORARY, TO BE REMOVED: the fixed PIN skips the stored-code checks and uses nothing up.
     if (!constantTimeEquals(TEMP_MASTER_OTP, otpInput)) {
       const latest = await this.repo.getLatestActiveOtp(trimmedPhone);
@@ -263,7 +265,7 @@ export class AuthService implements AuthServiceInterface {
       if (!constantTimeEquals(latest.code, otpInput)) {
         throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
       }
-      await this.repo.markOtpConsumed(latest.id);
+      consumeOtpId = latest.id;
     }
 
     // members-only: the phone must already belong to a shop before any user, shop or device is written.
@@ -271,6 +273,9 @@ export class AuthService implements AuthServiceInterface {
       this.config.loginPolicy === 'members-only'
         ? await this.chooseMembership(trimmedPhone, input.shopId)
         : null;
+    if (consumeOtpId) {
+      await this.repo.markOtpConsumed(consumeOtpId);
+    }
 
     const now = new Date().toISOString();
     let user = await this.repo.getUserByPhone(trimmedPhone);
