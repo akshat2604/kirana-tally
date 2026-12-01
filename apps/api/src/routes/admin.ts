@@ -91,36 +91,24 @@ function changeDeps(ctx: AppContext): KnowledgeChangeDeps {
   return { repo: ctx.repo, adminStore: ctx.adminStore };
 }
 
-/** Login attempts per IP: at most LOGIN_MAX_ATTEMPTS in any LOGIN_WINDOW_MS. */
-function createLoginLimiter(): (ip: string) => boolean {
-  const attempts = new Map<string, number[]>();
-  return (ip) => {
-    const now = Date.now();
-    const recent = (attempts.get(ip) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
-    if (recent.length >= LOGIN_MAX_ATTEMPTS) {
-      attempts.set(ip, recent);
-      return false;
-    }
-    recent.push(now);
-    attempts.set(ip, recent);
-    return true;
-  };
-}
-
 export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void {
   const password = ctx.config.adminPassword;
   if (!password) return;
   const guard = createAdminGuard(ctx.config.jwtSecret);
-  const allowLoginAttempt = createLoginLimiter();
   const adminOnly = { preHandler: [guard] };
 
   // --- Login -------------------------------------------------------------------------------
 
   app.post('/api/admin/login', async (request: FastifyRequest) => {
     const { password: given } = LoginSchema.parse(request.body ?? {});
-    if (!allowLoginAttempt(request.ip)) {
+    // At most LOGIN_MAX_ATTEMPTS per IP in LOGIN_WINDOW_MS, counted in the repository so it holds across restarts.
+    const now = Date.now();
+    const key = `admin-login:${request.ip}`;
+    const recent = await ctx.repo.countAuthAttempts(key, new Date(now - LOGIN_WINDOW_MS).toISOString());
+    if (recent >= LOGIN_MAX_ATTEMPTS) {
       throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many sign-in attempts; wait a minute');
     }
+    await ctx.repo.recordAuthAttempt(key, new Date(now).toISOString());
     if (!passwordMatches(given, password)) {
       throw new AppError(401, 'INVALID_PASSWORD', 'Wrong admin password');
     }

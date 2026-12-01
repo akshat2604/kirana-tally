@@ -57,6 +57,7 @@ interface MemoryState {
   userShops: Map<string, UserShopRecord>; // `${userId}::${shopId}`
   devices: Map<string, DeviceRecord>; // `${shopId}::${deviceId}`
   otpCodes: OtpCodeRecord[];
+  authAttempts: Array<{ id: string; key: string; at: string }>;
   stockItems: Map<string, StockItem>; // `${shopId}::${itemId}`
   parties: Map<string, Party>; // `${shopId}::${partyId}`
   globalBenchmarks: Map<string, GlobalPriceBenchmark>;
@@ -81,6 +82,7 @@ function cloneState(state: MemoryState): MemoryState {
     userShops: structuredClone(state.userShops),
     devices: structuredClone(state.devices),
     otpCodes: structuredClone(state.otpCodes),
+    authAttempts: structuredClone(state.authAttempts),
     stockItems: structuredClone(state.stockItems),
     parties: structuredClone(state.parties),
     globalBenchmarks: structuredClone(state.globalBenchmarks),
@@ -106,6 +108,7 @@ function createEmptyState(): MemoryState {
     userShops: new Map(),
     devices: new Map(),
     otpCodes: [],
+    authAttempts: [],
     stockItems: new Map(),
     parties: new Map(),
     globalBenchmarks: new Map(),
@@ -290,6 +293,21 @@ class MemoryStoreOperations implements KiranStoreOperations {
     if (otp) {
       otp.consumedAt = new Date().toISOString();
     }
+  }
+
+  async incrementOtpFailedAttempts(otpId: string): Promise<number> {
+    const otp = this.s.otpCodes.find((o) => o.id === otpId);
+    if (!otp) return 0;
+    otp.failedAttempts = (otp.failedAttempts ?? 0) + 1;
+    return otp.failedAttempts;
+  }
+
+  async recordAuthAttempt(key: string, atIso: string): Promise<void> {
+    this.s.authAttempts.push({ id: `auth_${this.s.authAttempts.length + 1}`, key, at: atIso });
+  }
+
+  async countAuthAttempts(key: string, sinceIso: string): Promise<number> {
+    return this.s.authAttempts.filter((a) => a.key === key && a.at >= sinceIso).length;
   }
 
   // Stock Items & Ledger

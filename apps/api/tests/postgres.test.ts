@@ -432,3 +432,45 @@ describe('Postgres membership order', () => {
     }
   });
 });
+
+describe('Postgres login limits', () => {
+  it('round-trips auth attempts and counts them inside the window', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const key = `admin-login:test-${now}`;
+      await repo.recordAuthAttempt(key, new Date(now - 120_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now - 1_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now).toISOString());
+      expect(await repo.countAuthAttempts(key, new Date(now - 60_000).toISOString())).toBe(2);
+      expect(await repo.countAuthAttempts(key, new Date(now - 300_000).toISOString())).toBe(3);
+      expect(await repo.countAuthAttempts(`${key}-other`, new Date(0).toISOString())).toBe(0);
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it('an otp row inserted without failed_attempts reads back as 0 and still verifies', async () => {
+    const phone = '+919999955555';
+    const code = '246810';
+    const now = new Date().toISOString();
+    await pglite.query(
+      'insert into otp_codes (id, phone, code, expires_at, created_at) values ($1, $2, $3, $4, $5)',
+      ['otp_raw_row', phone, code, new Date(Date.now() + 600_000).toISOString(), now],
+    );
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const latest = await repo.getLatestActiveOtp(phone);
+      expect(latest?.failedAttempts).toBe(0);
+      expect(await repo.incrementOtpFailedAttempts('otp_raw_row')).toBe(1);
+    } finally {
+      await repo.close();
+    }
+    const verified = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-otp',
+      payload: { phone, otp: code, deviceId: 'pg-raw-staff', role: 'READ_ONLY_STAFF', shopId: DEMO_SHOP_ID },
+    });
+    expect(verified.statusCode, verified.body).toBe(200);
+  });
+});

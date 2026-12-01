@@ -177,11 +177,11 @@ describe('loginPolicy default', () => {
   });
 
   it('LOGIN_POLICY overrides the default, and an invalid value falls back to the default', () => {
-    expect(loadConfig({ NODE_ENV: 'production', LOGIN_POLICY: 'open' }).loginPolicy).toBe('open');
+    expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'x', LOGIN_POLICY: 'open' }).loginPolicy).toBe('open');
     expect(loadConfig({ NODE_ENV: 'development', LOGIN_POLICY: 'members-only' }).loginPolicy).toBe(
       'members-only',
     );
-    expect(loadConfig({ NODE_ENV: 'production', LOGIN_POLICY: 'banana' }).loginPolicy).toBe(
+    expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: 'x', LOGIN_POLICY: 'banana' }).loginPolicy).toBe(
       'members-only',
     );
   });

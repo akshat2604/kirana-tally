@@ -66,6 +66,12 @@ export interface KiranStoreOperations {
   createOtpCode(otp: OtpCodeRecord): Promise<OtpCodeRecord>;
   getLatestActiveOtp(phone: string): Promise<OtpCodeRecord | null>;
   markOtpConsumed(otpId: string): Promise<void>;
+  /** Adds one wrong guess to a code and returns the new count. */
+  incrementOtpFailedAttempts(otpId: string): Promise<number>;
+
+  // Login rate limits
+  recordAuthAttempt(key: string, atIso: string): Promise<void>;
+  countAuthAttempts(key: string, sinceIso: string): Promise<number>;
 
   // Stock Items & Append-Only Stock Ledger
   listStockItems(shopId: string): Promise<StockItem[]>;

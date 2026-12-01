@@ -103,8 +103,21 @@ export const otpCodes = pgTable(
     expiresAt: text('expires_at').notNull(),
     consumedAt: text('consumed_at'),
     createdAt: text('created_at').notNull(),
+    /** Wrong guesses against this code; at 5 the code is burnt (OTP_LOCKED). */
+    failedAttempts: integer('failed_attempts').notNull().default(0),
   },
   (table) => [index('otp_codes_phone_created_idx').on(table.phone, table.createdAt)],
+);
+
+/** Rate-limit log: one row per counted request, keyed `otp-request:<phone>` or `admin-login:<ip>`. */
+export const authAttempts = pgTable(
+  'auth_attempts',
+  {
+    id: text('id').primaryKey(),
+    key: text('key').notNull(),
+    at: text('at').notNull(),
+  },
+  (table) => [index('auth_attempts_key_at_idx').on(table.key, table.at)],
 );
 
 export const stockItems = pgTable(
@@ -545,6 +558,7 @@ export const dbSchema = {
   userShops,
   devices,
   otpCodes,
+  authAttempts,
   stockItems,
   parties,
   globalPriceBenchmarks,

@@ -21,6 +21,11 @@ import {
 } from '../types.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
+/** A code is burnt after this many wrong guesses (the 6th guess, even if right, gets OTP_LOCKED). */
+export const OTP_MAX_WRONG_GUESSES = 5;
+/** Members-only: at most this many OTP requests per phone in any OTP_REQUEST_WINDOW_MS. */
+export const OTP_REQUEST_MAX = 5;
+export const OTP_REQUEST_WINDOW_MS = 60 * 60 * 1000;
 
 /**
  * TEMPORARY, TO BE REMOVED (owner, 2026-12-02): a fixed login PIN accepted for every phone, in every
@@ -219,6 +224,16 @@ export class AuthService implements AuthServiceInterface {
     const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
     const code = String(randomInt(100000, 1000000));
 
+    // Counted for every phone under members-only (member or not), so the limit reveals nothing about membership.
+    if (this.config.loginPolicy === 'members-only') {
+      const key = `otp-request:${digits}`;
+      const sinceIso = new Date(now.getTime() - OTP_REQUEST_WINDOW_MS).toISOString();
+      if ((await this.repo.countAuthAttempts(key, sinceIso)) >= OTP_REQUEST_MAX) {
+        throw new AppError(429, 'TOO_MANY_OTP_REQUESTS', 'Too many OTP requests for this number; try again later');
+      }
+      await this.repo.recordAuthAttempt(key, now.toISOString());
+    }
+
     // members-only: a non-member gets the same response shape but no code is stored, so no login is possible.
     if (this.config.loginPolicy === 'open' || (await this.memberships(trimmedPhone)).length > 0) {
       const record: OtpCodeRecord = {
@@ -262,7 +277,11 @@ export class AuthService implements AuthServiceInterface {
       if (new Date(latest.expiresAt).getTime() <= Date.now()) {
         throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
       }
+      if ((latest.failedAttempts ?? 0) >= OTP_MAX_WRONG_GUESSES) {
+        throw new AppError(401, 'OTP_LOCKED', 'Too many wrong codes; please request a new OTP');
+      }
       if (!constantTimeEquals(latest.code, otpInput)) {
+        await this.repo.incrementOtpFailedAttempts(latest.id);
         throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
       }
       consumeOtpId = latest.id;

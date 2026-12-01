@@ -87,6 +87,8 @@ export interface OtpCodeRecord {
   expiresAt: string;
   consumedAt?: string;
   createdAt: string;
+  /** Wrong guesses so far (0 when absent, e.g. rows written before the column existed). */
+  failedAttempts?: number;
 }
 
 // ---------------------------------------------------------------------------

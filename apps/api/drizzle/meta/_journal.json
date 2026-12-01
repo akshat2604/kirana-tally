@@ -78,6 +78,13 @@
       "when": 1796073771420,
       "tag": "0010_spooky_blue_blade",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796154622695,
+      "tag": "0011_remarkable_firestar",
+      "breakpoints": true
     }
   ]
 }

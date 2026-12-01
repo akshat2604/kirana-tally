@@ -149,6 +149,16 @@ export function loadGeminiPricing(env: NodeJS.ProcessEnv = process.env): GeminiP
   };
 }
 
+/** JWT_SECRET is required in production; the built-in value is for local development and tests only. */
+export function resolveJwtSecret(env: NodeJS.ProcessEnv, nodeEnv: NodeEnv): string {
+  const secret = cleanOptionalEnv(env['JWT_SECRET']);
+  if (secret) return secret;
+  if (nodeEnv === 'production') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  return 'kiran-local-dev-jwt-secret-change-in-production';
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnv = parseNodeEnv(env['NODE_ENV']);
   const databaseUrl = cleanOptionalEnv(env['DATABASE_URL']);
@@ -164,9 +174,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     nodeEnv,
     loginPolicy: parseLoginPolicy(cleanOptionalEnv(env['LOGIN_POLICY']), nodeEnv),
     ...(databaseUrl ? { databaseUrl } : {}),
-    jwtSecret:
-      cleanOptionalEnv(env['JWT_SECRET']) ??
-      'kiran-local-dev-jwt-secret-change-in-production',
+    jwtSecret: resolveJwtSecret(env, nodeEnv),
     jwtExpiresInSeconds: parsePositiveInt(
       env['JWT_EXPIRES_IN_SECONDS'],
       60 * 60 * 24 * 30,
