@@ -39,9 +39,7 @@ export const MEASURE_UNITS: Readonly<Record<string, MeasureUnit | undefined>> = 
   milliliter: { family: 'VOLUME', toBase: 0.001 },
 };
 
-export function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
+export { round3 } from '@kirana/shared';
 
 /** Pack words that name a box-like or bag-like alternate unit (carton, peti, bori...). */
 export const PACK_WORD_GROUPS: Readonly<Record<'BOX' | 'BAG', readonly string[]>> = {

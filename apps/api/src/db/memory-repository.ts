@@ -1,3 +1,4 @@
+import { round3 } from '@kirana/shared';
 import type {
   GlobalItemKnowledge,
   ItemKnowledge,
@@ -43,11 +44,6 @@ export function normalizeIndianPhone(phone: string): string {
   return digits;
 }
 
-function round3(value: number): number {
-  const rounded =
-    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
-}
 
 function round2(value: number): number {
   const rounded =

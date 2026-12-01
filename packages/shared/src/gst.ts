@@ -1,3 +1,4 @@
+import { round3 } from './shared-rules.js';
 import type {
   GstMode,
   GstSlab,
@@ -139,15 +140,6 @@ export function round2(value: number): number {
   return fromPaise(toPaise(value));
 }
 
-/**
- * Rounds a quantity to 3 decimal places (gram / millilitre precision).
- */
-function round3(value: number): number {
-  const sign = value < 0 ? -1 : 1;
-  const abs = Math.abs(value);
-  const rounded = Math.round((abs + Number.EPSILON * Math.max(1, abs) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : sign * rounded;
-}
 
 /**
  * Exact non-negative integer division with half-up rounding: round(numerator / denominator).

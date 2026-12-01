@@ -24,11 +24,14 @@ export function todayIsoDate(now: Date = new Date()): string {
 }
 
 /**
- * Rounds a quantity or price to 3 decimal places with floating-point epsilon stabilization,
- * eliminating negative zero (-0 -> 0). Matches billing/common.ts and billing/ids.ts verbatim.
+ * Rounds a quantity or price to 3 decimal places (gram / millilitre precision), half away from
+ * zero for negatives too (-1.0005 -> -1.001), with floating-point epsilon stabilization and no
+ * negative zero. The one rounding used by server, phone and the GST engine (owner decision
+ * 2026-12-01).
  */
 export function round3(value: number): number {
-  const rounded =
-    Math.round((value + Number.EPSILON * Math.max(1, Math.abs(value)) * 1000) * 1000) / 1000;
-  return rounded === 0 ? 0 : rounded;
+  const sign = value < 0 ? -1 : 1;
+  const abs = Math.abs(value);
+  const rounded = Math.round((abs + Number.EPSILON * Math.max(1, abs) * 1000) * 1000) / 1000;
+  return rounded === 0 ? 0 : sign * rounded;
 }

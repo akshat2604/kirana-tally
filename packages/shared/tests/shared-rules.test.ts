@@ -96,4 +96,10 @@ describe('shared-rules: round3', () => {
     // 1.0005 * 1000 in IEEE-754 can be 1000.4999999999999 without epsilon
     expect(round3(1.0005)).toBe(1.001);
   });
+
+  it('rounds negatives symmetrically, half away from zero (owner decision 2026-12-01)', () => {
+    expect(round3(-1.0005)).toBe(-1.001);
+    expect(round3(-2.5)).toBe(-2.5);
+    expect(round3(-0.1234)).toBe(-0.123);
+  });
 });
