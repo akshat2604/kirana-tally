@@ -7,6 +7,7 @@ import { buildInvoiceLineInputFromItem } from './lineBuild.js';
 import { deriveDraftStatus } from './draftStatus.js';
 import { buildImagePrompt } from './prompts.js';
 import { postProcessRawLines } from './postProcess/index.js';
+import { applyNameChecks, cleanPhotoLines } from './photoLines.js';
 
 /**
  * Parses a handwritten grocery list (`ORDER`), wholesaler bill (`PURCHASE`), or
@@ -74,6 +75,11 @@ export async function executeParseBillImage(
     }
   }
 
+  // Photo lines only (AI reads): payment notes dropped, HSN checked, unsupported names flagged.
+  const photoCleanup = source === 'GEMINI' ? cleanPhotoLines(rawExtraction.lines) : undefined;
+  if (photoCleanup) rawExtraction = { ...rawExtraction, lines: photoCleanup.lines };
+  const nameChecks = photoCleanup?.nameChecks ?? new Map<number, string>();
+
   const party = resolvePartyDeterministically(rawExtraction.partyText, ctx.parties, {
     lineItemTexts: rawExtraction.lines.map((l) => l.itemText ?? '').filter(Boolean),
     items: ctx.items,
@@ -88,6 +94,7 @@ export async function executeParseBillImage(
   // Special path for KACHA_BILL: deterministic reconciliation via @kirana/shared!
   if (input.mode === 'KACHA_BILL') {
     const kachaInputs: KachaBillLineInput[] = [];
+    const kachaChecks = new Map<number, string>();
 
     if (source === 'FALLBACK' && input.rawKachaLines && input.rawKachaLines.length > 0) {
       kachaInputs.push(...input.rawKachaLines);
@@ -98,6 +105,8 @@ export async function executeParseBillImage(
           rl.spokenAmount ??
           (rl.qty && rl.unitRate ? round2(rl.qty * rl.unitRate) : undefined);
         if (amount === undefined || amount <= 0) continue;
+        const check = nameChecks.get(i);
+        if (check !== undefined) kachaChecks.set(kachaInputs.length, check);
         kachaInputs.push({
           lineId: `kacha_${i + 1}`,
           rawText: rl.rawText || `${rl.itemText ?? ''} ${amount}`.trim(),
@@ -233,6 +242,7 @@ export async function executeParseBillImage(
       }
     }
 
+    applyNameChecks(lines, kachaChecks);
     const { draftStatus, needsClarification } = deriveDraftStatus(
       party,
       lines,
@@ -264,8 +274,15 @@ export async function executeParseBillImage(
   const { lines, draftLines, estimatedTotal } = postProcessRawLines(
     rawExtraction.lines,
     ctx,
-    { voucherType, partyText: rawExtraction.partyText, trustAiFields: source === 'GEMINI' },
+    {
+      voucherType,
+      partyText: rawExtraction.partyText,
+      trustAiFields: source === 'GEMINI',
+      // A photo name not in the catalog is billed as a new item (AGENTS section 1), as on the kacha path.
+      fillUnresolved: Boolean(input.fillUnresolvedLines),
+    },
   );
+  applyNameChecks(lines, nameChecks);
   const { draftStatus, needsClarification } = deriveDraftStatus(party, lines);
 
   return {
