@@ -1,7 +1,7 @@
-// Customer decision for the offline quick-order parser (phone mirror of the server rule).
-// Moved verbatim from store/billingLogic.ts (Phase 4 refactor).
-import { matchCatalogItem, matchParty, AUTO_PARTY_SCORE, PARTY_CUE_RE } from '@kirana/shared';
-import type { StockItem } from '@kirana/shared';
+// Customer decision for the offline quick-order parser. Uses the server's own rules from
+// @kirana/shared party-rules (drift items 2 and 3, owner decision 2026-12-01).
+import { AUTO_PARTY_SCORE, PARTY_CUE_RE, looksLikeCatalogItem, resolvePartyDeterministically } from '@kirana/shared';
+import type { Party, StockItem } from '@kirana/shared';
 import type { PartyWithLive } from '../../../types';
 
 export { AUTO_PARTY_SCORE, PARTY_CUE_RE };
@@ -17,11 +17,16 @@ export function normalizePartyText(text: string): string {
   return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
-/** True when the spoken words are plausibly a catalog item (an item always wins over a customer). */
-export function isItemLikeText(text: string, items: readonly StockItem[]): boolean {
-  if (items.length === 0) return false;
-  const match = matchCatalogItem(text, items);
-  return match.decision === 'AUTO_MATCH' || match.candidates.some((c) => c.score >= ITEM_LIKE_SCORE);
+/**
+ * True when the spoken words are plausibly a catalog item (an item always wins over a customer),
+ * except when a customer matches the words strongly and no item matches them exactly (server rule).
+ */
+export function isItemLikeText(
+  text: string,
+  items: readonly StockItem[],
+  parties: readonly Party[] = [],
+): boolean {
+  return looksLikeCatalogItem(text, items, parties);
 }
 
 /**
@@ -29,7 +34,11 @@ export function isItemLikeText(text: string, items: readonly StockItem[]): boole
  * "for Ramesh", "party Sharma" and any cue-word clause without digits ("Ramesh ji ke khate mein")
  * name a customer, unless the words could be a catalog item (then they stay an item).
  */
-export function partyNameFromClause(clause: string, items: readonly StockItem[]): string | undefined {
+export function partyNameFromClause(
+  clause: string,
+  items: readonly StockItem[],
+  parties: readonly Party[] = [],
+): string | undefined {
   const prefix = clause.match(/^(?:for|party|customer|grahak|ग्राहक)\s+(.+)$/i);
   let name: string | undefined;
   if (prefix) {
@@ -46,7 +55,7 @@ export function partyNameFromClause(clause: string, items: readonly StockItem[])
       .join(' ');
   }
   if (!name || /\d/.test(name) || !/\p{L}/u.test(name)) return undefined;
-  if (isItemLikeText(name, items)) return undefined;
+  if (isItemLikeText(name, items, parties)) return undefined;
   return name;
 }
 
@@ -56,29 +65,27 @@ export type QuickPartyDecision =
   | { kind: 'NONE' };
 
 /**
- * Customer rule for the phone's offline parser: set the customer automatically only when the
- * match is AUTO_MATCH with a strong score AND the clause has a cue word or the spoken name is
- * exactly the party's name or alias. Otherwise the candidates are suggestions.
+ * Customer rule for the phone's offline parser, the same as the server's
+ * (`resolvePartyDeterministically` with `requireCue`): AUTO only with a strong match AND a cue word
+ * (or the exact name/alias); generic words ("cash", "counter") and exact item names are never a
+ * customer; look-alikes below 0.6 are not offered.
  */
 export function resolveQuickOrderParty(
   clause: string,
   spokenName: string,
   parties: readonly PartyWithLive[],
+  items: readonly StockItem[] = [],
 ): QuickPartyDecision {
-  const match = matchParty(spokenName, parties, { clarifyThreshold: 0.65 });
-  if (match.candidates.length === 0) return { kind: 'NONE' };
-  const best = match.bestMatch as PartyWithLive | undefined;
-  const score = best ? (match.candidates.find((c) => c.item === best)?.score ?? 0) : 0;
-  const strong = match.decision === 'AUTO_MATCH' && best !== undefined && score >= AUTO_PARTY_SCORE;
-  const key = normalizePartyText(spokenName);
-  const exactName =
-    best !== undefined &&
-    [best.name, best.tallyName, ...best.aliases].some((n) => Boolean(n) && normalizePartyText(n) === key);
-  if (best && strong && (PARTY_CUE_RE.test(clause) || exactName)) {
-    return { kind: 'AUTO', party: best };
-  }
-  return {
-    kind: 'SUGGEST',
-    parties: match.candidates.slice(0, 2).map((c) => c.item as PartyWithLive),
-  };
+  const res = resolvePartyDeterministically(spokenName, parties, {
+    utterance: clause,
+    items,
+    requireCue: true,
+  });
+  if (!res || res.candidates.length === 0) return { kind: 'NONE' };
+  if (res.decision === 'AUTO_MATCH' && res.party) return { kind: 'AUTO', party: res.party };
+  const byId = new Map(parties.map((p) => [p.id, p]));
+  const suggested = res.candidates
+    .map((c) => byId.get(c.partyId))
+    .filter((p): p is PartyWithLive => p !== undefined);
+  return suggested.length > 0 ? { kind: 'SUGGEST', parties: suggested } : { kind: 'NONE' };
 }

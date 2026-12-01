@@ -124,11 +124,11 @@ function isPaymentOnlyClause(facts: ClauseFacts): boolean {
 /** Stage: a customer clause ("for Ramesh", "customer Rahul", "Sharma ji ke naam") is never an item. */
 function handleCustomerClause(ctx: QuickOrderContext): boolean {
   const { clause, hasDigitsOrQty } = ctx.facts;
-  const partyName = !hasDigitsOrQty ? partyNameFromClause(clause, ctx.items) : undefined;
+  const partyName = !hasDigitsOrQty ? partyNameFromClause(clause, ctx.items, ctx.parties) : undefined;
   if (!partyName) return false;
   const decision =
     ctx.parties.length > 0
-      ? resolveQuickOrderParty(clause, partyName, ctx.parties)
+      ? resolveQuickOrderParty(clause, partyName, ctx.parties, ctx.items)
       : { kind: 'NONE' as const };
   if (decision.kind === 'AUTO') {
     ctx.matchedParty ??= decision.party;
@@ -147,7 +147,7 @@ function handleCustomerClause(ctx: QuickOrderContext): boolean {
 /** Stage: bare customer name without cue ("2 maggi, Ramesh"): suggest the party instead of creating `new_ramesh`. */
 function handleBareCustomerName(ctx: QuickOrderContext): boolean {
   const { clause, hasDigitsOrQty } = ctx.facts;
-  if (!hasDigitsOrQty && ctx.parties.length > 0 && !isItemLikeText(clause, ctx.items)) {
+  if (!hasDigitsOrQty && ctx.parties.length > 0 && !isItemLikeText(clause, ctx.items, ctx.parties)) {
     const barePartyMatch = matchParty(clause, ctx.parties, { clarifyThreshold: 0.65 });
     if (barePartyMatch.candidates.length > 0) {
       addPartySuggestions(
