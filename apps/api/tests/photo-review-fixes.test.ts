@@ -211,3 +211,23 @@ describe('photo: date and payment mode reach the draft', () => {
     }
   });
 });
+
+describe('photo: a name in another script or spelling is not a swapped name', () => {
+  it('Devanagari slip text with a Latin item name, or a respelling, needs no name check', async () => {
+    const { cleanPhotoLines } = await import('../src/services/voice/photoLines.js');
+    const { nameChecks } = cleanPhotoLines([
+      { rawText: 'चीनी 2 किलो 90', itemText: 'cheeni', qty: 2, unit: 'Kg', spokenAmount: 90 },
+      { rawText: 'chini 1kg 45', itemText: 'cheeni', qty: 1, unit: 'Kg', spokenAmount: 45 },
+      { rawText: 'मैगी 2 पैकेट', itemText: 'Maggi', qty: 2, unit: 'Pkt', spokenAmount: 28 },
+    ] as never);
+    expect(nameChecks.size).toBe(0);
+  });
+
+  it('still flags a catalog name the line does not show', async () => {
+    const { cleanPhotoLines } = await import('../src/services/voice/photoLines.js');
+    const { nameChecks } = cleanPhotoLines([
+      { rawText: 'सूट 1 20890', itemText: 'SAREE/540752', qty: 1, unit: 'Pcs', spokenAmount: 20890 },
+    ] as never);
+    expect(nameChecks.size).toBe(1);
+  });
+});

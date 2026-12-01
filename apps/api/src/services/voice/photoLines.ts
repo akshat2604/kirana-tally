@@ -1,3 +1,4 @@
+import { phoneticSkeleton, transliterateDevanagari } from '@kirana/shared';
 import { type ParsedLineResolution, type RawExtractedLine } from './types.js';
 
 /**
@@ -60,8 +61,15 @@ function unsupportedName(line: RawExtractedLine): { derived: string } | undefine
   if (!itemText || !rawText) return undefined;
   const itemWords = wordsOf(itemText.toLowerCase());
   if (itemWords.length === 0) return undefined;
-  const rawLower = new Set(wordsOf(rawText.toLowerCase()));
-  if (itemWords.some((w) => rawLower.has(w))) return undefined;
+  // Same word in another script or spelling ("चीनी" / "chini" / "cheeni") supports the name.
+  const rawWords = [...wordsOf(rawText.toLowerCase()), ...wordsOf(transliterateDevanagari(rawText).toLowerCase())];
+  const rawLower = new Set(rawWords);
+  const rawSounds = new Set(rawWords.map(phoneticSkeleton).filter((k) => k.length >= 2));
+  const sounds = (w: string) => {
+    const k = phoneticSkeleton(transliterateDevanagari(w));
+    return k.length >= 2 && rawSounds.has(k);
+  };
+  if (itemWords.some((w) => rawLower.has(w) || sounds(w))) return undefined;
   const derived = (wordsOf(rawText) ?? []).filter((w) => !UNIT_WORDS.has(w.toLowerCase())).join(' ');
   return { derived };
 }
