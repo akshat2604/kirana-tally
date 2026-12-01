@@ -69,3 +69,16 @@ describe('keyboard dismissal', () => {
     });
   }
 });
+
+describe('DismissKeyboard inside content-sized sheets', () => {
+  // A bottom sheet sized by its content collapses a flex: 1 child to zero height: the bill
+  // item editor showed only "Remove item" and "Done" (bug 2026-12-01). Such sheets pass fill={false}.
+  const CONTENT_SIZED_SHEETS = ['components/bill/BillItemEditor.tsx'];
+
+  it.each(CONTENT_SIZED_SHEETS)('%s uses fill={false}', (file) => {
+    const source = readFileSync(join(SRC_DIR, file), 'utf8');
+    const tags = openingTags(source, 'DismissKeyboard');
+    expect(tags.length).toBeGreaterThan(0);
+    for (const tag of tags) expect(tag).toContain('fill={false}');
+  });
+});

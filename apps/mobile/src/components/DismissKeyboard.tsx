@@ -9,12 +9,23 @@ import { Keyboard, Pressable, type StyleProp, type ViewStyle } from 'react-nativ
 export function DismissKeyboard({
   children,
   style,
+  fill = true,
 }: {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /**
+   * true (default): take the free space (whole screens and full-screen modals).
+   * false: size to the content, for a bottom sheet whose height comes from what is in it;
+   * `flex: 1` there collapses the content to zero height.
+   */
+  fill?: boolean;
 }) {
   return (
-    <Pressable onPress={Keyboard.dismiss} accessible={false} style={[{ flex: 1 }, style]}>
+    <Pressable
+      onPress={Keyboard.dismiss}
+      accessible={false}
+      style={[fill ? { flex: 1 } : { flexShrink: 1 }, style]}
+    >
       {children}
     </Pressable>
   );

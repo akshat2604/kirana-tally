@@ -203,7 +203,8 @@ function EditorSheet({
           </Pressable>
         ) : null}
       </View>
-      <DismissKeyboard>
+      {/* fill={false}: this sheet is sized by its content; flex: 1 hid every field (bug 2026-12-01). */}
+      <DismissKeyboard fill={false}>
         <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
