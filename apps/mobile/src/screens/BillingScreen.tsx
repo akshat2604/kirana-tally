@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useKiranStore } from '../store/useKiranStore';
@@ -23,6 +23,7 @@ import { ItemSearchResults } from '../components/bill/ItemSearchResults';
 import { KachaSection } from '../components/bill/KachaSection';
 import { MakeBillBar } from '../components/bill/MakeBillBar';
 import { ScanChooser } from '../components/bill/ScanChooser';
+import { withBusy } from '../components/bill/withBusy';
 import { TotalsCard } from '../components/bill/TotalsCard';
 import { firstLineNeedingCheck, kachaSummary, searchCatalogItems } from '../components/bill/billRows';
 import { todaySalesForHero } from '../components/bill/heroSummary';
@@ -96,6 +97,8 @@ export function BillingScreen() {
   const [rupeeItem, setRupeeItem] = useState<StockItemWithLive | null>(null);
   const [packItem, setPackItem] = useState<StockItemWithLive | null>(null);
   const [finalizing, setFinalizing] = useState(false);
+  // True only while a picked slip photo is being read (not while the picker is open).
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [savingKacha, setSavingKacha] = useState(false);
   const [deductStockOnKacha, setDeductStockOnKacha] = useState(true);
 
@@ -202,7 +205,8 @@ export function BillingScreen() {
         result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.6 });
       }
       if (result.canceled || !result.assets[0]) return;
-      const draft = await captureKachaPhotoDraft({ fileUri: result.assets[0].uri });
+      const fileUri = result.assets[0].uri;
+      const draft = await withBusy(setPhotoBusy, () => captureKachaPhotoDraft({ fileUri }));
       if (draft) setActiveTab('drafts');
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('errorGeneric'));
@@ -210,6 +214,7 @@ export function BillingScreen() {
   };
 
   const onKachaPhoto = () => {
+    if (photoBusy) return;
     Alert.alert(t('photoSourceTitle'), undefined, [
       { text: t('photoSourceCamera'), onPress: () => void readKachaPhoto('camera') },
       { text: t('photoSourceGallery'), onPress: () => void readKachaPhoto('gallery') },
@@ -367,6 +372,12 @@ export function BillingScreen() {
 
   return (
     <View style={[ui.screen, styles.screen]}>
+      {photoBusy ? (
+        <View style={styles.photoBusy} accessibilityRole="progressbar" accessibilityLabel={t('readingPhoto')}>
+          <ActivityIndicator size="small" color={wallet.ink} />
+          <Text style={styles.photoBusyText}>{t('readingPhoto')}</Text>
+        </View>
+      ) : null}
       <DismissKeyboard>
         <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <BillHero
@@ -719,6 +730,19 @@ const styles = StyleSheet.create({
   includeBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
 
   // Fixed bottom bar.
+  // Strip shown while a slip photo is read (the request can take up to a minute).
+  photoBusy: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: wallet.card,
+    borderBottomWidth: 1,
+    borderBottomColor: wallet.cardBorder,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  photoBusyText: { fontSize: typography.small, fontFamily: fontFamily.semibold, color: wallet.ink },
+
   bottom: {
     backgroundColor: wallet.bg,
     paddingTop: spacing.sm,
