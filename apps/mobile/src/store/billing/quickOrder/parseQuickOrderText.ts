@@ -1,7 +1,7 @@
 // Offline quick-order parser: turns a spoken or typed order into cart lines (one pass per clause).
 // Stage split of the former single loop body (Phase 4 refactor). Each stage keeps the code of the
 // original branch; `continue` in the old loop is `return true` from a stage that handled the clause.
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, matchCatalogItem, matchParty, parseIndianQuantity } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, isGenericItemWord, matchCatalogItem, matchParty, parseIndianQuantity } from '@kirana/shared';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, ClarificationRequest, PartyWithLive, StockItemWithLive } from '../../../types';
 import { buildCartLineFromItem, invoiceLineToCartLine } from '../cartLines';
@@ -207,6 +207,20 @@ function matchItemForClause(ctx: QuickOrderContext): ItemMatch {
   return asSaid.decision === 'AUTO_MATCH' ? asSaid : matchCatalogItem(cleanSpokenItemName(itemQuery), ctx.items);
 }
 
+/** Below this a look-alike is not offered for a bare generic word ("tea"), as on the server. */
+const STRONG_GUESS_SCORE = 0.8;
+
+/**
+ * A bare generic word ("tea") whose only look-alikes are weak (Fortune Oil via its alias "tel")
+ * is a new item, not a question offering the wrong product (owner decision 2026-12-01).
+ */
+function weakGenericGuessAsUnknown(ctx: QuickOrderContext, itemMatch: ItemMatch): ItemMatch {
+  if (itemMatch.decision !== 'CLARIFY') return itemMatch;
+  if (!isGenericItemWord(cleanSpokenItemName(ctx.facts.itemQuery))) return itemMatch;
+  const top = Math.max(0, ...itemMatch.candidates.map((c) => c.score));
+  return top < STRONG_GUESS_SCORE ? { ...itemMatch, decision: 'UNKNOWN', candidates: [] } : itemMatch;
+}
+
 /** Stage: an item not in the catalog is billed as a new item (never dropped), or skipped when nothing letter-like is left. */
 function handleUnknownItem(ctx: QuickOrderContext, itemMatch: ItemMatch): boolean {
   if (itemMatch.decision === 'UNKNOWN') {
@@ -358,7 +372,7 @@ export function parseQuickOrderText(
     if (handleBareCustomerName(ctx)) continue;
     if (handleAmountLine(ctx)) continue;
     if (handleSizeLine(ctx)) continue;
-    const itemMatch = matchItemForClause(ctx);
+    const itemMatch = weakGenericGuessAsUnknown(ctx, matchItemForClause(ctx));
     if (handleUnknownItem(ctx, itemMatch)) continue;
     if (handleClarifyItem(ctx, itemMatch)) continue;
     const matchedItem = itemMatch.bestMatch as StockItemWithLive;

@@ -266,22 +266,16 @@ describe('quick order stage: item matching', () => {
     ]);
   });
 
-  it('a generic word that matches several items asks a clarification', () => {
-    expect(parse('2 tea')).toEqual({
-      lines: [],
-      matchedParty: undefined,
-      partySuggestions: [],
-      unknownPartyName: undefined,
-      paymentMode: undefined,
-      clarifications: [
-        {
-          kind: 'ITEM',
-          spokenQuery: 'tea',
-          choices: [{ id: 'item_fortune_oil', title: 'Fortune Soyabean Oil 1L', subtitle: '₹145/Pkt' }],
-        },
-      ],
-      unmatchedClauses: [],
-    });
+  it('a generic word with only weak look-alikes is billed as a new item (owner decision 2026-12-01)', () => {
+    // The demo shop sells no tea; "tea" looks like Fortune Oil's alias "tel" (score ~0.59).
+    const res = parse('2 tea');
+    expect(res.clarifications).toEqual([]);
+    expect(res.lines).toHaveLength(1);
+    expect(res.lines[0]).toMatchObject({ itemId: 'new_tea', qty: 2, rate: 0, isNewItem: true });
+  });
+
+  it('a generic word with a strong match still auto-matches or asks as before', () => {
+    expect(parse('2 maggi').lines.map((l) => l.itemId)).toEqual(['item_maggi']);
   });
 
   it('an unknown item is billed as a new item, never dropped', () => {

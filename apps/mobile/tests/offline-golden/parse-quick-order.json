@@ -272,20 +272,28 @@
   },
   "Tea": {
     "ok": {
-      "clarifications": [
+      "clarifications": [],
+      "lines": [
         {
-          "choices": [
-            {
-              "id": "item_fortune_oil",
-              "subtitle": "₹145/Pkt",
-              "title": "Fortune Soyabean Oil 1L"
-            }
-          ],
-          "kind": "ITEM",
-          "spokenQuery": "Tea"
+          "baseQty": 1,
+          "baseUnit": "Pcs",
+          "conversionFactor": 1,
+          "gstNeedsPick": true,
+          "gstSlab": 5,
+          "hsnCode": "0902",
+          "isNewItem": true,
+          "isTaxInclusive": true,
+          "itemId": "new_tea",
+          "itemName": "Tea",
+          "lineId": "line_mx4izwg0_4fzzzx",
+          "onPakkaBill": true,
+          "qty": 1,
+          "rate": 0,
+          "spokenText": "Tea",
+          "tallyItemName": "Tea",
+          "unit": "Pcs"
         }
       ],
-      "lines": [],
       "partySuggestions": [],
       "unmatchedClauses": []
     }
