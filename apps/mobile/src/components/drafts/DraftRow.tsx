@@ -6,11 +6,12 @@ import { formatRupees } from '../../i18n';
 import { colors, radius, spacing, status, wallet } from '../../theme';
 import type { MobileDraft } from '../../types';
 import { Button, ui } from '../../screens/ui';
+import { openingWouldLoseBill } from '../../store/draftEdits';
 import { draftLineTotal, draftSummary } from './draftSummary';
 
 /** One read-only accordion row. Starts collapsed; the only work done here is Open in Bill or Delete. */
 export function DraftRow({ draft }: { draft: MobileDraft }) {
-  const { t, isWritable, discardDraft, loadDraftIntoCart, setActiveTab, getKachaPdfUrl, syncStatus, draftEdits } =
+  const { t, isWritable, discardDraft, loadDraftIntoCart, setActiveTab, getKachaPdfUrl, syncStatus, draftEdits, cart, unreadNotes, cartDraftId, drafts } =
     useKiranStore();
   const [expanded, setExpanded] = useState(false);
   const edit = draftEdits[draft.id];
@@ -59,9 +60,22 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
       { text: t('deleteDraftBtn'), style: 'destructive', onPress: () => void discardDraft(draft.id) },
     ]);
 
-  const openInBill = () => {
+  const load = () => {
     loadDraftIntoCart(draft.id);
     setActiveTab('billing');
+  };
+  const openInBill = () => {
+    const wouldLose = openingWouldLoseBill({
+      lines: cart.length,
+      notes: unreadNotes.length,
+      sourceDraftId: cartDraftId,
+      drafts,
+    });
+    if (!wouldLose) return load();
+    Alert.alert(t('replaceBillTitle'), t('replaceBillBody', { count: String(cart.length) }), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('replaceBillBtn'), style: 'destructive', onPress: load },
+    ]);
   };
 
   return (

@@ -64,6 +64,8 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const value: KiranStoreValue = {
     isReady: core.isReady,
     draftEdits: snapshot.draftEdits ?? {},
+    // The cart's draft, as persisted with it.
+    cartDraftId: snapshot.draftSourceId,
     activeTab: core.activeTab,
     setActiveTab: core.setActiveTab,
     session: snapshot.session,

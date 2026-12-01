@@ -206,6 +206,7 @@ export interface KiranStoreValue {
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
   draftEdits: Record<string, DraftEdit>;
+  cartDraftId: string | undefined;
   dismissFailedNotice: (id: string) => void;
   toastMessage: string | null;
   showToast: (message: string) => void;

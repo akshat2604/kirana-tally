@@ -14,6 +14,22 @@ export interface OpenDraftState {
 }
 
 /**
+ * True when opening a draft would throw away the bill on screen: it has content and is not saved
+ * against a draft that is still open.
+ */
+export function openingWouldLoseBill(bill: {
+  lines: number;
+  notes: number;
+  sourceDraftId: string | undefined;
+  drafts: AppPersistedSnapshot['drafts'];
+}): boolean {
+  if (bill.lines === 0 && bill.notes === 0) return false;
+  return !bill.drafts.some(
+    (d) => d.id === bill.sourceDraftId && d.status !== 'FINALIZED' && d.status !== 'CANCELLED',
+  );
+}
+
+/**
  * Records the bill on screen against the draft it came from. An emptied bill keeps what was saved.
  * Entries for drafts that are billed, cancelled or gone are dropped.
  */
