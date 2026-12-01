@@ -53,7 +53,8 @@ export interface CartContextLine {
 }
 
 /** ADD = new line, SET = replace the qty/price of an item already said, REMOVE = drop it. */
-export type VoiceLineAction = 'ADD' | 'SET' | 'REMOVE';
+import type { VoiceLineAction } from '@kirana/shared';
+export type { VoiceLineAction };
 
 export interface BillImageInput {
   imageBase64?: string;

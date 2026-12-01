@@ -2,52 +2,14 @@ import { type VoiceLineAction, type ParsedLineResolution } from './types.js';
 import { toPaise, round2, provisionalItemIdFor, type InvoiceLineInput, fromPaise } from '@kirana/shared';
 import { dropCrossScriptDuplicates } from './crossScript.js';
 
-export const REMOVE_PHRASE_RE =
-  /\s*(?:\b(?:hata\s*(?:do|de|dena|diya|dijiye)|hatao|nikal\s*(?:do|de|dena)|nikalo|cancel(?:\s*karo?)?|remove|rehne\s*do|rahne\s*do|mat\s*(?:do|dena|dalo|daalo))\b|हटा\s*(?:दो|दे|दीजिए)|निकाल\s*(?:दो|दे)|रहने\s*दो|मत\s*(?:दो|डालो)|नहीं\s*चाहिए)\s*/giu;
-
-export const TRAILING_NO_RE = /\s+(?:nahi|nahin|nhi|नहीं)\s*$/iu;
-
-export const SET_SUFFIX_RE = /\s+(?:(?:kar|kr)\s*(?:do|de|dena|dijiye|dijie)|karo|कर\s*(?:दो|दे|दीजिए))\s*$/iu;
-
-export const CORRECTION_PREFIX_RE =
-  /^(?:(?:nahi|nahin|nhi|na|galat|sorry|matlab|balki|nahi\s+nahi|नहीं|गलत|मतलब)[\s,.!।-]*)+/iu;
-
-export const INSTEAD_OF_RE = /\b\d+(?:\.\d+)?\s*(?:[a-z]+\s+)?(?:ki|ke|की|के)\s+(?:jagah|jagha|जगह)\s+/iu;
-
-/**
- * Spots spoken corrections in one comma/aur-separated segment and strips the correction words.
- * REMOVE: "maggi hata do", "tel cancel", "sabun nahi". SET: "cheeni 3 kilo kar do",
- * "atta 2 ki jagah 5", "nahi, 3 kilo".
- */
-export function detectSpokenCorrection(segment: string): {
-  text: string;
-  action?: VoiceLineAction;
-  onlyCorrectionWords: boolean;
-} {
-  let text = segment.trim();
-  let action: VoiceLineAction | undefined;
-
-  if (REMOVE_PHRASE_RE.test(text) || TRAILING_NO_RE.test(text)) {
-    action = 'REMOVE';
-    text = text.replace(REMOVE_PHRASE_RE, ' ').replace(TRAILING_NO_RE, ' ');
-  }
-  REMOVE_PHRASE_RE.lastIndex = 0;
-
-  if (!action && CORRECTION_PREFIX_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(CORRECTION_PREFIX_RE, '');
-  }
-  if (!action && INSTEAD_OF_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(INSTEAD_OF_RE, ' ');
-  }
-  if (!action && SET_SUFFIX_RE.test(text)) {
-    action = 'SET';
-    text = text.replace(SET_SUFFIX_RE, ' ');
-  }
-  text = text.replace(/\s+/g, ' ').trim();
-  return { text, ...(action ? { action } : {}), onlyCorrectionWords: Boolean(action) && !text };
-}
+export {
+  REMOVE_PHRASE_RE,
+  TRAILING_NO_RE,
+  SET_SUFFIX_RE,
+  CORRECTION_PREFIX_RE,
+  INSTEAD_OF_RE,
+  detectSpokenCorrection,
+} from '@kirana/shared';
 
 export function lineAmountPaise(r: ParsedLineResolution): number {
   if (r.draftLine) {

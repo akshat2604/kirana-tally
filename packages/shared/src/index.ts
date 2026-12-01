@@ -18,3 +18,4 @@ export * from './shared-rules.js';
 // table's canonicalUnit is re-exported under a distinct name.
 export { COMMON_UNITS, sameUnit, canonicalUnit as canonicalUnitSpelling } from './unit-synonyms.js';
 export * from './party-rules.js';
+export * from './spoken-text.js';
