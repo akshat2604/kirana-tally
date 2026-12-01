@@ -225,6 +225,43 @@ describe('merge open drafts into one', () => {
     expect(merged.partyId).toBe(party);
   });
 
+  it('keeps unpriced slip amounts from every original (they block the bill on the phone)', async () => {
+    const s = await start();
+    const [a, b] = await items(s);
+    const party = (await partyIds(s))[0]!;
+    const first = await makeDraft(s, { lines: [lineFor(a!, 1)], partyId: party, kacha: true });
+    const second = await makeDraft(s, { lines: [lineFor(b!, 1)], partyId: party, kacha: true });
+    const slip = (lineIndex: number, status: 'AUTO_RESOLVED' | 'PRICE_ONLY', amount: number) => ({
+      lineIndex, rawText: `line ${lineIndex}`, amount, status, candidateItemIds: [], priceHints: [], reason: 'test',
+    });
+    const results = {
+      [first]: [slip(0, 'AUTO_RESOLVED', 50), slip(1, 'PRICE_ONLY', 30)],
+      [second]: [slip(0, 'AUTO_RESOLVED', 40), slip(1, 'PRICE_ONLY', 20)],
+    };
+    for (const id of [first, second]) {
+      const draft = await stored(s, id);
+      const lines = results[id]!;
+      await s.ctx.repo.withShopTransaction(DEMO_SHOP_ID, (tx) =>
+        tx.upsertDraft({
+          ...draft,
+          kachaBillResult: {
+            instantGrandTotal: lines.reduce((n, l) => n + l.amount, 0),
+            lineCount: 2, resolvedCount: 1, needsClarificationCount: 0, priceOnlyCount: 1, unknownItemCount: 0,
+            isGstReady: false, lines,
+          },
+        } as never),
+      );
+    }
+
+    const res = await merge(s, [first, second]);
+
+    expect(res.statusCode, res.body).toBe(201);
+    const result = (await stored(s, MERGED_ID)).kachaBillResult!;
+    expect(result.lines.filter((l) => l.status === 'PRICE_ONLY').map((l) => l.amount)).toEqual([30, 20]);
+    expect(new Set(result.lines.map((l) => l.lineIndex)).size).toBe(4);
+    expect(result).toMatchObject({ lineCount: 4, priceOnlyCount: 2, instantGrandTotal: 140, isGstReady: false });
+  });
+
   it('payment mode is shared when all originals agree, else Udhaar when any is Udhaar', async () => {
     const s = await start();
     const [a] = await items(s);

@@ -1,5 +1,5 @@
 import { AppError, type DraftBillRecord, type DraftClarificationMeta } from '../../types.js';
-import { type AiLineSnapshot, type PaymentMode, todayIsoDate } from '@kirana/shared';
+import { type AiLineSnapshot, type KachaBillResult, type PaymentMode, todayIsoDate } from '@kirana/shared';
 import { type BillingDeps, ensureShop } from './common.js';
 import { DRAFT_REF_COUNTER_SERIES, DRAFT_REF_COUNTER_YEAR } from './draftRefs.js';
 import { type DraftStoredLine } from './draftGst.js';
@@ -64,6 +64,25 @@ function mergedClarifications(
     ...(lineClarifications.length > 0 ? { lineClarifications } : {}),
   };
   return Object.keys(meta).length > 0 ? meta : undefined;
+}
+
+/** Slip readings of every original, renumbered, so unpriced slip amounts still block the bill. */
+function mergedKachaResult(originals: readonly DraftBillRecord[]): KachaBillResult | undefined {
+  const results = originals.map((d) => d.kachaBillResult).filter((r): r is KachaBillResult => Boolean(r));
+  if (results.length === 0) return undefined;
+  const lines = results.flatMap((r) => r.lines).map((l, i) => ({ ...l, lineIndex: i }));
+  const sum = (key: 'resolvedCount' | 'needsClarificationCount' | 'priceOnlyCount' | 'unknownItemCount') =>
+    results.reduce((n, r) => n + r[key], 0);
+  return {
+    instantGrandTotal: Math.round(results.reduce((n, r) => n + r.instantGrandTotal * 100, 0)) / 100,
+    lineCount: lines.length,
+    resolvedCount: sum('resolvedCount'),
+    needsClarificationCount: sum('needsClarificationCount'),
+    priceOnlyCount: sum('priceOnlyCount'),
+    unknownItemCount: sum('unknownItemCount'),
+    isGstReady: results.every((r) => r.isGstReady),
+    lines,
+  };
 }
 
 function joinNonEmpty(values: readonly (string | undefined)[]): string | undefined {
@@ -161,6 +180,7 @@ export async function mergeDrafts(
     const clarificationMeta = mergedClarifications(originals, offsets);
     const rawInputText = joinNonEmpty(originals.map((d) => d.rawInputText));
     const narration = joinNonEmpty(originals.map((d) => d.narration));
+    const kachaBillResult = mergedKachaResult(originals);
 
     const merged: DraftBillRecord = {
       id: input.mergedDraftId,
@@ -187,6 +207,7 @@ export async function mergeDrafts(
         : {}),
       ...(allTaken ? { stockDeductedOnKacha: true } : {}),
       ...(clarificationMeta ? { clarificationMeta } : {}),
+      ...(kachaBillResult ? { kachaBillResult } : {}),
       ...(aiLines ? { aiLines } : {}),
       shortRef,
       createdAt: now,
