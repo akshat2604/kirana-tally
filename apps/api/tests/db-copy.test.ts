@@ -62,7 +62,8 @@ describe('copyDatabase', () => {
         ],
       },
     ]);
-    expect(results[0]?.status).not.toBe('FAILED');
+    expect(results.results).toHaveLength(1);
+    expect(results.results[0]?.status).not.toBe('FAILED');
     const db = repo.database();
     await db.insert(schema.voiceLogRecords).values({
       id: 'vl-1',
