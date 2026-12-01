@@ -21,6 +21,7 @@ Last updated: 2026-12-02.
 | 30 Nov | Voice parser split (AI decides meaning, app decides money; "Not understood" rows block the bill), admin tool, loose vs packet rules, Bill tab "clean ledger" redesign, product picker, Hindi/English search, customers added on the phone. |
 | 1 Dec | Kacha → Pakka batch (slip photos and dictation into drafts, practice mode), real October Tally history of the pilot shop (Bhuta Pan) imported, wallet-style redesign, customer required before a bill, spoken unit kept, correction log + admin export, duplicate finders (customers, stock), draft merge, auto sync, offline slips, backups + logout guard, photo replay set. **Hotspot refactor:** the five biggest files (`gemini.ts`, `billing.ts`, `whatsapp.ts`, `billingLogic.ts`, `useKiranStore.ts`, ~10k lines) split into modules behind golden tests. ~1,380 tests. |
 | 2 Dec | AI change policy written down ([`docs/AI_CHANGE_POLICY.md`](docs/AI_CHANGE_POLICY.md)): checks and aliases before prompt edits, test set judges every prompt change. Whole-system architecture review (server, phone, AI/Tally/ops). Upgrade order agreed with the owner (below). Hosting-basics design written. Temporary fixed login PIN `120620`. `npm run share` gives the app today's API tunnel address. 26 stale branches deleted. |
+| 2 Dec | Architecture guard-rails: scale target (50 shops, no rewrite before 500) and ADR-before-code rule in AGENTS.md §0; first ADRs (`docs/adr/0001`–`0004`: modular monolith, hosting, jobs in Postgres, Tally bridge); `npm run lint:arch` (dependency-cruiser) fails on new boundary breaks, 42 older ones recorded as a baseline; architecture skills installed for Claude Code, Antigravity, Gemini CLI and Codex. Hosting-basics design approved (free DB tier, backups skipped for now) and its 10-task plan written. |
 
 About 400 commits in 4 days; ~56k lines of TypeScript (shared 6.5k, tally-xml 3.6k, API 20.6k, mobile 23k, admin 1.9k, knowledge 1k) plus ~27k lines of tests.
 
@@ -38,11 +39,17 @@ Target (owner, 2 Dec): **pilot with 3–4 shops, designed so 50 shops needs no r
 
 ### Architecture upgrade, in this order
 
-1. **Hosting basics**: design [`docs/superpowers/specs/2026-12-02-hosting-basics-design.md`](docs/superpowers/specs/2026-12-02-hosting-basics-design.md). Members-only login and admin login codes, limits on OTP guesses, CI, Dockerfile fix, request ids + Sentry + `/ready`, voice/correction logs in Postgres and audio in Spaces, `db:copy` to move the pilot shop, switch-over runbook. *Status: design written, awaiting owner approval.*
+1. **Hosting basics**: design [`docs/superpowers/specs/2026-12-02-hosting-basics-design.md`](docs/superpowers/specs/2026-12-02-hosting-basics-design.md). Members-only login and admin login codes, limits on OTP guesses, CI, Dockerfile fix, request ids + Sentry + `/ready`, voice/correction logs in Postgres and audio in Spaces, `db:copy` to move the pilot shop, switch-over runbook. *Status: design approved, plan [`docs/superpowers/plans/2026-12-02-hosting-basics.md`](docs/superpowers/plans/2026-12-02-hosting-basics.md) ready to build.*
 2. **Background jobs**: a Postgres `jobs` table that workers pick jobs from; move benchmark refresh, knowledge refresh, Tally pulls, voice labelling and backups out of requests.
 3. **Phone storage and sync**: bills, customers, items and drafts in their own SQLite tables, read a page at a time; sync fetches only what changed since the last sync; the server lists are paged.
 4. **Tally bridge**: a small program on the shop's Windows PC (on during shop hours; owner confirmed) that connects out to the server, collects the bills waiting for Tally and posts them into TallyPrime; manual XML import stays as the fallback.
 5. **AI requests**: send Gemini a shortlist of likely items instead of the whole catalog; record the prompt version with every reading.
+
+### Architecture upkeep (ongoing)
+
+- Shrink the `lint:arch` baseline (42 on 2 Dec: 37 import cycles, mostly through the phone's `types/index.ts`, plus 5 layer breaks) whenever that code is touched; do the phone cycles before piece 3, which rewrites the phone store.
+- Run the `improve-codebase-architecture` audit before each upgrade piece, on the area it touches.
+- Write a `GLOSSARY.md` from the domain vocabulary in AGENTS.md §1 so the architecture skills use the shop's words.
 
 ### Pilot work running alongside
 

@@ -6,6 +6,18 @@ Last updated: 2026-12-01.
 
 ---
 
+## 0. Scale target and architecture rules (owner, 2026-12-02)
+
+**Scale target.** Pilot 3–4 shops now; **design for 50 shops**, and nothing may need a rewrite before **500 shops (10×)**. Per shop, plan for up to 300 bills a day (60 in the peak hour), 3,000 items, 3,000 customers, 100k bills a year, about 2 voice/photo AI calls per bill. Across 50 shops that is about 15k bills a day, ~1 bill/s and ~2 AI calls/s at peak, and ~5M bills (~50M lines) a year. One phone holds one shop's data and must stay fast with 100k bills. **Check every new query, list, sync payload, job and AI request against these numbers**: say in the plan how it behaves at 50 and at 500 shops. Anything that would break before 500 needs an ADR saying when and how it will be replaced. Do not add services, queues or caches the target does not need (no microservices, no Redis).
+
+**Modular monolith** ([ADR 0001](docs/adr/0001-modular-monolith-with-enforced-boundaries.md)). One API, one phone app, modules that use each other only through interfaces: `packages/shared` → `packages/tally-xml` → `services/knowledge` → `apps/*`. API: routes → services/`ctx.repo` → `db/`; a domain folder under `services/` uses another only through its `index.ts`. Phone: screens/components → store → API client/sync/storage. **`npm run lint:arch` enforces this and is part of every check** (`npm run typecheck && npm test && npm run lint:arch`). Known older breaks are in `.dependency-cruiser-known-violations.json`; remove them as you touch that code (`npm run lint:arch:baseline` after fixing), never add to the list to get a new break through.
+
+**ADR before code.** For any change to a database schema, an API route's shape, the sync protocol or background/async work, first write a short ADR in `docs/adr/` (format: the `domain-modeling` skill's ADR-FORMAT: context, decision, why; plus bottlenecks at the scale target, idempotency, and how to roll back) and **wait for the owner's approval before writing implementation code**. A design spec in `docs/superpowers/specs/` that covers these points counts, if an ADR links to it. Read the ADRs in `docs/adr/` before proposing architecture changes; do not re-litigate them without new facts.
+
+**Architecture skills** (installed for Claude Code, Antigravity, Gemini CLI and Codex from `~/.agents/skills`): `improve-codebase-architecture` (audit for shallow modules), `codebase-design`, `domain-modeling` (glossary + ADRs), `grilling` (walk decisions before code), `clean-architecture`, `domain-driven-design`, `system-design` (capacity maths), `ddia-systems` (transactions, isolation, partitioning), `architecture`, `architecture-decision-records`. Use them when designing, not after.
+
+---
+
 ## 1. What Kiran is
 
 Kiran (named after the owner's mother, who ran the family shop) is a billing + inventory app for small Indian **kirana** shops that sits **between the shopkeeper and TallyPrime**. The shopkeeper bills on a phone in Hindi/Mewari/English; the accountant keeps using Tally. Kiran produces Tally-importable XML today (Phase 1) and will sync live with TallyPrime later (Phase 2).
@@ -98,7 +110,7 @@ npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # o
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 24 admin + 566 api + 570 mobile = **1382 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
+**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 24 admin + 566 api + 570 mobile = **1382 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 

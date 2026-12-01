@@ -21,7 +21,9 @@
 - Every new user-facing phone string goes in both `en` and `hi` (`apps/mobile/src/i18n/translations.ts`).
 - After changing `apps/api/src/db/schema.ts`: `npm run db:generate --workspace=@kirana/api` and commit the migration (next number is `0011`).
 - Database backups are **skipped for now** (owner, 2026-12-02). DB tier stays free/dev (`production: false`).
-- Before saying a task is done: that workspace's tests; before the last commit, `npm run typecheck && npm test` in the main checkout.
+- Before saying a task is done: that workspace's tests and `npm run lint:arch` (no new boundary breaks, ADR 0001); before the last commit, `npm run typecheck && npm test && npm run lint:arch` in the main checkout.
+- Architecture decision: [ADR 0002](../../adr/0002-hosting-digitalocean-postgres-spaces.md) (approved with the design). Cross-cutting infrastructure (logging, Sentry, blob storage) goes in `apps/api/src/platform/`, not in `services/` (domain code) or `routes/`.
+- Scale target (AGENTS.md §0): every new table has an index for its only query path and every new list is bounded or filtered by shop + time. `auth_attempts` and `voice_log_*` grow without limit until background jobs (piece 2, ADR 0003) prune them; at 50 shops that is a few MB a month, fine until then.
 
 ## Review Focus
 
@@ -158,10 +160,10 @@ In `postgres.test.ts`: `recordAuthAttempt`/`countAuthAttempts` round trip on PGl
 
 **Interfaces:** none for other tasks.
 
-- [ ] **Step 1:** Write `ci.yml`: on `push` and `pull_request`; `ubuntu-latest`; `actions/setup-node` Node 22 with npm cache; `npm ci`; `npm run typecheck`; `npm test`; `npm run build:admin`; `docker build -t kiran-api:ci .` (no push).
+- [ ] **Step 1:** Write `ci.yml`: on `push` and `pull_request`; `ubuntu-latest`; `actions/setup-node` Node 22 with npm cache; `npm ci`; `npm run typecheck`; `npm test`; `npm run lint:arch`; `npm run build:admin`; `docker build -t kiran-api:ci .` (no push).
 - [ ] **Step 2:** Fix the `Dockerfile`: build stage also copies `services/`; `npm run build` already builds knowledge; also run `npm run build:admin`. The runtime stage copies `services/knowledge/{package.json,dist}` and `apps/admin/dist` so `DEFAULT_ADMIN_DIST` (`apps/api/dist/../../admin/dist` → `/app/apps/admin/dist`) resolves.
 - [ ] **Step 3: Verify:** `docker build -t kiran-api:local .` if Docker is available locally; otherwise push the branch and check the Actions run is green (`gh run watch`). Then run the image with `-e NODE_ENV=production -e JWT_SECRET=x` and `curl localhost:4000/health` → `ok: true`.
-- [ ] **Step 4: Commit** `ci: typecheck, tests, admin build and Docker build on every push; fix Dockerfile (knowledge, admin)`
+- [ ] **Step 4: Commit** `ci: typecheck, tests, architecture boundaries, admin build and Docker build on every push; fix Dockerfile (knowledge, admin)`
 
 ### Task 5: Request ids, quieter logs, `/ready`
 
@@ -170,7 +172,7 @@ In `postgres.test.ts`: `recordAuthAttempt`/`countAuthAttempts` round trip on PGl
 - Test: `apps/api/tests/request-id.test.ts` (new); extend `apps/mobile/tests/` failed-notice test
 
 **Interfaces:**
-- Produces: `KiranRepository.ping(): Promise<void>` (throws when the DB is unreachable); error bodies `{ error, code, message, details?, requestId }`; reply header `x-request-id`; `KiranApiError.requestId?: string` on the phone; a background logger `logBackground(error: unknown, context: Record<string, string>)` in `apps/api/src/logging.ts`, used by later tasks.
+- Produces: `KiranRepository.ping(): Promise<void>` (throws when the DB is unreachable); error bodies `{ error, code, message, details?, requestId }`; reply header `x-request-id`; `KiranApiError.requestId?: string` on the phone; a background logger `logBackground(error: unknown, context: Record<string, string>)` in `apps/api/src/platform/logging.ts`, used by later tasks.
 - Fastify: `genReqId` takes an incoming `x-request-id` matching `/^[A-Za-z0-9_-]{8,64}$/`, else `randomUUID()`; `requestIdHeader: false` with the manual check above; pino `redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body']`.
 
 - [ ] **Step 1: Write the failing tests:** every reply has `x-request-id`; a valid incoming id is echoed; an invalid one (`'a b'`) is replaced; a 404 `AppError` body has `requestId` equal to the header; `/ready` is 200 with the memory repo and 503 `{code:'DB_UNAVAILABLE'}` when `ping` throws (stub repo); phone: a `KiranApiError` built from a body with `requestId` keeps it, and the failure strip text ends with the `failedRef` string containing its first 8 characters.
@@ -182,8 +184,8 @@ In `postgres.test.ts`: `recordAuthAttempt`/`countAuthAttempts` round trip on PGl
 ### Task 6: Sentry, scrubbed
 
 **Files:**
-- Create: `apps/api/src/observability/sentry.ts`
-- Modify: `apps/api/src/index.ts` (init before `buildServer`), `apps/api/src/server.ts` (capture 5xx in the error handler), `apps/api/src/logging.ts` (capture in `logBackground`), `apps/api/src/config.ts` (`sentryDsn?: string` from `SENTRY_DSN`), `apps/api/package.json` (`@sentry/node`)
+- Create: `apps/api/src/platform/sentry.ts`
+- Modify: `apps/api/src/index.ts` (init before `buildServer`), `apps/api/src/server.ts` (capture 5xx in the error handler), `apps/api/src/platform/logging.ts` (capture in `logBackground`), `apps/api/src/config.ts` (`sentryDsn?: string` from `SENTRY_DSN`), `apps/api/package.json` (`@sentry/node`)
 - Test: `apps/api/tests/sentry-scrub.test.ts` (new)
 
 **Interfaces:**
@@ -200,7 +202,7 @@ In `postgres.test.ts`: `recordAuthAttempt`/`countAuthAttempts` round trip on PGl
 ### Task 7: Blob store + Postgres voice log and correction log
 
 **Files:**
-- Create: `apps/api/src/services/blobStore.ts`, `apps/api/src/services/voiceLogPostgres.ts`, `apps/api/src/services/correctionLogPostgres.ts`
+- Create: `apps/api/src/platform/blobStore.ts`, `apps/api/src/services/voiceLogPostgres.ts`, `apps/api/src/services/correctionLogPostgres.ts`
 - Modify: `apps/api/src/db/schema.ts` (tables below; migration `0012_*`), `apps/api/src/server.ts` (`createAppContext` store selection), `apps/api/src/config.ts` (`blobStore` settings), `apps/api/src/routes/admin.ts` (audio route reads through the store), `apps/api/src/services/voiceLogStore.ts` (`FileVoiceLogStore` gains `readAudio`), `services/knowledge/src/ports.ts` only if `readAudio` belongs on the port (prefer an API-side `VoiceLogStoreWithAudio` interface so the knowledge package is untouched), `apps/api/package.json` (`@aws-sdk/client-s3`)
 - Test: `apps/api/tests/stores-contract.test.ts` (new): one suite run against every implementation
 
