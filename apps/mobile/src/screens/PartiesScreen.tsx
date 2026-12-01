@@ -8,7 +8,9 @@ import {
   daysSince,
   groupPartiesByVillage,
   lastBillDateByParty,
+  collapsedExcept,
   layoutPartySections,
+  toggleOpenGroup,
   partyMatchesQuery,
   receivableSummary,
   recentCustomers,
@@ -35,8 +37,8 @@ export function PartiesScreen() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [addOpen, setAddOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
-  // Villages the shopkeeper hid this session (component state only; all open by default).
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  // The one open village (session only). All start closed; opening one closes the others.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const lastBills = useMemo(() => lastBillDateByParty(invoices), [invoices]);
   const recent = useMemo(() => recentCustomers(parties, invoices, 4), [parties, invoices]);
@@ -58,17 +60,12 @@ export function PartiesScreen() {
   );
   const groupCounts = useMemo(() => new Map(sections.map((s) => [s.title, s.data.length])), [sections]);
   const searching = search.trim() !== '';
+  const collapsed = useMemo(() => collapsedExcept(sections, openGroup), [sections, openGroup]);
   const layout = useMemo(
     () => layoutPartySections(sections, { limit, collapsed, searching }),
     [sections, limit, collapsed, searching],
   );
-  const toggleGroup = (title: string) =>
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(title)) next.delete(title);
-      else next.add(title);
-      return next;
-    });
+  const toggleGroup = (title: string) => setOpenGroup((prev) => toggleOpenGroup(prev, title));
 
   // Any customer opens their page (balance, open bills, receive payment there).
   const openCustomer = (party: PartyWithLive) => openCustomerPage(party.id);

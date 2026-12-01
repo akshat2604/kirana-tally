@@ -6,7 +6,9 @@ import {
   groupPartiesByVillage,
   initialsOf,
   lastBillDateByParty,
+  collapsedExcept,
   layoutPartySections,
+  toggleOpenGroup,
   limitSections,
   partyMatchesQuery,
   receivableSummary,
@@ -202,5 +204,27 @@ describe('layoutPartySections (collapsible villages)', () => {
       ['B', 0],
     ]);
     expect(out.visibleRows).toBe(2);
+  });
+});
+
+describe('one village open at a time (owner, 2026-12-01)', () => {
+  const sections = [
+    { title: 'A', data: [party({ id: '1', name: 'a' })] },
+    { title: 'B', data: [party({ id: '2', name: 'b' })] },
+    { title: 'C', data: [party({ id: '3', name: 'c' })] },
+  ];
+
+  it('closes every village when none is open', () => {
+    expect([...collapsedExcept(sections, null)]).toEqual(['A', 'B', 'C']);
+  });
+
+  it('closes every village except the open one', () => {
+    expect([...collapsedExcept(sections, 'B')]).toEqual(['A', 'C']);
+  });
+
+  it('opening a village closes the one that was open; tapping the open one closes it', () => {
+    expect(toggleOpenGroup(null, 'A')).toBe('A');
+    expect(toggleOpenGroup('A', 'B')).toBe('B');
+    expect(toggleOpenGroup('B', 'B')).toBeNull();
   });
 });

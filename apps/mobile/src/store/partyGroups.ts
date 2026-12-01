@@ -161,3 +161,13 @@ export function layoutPartySections(
   }
   return { sections: out, visibleRows };
 }
+
+/** Every village is closed except the open one (owner, 2026-12-01: closed by default, one open at a time). */
+export function collapsedExcept(sections: readonly PartySection[], open: string | null): ReadonlySet<string> {
+  return new Set(sections.map((s) => s.title).filter((title) => title !== open));
+}
+
+/** Tapping a village opens it and closes the one that was open; tapping the open one closes it. */
+export function toggleOpenGroup(open: string | null, title: string): string | null {
+  return open === title ? null : title;
+}
