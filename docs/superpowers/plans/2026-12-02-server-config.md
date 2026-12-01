@@ -74,7 +74,7 @@ Hosting-basics vars not listed above (if its final code added more, e.g. `ADMIN_
 | OTP wrong-guess limit, OTP requests/phone/hour (hosting-basics) | `auth.otp.maxWrongGuesses`, `auth.otp.maxRequestsPerHour` | `5`, `5` | 6 |
 | `ADMIN_TOKEN_TTL_SECONDS` (`services/auth.ts`) | `admin.tokenTtlSeconds` | `43200` | 6 |
 | `LOGIN_WINDOW_MS`, `LOGIN_MAX_ATTEMPTS` (`routes/admin.ts` or their hosting-basics replacement) | `admin.login.windowSeconds`, `admin.login.maxAttempts` | `60`, `5` | 6 |
-| `TEMP_MASTER_OTP` (`services/auth.ts`) | `auth.tempMasterOtp` | `'120620'`, comment "TEMPORARY, remove with WhatsApp OTP" | 6 |
+| `TEMP_MASTER_OTP` (`services/auth.ts`) | `auth.tempMasterOtp` | **secret placeholder** `${TEMP_MASTER_OTP:}` (owner, 2026-12-02: the PIN lives only in the git-ignored env/local file and DO secrets, never in a committed file or in code). Unset or empty → no fixed PIN at all. Add `tempMasterOtp` to the committed-secret guard. `tests/temp-master-pin.test.ts` sets it through config overrides. Comment "TEMPORARY, remove with WhatsApp OTP" | 6 |
 | `DEFAULT_GEMINI_MODEL`, `DEFAULT_GEMINI_BASE_URL` (`services/voice/client.ts`) | `gemini.model`, `gemini.baseUrl` | as today | 7 |
 | `MAX_AUDIO_PER_SHOP` (`services/voiceLogStore.ts`) | `voiceLog.maxAudioPerShop` | `100` | 7 |
 | `bodyLimit` (`server.ts`) | `server.bodyLimitBytes` | `26214400` | 7 |

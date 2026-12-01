@@ -1,6 +1,6 @@
 # Background jobs (design, 2026-12-02)
 
-Piece 2 of the architecture upgrade. Approach decided in [ADR 0003](../../adr/0003-background-jobs-in-postgres.md) (a Postgres `jobs` table, no Redis). **Status: proposed, waiting for owner approval. Build after hosting basics merges** (it reuses `platform/logging.ts` and Sentry).
+Piece 2 of the architecture upgrade. Approach decided in [ADR 0003](../../adr/0003-background-jobs-in-postgres.md) (a Postgres `jobs` table, no Redis). **Status: approved by the owner (2026-12-02). Build after hosting basics merges** (it reuses `platform/logging.ts` and Sentry).
 
 ## Why
 
