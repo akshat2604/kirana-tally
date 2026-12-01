@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
@@ -9,7 +10,7 @@ import * as schema from '../src/db/schema.js';
 import { DEMO_SHOP_ID, PostgresRepository, seedDemoKiranaShop, startPgliteServer } from '../src/db/index.js';
 import { BillingServiceImpl } from '../src/services/billing.js';
 
-const schemaTables = Object.values(schema).filter((v): v is PgTable => is(v, PgTable));
+const schemaTables = Object.values(schema).filter((v) => is(v, PgTable)) as unknown as PgTable[];
 
 describe('COPY_ORDER guard', () => {
   it('lists every table exported from schema.ts exactly once', () => {
@@ -128,4 +129,28 @@ describe('copyDatabase', () => {
     expect(await again.listInvoices(DEMO_SHOP_ID)).toHaveLength(0);
     await again.close();
   }, 120_000);
+
+  it('refuses a source folder that does not exist, and does not create it', async () => {
+    const missing = join(root, 'no-such-source');
+    await expect(copyDatabase({ from: `file:${missing}`, to: `file:${join(root, 't1')}` })).rejects.toThrow(
+      'Source database not found',
+    );
+    expect(existsSync(missing)).toBe(false);
+    expect(existsSync(join(root, 't1'))).toBe(false);
+  });
+
+  it('refuses an existing empty folder without PG_VERSION as source', async () => {
+    const empty = join(root, 'empty-source');
+    await mkdir(empty);
+    await expect(copyDatabase({ from: `file:${empty}`, to: `file:${join(root, 't2')}` })).rejects.toThrow(
+      'Source database not found',
+    );
+    expect(existsSync(join(empty, 'PG_VERSION'))).toBe(false);
+  });
+
+  it('refuses when source and target are the same location', async () => {
+    await expect(copyDatabase({ from: `file:${sourceDir}`, to: `file:${sourceDir}/` })).rejects.toThrow(
+      'same database',
+    );
+  });
 });

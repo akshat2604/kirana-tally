@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { Pool } from 'pg';
 import { fileDatabaseDir } from './index.js';
 import { PostgresRepository } from './postgres-repository.js';
@@ -49,8 +51,12 @@ interface Connection {
   close(): Promise<void>;
 }
 
-async function open(url: string): Promise<Connection> {
+async function open(url: string, mustExist = false): Promise<Connection> {
   const dir = fileDatabaseDir(url);
+  // PGlite silently creates an empty database for a wrong path; a source must already be one.
+  if (mustExist && dir !== undefined && !existsSync(join(dir, 'PG_VERSION'))) {
+    throw new Error(`Source database not found: ${dir} is not an existing database folder (no PG_VERSION)`);
+  }
   const local = dir !== undefined ? await startPgliteServer(dir) : undefined;
   const pool = new Pool({ connectionString: local?.url ?? url });
   const repo = new PostgresRepository(pool, local && (() => local.close()));
@@ -76,7 +82,11 @@ export async function copyDatabase(params: {
 }): Promise<CopyCount[]> {
   const batchSize = params.batchSize ?? 500;
   if (!Number.isInteger(batchSize) || batchSize < 1) throw new Error('batchSize must be a positive integer');
-  const source = await open(params.from);
+  const sameLocation = (url: string) => fileDatabaseDir(url) ?? url.trim();
+  if (sameLocation(params.from) === sameLocation(params.to)) {
+    throw new Error('Source and target are the same database; refusing to copy');
+  }
+  const source = await open(params.from, true);
   let target: Connection | undefined;
   try {
     target = await open(params.to);
@@ -85,11 +95,14 @@ export async function copyDatabase(params: {
       throw new Error('Target already has shops; refusing to copy');
     }
     const client = await target.pool.connect();
+    // One read-only repeatable-read snapshot of the source, so paging sees a consistent database.
+    const src = await source.pool.connect();
     try {
+      await src.query('begin isolation level repeatable read read only');
       await client.query('begin');
       for (const table of COPY_ORDER) {
         for (let offset = 0; ; offset += batchSize) {
-          const { rows } = await source.pool.query(
+          const { rows } = await src.query(
             `select to_jsonb(t) as r from ${quote(table)} t order by t.ctid limit $1 offset $2`,
             [batchSize, offset],
           );
@@ -105,7 +118,7 @@ export async function copyDatabase(params: {
       for (const table of COPY_ORDER) {
         counts.push({
           table,
-          source: await countRows(source.pool, table),
+          source: await countRows(src, table),
           target: await countRows(client, table),
         });
       }
@@ -121,6 +134,8 @@ export async function copyDatabase(params: {
       await client.query('rollback').catch(() => undefined);
       throw error;
     } finally {
+      await src.query('rollback').catch(() => undefined);
+      src.release();
       client.release();
     }
   } finally {
