@@ -9,6 +9,7 @@ import { useMasterActions } from './hooks/useMasterActions';
 import { usePartyActions } from './hooks/usePartyActions';
 import { useStoreCore } from './hooks/useStoreCore';
 import { useSyncAndAuth } from './hooks/useSyncAndAuth';
+import { useAutoSync } from './hooks/useAutoSync';
 import { useTallyActions } from './hooks/useTallyActions';
 import { useVoiceActions } from './hooks/useVoiceActions';
 
@@ -27,12 +28,14 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const core = useStoreCore(storage);
   const syncAndAuth = useSyncAndAuth(core);
   const voiceActions = useVoiceActions(core);
-  const cartActions = useCartActions(core);
+  const cartActions = useCartActions(core, syncAndAuth.syncNow);
   const draftActions = useDraftActions(core);
   const kachaBatchActions = useKachaBatchActions(core);
   const masterActions = useMasterActions(core);
   const partyActions = usePartyActions(core);
   const tallyActions = useTallyActions(core, syncAndAuth.syncNow);
+
+  useAutoSync(core, syncAndAuth.syncNow);
 
   const { snapshot, isOnline, isSyncing, lastSyncError } = core;
   const syncStatus: SyncStatus = useMemo(

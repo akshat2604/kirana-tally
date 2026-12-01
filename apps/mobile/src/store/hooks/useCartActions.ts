@@ -1,7 +1,5 @@
 import { useCallback, useMemo } from 'react';
 import type { FinalizedInvoice } from '@kirana/shared';
-import { readFileBase64 } from '../../services/audioFile';
-import { mergeSyncedSnapshot, runOfflineSync } from '../../services/sync';
 import type { CartLine, MobileDraft, StockItemWithLive } from '../../types';
 import * as billing from '../billingLogic';
 import * as cartActions from '../actions/cart';
@@ -37,13 +35,13 @@ export type CartActions = Pick<
 >;
 
 /** Counter cart edits, finalize / kacha slip, and the smart-clarification flow. */
-export function useCartActions(core: StoreCore): CartActions {
+export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): CartActions {
   const {
     snapshot, snapshotRef, cart, setCart, unreadNotes, setUnreadNotes,
     voiceLogIds, setVoiceLogIds, selectedParty, setSelectedParty,
     setSuggestedParties, setSuggestedCustomerName, paymentMode, setPaymentMode,
     setLastFinalizedInvoice, activeClarification, setActiveClarification,
-    billSessionRef, persistSnapshot, apiRef, storageRef, setIsOnline,
+    billSessionRef, persistSnapshot, apiRef,
     isOnline, isWritable, role, guardWrite, getItemSuggestedRate, showToast, t,
   } = core;
 
@@ -215,21 +213,11 @@ export function useCartActions(core: StoreCore): CartActions {
         showToast(t('kachaOnlyBillToast'));
       }
 
-      // Trigger opportunistic background sync when connected to real backend
-      if (liveSession(snapshot)) {
-        void runOfflineSync({
-          snapshot: next,
-          apiClient: apiRef.current,
-          storage: storageRef.current,
-          readFileBase64,
-        }).then((syncRes) => {
-          persistSnapshot(mergeSyncedSnapshot(next, syncRes.snapshot, snapshotRef.current));
-          setIsOnline(syncRes.isOnline);
-        });
-      }
+      // Send the bill in the background (no-op in demo mode).
+      if (liveSession(snapshot)) void syncNow();
       return result.invoice ?? null;
     },
-    [cart, clearCart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t, unreadNotes, voiceLogIds],
+    [cart, clearCart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, syncNow, t, unreadNotes, voiceLogIds],
   );
 
   const saveCartAsKachaSlip = useCallback(

@@ -1,5 +1,6 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { readFileBase64 } from '../../services/audioFile';
+import { singleFlight } from '../../services/autoSync';
 import { mergeSyncedSnapshot, runOfflineSync } from '../../services/sync';
 import { getNextLanguage, type Language } from '../../i18n';
 import type { DeviceRole } from '../../types';
@@ -72,7 +73,7 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
   }, [setLanguage, snapshot.language]);
 
   // --- Sync Engine ---
-  const syncNow = useCallback(async () => {
+  const syncOnce = useCallback(async () => {
     // Start from the current state, not this render's copy: a stale copy written back after the
     // sync used to restore removed captures and resend them in a loop.
     const base = snapshotRef.current;
@@ -91,6 +92,8 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
         storage: storageRef.current,
         readFileBase64,
       });
+      // Logged out (or another login) while the sync ran: its result must not bring that back.
+      if (snapshotRef.current.session?.token !== base.session.token) return;
       // Changes made while the sync ran (captures sent, bills queued) are kept.
       persistSnapshot(mergeSyncedSnapshot(base, res.snapshot, snapshotRef.current));
       setIsOnline(res.isOnline);
@@ -113,6 +116,11 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
     }
     // Known quirk (kept): showToast and t are used above but not listed here.
   }, [persistSnapshot]);
+
+  // One sync at a time, whoever asks (button, timer, after a bill, batch capture).
+  const syncOnceRef = useRef(syncOnce);
+  syncOnceRef.current = syncOnce;
+  const syncNow = useRef(singleFlight(() => syncOnceRef.current())).current;
 
   // --- Auth ---
   const requestOtp = useCallback(async (phone: string, apiBaseUrl: string) => {
