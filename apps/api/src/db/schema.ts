@@ -552,6 +552,45 @@ export const parserReviews = pgTable(
   (table) => [index('parser_reviews_shop_idx').on(table.shopId)],
 );
 
+/** Voice training log records (one row per recording or photo). Audio lives in the blob store. */
+export const voiceLogRecords = pgTable(
+  'voice_log_records',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id').notNull(),
+    createdAt: text('created_at').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    record: jsonb('record').$type<unknown>().notNull(),
+  },
+  (table) => [index('voice_log_records_shop_created_idx').on(table.shopId, table.createdAt)],
+);
+
+/** Append-only labels for voice log records; the latest by `at` wins on read. */
+export const voiceLogLabels = pgTable(
+  'voice_log_labels',
+  {
+    id: text('id').primaryKey(),
+    recordId: text('record_id').notNull(),
+    shopId: text('shop_id').notNull(),
+    at: text('at').notNull(),
+    label: jsonb('label').$type<unknown>().notNull(),
+  },
+  (table) => [index('voice_log_labels_shop_record_idx').on(table.shopId, table.recordId)],
+);
+
+/** Append-only correction events (the shopkeeper's fixes). */
+export const correctionEvents = pgTable(
+  'correction_events',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id').notNull(),
+    at: text('at').notNull(),
+    kind: text('kind').notNull(),
+    event: jsonb('event').$type<unknown>().notNull(),
+  },
+  (table) => [index('correction_events_shop_at_idx').on(table.shopId, table.at)],
+);
+
 export const dbSchema = {
   shops,
   users,
@@ -577,4 +616,7 @@ export const dbSchema = {
   aiUsage,
   knowledgeChanges,
   parserReviews,
+  voiceLogRecords,
+  voiceLogLabels,
+  correctionEvents,
 };

@@ -24,7 +24,10 @@ import { AuthService, createAuthMiddleware } from './services/auth.js';
 import { BillingServiceImpl } from './services/billing.js';
 import { CatalogService } from './services/catalog.js';
 import { TallyService } from './services/tally.js';
-import { FileVoiceLogStore } from './services/voiceLogStore.js';
+import { FileVoiceLogStore, type VoiceLogStoreWithAudio } from './services/voiceLogStore.js';
+import { PostgresVoiceLogStore } from './services/voiceLogPostgres.js';
+import { PostgresCorrectionLogStore } from './services/correctionLogPostgres.js';
+import { createBlobStore } from './platform/blobStoreFactory.js';
 import { FileCorrectionLogStore } from './services/correctionLog.js';
 import { AppError, type AppContext } from './types.js';
 
@@ -90,11 +93,16 @@ export function createAppContext(
   extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport' | 'adminStore'> = {},
 ): AppContext {
   const authService = new AuthService(config, repo);
-  const voiceLog = config.voiceLogEnabled
-    ? new FileVoiceLogStore(config.voiceLogDir)
+  const pg = repo instanceof PostgresRepository ? repo : undefined;
+  const voiceLog: VoiceLogStoreWithAudio | undefined = config.voiceLogEnabled
+    ? pg
+      ? new PostgresVoiceLogStore(pg.database(), createBlobStore(config))
+      : new FileVoiceLogStore(config.voiceLogDir)
     : undefined;
   const correctionLog = config.correctionLogEnabled
-    ? new FileCorrectionLogStore(config.correctionLogDir)
+    ? pg
+      ? new PostgresCorrectionLogStore(pg.database())
+      : new FileCorrectionLogStore(config.correctionLogDir)
     : undefined;
   const adminStore =
     extras.adminStore ??

@@ -61,6 +61,17 @@ export function extensionForMimeType(mimeType: string): string {
   return known[mime] ?? 'bin';
 }
 
+/**
+ * A voice log store that can also give back the saved recording and thin out old ones.
+ * `readAudio` returns null when the record has no audio or its file/blob is gone.
+ */
+export interface VoiceLogStoreWithAudio extends VoiceLogStore {
+  readAudio(shopId: string, id: string): Promise<Uint8Array | null>;
+  pruneAudio(shopId: string, keep?: number): Promise<number>;
+  /** One record by id alone (admin pages know the id, not the shop). */
+  find(id: string): Promise<VoiceLogRecord | null>;
+}
+
 interface LabelLine {
   type: 'label';
   id: string;
@@ -71,7 +82,7 @@ function isLabelLine(value: unknown): value is LabelLine {
   return typeof value === 'object' && value !== null && (value as { type?: unknown }).type === 'label';
 }
 
-export class FileVoiceLogStore implements VoiceLogStore {
+export class FileVoiceLogStore implements VoiceLogStoreWithAudio {
   constructor(private readonly rootDir: string) {}
 
   private audioDir(shopId: string, month: string): string {
@@ -155,6 +166,23 @@ export class FileVoiceLogStore implements VoiceLogStore {
     } catch {
       return new Set();
     }
+  }
+
+  async readAudio(shopId: string, id: string): Promise<Uint8Array | null> {
+    const record = await this.get(shopId, id);
+    if (!record?.audio) return null;
+    const root = path.resolve(this.rootDir);
+    const file = path.resolve(root, record.audio.path);
+    if (!file.startsWith(root + path.sep)) return null;
+    try {
+      return new Uint8Array(await readFile(file));
+    } catch {
+      return null;
+    }
+  }
+
+  async find(id: string): Promise<VoiceLogRecord | null> {
+    return (await this.list()).find((r) => r.id === id) ?? null;
   }
 
   async append(record: VoiceLogRecord): Promise<void> {

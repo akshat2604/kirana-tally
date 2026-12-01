@@ -2,8 +2,6 @@
 // shop data. Routes exist only when ADMIN_PASSWORD is set (server.ts). Every route except login
 // needs an ADMIN token; a shop token gets 403 ADMIN_ONLY.
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { VoiceLogRecord } from '@kirana/knowledge';
@@ -105,7 +103,7 @@ async function findRecord(ctx: AppContext, id: string): Promise<VoiceLogRecord> 
   if (!ctx.voiceLog) {
     throw new AppError(404, 'VOICE_LOG_DISABLED', 'Voice log is turned off (VOICE_LOG=off)');
   }
-  const record = (await ctx.voiceLog.list()).find((r) => r.id === id);
+  const record = await ctx.voiceLog.find(id);
   if (!record) throw new AppError(404, 'RECORDING_NOT_FOUND', `Recording "${id}" not found`);
   return record;
 }
@@ -284,18 +282,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     if (!record.audio || !ctx.voiceLog) {
       throw new AppError(404, 'AUDIO_NOT_FOUND', 'This recording has no audio');
     }
-    const root = path.resolve(ctx.config.voiceLogDir);
-    const file = path.resolve(root, record.audio.path);
-    if (!file.startsWith(root + path.sep)) {
-      throw new AppError(404, 'AUDIO_NOT_FOUND', 'This recording has no audio');
-    }
-    let bytes: Buffer;
+    let bytes: Uint8Array | null;
     try {
-      bytes = await readFile(file);
+      bytes = await ctx.voiceLog.readAudio(record.shopId, record.id);
     } catch {
-      throw new AppError(404, 'AUDIO_NOT_FOUND', 'Audio file is missing from the voice log');
+      bytes = null;
     }
-    return reply.header('Content-Type', record.audio.mimeType).send(bytes);
+    if (!bytes) throw new AppError(404, 'AUDIO_NOT_FOUND', 'Audio file is missing from the voice log');
+    return reply.header('Content-Type', record.audio.mimeType).send(Buffer.from(bytes));
   });
 
   app.post('/api/admin/recordings/:id/review', adminOnly, async (request: FastifyRequest) => {

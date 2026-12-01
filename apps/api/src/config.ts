@@ -54,8 +54,41 @@ export interface AppConfig {
    * ADMIN_PASSWORD. When unset, every /api/admin/* route is off (404).
    */
   adminPassword?: string;
+  /** BLOB_STORE: where recordings and photos go. `file` uses `voiceLogDir`; `s3` is Spaces/S3. */
+  blobStore: BlobStoreConfig;
   /** SENTRY_DSN. Error reporting is off when unset. */
   sentryDsn?: string;
+}
+
+export type BlobStoreConfig =
+  | { kind: 'file' }
+  | {
+      kind: 's3';
+      endpoint: string;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+    };
+
+/** BLOB_STORE=file (default) or s3. s3 needs five S3_* variables; a missing one is a startup error. */
+export function loadBlobStoreSettings(env: NodeJS.ProcessEnv): BlobStoreConfig {
+  const kind = cleanOptionalEnv(env['BLOB_STORE'])?.toLowerCase() ?? 'file';
+  if (kind === 'file') return { kind: 'file' };
+  if (kind !== 's3') throw new Error(`BLOB_STORE must be "file" or "s3", got "${kind}"`);
+  const need = (name: string): string => {
+    const value = cleanOptionalEnv(env[name]);
+    if (!value) throw new Error(`${name} must be set when BLOB_STORE=s3`);
+    return value;
+  };
+  return {
+    kind: 's3',
+    endpoint: need('S3_ENDPOINT'),
+    region: need('S3_REGION'),
+    bucket: need('S3_BUCKET'),
+    accessKeyId: need('S3_ACCESS_KEY_ID'),
+    secretAccessKey: need('S3_SECRET_ACCESS_KEY'),
+  };
 }
 
 /** Default voice-log folder: `<repo>/data/voice-log` (git-ignored via `data/`). */
@@ -201,6 +234,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
     ...loadVoiceLogSettings(env, nodeEnv),
     ...loadCorrectionLogSettings(env, nodeEnv),
+    blobStore: loadBlobStoreSettings(env),
     ...(cleanOptionalEnv(env['ADMIN_PASSWORD'])
       ? { adminPassword: cleanOptionalEnv(env['ADMIN_PASSWORD']) }
       : {}),

@@ -1821,6 +1821,11 @@ export class PostgresRepository
     this.rootDb = db;
   }
 
+  /** The Drizzle handle, for stores that live in the same database (voice log, correction log). */
+  database(): DrizzleDb {
+    return this.rootDb;
+  }
+
   /** Admin tables (ai_usage, knowledge_changes, parser_reviews) on this same database. */
   createAdminStore(): AdminStore {
     return new PostgresAdminStore(this.rootDb);
