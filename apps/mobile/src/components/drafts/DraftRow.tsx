@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useKiranStore } from '../../store/useKiranStore';
 import { draftVerificationChecks } from '../../store/billingLogic';
@@ -9,8 +9,20 @@ import { Button, ui } from '../../screens/ui';
 import { openingWouldLoseBill } from '../../store/draftEdits';
 import { draftLineTotal, draftSummary } from './draftSummary';
 
-/** One read-only accordion row. Starts collapsed; the only work done here is Open in Bill or Delete. */
-export function DraftRow({ draft }: { draft: MobileDraft }) {
+/**
+ * One read-only accordion row. Starts collapsed; the only work done here is Open in Bill or Delete.
+ * `leading` (e.g. a merge tick box) sits left of the header and does not toggle the row.
+ * `onOpened` runs after Open in Bill has loaded the bill (the customer page closes itself with it).
+ */
+export function DraftRow({
+  draft,
+  leading,
+  onOpened,
+}: {
+  draft: MobileDraft;
+  leading?: ReactNode;
+  onOpened?: () => void;
+}) {
   const { t, isWritable, discardDraft, loadDraftIntoCart, setActiveTab, getKachaPdfUrl, syncStatus, draftEdits, cart, unreadNotes, cartDraftId, drafts } =
     useKiranStore();
   const [expanded, setExpanded] = useState(false);
@@ -63,6 +75,7 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
   const load = () => {
     loadDraftIntoCart(draft.id);
     setActiveTab('billing');
+    onOpened?.();
   };
   const openInBill = () => {
     const wouldLose = openingWouldLoseBill({
@@ -80,8 +93,10 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
 
   return (
     <View style={styles.card}>
+      <View style={styles.topRow}>
+      {leading}
       <Pressable
-        style={styles.header}
+        style={[styles.header, styles.headerGrow]}
         onPress={() => setExpanded((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -98,6 +113,7 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
         {!s.isPlaceholder && <Text style={styles.total}>{formatRupees(s.total)}</Text>}
         <Text style={styles.chevron}>{expanded ? '▲' : '▼'}</Text>
       </Pressable>
+      </View>
 
       {expanded && (
         <View style={styles.body}>
@@ -154,6 +170,8 @@ const styles = StyleSheet.create({
     borderColor: wallet.cardBorder,
     overflow: 'hidden',
   },
+  topRow: { flexDirection: 'row', alignItems: 'center' },
+  headerGrow: { flex: 1, minWidth: 0 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

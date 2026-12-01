@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, ScrollView, SectionList, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, SectionList, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { PartyRole } from '@kirana/shared';
 import { useKiranStore } from '../store/useKiranStore';
 import {
@@ -7,7 +8,7 @@ import {
   daysSince,
   groupPartiesByVillage,
   lastBillDateByParty,
-  limitSections,
+  layoutPartySections,
   partyMatchesQuery,
   receivableSummary,
   recentCustomers,
@@ -34,6 +35,8 @@ export function PartiesScreen() {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [addOpen, setAddOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
+  // Villages the shopkeeper hid this session (component state only; all open by default).
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
 
   const lastBills = useMemo(() => lastBillDateByParty(invoices), [invoices]);
   const recent = useMemo(() => recentCustomers(parties, invoices, 4), [parties, invoices]);
@@ -54,8 +57,18 @@ export function PartiesScreen() {
     [parties, filter, search],
   );
   const groupCounts = useMemo(() => new Map(sections.map((s) => [s.title, s.data.length])), [sections]);
-  const totalMatches = useMemo(() => sections.reduce((n, s) => n + s.data.length, 0), [sections]);
-  const visibleSections = useMemo(() => limitSections(sections, limit), [sections, limit]);
+  const searching = search.trim() !== '';
+  const layout = useMemo(
+    () => layoutPartySections(sections, { limit, collapsed, searching }),
+    [sections, limit, collapsed, searching],
+  );
+  const toggleGroup = (title: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
 
   // Any customer opens their page (balance, open bills, receive payment there).
   const openCustomer = (party: PartyWithLive) => openCustomerPage(party.id);
@@ -69,7 +82,7 @@ export function PartiesScreen() {
     setLimit(PAGE_SIZE);
   };
   const loadMore = () => {
-    if (limit < totalMatches) setLimit((n) => n + PAGE_SIZE);
+    if (limit < layout.visibleRows) setLimit((n) => n + PAGE_SIZE);
   };
 
   const header = (
@@ -105,19 +118,31 @@ export function PartiesScreen() {
     <View style={ui.screen}>
       <DismissKeyboard>
         <SectionList
-          sections={visibleSections}
+          sections={layout.sections}
           keyExtractor={(party) => party.id}
           ListHeaderComponent={header}
-          renderSectionHeader={({ section }) => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: spacing.md, paddingBottom: spacing.sm }}>
-              <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.body, color: wallet.ink }}>
-                {section.title === OTHER_GROUP ? t('partiesOtherGroup') : section.title}
-              </Text>
-              <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary }}>
-                {t('partiesGroupCountLabel', { count: String(groupCounts.get(section.title) ?? 0) })}
-              </Text>
-            </View>
-          )}
+          renderSectionHeader={({ section }) => {
+            const isCollapsed = !searching && collapsed.has(section.title);
+            return (
+              <Pressable
+                onPress={() => toggleGroup(section.title)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: !isCollapsed }}
+                accessibilityLabel={isCollapsed ? t('partiesExpandGroup') : t('partiesCollapseGroup')}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingTop: spacing.md, paddingBottom: spacing.sm, minHeight: 44 }}
+              >
+                <Text style={{ fontFamily: fontFamily.semibold, fontSize: typography.body, color: wallet.ink, flex: 1 }}>
+                  {section.title === OTHER_GROUP ? t('partiesOtherGroup') : section.title}
+                </Text>
+                <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary }}>
+                  {t('partiesGroupCountLabel', { count: String(groupCounts.get(section.title) ?? 0) })}
+                </Text>
+                <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary, width: 16, textAlign: 'center' }}>
+                  {isCollapsed ? '▸' : '▾'}
+                </Text>
+              </Pressable>
+            );
+          }}
           renderItem={({ item }) => (
             <PartyRow
               party={item}
@@ -127,7 +152,7 @@ export function PartiesScreen() {
           )}
           ListEmptyComponent={<EmptyState title={t('search')} />}
           ListFooterComponent={
-            limit < totalMatches ? (
+            limit < layout.visibleRows ? (
               <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary, paddingVertical: spacing.md }}>
                 {t('partiesLoadingMore')}
               </Text>
@@ -188,8 +213,9 @@ function AddPartyModal({ visible, onClose }: { visible: boolean; onClose: () => 
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={ui.screen} edges={['top', 'bottom']}>
       <DismissKeyboard>
-        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={[ui.scroll, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
+        <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={ui.scroll} keyboardShouldPersistTaps="handled">
         <Text style={ui.sectionTitle}>{t('addPartyBtn')}</Text>
         <Field label={t('partyNameLabel')} value={name} onChangeText={setName} />
         <Field label={t('partyPhoneLabel')} keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
@@ -205,6 +231,7 @@ function AddPartyModal({ visible, onClose }: { visible: boolean; onClose: () => 
         </Row>
       </ScrollView>
       </DismissKeyboard>
+      </SafeAreaView>
     </Modal>
   );
 }

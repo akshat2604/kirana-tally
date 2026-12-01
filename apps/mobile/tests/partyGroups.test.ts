@@ -6,6 +6,7 @@ import {
   groupPartiesByVillage,
   initialsOf,
   lastBillDateByParty,
+  layoutPartySections,
   limitSections,
   partyMatchesQuery,
   receivableSummary,
@@ -155,5 +156,51 @@ describe('initialsOf', () => {
     expect(initialsOf('  jain kirana store ')).toBe('JK');
     expect(initialsOf('Mahaveer')).toBe('M');
     expect(initialsOf('')).toBe('?');
+  });
+});
+
+describe('layoutPartySections (collapsible villages)', () => {
+  const sections = [
+    { title: 'A', data: [party({ id: '1', name: 'a' }), party({ id: '2', name: 'b' })] },
+    { title: 'B', data: [party({ id: '3', name: 'c' }), party({ id: '4', name: 'd' }), party({ id: '5', name: 'e' })] },
+  ];
+
+  it('with nothing collapsed behaves like limitSections and counts every row', () => {
+    const out = layoutPartySections(sections, { limit: 3, collapsed: new Set(), searching: false });
+    expect(out.sections).toEqual(limitSections(sections, 3));
+    expect(out.visibleRows).toBe(5);
+  });
+
+  it('keeps a collapsed header with no rows and leaves its rows out of the count', () => {
+    const out = layoutPartySections(sections, { limit: 30, collapsed: new Set(['A']), searching: false });
+    expect(out.sections.map((s) => [s.title, s.data.length])).toEqual([
+      ['A', 0],
+      ['B', 3],
+    ]);
+    expect(out.visibleRows).toBe(3);
+  });
+
+  it('pages over visible rows only, so collapsed rows never use up the limit', () => {
+    const out = layoutPartySections(sections, { limit: 2, collapsed: new Set(['A']), searching: false });
+    expect(out.sections.map((s) => [s.title, s.data.length])).toEqual([
+      ['A', 0],
+      ['B', 2],
+    ]);
+    expect(out.visibleRows).toBe(3);
+  });
+
+  it('shows every group expanded while a search is typed', () => {
+    const out = layoutPartySections(sections, { limit: 30, collapsed: new Set(['A', 'B']), searching: true });
+    expect(out.sections.map((s) => s.data.length)).toEqual([2, 3]);
+    expect(out.visibleRows).toBe(5);
+  });
+
+  it('drops expanded sections that the limit has left empty, but keeps collapsed headers', () => {
+    const out = layoutPartySections(sections, { limit: 2, collapsed: new Set(['B']), searching: false });
+    expect(out.sections.map((s) => [s.title, s.data.length])).toEqual([
+      ['A', 2],
+      ['B', 0],
+    ]);
+    expect(out.visibleRows).toBe(2);
   });
 });

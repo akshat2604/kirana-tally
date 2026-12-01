@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import type { FinalizedInvoice } from '@kirana/shared';
 import { formatRupees } from '../../i18n';
 import { useKiranStore } from '../../store/useKiranStore';
@@ -35,7 +36,7 @@ export function CustomerPage() {
 
   return (
     <Modal visible animationType="slide" onRequestClose={close}>
-      <View style={ui.screen}>
+      <SafeAreaView style={ui.screen} edges={['top', 'bottom']}>
         <ScrollView
           contentContainerStyle={[ui.scroll, { paddingTop: spacing.xl }]}
           keyboardShouldPersistTaps="handled"
@@ -71,10 +72,10 @@ export function CustomerPage() {
             )}
           </Card>
 
-          <CustomerDrafts key={party.id} party={party} />
+          <CustomerDrafts key={party.id} party={party} onOpenInBill={close} />
           <CustomerHistory party={party} onOpenBill={setBillOpen} />
         </ScrollView>
-      </View>
+      </SafeAreaView>
 
       <ReceiptModal party={receiptOpen ? party : null} onClose={() => setReceiptOpen(false)} />
       <BillDetailModal invoice={billOpen} onClose={() => setBillOpen(null)} />

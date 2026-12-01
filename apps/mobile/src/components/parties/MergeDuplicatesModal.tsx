@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useKiranStore } from '../../store/useKiranStore';
 import { villageFromGroup, initialsOf } from '../../store/partyGroups';
 import type { DuplicateKind, DuplicatePair } from '../../store/duplicates';
@@ -86,11 +87,12 @@ export function MergeDuplicatesModal({ visible, onClose, pairs, billCounts }: Me
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: wallet.bg }} edges={['top', 'bottom']}>
       <DismissKeyboard style={{ backgroundColor: wallet.bg }}>
         <ScrollView
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: spacing.lg, paddingTop: 56, paddingBottom: spacing.xl * 2, gap: spacing.lg }}
+          contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xl * 2, gap: spacing.lg }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Pressable
@@ -170,6 +172,7 @@ export function MergeDuplicatesModal({ visible, onClose, pairs, billCounts }: Me
           <MergeByHandSection parties={parties} disabled={!isWritable} onMerge={confirmMerge} />
         </ScrollView>
       </DismissKeyboard>
+      </SafeAreaView>
     </Modal>
   );
 }

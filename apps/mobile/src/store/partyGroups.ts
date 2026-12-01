@@ -135,3 +135,29 @@ export function initialsOf(name: string): string {
   const letters = words.slice(0, 2).map((w) => Array.from(w)[0] ?? '');
   return letters.join('').toUpperCase() || '?';
 }
+
+/**
+ * Sections as the list shows them: collapsed villages keep their header but no rows, and rows in
+ * collapsed villages do not use up the page limit. While a search is typed every village is open.
+ * `visibleRows` counts the rows that can be shown (used for "load more").
+ */
+export function layoutPartySections(
+  sections: PartySection[],
+  opts: { limit: number; collapsed: ReadonlySet<string>; searching: boolean },
+): { sections: PartySection[]; visibleRows: number } {
+  const out: PartySection[] = [];
+  let remaining = Math.max(0, opts.limit);
+  let visibleRows = 0;
+  for (const section of sections) {
+    const isCollapsed = !opts.searching && opts.collapsed.has(section.title);
+    if (isCollapsed) {
+      out.push({ title: section.title, data: [] });
+      continue;
+    }
+    visibleRows += section.data.length;
+    const data = section.data.slice(0, remaining);
+    remaining -= data.length;
+    if (data.length > 0) out.push({ title: section.title, data });
+  }
+  return { sections: out, visibleRows };
+}

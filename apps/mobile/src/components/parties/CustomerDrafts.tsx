@@ -6,19 +6,18 @@ import { useKiranStore } from '../../store/useKiranStore';
 import { isOpenDraft, mergeBlockReason, mergeEligibility, oldestFirst } from '../../store/draftMerge';
 import { MERGE_BLOCK_KEY, MERGE_INELIGIBLE_KEY } from '../../store/draftMergeMessages';
 import { draftSummary } from '../drafts/draftSummary';
-import { dayLabel } from '../../store/billHistory';
 import { fontFamily, spacing, typography, wallet } from '../../theme';
 import { Button, Card, EmptyState, ui } from '../../screens/ui';
+import { DraftRow } from '../drafts/DraftRow';
 import { MergeDraftsDialog } from './MergeDraftsDialog';
 
 /**
  * The customer's open bills, with tick boxes for the ones that can be merged, and the Merge button.
+ * Rows are the Orders tab's DraftRow (closed by default); the tick box sits to its left.
  * Mounted with key=party.id, so the ticks reset when another customer opens.
  */
-export function CustomerDrafts({ party }: { party: PartyWithLive }) {
-  const { t, drafts, isWritable, syncStatus, session, language, mergeCustomerDrafts } = useKiranStore();
-  const locale = language === 'hi' ? 'hi-IN' : 'en-IN';
-  const labels = { today: t('todayLabel'), yesterday: t('yesterdayLabel') };
+export function CustomerDrafts({ party, onOpenInBill }: { party: PartyWithLive; onOpenInBill?: () => void }) {
+  const { t, drafts, isWritable, syncStatus, session, mergeCustomerDrafts } = useKiranStore();
   const [ticked, setTicked] = useState<string[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -61,49 +60,44 @@ export function CustomerDrafts({ party }: { party: PartyWithLive }) {
       ) : (
         rows.map((draft) => {
           const reason = mergeEligibility(draft, { customerId: party.id });
-          const summary = draftSummary(draft);
           const canTick = pickable(draft);
           const isTicked = ticked.includes(draft.id);
-          return (
+          const tickBox = isWritable ? (
             <Pressable
-              key={draft.id}
-              disabled={!canTick}
               onPress={() => toggle(draft.id)}
+              disabled={!canTick}
+              hitSlop={8}
               accessibilityRole={canTick ? 'checkbox' : 'text'}
               accessibilityState={canTick ? { checked: isTicked } : undefined}
-              accessibilityLabel={`${draft.invoiceDate}, ${formatRupees(summary.total)}`}
+              accessibilityLabel={`${draft.invoiceDate}, ${formatRupees(draftSummary(draft).total)}`}
               accessibilityHint={canTick ? t('customerTickHint') : undefined}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm }}
+              style={{ paddingLeft: spacing.md, paddingRight: spacing.xs, minHeight: 44, justifyContent: 'center' }}
             >
-              {isWritable && (
-                <View
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 6,
-                    borderWidth: 2,
-                    borderColor: canTick ? wallet.ink : wallet.cardBorder,
-                    backgroundColor: isTicked ? wallet.ink : wallet.card,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {isTicked && <Text style={{ color: wallet.card, fontSize: 14 }}>✓</Text>}
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontFamily: fontFamily.medium, fontSize: typography.text, color: wallet.ink }}>
-                  {dayLabel(draft.invoiceDate, labels, new Date(), locale)} · {formatRupees(summary.total)}
-                </Text>
-                <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary }}>
-                  {t('customerItemsCount', { count: String(summary.lineCount) })}
-                  {summary.checkCount > 0
-                    ? ` · ${t('customerChecksCount', { count: String(summary.checkCount) })}`
-                    : ''}
-                  {reason ? ` · ${t(MERGE_INELIGIBLE_KEY[reason])}` : ''}
-                </Text>
+              <View
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderRadius: 6,
+                  borderWidth: 2,
+                  borderColor: canTick ? wallet.ink : wallet.cardBorder,
+                  backgroundColor: isTicked ? wallet.ink : wallet.card,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {isTicked && <Text style={{ color: wallet.card, fontSize: 14 }}>✓</Text>}
               </View>
             </Pressable>
+          ) : undefined;
+          return (
+            <View key={draft.id} style={{ gap: spacing.xs }}>
+              <DraftRow draft={draft} leading={tickBox} onOpened={onOpenInBill} />
+              {reason ? (
+                <Text style={{ fontFamily: fontFamily.regular, fontSize: typography.small, color: wallet.secondary, paddingHorizontal: spacing.md }}>
+                  {t(MERGE_INELIGIBLE_KEY[reason])}
+                </Text>
+              ) : null}
+            </View>
           );
         })
       )}

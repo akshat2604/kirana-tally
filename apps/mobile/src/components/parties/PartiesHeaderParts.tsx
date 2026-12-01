@@ -43,7 +43,11 @@ export function UdhaarTotalCard({ total, count }: { total: number; count: number
   );
 }
 
-/** Horizontal strip of the last customers billed; tapping one opens its receipt when allowed. */
+/**
+ * Horizontal strip of the last customers billed. Every tile opens the customer page (balance, bills);
+ * the page itself decides what a read-only phone can change. Was disabled for zero-balance customers
+ * and read-only phones, which made most recent customers look dead.
+ */
 export function RecentCustomersStrip({
   customers,
   onPick,
@@ -51,7 +55,7 @@ export function RecentCustomersStrip({
   customers: PartyWithLive[];
   onPick: (party: PartyWithLive) => void;
 }) {
-  const { t, isWritable } = useKiranStore();
+  const { t } = useKiranStore();
   if (customers.length === 0) return null;
   return (
     <View style={{ gap: 12 }}>
@@ -61,14 +65,12 @@ export function RecentCustomersStrip({
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={{ flexDirection: 'row', gap: 16 }}>
           {customers.map((party, index) => {
-            const tappable = isWritable && party.liveBalance !== 0;
             const first = party.name.trim().split(/\s+/)[0] ?? party.name;
             return (
               <Pressable
                 key={party.id}
-                disabled={!tappable}
                 onPress={() => onPick(party)}
-                accessibilityRole={tappable ? 'button' : 'text'}
+                accessibilityRole="button"
                 accessibilityLabel={party.name}
                 style={{ width: 64, minHeight: 44, alignItems: 'center', gap: 6 }}
               >
