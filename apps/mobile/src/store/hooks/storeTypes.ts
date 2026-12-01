@@ -11,6 +11,7 @@ import type {
 import type { Language, TranslationKey } from '../../i18n';
 import type { PendingCapture } from '../kachaBatch';
 import type {
+  DraftEdit,
   AppTab,
   AuthSession,
   CartLine,
@@ -204,6 +205,7 @@ export interface KiranStoreValue {
   // Sync & Toasts
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
+  draftEdits: Record<string, DraftEdit>;
   dismissFailedNotice: (id: string) => void;
   toastMessage: string | null;
   showToast: (message: string) => void;

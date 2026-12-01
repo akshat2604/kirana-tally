@@ -72,6 +72,8 @@ export interface CartLine {
   isNewItem?: boolean;
   /** A new item whose GST rate the shopkeeper has not picked yet (blocks Make bill until picked). */
   gstNeedsPick?: boolean;
+  /** Came from a draft whose GST was a guess: shown as "5%?" until approved. */
+  gstGuessed?: boolean;
   /** The AI picked the closest item from an unclear name: the shopkeeper should glance at it. */
   needsCheck?: boolean;
   /** The shopkeeper confirmed a new / checked line (tapped Verify or set its price). */
@@ -95,6 +97,15 @@ export interface CartLine {
    * but not on the GST bill (shown in the "Not on pakka bill" section of the cart).
    */
   onPakkaBill: boolean;
+}
+
+/** The Bill tab's state for a draft that was opened there and not yet billed. */
+export interface DraftEdit {
+  cart: CartLine[];
+  partyId?: string;
+  paymentMode: PaymentMode;
+  voiceLogIds: string[];
+  unreadNotes: UnreadNote[];
 }
 
 export interface KnowledgeItemSummary {
@@ -282,6 +293,8 @@ export interface AppPersistedSnapshot {
   draftCart?: CartLine[];
   /** The draft the in-progress bill was loaded from; billing it closes that draft. */
   draftSourceId?: string;
+  /** Unfinished changes to drafts opened on the Bill tab, by draft id (phone only). */
+  draftEdits?: Record<string, DraftEdit>;
   draftPartyId?: string;
   draftPaymentMode?: PaymentMode;
   /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */

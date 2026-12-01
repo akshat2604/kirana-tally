@@ -275,7 +275,7 @@ export function setCartLineGst(
   hsnCode?: string,
 ): CartLine[] {
   return cart.map((l) =>
-    l.lineId === lineId ? { ...l, gstSlab, gstNeedsPick: false, ...(hsnCode ? { hsnCode } : {}) } : l,
+    l.lineId === lineId ? { ...l, gstSlab, gstNeedsPick: false, ...(l.gstGuessed ? { gstGuessed: false } : {}), ...(hsnCode ? { hsnCode } : {}) } : l,
   );
 }
 

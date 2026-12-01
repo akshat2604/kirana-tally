@@ -91,6 +91,7 @@ function EditorSheet({
     setLineOnPakkaBill,
     pickCatalogItemForCartLine,
     makeCartLineNewProduct,
+    shop,
   } = useKiranStore();
   const keyboardOpen = useKeyboardOpen();
   const amount = billRowAmount(line);
@@ -196,9 +197,9 @@ function EditorSheet({
 
   // Compact sheet (owner, 2026-12-01): name, qty, price/total and buttons are always visible.
   // Product search opens on "Change product" (open from the start for new items and guesses);
-  // unit, packs and optional GST sit under "More options".
+  // unit and packs sit under "More options". GST is always in view (owner, 2026-12-01).
   const showProduct = productOpen || productSearchShown;
-  const gstRequired = gstEditable && line.onPakkaBill !== false && Boolean(line.gstNeedsPick);
+  const showGst = line.onPakkaBill !== false && (shop?.gstMode === 'REGULAR' || Boolean(line.gstNeedsPick));
 
   return (
     <View style={styles.sheet}>
@@ -376,7 +377,7 @@ function EditorSheet({
             </ScrollView>
           ) : null}
 
-          {gstRequired || (more && gstEditable && line.onPakkaBill !== false) ? (
+          {showGst && gstEditable ? (
             <View style={styles.field}>
               <Text style={[styles.small, line.gstNeedsPick && styles.warn]}>
                 {t('editorGstLabel')}
@@ -403,6 +404,10 @@ function EditorSheet({
                 ))}
               </View>
             </View>
+          ) : null}
+
+          {showGst && !gstEditable ? (
+            <Text style={styles.small}>{t('editorGstFromItem', { slab: String(line.gstSlab) })}</Text>
           ) : null}
 
           {more ? (
@@ -452,9 +457,6 @@ function EditorSheet({
                     </Pressable>
                   ))}
                 </View>
-              ) : null}
-              {!gstEditable && line.onPakkaBill !== false ? (
-                <Text style={styles.small}>{t('editorGstFromItem', { slab: String(line.gstSlab) })}</Text>
               ) : null}
             </View>
           ) : null}

@@ -63,6 +63,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
   const value: KiranStoreValue = {
     isReady: core.isReady,
+    draftEdits: snapshot.draftEdits ?? {},
     activeTab: core.activeTab,
     setActiveTab: core.setActiveTab,
     session: snapshot.session,

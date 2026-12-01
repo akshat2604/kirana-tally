@@ -60,6 +60,7 @@ export function BillingScreen() {
     setPaymentMode,
     addItemToCart,
     setLineOnPakkaBill,
+    verifyCartItem,
     clearCart,
     finalizeBill,
     saveCartAsKachaSlip,
@@ -608,6 +609,7 @@ export function BillingScreen() {
                   disabled={!isWritable}
                   onOpen={() => setEditLineId(line.lineId)}
                   onUseAsCustomer={() => void useUnreadAsCustomer(line.lineId)}
+                  onApprove={() => verifyCartItem(line.lineId)}
                 />
               ))}
               {kachaLines.length > 0 && (

@@ -27,6 +27,7 @@ import type {
 } from '../../types';
 import { assertCanWrite, canWrite, makeClientId } from '../billingLogic';
 import { draftSnapshotMatches, restoreDraftCart } from '../draftCart';
+import { withDraftEdit } from '../draftEdits';
 import type { StoreCore } from './types';
 
 /** Owns the provider state, refs, hydration and persistence effects shared by every domain hook. */
@@ -141,7 +142,7 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
       if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds, unreadNotes, sourceDraftId)) {
         return prev;
       }
-      const next: AppPersistedSnapshot = {
+      const current: AppPersistedSnapshot = {
         ...prev,
         draftCart: cart,
         draftPartyId,
@@ -150,6 +151,14 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
         draftUnreadNotes: unreadNotes,
         draftSourceId: sourceDraftId,
       };
+      // A draft opened here is saved as it is edited, so moving away loses nothing.
+      const next = withDraftEdit(current, sourceDraftId, {
+        cart,
+        partyId: draftPartyId,
+        paymentMode,
+        voiceLogIds,
+        unreadNotes,
+      });
       void storageRef.current.saveSnapshot(next);
       return next;
     });

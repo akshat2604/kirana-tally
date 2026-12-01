@@ -10,10 +10,11 @@ import { draftLineTotal, draftSummary } from './draftSummary';
 
 /** One read-only accordion row. Starts collapsed; the only work done here is Open in Bill or Delete. */
 export function DraftRow({ draft }: { draft: MobileDraft }) {
-  const { t, isWritable, discardDraft, loadDraftIntoCart, setActiveTab, getKachaPdfUrl, syncStatus } =
+  const { t, isWritable, discardDraft, loadDraftIntoCart, setActiveTab, getKachaPdfUrl, syncStatus, draftEdits } =
     useKiranStore();
   const [expanded, setExpanded] = useState(false);
-  const s = draftSummary(draft);
+  const edit = draftEdits[draft.id];
+  const s = draftSummary(draft, edit);
   const isWhatsapp = draft.channel === 'WHATSAPP_BOT';
 
   const title = s.isPlaceholder
@@ -25,6 +26,7 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
     : (draft.partyName ?? t('walkInCashCustomer'));
   const subtitle = [
     s.ref,
+    s.edited ? t('draftEditedTag') : null,
     draft.invoiceDate,
     t('draftItemsCount', { count: String(s.lineCount) }),
     isWhatsapp ? t('draftViaWhatsapp') : t('draftViaCounter'),
@@ -33,7 +35,8 @@ export function DraftRow({ draft }: { draft: MobileDraft }) {
     .filter(Boolean)
     .join(' · ');
 
-  const checkTexts = draftVerificationChecks(draft).map((c) =>
+  // Once changed on the Bill tab, the draft's own check reasons are out of date.
+  const checkTexts = (edit ? [] : draftVerificationChecks(draft)).map((c) =>
     c.kind === 'KACHA_UNTAGGED'
       ? t('draftCheckKacha', { count: String(c.count) })
       : c.kind === 'UNCLEAR_ITEMS'

@@ -11,12 +11,12 @@ import {
   buildDraftConfirmPatch,
   buildLocalPhotoDraft,
   discardDraftSnapshot,
-  draftToCartState,
   resolveDraftCustomerSnapshot,
   tagKachaHintSnapshot,
   updateDraftFieldsSnapshot,
   withRemotePhotoDraft,
 } from '../actions/drafts';
+import { openDraftState } from '../draftEdits';
 import { draftUploadPayload } from '../../services/sync';
 import type { ConfirmedDraft, DraftFieldsPatch, KiranStoreValue } from './storeTypes';
 import type { StoreCore } from './types';
@@ -186,19 +186,19 @@ export function useDraftActions(core: StoreCore): DraftActions {
   const loadDraftIntoCart = useCallback(
     (draftId: string) => {
       if (!guardWrite()) return;
-      const state = draftToCartState(snapshot.drafts, snapshot.parties, draftId);
+      const state = openDraftState(snapshot, draftId);
       if (!state) return;
       setCart(state.cart);
       setSourceDraftId(draftId);
       setUnreadNotes(state.unreadNotes);
-      setVoiceLogIds([]);
+      setVoiceLogIds(state.voiceLogIds);
       setSelectedParty(state.party);
       setSuggestedParties([]);
       setSuggestedCustomerName(null);
       setPaymentMode(state.paymentMode);
       setActiveTab('billing');
     },
-    [guardWrite, setSelectedParty, snapshot.drafts, snapshot.parties],
+    [guardWrite, setSelectedParty, snapshot],
   );
 
   const discardDraft = useCallback(

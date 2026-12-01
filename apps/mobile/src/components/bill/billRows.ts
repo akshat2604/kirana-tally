@@ -27,6 +27,17 @@ export function billRowNeedsCheck(line: CartLine): boolean {
   return billRowUnpriced(line) || billRowAwaitingVerify(line) || Boolean(line.gstNeedsPick);
 }
 
+/** Everything needed is filled in and only the shopkeeper's OK is missing: one tap approves. */
+export function billRowCanQuickApprove(line: CartLine): boolean {
+  return billRowAwaitingVerify(line) && !line.gstNeedsPick && line.qty > 0;
+}
+
+/** "GST 5%" for a row; "?" while it is a guess; empty while no rate has been picked. */
+export function billRowGstText(line: CartLine): string {
+  if (line.gstNeedsPick) return '';
+  return `GST ${line.gstSlab}%${line.gstGuessed && !line.verified ? '?' : ''}`;
+}
+
 /** Quantity with its unit word, e.g. "2 kg" (rounded to 3 decimals). */
 export function billRowQtyText(line: CartLine, lang: Lang): string {
   const qty = Math.round(line.qty * 1000) / 1000;
