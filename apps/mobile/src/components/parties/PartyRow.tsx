@@ -11,7 +11,7 @@ function fmt(n: number): string {
 
 /**
  * One customer row: avatar, name, "Last bill ..." line, and the live balance on the right.
- * `onPress` is set only when a receipt can be recorded (writable device, balance not zero).
+ * `onPress` opens the customer page.
  */
 export function PartyRow({
   party,
@@ -33,7 +33,7 @@ export function PartyRow({
     <Pressable
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={`${party.name}, ${lastBillLabel}, ${amountText} ${sideText}`}
-      accessibilityHint={onPress ? t('partiesRecordPaymentHint') : undefined}
+      accessibilityHint={onPress ? t('partiesOpenCustomerHint') : undefined}
       onPress={onPress}
       disabled={!onPress}
       style={({ pressed }) => ({

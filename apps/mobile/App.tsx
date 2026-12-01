@@ -13,6 +13,7 @@ import { HeaderBar } from './src/components/HeaderBar';
 import { BottomTabs } from './src/components/BottomTabs';
 import { ClarificationModal } from './src/components/ClarificationModal';
 import { PostBillShareModal } from './src/components/PostBillShareModal';
+import { CustomerPage } from './src/components/parties/CustomerPage';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { BillingScreen } from './src/screens/BillingScreen';
 import { DraftsScreen } from './src/screens/DraftsScreen';
@@ -78,6 +79,7 @@ function Shell() {
       <BottomTabs />
       <ClarificationModal />
       <PostBillShareModal />
+      <CustomerPage />
       <Toast />
     </View>
   );

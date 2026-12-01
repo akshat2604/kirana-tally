@@ -189,6 +189,11 @@ export interface KiranStoreValue {
   dismissedDuplicatePairs: readonly string[];
   /** Remembers "Not the same" for two customers so the finder stops suggesting them. */
   dismissDuplicatePair: (idA: string, idB: string) => void;
+  /** Customer page open over the app (from Khata or Orders); null when closed. */
+  customerPageId: string | null;
+  openCustomerPage: (partyId: string | null) => void;
+  /** Merges open drafts of one customer into one draft on the server (null when refused or failed). */
+  mergeCustomerDrafts: (draftIds: string[]) => Promise<MobileDraft | null>;
 
   // TallyPrime & Settings
   updateShopSettings: (patch: UpdateShopSettingsPayload) => Promise<boolean>;

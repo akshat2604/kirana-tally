@@ -6,6 +6,7 @@ import type { ConfirmedDraft, DraftFieldsPatch, KiranStoreValue } from './hooks/
 import { useCartActions } from './hooks/useCartActions';
 import { useDraftActions } from './hooks/useDraftActions';
 import { useKachaBatchActions } from './hooks/useKachaBatchActions';
+import { useMergeActions } from './hooks/useMergeActions';
 import { useMasterActions } from './hooks/useMasterActions';
 import { usePartyActions } from './hooks/usePartyActions';
 import { useStoreCore } from './hooks/useStoreCore';
@@ -35,6 +36,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
   const masterActions = useMasterActions(core);
   const partyActions = usePartyActions(core);
   const tallyActions = useTallyActions(core, syncAndAuth.syncNow);
+  const mergeActions = useMergeActions(core, syncAndAuth.syncNow);
 
   useAutoSync(core, syncAndAuth.syncNow);
 
@@ -111,6 +113,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
     ...masterActions,
     ...partyActions,
     ...tallyActions,
+    ...mergeActions,
   };
 
   return React.createElement(KiranStoreContext.Provider, { value }, children);
