@@ -45,6 +45,9 @@ export interface StoreCore {
   setCart: Dispatch<SetStateAction<CartLine[]>>;
   /** Identifies the bill being built; a late voice result joins only while this bill is open. */
   billSessionRef: MutableRefObject<string>;
+  /** The draft the open bill was loaded from. */
+  sourceDraftId: string | undefined;
+  setSourceDraftId: Dispatch<SetStateAction<string | undefined>>;
   voiceLogIds: string[];
   setVoiceLogIds: Dispatch<SetStateAction<string[]>>;
   unreadNotes: UnreadNote[];

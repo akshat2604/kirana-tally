@@ -90,4 +90,49 @@ describe('counter sync of a draft approved offline', () => {
     });
     expect(again.statusCode).toBe(409);
   });
+
+  it('takes the stock of the bill, not the slip, when the cart was edited before billing', async () => {
+    const item = (await app.inject({ method: 'GET', url: `${base}/items`, headers: auth() })).json().items[1];
+    const stockNow = async () =>
+      (await app.inject({ method: 'GET', url: `${base}/items/${item.id}`, headers: auth() })).json().item
+        .currentStock as number;
+    const line = {
+      itemId: item.id,
+      itemName: item.name,
+      tallyItemName: item.tallyName,
+      qty: 2,
+      unit: item.baseUnit,
+      rate: 10,
+      isTaxInclusive: true,
+      gstSlab: item.gstSlab,
+    };
+    const before = await stockNow();
+    const draft = (
+      await app.inject({
+        method: 'POST',
+        url: `${base}/drafts`,
+        headers: auth(),
+        payload: { channel: 'COUNTER_APP', documentKind: 'KACHA_SLIP', deductStockOnKacha: true, lines: [line] },
+      })
+    ).json().draft;
+
+    const synced = await app.inject({
+      method: 'POST',
+      url: `${base}/sync/counter`,
+      headers: auth(),
+      payload: {
+        invoices: [
+          {
+            clientEventId: 'cart-bill-1',
+            invoiceDate: '2026-12-01',
+            draftId: draft.id,
+            lines: [{ ...line, qty: 5 }],
+          },
+        ],
+      },
+    });
+
+    expect(synced.json().results[0].status, synced.body).toBe('CREATED');
+    expect(await stockNow()).toBe(before - 5);
+  });
 });

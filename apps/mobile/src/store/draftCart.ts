@@ -10,6 +10,7 @@ export interface RestoredDraft {
   paymentMode: PaymentMode;
   voiceLogIds: string[];
   unreadNotes: UnreadNote[];
+  sourceDraftId?: string;
 }
 
 function isFiniteNumber(value: unknown): value is number {
@@ -72,7 +73,9 @@ export function restoreDraftCart(snapshot: AppPersistedSnapshot): RestoredDraft 
     ? snapshot.draftUnreadNotes.filter(isValidUnreadNote)
     : [];
 
-  return { cart, party, paymentMode, voiceLogIds, unreadNotes };
+  const sourceDraftId = isNonEmptyString(snapshot.draftSourceId) ? snapshot.draftSourceId : undefined;
+
+  return { cart, party, paymentMode, voiceLogIds, unreadNotes, sourceDraftId };
 }
 
 function isValidUnreadNote(value: unknown): value is UnreadNote {
@@ -92,8 +95,10 @@ export function draftSnapshotMatches(
   paymentMode: PaymentMode,
   voiceLogIds: readonly string[] = [],
   unreadNotes: readonly UnreadNote[] = [],
+  sourceDraftId?: string,
 ): boolean {
   return (
+    snapshot.draftSourceId === sourceDraftId &&
     JSON.stringify(snapshot.draftCart ?? []) === JSON.stringify(cart) &&
     snapshot.draftPartyId === partyId &&
     (snapshot.draftPaymentMode ?? 'CASH') === paymentMode &&

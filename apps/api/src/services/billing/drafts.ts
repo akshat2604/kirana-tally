@@ -1,3 +1,4 @@
+import { type KiranStoreOperations } from '../../db/repository.js';
 import {
   AppError,
   type CreateDraftInput,
@@ -190,6 +191,39 @@ export async function updateDraft(
   });
 }
 
+/** Puts back the stock a kacha slip took (when it is cancelled, or replaced by a counter bill). */
+export async function returnKachaStock(
+  deps: BillingDeps,
+  tx: KiranStoreOperations,
+  draft: DraftBillRecord,
+  clientEventId: string,
+  now: string,
+): Promise<void> {
+  if (!draft.stockDeductedOnKacha || draft.lines.length === 0) return;
+  const { enriched, itemMap } = await enrichLines(deps, tx, draft.shopId, draft.lines);
+  for (const line of enriched) {
+    const catalogItem = itemMap.get(line.itemId);
+    const cf = line.conversionFactor ?? 1;
+    const baseQty = line.baseQty ?? round3(line.qty * cf);
+    const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
+    const reverseDelta = draft.voucherType === 'SALES' ? baseQty : -baseQty;
+
+    await tx.appendStockLedgerEntry({
+      id: `sle_${randomUUID()}`,
+      shopId: draft.shopId,
+      itemId: line.itemId,
+      channel: draft.channel,
+      sourceType: 'ADJUSTMENT',
+      sourceId: draft.id,
+      qtyDelta: round3(reverseDelta),
+      unit: baseUnit,
+      rate: line.rate,
+      clientEventId,
+      createdAt: now,
+    });
+  }
+}
+
 export async function deleteDraft(
   deps: BillingDeps,
   shopId: string,
@@ -211,29 +245,8 @@ export async function deleteDraft(
     }
 
     const now = new Date().toISOString();
-    if (existing.stockDeductedOnKacha && existing.lines.length > 0 && existing.status !== 'CANCELLED') {
-      const { enriched, itemMap } = await enrichLines(deps, tx, shopId, existing.lines);
-      for (const line of enriched) {
-        const catalogItem = itemMap.get(line.itemId);
-        const cf = line.conversionFactor ?? 1;
-        const baseQty = line.baseQty ?? round3(line.qty * cf);
-        const baseUnit = line.baseUnit ?? catalogItem?.baseUnit ?? line.unit;
-        const reverseDelta = existing.voucherType === 'SALES' ? baseQty : -baseQty;
-
-        await tx.appendStockLedgerEntry({
-          id: `sle_${randomUUID()}`,
-          shopId,
-          itemId: line.itemId,
-          channel: existing.channel,
-          sourceType: 'ADJUSTMENT',
-          sourceId: existing.id,
-          qtyDelta: round3(reverseDelta),
-          unit: baseUnit,
-          rate: line.rate,
-          clientEventId: `kacha-cancel:${existing.id}`,
-          createdAt: now,
-        });
-      }
+    if (existing.status !== 'CANCELLED') {
+      await returnKachaStock(deps, tx, existing, `kacha-cancel:${existing.id}`, now);
     }
 
     const cancelled: DraftBillRecord = {

@@ -6,6 +6,7 @@ import * as cartActions from '../actions/cart';
 import { liveSession } from '../actions/auth';
 import { resolveBillDate } from '../../components/bill/billDate';
 import type { KiranStoreValue } from './storeTypes';
+import { finalizeCartBill } from '../billing/cartBill';
 import type { StoreCore } from './types';
 
 export type CartActions = Pick<
@@ -37,7 +38,7 @@ export type CartActions = Pick<
 /** Counter cart edits, finalize / kacha slip, and the smart-clarification flow. */
 export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): CartActions {
   const {
-    snapshot, snapshotRef, cart, setCart, unreadNotes, setUnreadNotes,
+    snapshot, snapshotRef, cart, setCart, unreadNotes, setUnreadNotes, sourceDraftId, setSourceDraftId,
     voiceLogIds, setVoiceLogIds, selectedParty, setSelectedParty,
     setSuggestedParties, setSuggestedCustomerName, paymentMode, setPaymentMode,
     setLastFinalizedInvoice, activeClarification, setActiveClarification,
@@ -167,6 +168,7 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
   const clearCart = useCallback(() => {
     billSessionRef.current = billing.makeClientId('bill');
     setCart([]);
+    setSourceDraftId(undefined);
     setVoiceLogIds([]);
     setUnreadNotes([]);
     setSelectedParty(null);
@@ -185,7 +187,7 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
         return null;
       }
 
-      const result = billing.finalizeOfflineInvoice({
+      const billed = finalizeCartBill({
         role,
         shop: snapshot.shop,
         cart,
@@ -200,9 +202,16 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
           channel: 'COUNTER_APP',
           voiceLogIds,
         },
+        drafts: snapshot.drafts,
+        sourceDraftId,
       });
+      if (!billed) {
+        showToast(t('draftAlreadyBilledToast'));
+        return null;
+      }
+      const { result } = billed;
 
-      const next = cartActions.snapshotAfterFinalize(snapshot, result);
+      const next = { ...cartActions.snapshotAfterFinalize(snapshot, result), drafts: billed.drafts };
       persistSnapshot(next);
       clearCart();
       if (result.invoice) {
@@ -217,12 +226,17 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
       if (liveSession(snapshot)) void syncNow();
       return result.invoice ?? null;
     },
-    [cart, clearCart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, syncNow, t, unreadNotes, voiceLogIds],
+    [cart, clearCart, guardWrite, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, sourceDraftId, syncNow, t, unreadNotes, voiceLogIds],
   );
 
   const saveCartAsKachaSlip = useCallback(
     async (options?: { deductStock?: boolean; narration?: string }): Promise<MobileDraft | null> => {
       if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
+      // Saving a loaded draft as another slip would leave two of them to be billed.
+      if (snapshot.drafts.some((d) => d.id === sourceDraftId && d.status !== 'FINALIZED')) {
+        showToast(t('draftCartNoSlipToast'));
+        return null;
+      }
       const deductStock = options?.deductStock ?? true;
       const { draft: localDraft, updatedItems } = billing.saveCartAsKachaSlipLocally({
         role,
@@ -260,7 +274,7 @@ export function useCartActions(core: StoreCore, syncNow: () => Promise<void>): C
       showToast(t('kachaSlipSavedToast'));
       return savedDraft;
     },
-    [cart, clearCart, guardWrite, isOnline, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, t],
+    [cart, clearCart, guardWrite, isOnline, paymentMode, persistSnapshot, role, selectedParty, showToast, snapshot, sourceDraftId, t],
   );
 
   // --- Smart Clarification (saves permanent alias on confirm!) ---

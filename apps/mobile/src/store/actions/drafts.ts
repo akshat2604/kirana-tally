@@ -6,6 +6,7 @@ import type {
   DeviceRole,
   MobileDraft,
   PartyWithLive,
+  UnreadNote,
 } from '../../types';
 import { makeClientId } from '../billingLogic';
 import {
@@ -155,6 +156,8 @@ export interface DraftCartState {
   cart: CartLine[];
   party: PartyWithLive | null;
   paymentMode: NonNullable<MobileDraft['paymentMode']> | 'CASH';
+  /** Slip prices no item was tagged to: shown as rows that block the bill until dealt with. */
+  unreadNotes: UnreadNote[];
 }
 
 /** What the counter shows after "Load into cart" for a draft; null when the draft is missing. */
@@ -170,6 +173,12 @@ export function draftToCartState(
     cart: draftToCartLines(draft),
     party,
     paymentMode: draft.paymentMode ?? 'CASH',
+    unreadNotes: (draft.kachaBillResult?.lines ?? [])
+      .filter((l) => l.status !== 'AUTO_RESOLVED')
+      .map((l) => ({
+        id: makeClientId('unread'),
+        text: `${l.itemText ?? l.rawText ?? `#${l.lineIndex + 1}`} · ₹${l.amount}`,
+      })),
   };
 }
 

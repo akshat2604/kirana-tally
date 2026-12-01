@@ -9,6 +9,7 @@ import {
 import { resolvePhoneParty } from '../phoneParty.js';
 import { recordKachaPrices } from '../priceStats.js';
 import { type BillingDeps, ensureShop, round3 } from './common.js';
+import { returnKachaStock } from './drafts.js';
 import { enrichLines, finalizeInvoiceInTx } from './invoices.js';
 import { kachaLedgerEventId } from './outboxStatus.js';
 import { labelVoiceLogsSafely, recordPricesSafely } from './sideEffects.js';
@@ -65,11 +66,14 @@ export async function syncCounterInvoices(
           }, deps.correctionLog)
         : undefined;
 
-      // A draft approved offline: close it with this bill, and don't take stock it already took.
+      // A bill made from a draft (approved offline, or loaded into the cart) closes that draft.
+      // The bill may differ from the draft, so stock a slip took is given back and the bill takes its own.
       const draft = input.draftId ? await tx.getDraftForUpdate(shopId, input.draftId) : null;
       const openDraft =
         draft && draft.status !== 'FINALIZED' && draft.status !== 'CANCELLED' ? draft : undefined;
-      const skipStockDeduction = Boolean(openDraft?.stockDeductedOnKacha);
+      if (openDraft) {
+        await returnKachaStock(deps, tx, openDraft, `kacha-billed:${openDraft.id}`, new Date().toISOString());
+      }
 
       let created: FinalizedInvoice | undefined;
       if (pakkaLines.length > 0) {
@@ -91,7 +95,6 @@ export async function syncCounterInvoices(
             ? { enableRoundOff: input.enableRoundOff }
             : {}),
           clientEventId: input.clientEventId,
-          skipStockDeduction,
         });
       }
 
@@ -104,7 +107,6 @@ export async function syncCounterInvoices(
           ...(partyId ? { partyId } : {}),
           paymentMode: input.paymentMode ?? 'CASH',
           lines: kachaLines,
-          skipStockDeduction,
         });
       }
 
@@ -112,6 +114,7 @@ export async function syncCounterInvoices(
         await tx.upsertDraft({
           ...openDraft,
           status: 'FINALIZED',
+          ...(openDraft.stockDeductedOnKacha ? { stockDeductedOnKacha: false } : {}),
           ...(created ? { finalizedInvoiceId: created.id } : {}),
           updatedAt: new Date().toISOString(),
         });

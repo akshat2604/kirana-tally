@@ -54,6 +54,8 @@ export function useDraftActions(core: StoreCore): DraftActions {
     setSuggestedParties,
     setSuggestedCustomerName,
     setPaymentMode,
+    setSourceDraftId,
+    setUnreadNotes,
     setActiveTab,
     setLastFinalizedInvoice,
   } = core;
@@ -187,6 +189,8 @@ export function useDraftActions(core: StoreCore): DraftActions {
       const state = draftToCartState(snapshot.drafts, snapshot.parties, draftId);
       if (!state) return;
       setCart(state.cart);
+      setSourceDraftId(draftId);
+      setUnreadNotes(state.unreadNotes);
       setVoiceLogIds([]);
       setSelectedParty(state.party);
       setSuggestedParties([]);

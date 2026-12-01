@@ -278,6 +278,8 @@ export interface AppPersistedSnapshot {
   lastSyncedAt?: string;
   /** In-progress counter bill, kept across app restarts (see store/draftCart.ts). */
   draftCart?: CartLine[];
+  /** The draft the in-progress bill was loaded from; billing it closes that draft. */
+  draftSourceId?: string;
   draftPartyId?: string;
   draftPaymentMode?: PaymentMode;
   /** Voice-log records behind the in-progress bill (sent with the invoice on sync). */

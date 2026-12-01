@@ -32,6 +32,7 @@ type Translate = (key: TranslationKey, params?: Record<string, string | number>)
 /** The persisted draft-cart fields once a bill is final: it must not come back after a restart. */
 export const CLEARED_DRAFT_FIELDS = {
   draftCart: [] as CartLine[],
+  draftSourceId: undefined,
   draftPartyId: undefined,
   draftPaymentMode: undefined,
   draftVoiceLogIds: [] as string[],

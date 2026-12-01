@@ -46,6 +46,7 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
   // Identifies the bill being built. A recording queued now carries it; a late result joins only while this bill is still open.
   const billSessionRef = useRef<string>(makeClientId('bill'));
   const [voiceLogIds, setVoiceLogIds] = useState<string[]>([]);
+  const [sourceDraftId, setSourceDraftId] = useState<string | undefined>(undefined);
   // Heard words no bill line used; they block "Make bill" until fixed or dismissed.
   const [unreadNotes, setUnreadNotes] = useState<UnreadNote[]>([]);
   const [selectedParty, setSelectedPartyState] = useState<PartyWithLive | null>(null);
@@ -117,6 +118,7 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
       setSnapshot(loaded);
       setCart(restored.cart);
       setVoiceLogIds(restored.voiceLogIds);
+      setSourceDraftId(restored.sourceDraftId);
       setUnreadNotes(restored.unreadNotes);
       setSelectedParty(restored.party);
       setPaymentMode(restored.paymentMode);
@@ -136,7 +138,7 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
   useEffect(() => {
     if (!isReady) return;
     setSnapshot((prev) => {
-      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds, unreadNotes)) {
+      if (draftSnapshotMatches(prev, cart, draftPartyId, paymentMode, voiceLogIds, unreadNotes, sourceDraftId)) {
         return prev;
       }
       const next: AppPersistedSnapshot = {
@@ -146,6 +148,7 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
         draftPaymentMode: paymentMode,
         draftVoiceLogIds: voiceLogIds,
         draftUnreadNotes: unreadNotes,
+        draftSourceId: sourceDraftId,
       };
       void storageRef.current.saveSnapshot(next);
       return next;
@@ -156,12 +159,19 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
     paymentMode,
     voiceLogIds,
     unreadNotes,
+    sourceDraftId,
     isReady,
+    snapshot.draftSourceId,
     snapshot.draftCart,
     snapshot.draftVoiceLogIds,
     snapshot.draftPartyId,
     snapshot.draftPaymentMode,
   ]);
+
+  // An emptied bill is no longer that draft's bill.
+  useEffect(() => {
+    if (isReady && cart.length === 0 && unreadNotes.length === 0) setSourceDraftId(undefined);
+  }, [cart, unreadNotes, isReady]);
 
   const role: DeviceRole = snapshot.session?.role ?? 'READ_ONLY_STAFF';
   const isWritable = canWrite(role);
@@ -223,6 +233,8 @@ export function useStoreCore(storage?: KiranStorage): StoreCore {
     cartRef,
     setCart,
     billSessionRef,
+    sourceDraftId,
+    setSourceDraftId,
     voiceLogIds,
     setVoiceLogIds,
     unreadNotes,
