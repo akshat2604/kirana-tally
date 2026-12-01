@@ -8,6 +8,7 @@ import {
   newCustomerChipName,
   parseQuickOrderText,
   upsertCartLine,
+  applyQuickOrderToCart,
 } from '../billingLogic';
 import { firstUnreadPhraseLine } from '../unreadFirst';
 import { createVoiceSubmitGuard } from '../voiceSubmitGuard';
@@ -118,16 +119,19 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
           });
         }
 
-        if (parsed.lines.length > 0) {
+        const cartSets = parsed.cartSets ?? [];
+        const cartRemovals = parsed.cartRemovals ?? [];
+        if (parsed.lines.length > 0 || cartSets.length > 0 || cartRemovals.length > 0) {
           // Same unusual-price check as the server, on the shop's own recent bills (drift item 5).
-          const enrichedLines = flagUnusualCartPrices(
-            enrichLinesWithSuggestedRate(parsed.lines, snapshot.items, getItemSuggestedRate),
-            shopPriceHistory(snapshot.invoices, snapshot.kachaSlips ?? []),
-          );
-          setCart((prev) => enrichedLines.reduce((acc, l) => upsertCartLine(acc, l), prev));
+          const history = shopPriceHistory(snapshot.invoices, snapshot.kachaSlips ?? []);
+          const prepare = (lines: typeof parsed.lines) =>
+            flagUnusualCartPrices(enrichLinesWithSuggestedRate(lines, snapshot.items, getItemSuggestedRate), history);
+          const order = { lines: prepare(parsed.lines), cartSets: prepare(cartSets), cartRemovals };
+          // Spoken corrections ("maggi 5 kar do", "atta hata do") change the cart (drift item 4).
+          setCart((prev) => applyQuickOrderToCart(prev, order));
         }
         if (parsed.clarifications.length > 0) setActiveClarification(parsed.clarifications[0]);
-        addedCount = parsed.lines.length;
+        addedCount = parsed.lines.length + (parsed.cartSets?.length ?? 0) + (parsed.cartRemovals?.length ?? 0);
         const newCount = parsed.lines.filter((l) => l.isNewItem).length;
         if (newCount > 0) {
           showToast(t('voiceNewItemsAdded', { count: String(newCount) }));

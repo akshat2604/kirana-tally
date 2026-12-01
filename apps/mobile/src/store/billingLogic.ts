@@ -24,6 +24,7 @@ export type { QuickOrderParseResult, QuickOrderResult } from './billing/quickOrd
 export { AUTO_PARTY_SCORE, PARTY_CUE_RE, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './billing/quickOrder/partyDecision';
 export type { QuickPartyDecision } from './billing/quickOrder/partyDecision';
 export { parseQuickOrderText } from './billing/quickOrder/parseQuickOrderText';
+export { applyQuickOrderToCart } from './billing/quickOrder/corrections';
 
 export type { FinalizeInvoiceResult } from './billing/finalize';
 export { applyInvoiceStockAndPartyDeltas, applyKachaSlipDeltas, finalizeOfflineInvoice } from './billing/finalize';

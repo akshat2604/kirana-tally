@@ -1,10 +1,11 @@
 // Offline quick-order parser: turns a spoken or typed order into cart lines (one pass per clause).
 // Stage split of the former single loop body (Phase 4 refactor). Each stage keeps the code of the
 // original branch; `continue` in the old loop is `return true` from a stage that handled the clause.
-import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, isGenericItemWord, matchCatalogItem, matchParty, parseIndianQuantity } from '@kirana/shared';
+import { analyzeSpokenPack, buildProvisionalInvoiceLine, cleanSpokenItemName, extractSpokenRate, inferPricingFromSpokenAmount, isGenericItemWord, matchCatalogItem, matchParty, parseIndianQuantity, provisionalItemIdFor } from '@kirana/shared';
 import type { PaymentMode } from '@kirana/shared';
 import type { CartLine, ClarificationRequest, PartyWithLive, StockItemWithLive } from '../../../types';
 import { buildCartLineFromItem, invoiceLineToCartLine } from '../cartLines';
+import { consolidateQuickOrder, prepareClause, type CorrectionState, type QuickOrderEntry } from './corrections';
 import { normalizePartyText, isItemLikeText, partyNameFromClause, resolveQuickOrderParty } from './partyDecision';
 import { CREDIT_MODE_RE, UPI_MODE_RE, PAYMENT_ONLY_WORD_RE, OFFLINE_DIMENSION_RE, OFFLINE_WEIGHT_OR_PACK_RE, movePackCountFirst } from './clauseText';
 import type { QuickOrderParseResult } from './types';
@@ -103,7 +104,7 @@ function pushLine(ctx: QuickOrderContext, line: CartLine): void {
 
 function addPartySuggestions(ctx: QuickOrderContext, parties: readonly PartyWithLive[]): void {
   for (const p of parties) {
-    if (ctx.partySuggestions.length < 2 && !ctx.partySuggestions.some((s) => s.id === p.id)) {
+    if (!ctx.partySuggestions.some((s) => s.id === p.id)) {
       ctx.partySuggestions.push(p);
     }
   }
@@ -364,24 +365,32 @@ export function parseQuickOrderText(
       ? 'UPI'
       : undefined;
 
+  // Server text rules (drift item 4): Mewari words, spoken corrections, cross-script duplicates.
+  const correctionState: CorrectionState = { pending: false };
+  const entries: QuickOrderEntry[] = [];
+  let previousItemText: string | undefined;
   for (const rawClause of splitQuickOrderClauses(text)) {
+    const prepared = prepareClause(rawClause, correctionState, previousItemText);
+    if (!prepared) continue;
     ctx.spokenItem = undefined;
-    ctx.facts = analyzeClause(rawClause);
-    if (isPaymentOnlyClause(ctx.facts)) continue;
-    if (handleCustomerClause(ctx)) continue;
-    if (handleBareCustomerName(ctx)) continue;
-    if (handleAmountLine(ctx)) continue;
-    if (handleSizeLine(ctx)) continue;
-    const itemMatch = weakGenericGuessAsUnknown(ctx, matchItemForClause(ctx));
-    if (handleUnknownItem(ctx, itemMatch)) continue;
-    if (handleClarifyItem(ctx, itemMatch)) continue;
-    const matchedItem = itemMatch.bestMatch as StockItemWithLive;
-    if (handleRupeeOrder(ctx, matchedItem)) continue;
-    handleQuantityLine(ctx, matchedItem);
+    ctx.facts = analyzeClause(prepared.text);
+    if (prepared.action === 'REMOVE') {
+      entries.push({ kind: 'remove', itemId: removalTargetId(ctx) });
+      continue;
+    }
+    const before = ctx.lines.length;
+    parseClauseStages(ctx);
+    for (const line of ctx.lines.slice(before)) {
+      entries.push({ kind: 'line', line, action: prepared.action });
+      previousItemText = line.spokenText ?? line.itemName;
+    }
   }
+  const { lines, cartSets, cartRemovals } = consolidateQuickOrder(entries);
 
   return {
-    lines: ctx.lines,
+    lines,
+    ...(cartSets.length > 0 ? { cartSets } : {}),
+    ...(cartRemovals.length > 0 ? { cartRemovals } : {}),
     matchedParty: ctx.matchedParty,
     partySuggestions: ctx.partySuggestions,
     ...(ctx.unknownPartyName && !ctx.matchedParty && ctx.partySuggestions.length === 0
@@ -391,4 +400,28 @@ export function parseQuickOrderText(
     clarifications: ctx.clarifications,
     unmatchedClauses: ctx.unmatchedClauses,
   };
+}
+
+/** The item a "hata do" clause names: a catalog match, else the new-item id of the words. */
+function removalTargetId(ctx: QuickOrderContext): string {
+  const words = cleanSpokenItemName(ctx.facts.itemQuery);
+  const match = matchCatalogItem(words, ctx.items);
+  return match.decision === 'AUTO_MATCH' && match.bestMatch ? match.bestMatch.id : provisionalItemIdFor(words);
+}
+
+/** Runs the clause stages in order; each pushes lines/clarifications into the context. */
+function parseClauseStages(ctx: QuickOrderContext): void {
+  {
+    if (isPaymentOnlyClause(ctx.facts)) return;
+    if (handleCustomerClause(ctx)) return;
+    if (handleBareCustomerName(ctx)) return;
+    if (handleAmountLine(ctx)) return;
+    if (handleSizeLine(ctx)) return;
+    const itemMatch = weakGenericGuessAsUnknown(ctx, matchItemForClause(ctx));
+    if (handleUnknownItem(ctx, itemMatch)) return;
+    if (handleClarifyItem(ctx, itemMatch)) return;
+    const matchedItem = itemMatch.bestMatch as StockItemWithLive;
+    if (handleRupeeOrder(ctx, matchedItem)) return;
+    handleQuantityLine(ctx, matchedItem);
+  }
 }
