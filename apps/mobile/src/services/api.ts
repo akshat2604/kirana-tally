@@ -630,6 +630,20 @@ export class KiranApiClient {
     await this.requestJson<unknown>('DELETE', `/api/shops/${shopId}/drafts/${draftId}`);
   }
 
+  /**
+   * Merges 2-10 open bills of one customer into a new draft. The phone picks `mergedDraftId`
+   * (`merge_<a>_<b>`) so a retry after a dropped connection returns the same draft.
+   */
+  async mergeDrafts(shopId: string, mergedDraftId: string, draftIds: string[]): Promise<MobileDraft> {
+    const data = await this.requestJson<RawRecord>(
+      'POST',
+      `/api/shops/${shopId}/drafts/merge`,
+      { mergedDraftId, draftIds },
+    );
+    const raw = (data.draft as RawRecord | undefined) ?? data;
+    return normalizeDraft(raw);
+  }
+
   /** Owner approves a draft line's GST rate (line index into the draft's lines). */
   async approveDraftLineGst(
     shopId: string,

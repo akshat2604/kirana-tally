@@ -23,6 +23,7 @@ import {
   listDrafts,
   updateDraft,
 } from './billing/drafts.js';
+import { mergeDrafts } from './billing/draftMerge.js';
 import { getInvoice, listInvoices } from './billing/invoices.js';
 import { createReceipt, listReceipts } from './billing/receipts.js';
 import { type CorrectionLogStore } from './correctionLog.js';
@@ -96,6 +97,13 @@ export class BillingServiceImpl implements BillingService {
 
   async deleteDraft(shopId: string, draftId: string): Promise<DraftBillRecord> {
     return deleteDraft(this.deps, shopId, draftId);
+  }
+
+  async mergeDrafts(
+    shopId: string,
+    input: { mergedDraftId: string; draftIds: string[] },
+  ): Promise<{ draft: DraftBillRecord; created: boolean }> {
+    return mergeDrafts(this.deps, shopId, input);
   }
 
   async confirmDraft(

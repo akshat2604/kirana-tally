@@ -531,6 +531,10 @@ export interface BillingService {
     patch: UpdateDraftInput,
   ): Promise<DraftBillRecord>;
   deleteDraft(shopId: string, draftId: string): Promise<DraftBillRecord>;
+  mergeDrafts(
+    shopId: string,
+    input: { mergedDraftId: string; draftIds: string[] },
+  ): Promise<{ draft: DraftBillRecord; created: boolean }>;
   confirmDraft(
     shopId: string,
     draftId: string,

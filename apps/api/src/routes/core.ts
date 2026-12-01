@@ -8,6 +8,7 @@ import {
 } from '@kirana/shared';
 import { z } from 'zod';
 import { approveDraftLineGst, draftWithGst } from '../services/billing.js';
+import { MERGE_DRAFT_ID_RE } from '../services/billing/draftMerge.js';
 import {
   logItemAliasAdded,
   logItemMerged,
@@ -75,6 +76,11 @@ const SyncCounterBody = z.object({ invoices: z.array(CounterInvoiceSchema).min(1
 const DraftLinesBody = z
   .object({ lines: z.array(InvoiceLineInputSchema).optional() })
   .passthrough();
+/** Count and duplicate limits are checked by the service (a refusal is a 409, not a 400). */
+const DraftMergeBody = z.object({
+  mergedDraftId: z.string().regex(MERGE_DRAFT_ID_RE, 'mergedDraftId must be a phone merge id'),
+  draftIds: z.array(z.string().min(1)),
+});
 const ImportMastersBody = z
   .object({
     xml: z.string().min(1).optional(),
@@ -369,6 +375,15 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
     const { gstSlab } = z.object({ gstSlab: GstSlabSchema }).parse(request.body ?? {});
     const draft = await approveDraftLineGst(ctx.repo, shopId, draftId, index, gstSlab);
     return { draft: await draftWithGst(ctx.repo, shopId, draft, ctx.adminStore) };
+  });
+
+  // Merges open bills of one customer into a new draft; the phone picks the id (see MERGE_DRAFT_ID_RE).
+  app.post('/api/shops/:shopId/drafts/merge', write, async (request, reply) => {
+    const { shopId } = ShopParams.parse(request.params);
+    const input = DraftMergeBody.parse(request.body ?? {});
+    const result = await billingService.mergeDrafts(shopId, input);
+    const draft = await draftWithGst(ctx.repo, shopId, result.draft, ctx.adminStore);
+    return reply.code(result.created ? 201 : 200).send({ draft });
   });
 
   app.delete('/api/shops/:shopId/drafts/:draftId', write, async (request) => {
