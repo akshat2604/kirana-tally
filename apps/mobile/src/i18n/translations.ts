@@ -111,6 +111,13 @@ export const en = {
   aiInputFailed: 'Could not read this recording',
   aiInputFailedPhoto: 'Could not read this photo',
   draftChecksCount: '{count} to check',
+  draftItemsCount: '{count} items',
+  draftMoreLines: '+{count} more',
+  openInBillBtn: 'Open in Bill',
+  deleteDraftBtn: 'Delete',
+  deleteDraftTitle: 'Delete this draft?',
+  draftViaWhatsapp: 'WhatsApp',
+  draftViaCounter: 'Counter',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'Scan Product Barcode',
@@ -656,6 +663,13 @@ export const hi: Record<TranslationKey, string> = {
   aiInputFailed: 'यह रिकॉर्डिंग पढ़ी नहीं जा सकी',
   aiInputFailedPhoto: 'यह फ़ोटो पढ़ी नहीं जा सकी',
   draftChecksCount: '{count} जाँच बाकी',
+  draftItemsCount: '{count} सामान',
+  draftMoreLines: '+{count} और',
+  openInBillBtn: 'बिल में खोलें',
+  deleteDraftBtn: 'हटाएं',
+  deleteDraftTitle: 'यह ड्राफ्ट हटाएं?',
+  draftViaWhatsapp: 'WhatsApp',
+  draftViaCounter: 'काउंटर',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'प्रोडक्ट बारकोड स्कैन करें',
