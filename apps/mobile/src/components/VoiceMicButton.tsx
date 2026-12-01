@@ -5,6 +5,7 @@ import { useKiranStore } from '../store/useKiranStore';
 import type { VoiceNoItemsOutcome } from '../store/voiceNoItemsOutcome';
 import { colors, spacing } from '../theme';
 import { wallet } from '../theme/colors';
+import { micStartResultKey } from './micStartFailure';
 import { useVoiceRecorder } from './useVoiceRecorder';
 
 interface NothingUnderstood {
@@ -20,19 +21,15 @@ interface NothingUnderstood {
  */
 export function VoiceMicButton({ disabled }: { disabled?: boolean }) {
   const { t, applyVoiceOrQuickText, showToast } = useKiranStore();
-  const { isRecording, elapsedSec, start, stop, lastStartError } = useVoiceRecorder();
+  const { isRecording, elapsedSec, start, stop } = useVoiceRecorder();
   const [sending, setSending] = useState(false);
   const [nothing, setNothing] = useState<NothingUnderstood | null>(null);
   const sendingRef = useRef(false);
   const blocked = disabled || sending;
 
   const beginRecording = async () => {
-    const result = await start();
-    if (result === 'denied') showToast(t('micPermissionDenied'));
-    else if (result === 'error') {
-      const detail = lastStartError();
-      showToast(detail ? `${t('micStartError')} (${detail})` : t('micStartError'));
-    }
+    const key = micStartResultKey(await start());
+    if (key) showToast(t(key));
   };
 
   const onPress = async () => {

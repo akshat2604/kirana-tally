@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
 import { colors, radius, shadow, spacing } from '../theme';
+import { micStartResultKey } from './micStartFailure';
 import { useVoiceRecorder } from './useVoiceRecorder';
 import { DismissKeyboard } from './DismissKeyboard';
 
@@ -43,10 +44,8 @@ export function VoiceOrderModal({ visible, onClose }: VoiceOrderModalProps) {
       return;
     }
 
-    const result = await start();
-    if (result !== 'started') {
-      setFeedback(result === 'denied' ? t('micPermissionDenied') : t('micStartError'));
-    }
+    const key = micStartResultKey(await start());
+    if (key) setFeedback(t(key));
   };
 
   const close = async () => {

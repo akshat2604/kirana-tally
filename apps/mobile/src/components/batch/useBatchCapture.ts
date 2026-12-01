@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { useKiranStore } from '../../store/useKiranStore';
+import { micStartResultKey } from '../micStartFailure';
 import { useVoiceRecorder } from '../useVoiceRecorder';
 import { photoTakenAt } from '../../store/photoDate';
 import { KiranApiClient } from '../../services/api';
@@ -159,12 +160,8 @@ export function useBatchCapture() {
     try {
       if (!recorder.isRecording) {
         voiceStartedAt.current = new Date().toISOString();
-        const result = await recorder.start();
-        if (result === 'denied') showToast(t('micPermissionDenied'));
-        else if (result === 'error') {
-          const detail = recorder.lastStartError();
-          showToast(detail ? `${t('micStartError')} (${detail})` : t('micStartError'));
-        }
+        const key = micStartResultKey(await recorder.start());
+        if (key) showToast(t(key));
         return;
       }
       const uri = await recorder.stop();
