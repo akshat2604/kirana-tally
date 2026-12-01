@@ -58,7 +58,7 @@ function currentToken(): string | null {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   /** The login request itself is sent without a token and does not trigger the 401 handler. */
   auth?: boolean;
@@ -114,6 +114,10 @@ export function get<T>(path: string): Promise<T> {
 
 export function post<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: 'POST', body: body ?? {} });
+}
+
+export function del<T>(path: string): Promise<T> {
+  return request<T>(path, { method: 'DELETE' });
 }
 
 /** Fetches a binary response (e.g. recording audio) with the bearer token, for use in an object URL. */

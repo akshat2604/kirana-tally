@@ -34,6 +34,7 @@ import type {
   KiranRepository,
   KiranStoreOperations,
   PriceObservationQuery,
+  ShopMemberRecord,
 } from './repository.js';
 
 export function normalizeIndianPhone(phone: string): string {
@@ -224,6 +225,25 @@ class MemoryStoreOperations implements KiranStoreOperations {
     return structuredClone(copy);
   }
 
+  async removeUserShop(userId: string, shopId: string): Promise<boolean> {
+    return this.s.userShops.delete(`${userId}::${shopId}`);
+  }
+
+  async listShopMembers(shopId: string): Promise<ShopMemberRecord[]> {
+    const out: ShopMemberRecord[] = [];
+    for (const rec of this.s.userShops.values()) {
+      if (rec.shopId !== shopId) continue;
+      const user = this.s.users.get(rec.userId);
+      if (!user) continue;
+      out.push({
+        ...structuredClone(rec),
+        phone: user.phone,
+        ...(user.name ? { name: user.name } : {}),
+      });
+    }
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.phone.localeCompare(b.phone));
+  }
+
   async getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null> {
     const rec = this.s.devices.get(`${shopId}::${deviceId}`);
     return rec ? structuredClone(rec) : null;
@@ -300,6 +320,12 @@ class MemoryStoreOperations implements KiranStoreOperations {
     if (!otp) return 0;
     otp.failedAttempts = (otp.failedAttempts ?? 0) + 1;
     return otp.failedAttempts;
+  }
+
+  async listActiveOtps(nowIso: string): Promise<OtpCodeRecord[]> {
+    return this.s.otpCodes
+      .filter((o) => !o.consumedAt && o.expiresAt > nowIso)
+      .map((o) => structuredClone(o));
   }
 
   async recordAuthAttempt(key: string, atIso: string): Promise<void> {

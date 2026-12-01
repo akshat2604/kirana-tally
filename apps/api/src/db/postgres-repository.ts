@@ -1,6 +1,6 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { randomUUID } from 'node:crypto';
@@ -51,6 +51,7 @@ import type {
   KiranRepository,
   KiranStoreOperations,
   PriceObservationQuery,
+  ShopMemberRecord,
 } from './repository.js';
 import {
   dbSchema,
@@ -584,6 +585,38 @@ class PostgresStoreOperations implements KiranStoreOperations {
     }));
   }
 
+  async removeUserShop(userId: string, shopId: string): Promise<boolean> {
+    const removed = await this.db
+      .delete(userShops)
+      .where(and(eq(userShops.userId, userId), eq(userShops.shopId, shopId)))
+      .returning({ userId: userShops.userId });
+    return removed.length > 0;
+  }
+
+  async listShopMembers(shopId: string): Promise<ShopMemberRecord[]> {
+    const rows = await this.db
+      .select({
+        userId: userShops.userId,
+        shopId: userShops.shopId,
+        role: userShops.role,
+        createdAt: userShops.createdAt,
+        phone: users.phone,
+        name: users.name,
+      })
+      .from(userShops)
+      .innerJoin(users, eq(users.id, userShops.userId))
+      .where(eq(userShops.shopId, shopId))
+      .orderBy(asc(userShops.createdAt), asc(users.phone));
+    return rows.map((r) => ({
+      userId: r.userId,
+      shopId: r.shopId,
+      role: r.role as UserRole,
+      createdAt: r.createdAt,
+      phone: r.phone,
+      ...(r.name ? { name: r.name } : {}),
+    }));
+  }
+
   async getUserShop(userId: string, shopId: string): Promise<UserShopRecord | null> {
     const [row] = await this.db
       .select()
@@ -736,6 +769,15 @@ class PostgresStoreOperations implements KiranStoreOperations {
       .where(eq(otpCodes.id, otpId))
       .returning({ failedAttempts: otpCodes.failedAttempts });
     return row?.failedAttempts ?? 0;
+  }
+
+  async listActiveOtps(nowIso: string): Promise<OtpCodeRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(otpCodes)
+      .where(and(isNull(otpCodes.consumedAt), gt(otpCodes.expiresAt, nowIso)))
+      .orderBy(desc(otpCodes.createdAt));
+    return rows.map(mapOtpRow);
   }
 
   async recordAuthAttempt(key: string, atIso: string): Promise<void> {

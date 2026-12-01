@@ -30,6 +30,12 @@ import type {
   UserShopRecord,
 } from '../types.js';
 
+/** A shop membership with the member's phone and name (for the admin tool). */
+export interface ShopMemberRecord extends UserShopRecord {
+  phone: string;
+  name?: string;
+}
+
 export interface PriceObservationQuery {
   shopId?: string;
   itemId?: string;
@@ -58,6 +64,9 @@ export interface KiranStoreOperations {
   getUserShops(userId: string): Promise<UserShopRecord[]>;
   getUserShop(userId: string, shopId: string): Promise<UserShopRecord | null>;
   upsertUserShop(record: UserShopRecord): Promise<UserShopRecord>;
+  /** Deletes one membership; false when the user was not a member of the shop. */
+  removeUserShop(userId: string, shopId: string): Promise<boolean>;
+  listShopMembers(shopId: string): Promise<ShopMemberRecord[]>;
   getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null>;
   getActivePrimaryDevice(shopId: string): Promise<DeviceRecord | null>;
   listDevices(shopId: string): Promise<DeviceRecord[]>;
@@ -68,6 +77,8 @@ export interface KiranStoreOperations {
   markOtpConsumed(otpId: string): Promise<void>;
   /** Adds one wrong guess to a code and returns the new count. */
   incrementOtpFailedAttempts(otpId: string): Promise<number>;
+  /** Codes not consumed and not yet expired at `nowIso` (locked codes are the caller's to drop). */
+  listActiveOtps(nowIso: string): Promise<OtpCodeRecord[]>;
 
   // Login rate limits
   recordAuthAttempt(key: string, atIso: string): Promise<void>;

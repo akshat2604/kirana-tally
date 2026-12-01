@@ -18,7 +18,7 @@ let token = '';
 
 beforeAll(async () => {
   pglite = await PGlite.create();
-  socketServer = new PGLiteSocketServer({ db: pglite, port: PORT, host: '127.0.0.1', maxConnections: 10 });
+  socketServer = new PGLiteSocketServer({ db: pglite, port: PORT, host: '127.0.0.1', maxConnections: 25 });
   await socketServer.start();
 
   // Starts against an EMPTY database: createRepository must create the tables and seed.
@@ -491,5 +491,45 @@ describe('Postgres login limits', () => {
     const codes = results.map((r) => r.json().code);
     expect(codes.filter((c) => c === 'INVALID_OTP')).toHaveLength(5);
     expect(codes.filter((c) => c === 'OTP_LOCKED')).toHaveLength(15);
+  });
+});
+
+describe('Postgres admin members and active login codes', () => {
+  it('lists members with phone and role, removes a membership once, and lists only usable codes', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const phone = `+9198${String(now).slice(-8)}`;
+      const user = await repo.upsertUser({
+        id: `user_pg_members_${now}`,
+        phone,
+        createdAt: new Date(now).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+      });
+      await repo.upsertUserShop({
+        userId: user.id,
+        shopId: DEMO_SHOP_ID,
+        role: 'READ_ONLY_STAFF',
+        createdAt: new Date(now).toISOString(),
+      });
+      const members = await repo.listShopMembers(DEMO_SHOP_ID);
+      expect(members).toContainEqual(expect.objectContaining({ phone, role: 'READ_ONLY_STAFF', userId: user.id }));
+
+      expect(await repo.removeUserShop(user.id, DEMO_SHOP_ID)).toBe(true);
+      expect(await repo.removeUserShop(user.id, DEMO_SHOP_ID)).toBe(false);
+      expect((await repo.listShopMembers(DEMO_SHOP_ID)).some((m) => m.userId === user.id)).toBe(false);
+
+      const future = new Date(now + 600_000).toISOString();
+      const past = new Date(now - 600_000).toISOString();
+      const usablePhone = `+9197${String(now).slice(-8)}`;
+      await repo.createOtpCode({ id: `otp_pg_usable_${now}`, phone: usablePhone, code: '101010', expiresAt: future, createdAt: new Date(now).toISOString() });
+      await repo.createOtpCode({ id: `otp_pg_expired_${now}`, phone: usablePhone, code: '202020', expiresAt: past, createdAt: new Date(now).toISOString() });
+      await repo.createOtpCode({ id: `otp_pg_consumed_${now}`, phone: usablePhone, code: '303030', expiresAt: future, createdAt: new Date(now).toISOString() });
+      await repo.markOtpConsumed(`otp_pg_consumed_${now}`);
+      const active = (await repo.listActiveOtps(new Date(now).toISOString())).filter((o) => o.phone === usablePhone);
+      expect(active.map((o) => o.id)).toEqual([`otp_pg_usable_${now}`]);
+    } finally {
+      await repo.close();
+    }
   });
 });
