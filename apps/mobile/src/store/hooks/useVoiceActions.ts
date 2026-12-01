@@ -24,6 +24,7 @@ import {
   splitUnreadWords,
   withQueuedAiInput,
 } from '../actions/voice';
+import { planLateReply, withLateDraft } from '../actions/lateVoice';
 import type { KiranStoreValue } from './storeTypes';
 import type { StoreCore } from './types';
 
@@ -59,7 +60,8 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
     setPaymentMode,
     setActiveClarification,
     billSessionRef,
-    persistSnapshot,
+    setSnapshot,
+    storageRef,
     apiRef,
     isOnline,
     guardWrite,
@@ -76,6 +78,15 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
       if (!guardWrite()) return { addedCount: 0, queuedOffline: false };
 
       const audioUri = options?.audioUri;
+      // The bill on screen now. The reply may arrive after it was cleared, billed or replaced.
+      const sentBill = billSessionRef.current;
+      // Functional update: the snapshot may have changed while the request was waiting.
+      const saveSnapshot = (change: (prev: typeof snapshot) => typeof snapshot) =>
+        setSnapshot((prev) => {
+          const next = change(prev);
+          void storageRef.current.saveSnapshot(next);
+          return next;
+        });
       const session = snapshot.session;
       const serverSession = session && !session.isDemoMode ? session : null;
       const sendAudioNow = Boolean(audioUri && serverSession && isOnline && !options?.queueOffline);
@@ -154,10 +165,10 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
           shopId: serverSession.shopId,
           text,
           audioUri,
-          billSession: billSessionRef.current,
+          billSession: sentBill,
           mimeType: audioUri ? audioMimeTypeForUri(audioUri) : undefined,
         });
-        persistSnapshot(withQueuedAiInput(snapshot, queued));
+        saveSnapshot((prev) => withQueuedAiInput(prev, queued));
         showToast(t('offlineVoiceQueuedToast'));
       };
 
@@ -180,6 +191,18 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
           ...(cart.length > 0 ? { currentCart: cartToVoiceContext(cart) } : {}),
         });
         const draft = res.draft;
+        if (billSessionRef.current !== sentBill) {
+          const { keep, hadCorrections } = planLateReply(res);
+          if (keep) {
+            saveSnapshot((prev) => withLateDraft(prev, keep, res));
+            showToast(t(hadCorrections ? 'lateVoiceSavedCheckToast' : 'lateVoiceSavedToast'));
+          } else {
+            if (draft) void apiRef.current.deleteDraft(serverSession.shopId, draft.id).catch(() => {});
+            showToast(t('lateVoiceNotAppliedToast'));
+          }
+          // Handled: no "didn't catch that" card over the new bill.
+          return { addedCount, queuedOffline: false, customerOrPaymentApplied: true };
+        }
         // Words no line used: each becomes a "Not understood" row that blocks the bill.
         // The FIRST thing said, if it is not understood, becomes a new-item line (the customer's name
         // is typically first). Other unread words stay "Not understood" rows that block the bill.
@@ -318,7 +341,6 @@ export function useVoiceActions(core: StoreCore): Pick<KiranStoreValue, 'applyVo
       getItemSuggestedRate,
       guardWrite,
       isOnline,
-      persistSnapshot,
       setSelectedParty,
       showToast,
       snapshot,

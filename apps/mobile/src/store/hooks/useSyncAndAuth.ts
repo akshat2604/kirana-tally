@@ -157,7 +157,8 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
 
       setSnapshot(synced.snapshot);
       setIsOnline(synced.isOnline);
-      // Known quirk (kept): unreadNotes and billSessionRef are not reset here.
+      // Known quirk (kept): unreadNotes are not reset here.
+      billSessionRef.current = makeClientId('bill');
       setCart([]);
       setVoiceLogIds([]);
       setSelectedParty(null);
@@ -172,6 +173,7 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
   const startOfflineDemo = useCallback(
     async (demoRole: DeviceRole = 'PRIMARY_COUNTER') => {
       persistSnapshot(demoModeSnapshot(demoRole, snapshot.language));
+      billSessionRef.current = makeClientId('bill');
       setIsOnline(false);
       setCart([]);
       setVoiceLogIds([]);
@@ -186,6 +188,7 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
 
   const logout = useCallback(async () => {
     await storageRef.current.clear();
+    billSessionRef.current = makeClientId('bill');
     setSnapshot(loggedOutSnapshot(snapshot.language));
     setCart([]);
     setVoiceLogIds([]);

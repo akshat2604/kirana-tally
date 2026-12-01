@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import type { KachaBillPriceHint } from '@kirana/shared';
 import { imageMimeTypeForUri, readFileBase64 } from '../../services/audioFile';
 import type { MobileDraft } from '../../types';
-import { confirmDraftLocally, draftVerificationChecks } from '../billingLogic';
+import { confirmDraftLocally, draftVerificationChecks, makeClientId } from '../billingLogic';
 import {
   addDemoKachaSlipSnapshot,
   applyConfirmDraftOffline,
@@ -58,6 +58,7 @@ export function useDraftActions(core: StoreCore): DraftActions {
     setUnreadNotes,
     setActiveTab,
     setLastFinalizedInvoice,
+    billSessionRef,
   } = core;
 
   const pendingDraftsCount = useMemo(
@@ -188,6 +189,8 @@ export function useDraftActions(core: StoreCore): DraftActions {
       if (!guardWrite()) return;
       const state = openDraftState(snapshot, draftId);
       if (!state) return;
+      // A different bill: a recording still in flight must not join it.
+      billSessionRef.current = makeClientId('bill');
       setCart(state.cart);
       setSourceDraftId(draftId);
       setUnreadNotes(state.unreadNotes);
