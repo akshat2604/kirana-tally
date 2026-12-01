@@ -54,6 +54,8 @@ export interface AppConfig {
    * ADMIN_PASSWORD. When unset, every /api/admin/* route is off (404).
    */
   adminPassword?: string;
+  /** SENTRY_DSN. Error reporting is off when unset. */
+  sentryDsn?: string;
 }
 
 /** Default voice-log folder: `<repo>/data/voice-log` (git-ignored via `data/`). */
@@ -202,5 +204,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ...(cleanOptionalEnv(env['ADMIN_PASSWORD'])
       ? { adminPassword: cleanOptionalEnv(env['ADMIN_PASSWORD']) }
       : {}),
+    ...(cleanOptionalEnv(env['SENTRY_DSN']) ? { sentryDsn: cleanOptionalEnv(env['SENTRY_DSN']) } : {}),
   };
 }

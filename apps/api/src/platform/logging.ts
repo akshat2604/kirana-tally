@@ -1,3 +1,5 @@
+import { captureServerError } from './sentry.js';
+
 /**
  * Structured log line for errors in background work (no request is open to report them to).
  *
@@ -11,6 +13,10 @@ export function logBackground(error: unknown, context: Record<string, string>): 
       ? (error as { code: string }).code
       : undefined;
   const name = error instanceof Error ? error.name : typeof error;
+  captureServerError(error, {
+    ...(context['shopId'] ? { shopId: context['shopId'] } : {}),
+    route: context['route'] ?? context['job'] ?? 'background',
+  });
   console.error(
     JSON.stringify({
       level: 'error',

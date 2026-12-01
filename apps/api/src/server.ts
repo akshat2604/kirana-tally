@@ -7,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
+import { captureServerError } from './platform/sentry.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -198,7 +199,15 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
       (error as { statusCode: number }).statusCode < 500
         ? (error as { statusCode: number }).statusCode
         : 500;
-    if (status >= 500) request.log.error(error);
+    if (status >= 500) {
+      request.log.error(error);
+      const shopId = (request.params as { shopId?: string } | undefined)?.shopId;
+      captureServerError(error, {
+        requestId: request.id,
+        ...(shopId ? { shopId } : {}),
+        route: request.routeOptions?.url ?? 'unknown',
+      });
+    }
     return reply.code(status).send({
       error: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
       code: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',

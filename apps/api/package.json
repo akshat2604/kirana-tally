@@ -26,6 +26,7 @@
     "@kirana/knowledge": "*",
     "@kirana/shared": "*",
     "@kirana/tally-xml": "*",
+    "@sentry/node": "^11.10.0",
     "drizzle-orm": "^0.38.3",
     "fastify": "^5.2.1",
     "pdfkit": "^0.16.0",

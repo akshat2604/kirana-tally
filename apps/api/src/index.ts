@@ -1,3 +1,5 @@
+import { loadConfig } from './config.js';
+import { initSentry } from './platform/sentry.js';
 import { buildServer } from './server.js';
 
 export { buildServer, createAppContext } from './server.js';
@@ -8,6 +10,7 @@ const isEntrypoint =
   import.meta.url === new URL(`file://${process.argv[1]}`).href;
 
 async function main(): Promise<void> {
+  initSentry(loadConfig().sentryDsn);
   const { app, ctx } = await buildServer();
   const shutdown = async (signal: string) => {
     app.log.info(`${signal} received, shutting down Kiran API`);
