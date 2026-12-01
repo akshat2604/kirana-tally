@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
+import { unsentWork } from './unsentWork';
 import type { KiranStorage } from '../db/storage';
 import type { SyncStatus } from '../types';
 import type { ConfirmedDraft, DraftFieldsPatch, KiranStoreValue } from './hooks/storeTypes';
@@ -63,6 +64,7 @@ export function KiranProvider({ children, storage }: KiranProviderProps) {
 
   const value: KiranStoreValue = {
     isReady: core.isReady,
+    unsent: unsentWork(snapshot),
     draftEdits: snapshot.draftEdits ?? {},
     // The cart's draft, as persisted with it.
     cartDraftId: snapshot.draftSourceId,

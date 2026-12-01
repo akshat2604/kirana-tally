@@ -24,6 +24,7 @@
     "generate:demo-tally": "tsx scripts/generate-demo-tally.ts",
     "tally:import-history": "npm run build --workspace=@kirana/shared --workspace=@kirana/tally-xml && npx tsx apps/api/scripts/import-tally-history.ts",
     "kacha:score": "npx tsx apps/api/scripts/kacha-score.ts",
+    "db:restore": "npx tsx apps/api/scripts/restore-db.ts",
     "tally:clean-names": "npx tsx apps/api/scripts/clean-tally-names.ts",
     "replay:live": "npm run replay:live --workspace=@kirana/api",
     "replay:pull": "npm run replay:pull --workspace=@kirana/api --",

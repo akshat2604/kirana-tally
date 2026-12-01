@@ -6,6 +6,8 @@ export interface PgliteServer {
   /** Postgres wire URL for `PostgresRepository` (node-postgres). */
   url: string;
   close(): Promise<void>;
+  /** A consistent copy of the whole database, for backups. */
+  dump(): Promise<Blob>;
 }
 
 /** Asks the OS for an unused loopback port, then releases it. */
@@ -39,6 +41,7 @@ export async function startPgliteServer(dataDir: string): Promise<PgliteServer> 
   }
   return {
     url: `postgres://postgres@127.0.0.1:${port}/postgres`,
+    dump: () => db.dumpDataDir('gzip'),
     close: async () => {
       await socket.stop();
       await db.close();

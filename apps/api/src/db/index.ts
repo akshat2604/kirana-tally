@@ -4,6 +4,7 @@ import { MemoryRepository } from './memory-repository.js';
 import { PostgresRepository } from './postgres-repository.js';
 import type { KiranRepository } from './repository.js';
 import { startPgliteServer } from './pgliteServer.js';
+import { startDailyBackups } from './backup.js';
 import { DEMO_SHOP_ID, seedDemoKiranaShop } from './seed.js';
 
 export * from './repository.js';
@@ -25,7 +26,15 @@ export async function createRepository(config: AppConfig): Promise<KiranReposito
   if (config.databaseUrl) {
     const dataDir = fileDatabaseDir(config.databaseUrl);
     const local = dataDir !== undefined ? await startPgliteServer(dataDir) : undefined;
-    const repo = new PostgresRepository(local?.url ?? config.databaseUrl, local?.close);
+    let stopBackups: (() => Promise<void>) | undefined;
+    const repo = new PostgresRepository(
+      local?.url ?? config.databaseUrl,
+      local &&
+        (async () => {
+          await stopBackups?.();
+          await local.close();
+        }),
+    );
     try {
       await repo.migrate();
       if (config.seedDemoShop && !(await repo.getShop(DEMO_SHOP_ID))) {
@@ -34,6 +43,10 @@ export async function createRepository(config: AppConfig): Promise<KiranReposito
     } catch (error) {
       await repo.close();
       throw error;
+    }
+    if (local && dataDir !== undefined && config.nodeEnv !== 'test') {
+      const backupDir = process.env['BACKUP_DIR'] || `${dataDir}-backups`;
+      stopBackups = startDailyBackups(local.dump, resolve(backupDir));
     }
     return repo;
   }

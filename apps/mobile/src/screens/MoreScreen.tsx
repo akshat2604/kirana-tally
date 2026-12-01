@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
 import { useKiranStore } from '../store/useKiranStore';
 import { spacing } from '../theme/colors';
 import { Badge, Button, Card, Chip, Row, ui } from './ui';
@@ -8,7 +8,28 @@ import { PastBillsView } from '../components/PastBillsView';
 import { KachaBatchScreen } from './KachaBatchScreen';
 
 export function MoreScreen() {
-  const { t, shop, session, role, language, setLanguage, logout } = useKiranStore();
+  const { t, shop, session, role, language, setLanguage, logout, unsent, syncNow } = useKiranStore();
+  // Logging out erases the phone's storage, so anything not sent yet is spelled out first.
+  const onLogout = () => {
+    if (session?.isDemoMode || unsent.total === 0) return void logout();
+    const detail = (
+      [
+        ['unsentBills', unsent.bills],
+        ['unsentReceipts', unsent.receipts],
+        ['unsentCaptures', unsent.captures],
+        ['unsentCustomers', unsent.customers],
+        ['unsentDrafts', unsent.drafts],
+      ] as const
+    )
+      .filter(([, count]) => count > 0)
+      .map(([key, count]) => t(key, { count: String(count) }))
+      .join('\n');
+    Alert.alert(t('logoutUnsentTitle'), `${t('logoutUnsentBody')}\n\n${detail}`, [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('logoutSyncBtn'), onPress: () => void syncNow() },
+      { text: t('logoutEraseBtn'), style: 'destructive', onPress: () => void logout() },
+    ]);
+  };
   // Past bills moved off the Bill tab: they open from here.
   const [showPast, setShowPast] = useState(false);
   // Kacha to Pakka batch (photos and dictation of kacha slips) opens from here.
@@ -73,7 +94,7 @@ export function MoreScreen() {
       <TallyScreen />
 
       <View style={{ paddingTop: spacing.md }}>
-        <Button variant="danger" label={t('logoutBtn')} onPress={() => void logout()} />
+        <Button variant="danger" label={t('logoutBtn')} onPress={onLogout} />
       </View>
     </ScrollView>
   );

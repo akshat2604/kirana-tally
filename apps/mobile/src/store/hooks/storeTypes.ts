@@ -8,6 +8,7 @@ import type {
   Shop,
   TallySyncEvent,
 } from '@kirana/shared';
+import type { UnsentWork } from '../unsentWork';
 import type { Language, TranslationKey } from '../../i18n';
 import type { PendingCapture } from '../kachaBatch';
 import type {
@@ -206,6 +207,8 @@ export interface KiranStoreValue {
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
   draftEdits: Record<string, DraftEdit>;
+  /** What exists only on this phone and a logout would erase. */
+  unsent: UnsentWork;
   cartDraftId: string | undefined;
   dismissFailedNotice: (id: string) => void;
   toastMessage: string | null;
