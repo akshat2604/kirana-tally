@@ -86,3 +86,20 @@ describe('draftGstSourceKey', () => {
     expect(draftGstSourceKey('UNKNOWN')).toBe('draftGstSourceUnknown');
   });
 });
+
+describe('provisional GST sources need approval, as on the server (drift item 1, owner decision 2026-12-01)', () => {
+  it('a new item whose GST was a default, a hint or typed at the counter blocks until approved', () => {
+    for (const source of ['DEFAULT', 'HINT', 'GIVEN']) {
+      expect(draftVerificationChecks(draftWith([{ ...base, gstSource: source, gstApproved: false }]))).toEqual([
+        { kind: 'GST_NOT_APPROVED', name: 'Thing' },
+      ]);
+      expect(draftVerificationChecks(draftWith([{ ...base, gstSource: source, gstApproved: true }]))).toEqual([]);
+    }
+  });
+
+  it('labels provisional sources honestly (never "from Tally")', () => {
+    expect(draftGstSourceKey('HINT' as never)).toBe('draftGstSourceSuggested');
+    expect(draftGstSourceKey('GIVEN' as never)).toBe('draftGstSourceSuggested');
+    expect(draftGstSourceKey('DEFAULT' as never)).toBe('draftGstSourceUnknown');
+  });
+});

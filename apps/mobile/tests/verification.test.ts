@@ -75,7 +75,13 @@ describe('nothing is billed until every line is verified', () => {
       lineClarifications: [{ lineIndex: 0, spokenText: 'tel', candidateItemIds: [] }] as never,
       lines: [buildProvisionalInvoiceLine({ spokenName: 'kurkure', spokenAmount: 20 })],
     };
-    expect(draftVerificationChecks(draft).map((c) => c.kind)).toEqual(['UNCLEAR_ITEMS', 'CUSTOMER', 'NEW_ITEM']);
+    // The new item's guessed GST (HINT) also needs approval, as on the server (drift item 1).
+    expect(draftVerificationChecks(draft).map((c) => c.kind)).toEqual([
+      'UNCLEAR_ITEMS',
+      'CUSTOMER',
+      'NEW_ITEM',
+      'GST_NOT_APPROVED',
+    ]);
     expect(() =>
       confirmDraftLocally({
         role: 'PRIMARY_COUNTER',

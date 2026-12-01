@@ -157,9 +157,8 @@ export function nextCaptureToSend(queue: PendingCapture[]): PendingCapture | und
 /** A line whose GST came from knowledge or a suggestion and still needs the owner's approval. */
 export function gstApprovalNeeded(line: DraftLine): boolean {
   const gst = line as DraftLine & { gstSource?: string; gstApproved?: boolean };
-  // DEFAULT/HINT/GIVEN are counter-ask provisional sources, not draft sources (see draftVerificationChecks).
-  const provisional = ['DEFAULT', 'HINT', 'GIVEN'].includes(String(gst.gstSource));
-  return Boolean(gst.gstSource) && !provisional && gst.gstSource !== 'ITEM' && gst.gstApproved !== true;
+  // Same rule as draftVerificationChecks and the server: any non-catalog GST needs approval.
+  return Boolean(gst.gstSource) && gst.gstSource !== 'ITEM' && gst.gstApproved !== true;
 }
 
 /**

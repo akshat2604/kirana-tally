@@ -69,7 +69,13 @@ export interface DraftLineGstFields {
 export function draftGstSourceKey(
   source: DraftGstSource | undefined,
 ): 'draftGstSourceTally' | 'draftGstSourceKnowledge' | 'draftGstSourceSuggested' | 'draftGstSourceUnknown' {
-  switch (source) {
+  switch (source as string | undefined) {
+    // Provisional new-item sources: a guess from the name / typed at the counter, or a default.
+    case 'HINT':
+    case 'GIVEN':
+      return 'draftGstSourceSuggested';
+    case 'DEFAULT':
+      return 'draftGstSourceUnknown';
     case 'KNOWLEDGE':
       return 'draftGstSourceKnowledge';
     case 'SUGGESTED':
@@ -123,9 +129,9 @@ export function draftVerificationChecks(draft: MobileDraft): DraftCheck[] {
     );
   }
   for (const line of draft.lines as Array<MobileDraft['lines'][number] & DraftLineGstFields>) {
-    // DEFAULT/HINT/GIVEN are the shared provisional-item GST sources (counter ask), not draft sources.
-    const provisionalSource = (['DEFAULT', 'HINT', 'GIVEN'] as string[]).includes(String(line.gstSource));
-    if (line.gstSource && !provisionalSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
+    // Same as the server: any GST not from the catalog item (incl. the provisional-item sources
+    // DEFAULT/HINT/GIVEN) must be approved, so confirm never fails with DRAFT_NEEDS_VERIFICATION.
+    if (line.gstSource && line.gstSource !== 'ITEM' && line.gstApproved !== true) {
       checks.push({ kind: 'GST_NOT_APPROVED', name: line.itemName });
     }
   }
