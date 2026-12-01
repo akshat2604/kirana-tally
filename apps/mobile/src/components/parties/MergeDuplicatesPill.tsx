@@ -2,15 +2,23 @@ import React from 'react';
 import { Pressable, Text } from 'react-native';
 import { useKiranStore } from '../../store/useKiranStore';
 import { fontFamily, radius, typography, wallet } from '../../theme';
+import type { TranslationKey } from '../../i18n/translations';
 
 /**
- * "Merge duplicates" pill in the Customers title row. Package D can pass `count`
- * (number of duplicate pairs) once that is computed; without it the count stays hidden.
+ * "Merge duplicates" pill in a title row (Customers, Stock). `count` is the number of
+ * duplicate pairs; without it the count stays hidden. `labelKey` picks the wording.
  */
-export function MergeDuplicatesPill({ onPress, count }: { onPress: () => void; count?: number }) {
+export function MergeDuplicatesPill({
+  onPress,
+  count,
+  labelKey = 'partiesMergeDuplicatesPill',
+}: {
+  onPress: () => void;
+  count?: number;
+  labelKey?: TranslationKey;
+}) {
   const { t } = useKiranStore();
-  const label =
-    count === undefined ? t('partiesMergeDuplicatesPill') : `${t('partiesMergeDuplicatesPill')} · ${count}`;
+  const label = count === undefined ? t(labelKey) : `${t(labelKey)} · ${count}`;
   return (
     <Pressable
       accessibilityRole="button"
