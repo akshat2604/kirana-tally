@@ -75,7 +75,8 @@ export async function enrichLines(
 
     enriched.push({
       ...line,
-      tallyItemName: line.tallyItemName ?? item?.tallyName ?? line.itemName,
+      // A catalog item's own Tally name always wins: the phone may send the cleaned display name.
+      tallyItemName: item?.tallyName ?? line.tallyItemName ?? line.itemName,
       ...(line.hsnCode ?? item?.hsnCode
         ? { hsnCode: line.hsnCode ?? item?.hsnCode }
         : {}),

@@ -10,6 +10,13 @@ describe('cleanTallyDisplayName', () => {
     expect(cleanTallyDisplayName('..Mohan Lal')).toBe('Mohan Lal');
   });
 
+  it('drops doubled x markers (XX.., Xx..)', () => {
+    expect(cleanTallyDisplayName('XX..ARJUN MEENA')).toBe('ARJUN MEENA');
+    expect(cleanTallyDisplayName('Xx..Sundar Kirana')).toBe('Sundar Kirana');
+    expect(cleanTallyDisplayName('xx Test Lal')).toBe('Test Lal');
+    expect(cleanTallyDisplayName('XXL Garments')).toBe('XXL Garments');
+  });
+
   it('turns dots between words into spaces and drops trailing dots', () => {
     expect(cleanTallyDisplayName('ANMOL TEA 200GM.')).toBe('ANMOL TEA 200GM');
     expect(cleanTallyDisplayName('AG.MEDIUM PKT FLOWER MIX10/-')).toBe('AG MEDIUM PKT FLOWER MIX10/-');

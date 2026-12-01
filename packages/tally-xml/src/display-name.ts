@@ -6,8 +6,8 @@
  */
 export function cleanTallyDisplayName(raw: string): string {
   const cleaned = raw
-    // Leading dots/spaces, an optional lone x/X marker followed by dots or spaces, more dots.
-    .replace(/^[\s.]*(?:[xX](?=[\s.]))?[\s.]*/, '')
+    // Leading dots/spaces, an optional x/X/xx/XX marker followed by dots or spaces, more dots.
+    .replace(/^[\s.]*(?:[xX]{1,2}(?=[\s.]))?[\s.]*/, '')
     // A dot between a letter and a letter/digit is a separator ("AG.MEDIUM", "K.Kesrimal").
     .replace(/(?<=[A-Za-z])\.(?=[A-Za-z0-9])/g, ' ')
     // Dots after a word, before a space or the end ("TB. 104", "200GM.", "5/-.").
