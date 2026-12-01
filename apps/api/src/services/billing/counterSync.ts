@@ -65,6 +65,12 @@ export async function syncCounterInvoices(
           }, deps.correctionLog)
         : undefined;
 
+      // A draft approved offline: close it with this bill, and don't take stock it already took.
+      const draft = input.draftId ? await tx.getDraftForUpdate(shopId, input.draftId) : null;
+      const openDraft =
+        draft && draft.status !== 'FINALIZED' && draft.status !== 'CANCELLED' ? draft : undefined;
+      const skipStockDeduction = Boolean(openDraft?.stockDeductedOnKacha);
+
       let created: FinalizedInvoice | undefined;
       if (pakkaLines.length > 0) {
         created = await finalizeInvoiceInTx(deps, tx, {
@@ -85,6 +91,7 @@ export async function syncCounterInvoices(
             ? { enableRoundOff: input.enableRoundOff }
             : {}),
           clientEventId: input.clientEventId,
+          skipStockDeduction,
         });
       }
 
@@ -97,6 +104,16 @@ export async function syncCounterInvoices(
           ...(partyId ? { partyId } : {}),
           paymentMode: input.paymentMode ?? 'CASH',
           lines: kachaLines,
+          skipStockDeduction,
+        });
+      }
+
+      if (openDraft) {
+        await tx.upsertDraft({
+          ...openDraft,
+          status: 'FINALIZED',
+          ...(created ? { finalizedInvoiceId: created.id } : {}),
+          updatedAt: new Date().toISOString(),
         });
       }
 

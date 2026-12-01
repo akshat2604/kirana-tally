@@ -47,6 +47,7 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
     resolveDraftCustomer,
     approveDraftGst,
     getKachaPdfUrl,
+    syncStatus,
   } = useKiranStore();
   const [busy, setBusy] = useState(false);
 
@@ -91,6 +92,23 @@ function DraftCard({ draft }: { draft: MobileDraft }) {
   };
 
   const kachaUrl = kacha ? getKachaPdfUrl(draft.id) : null;
+
+  if (draft.awaitingImageId) {
+    const failed = syncStatus.failedAiInputs?.some((q) => q.id === draft.awaitingImageId);
+    return (
+      <Card>
+        <Text style={ui.strong}>{t(failed ? 'draftPhotoFailed' : 'draftPhotoWaiting')}</Text>
+        <Text style={ui.muted}>{draft.invoiceDate}</Text>
+        <Button
+          small
+          variant="danger"
+          label={t('cancelDraftBtn')}
+          disabled={!isWritable}
+          onPress={() => void run(() => discardDraft(draft.id))}
+        />
+      </Card>
+    );
+  }
 
   return (
     <Card>

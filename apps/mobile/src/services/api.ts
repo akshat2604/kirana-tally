@@ -84,6 +84,7 @@ export interface CounterSyncInvoicePayload {
   kachaLines?: InvoiceLineInput[];
   narration?: string;
   voiceLogIds?: string[];
+  draftId?: string;
 }
 
 export interface CounterSyncBatchResponse {

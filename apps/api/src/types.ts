@@ -313,6 +313,8 @@ export interface CounterSyncInvoiceInput {
   enableRoundOff?: boolean;
   /** Voice-log records that produced this bill; each gets labeled with the final lines. */
   voiceLogIds?: string[];
+  /** The draft this bill was approved from while the phone was offline; it is closed with the bill. */
+  draftId?: string;
 }
 
 export interface CounterSyncItemResult {

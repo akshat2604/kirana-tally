@@ -24,6 +24,10 @@ export interface SyncRunResult {
 }
 
 function toCounterSyncPayload(pending: PendingSyncInvoice): CounterSyncInvoicePayload {
+  return { ...toBillPayload(pending), ...(pending.draftId ? { draftId: pending.draftId } : {}) };
+}
+
+function toBillPayload(pending: PendingSyncInvoice): CounterSyncInvoicePayload {
   const inv = pending.invoice;
   const slip = pending.kachaSlip;
   const kachaLines = slip?.lines.map(toSyncLine);
@@ -156,6 +160,26 @@ export function draftUploadPayload(draft: MobileDraft): Parameters<KiranApiClien
     ...(draft.documentKind ? { documentKind: draft.documentKind } : {}),
     ...(draft.deductStockOnKacha !== undefined ? { deductStockOnKacha: draft.deductStockOnKacha } : {}),
   };
+}
+
+/**
+ * The server's drafts plus what only the phone knows: slips and photos still waiting to upload,
+ * and drafts already billed on the phone whose bill has not reached the server.
+ */
+function mergeDrafts(next: AppPersistedSnapshot, server: readonly MobileDraft[]): MobileDraft[] {
+  const unreadImages = new Set(
+    [...next.pendingAiQueue, ...(next.failedAiInputs ?? [])].map((q) => q.id),
+  );
+  const phoneOnly = next.drafts.filter(
+    (d) =>
+      (awaitsUpload(d) || (d.awaitingImageId !== undefined && unreadImages.has(d.awaitingImageId))) &&
+      !server.some((s) => s.id === d.id),
+  );
+  const billed = new Set(next.pendingInvoices.map((p) => p.draftId));
+  return [
+    ...phoneOnly,
+    ...server.map((d) => (billed.has(d.id) ? { ...d, status: 'FINALIZED' as const } : d)),
+  ];
 }
 
 function unsentParties(
@@ -431,11 +455,7 @@ export async function runOfflineSync(params: {
       items,
       // A party still waiting to upload is not on the server's list yet; keep it on the phone.
       parties: [...unsentParties(next, parties), ...parties],
-      // Slips that could not upload are not on the server's list; keep them on the phone.
-      drafts: [
-        ...next.drafts.filter((d) => awaitsUpload(d) && !drafts.some((s) => s.id === d.id)),
-        ...drafts,
-      ],
+      drafts: mergeDrafts(next, drafts),
       tallyOutbox: outbox,
       knowledgeItems,
       lastSyncedAt: new Date().toISOString(),

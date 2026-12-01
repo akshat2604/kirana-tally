@@ -138,7 +138,17 @@ export function discardDraftSnapshot(
 ): AppPersistedSnapshot {
   const target = snapshot.drafts.find((d) => d.id === draftId);
   const items = target ? reverseKachaStockLocally(target, snapshot.items) : snapshot.items;
-  return { ...snapshot, items, drafts: snapshot.drafts.filter((d) => d.id !== draftId) };
+  const next = { ...snapshot, items, drafts: snapshot.drafts.filter((d) => d.id !== draftId) };
+  // Deleting a photo placeholder also deletes the queued photo, or it would come back as a draft.
+  const imageId = target?.awaitingImageId;
+  if (!imageId) return next;
+  return {
+    ...next,
+    pendingAiQueue: next.pendingAiQueue.filter((q) => q.id !== imageId),
+    ...(next.failedAiInputs
+      ? { failedAiInputs: next.failedAiInputs.filter((q) => q.id !== imageId) }
+      : {}),
+  };
 }
 
 export interface DraftCartState {
@@ -179,14 +189,23 @@ export function buildLocalPhotoDraft(
   /** Mime type of the photo (computed by the caller; the audio file module is React Native only). */
   imageMimeType?: string,
 ): { localDraft: MobileDraft; next: AppPersistedSnapshot } {
+  // A real shop's photo that nothing has read gets no items; the demo shop shows a sample.
+  const unread = queueImage && Boolean(params.fileUri) && !params.rawText?.trim();
+  const imageId = makeClientId('ai_img');
   const textToParse = params.rawText?.trim() || DEFAULT_KACHA_SAMPLE_TEXT;
-  const localDraft = buildLocalKachaDraftFromText(shopId, textToParse, snapshot.items);
+  const localDraft: MobileDraft = unread
+    ? {
+        ...buildLocalKachaDraftFromText(shopId, '', snapshot.items),
+        rawInputText: undefined,
+        awaitingImageId: imageId,
+      }
+    : buildLocalKachaDraftFromText(shopId, textToParse, snapshot.items);
   let pendingAiQueue = snapshot.pendingAiQueue;
   if (queueImage && params.fileUri) {
     pendingAiQueue = [
       ...pendingAiQueue,
       {
-        id: makeClientId('ai_img'),
+        id: imageId,
         shopId,
         kind: 'IMAGE',
         fileUri: params.fileUri,

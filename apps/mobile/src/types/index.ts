@@ -137,6 +137,8 @@ export interface KachaSlip {
 export interface MobileDraft extends DraftBill {
   /** Saved on the phone and not yet on the server; sync uploads it and keeps it until then. */
   pendingUpload?: boolean;
+  /** Placeholder for a photo taken offline: the id of the queued image still to be read. */
+  awaitingImageId?: string;
   /** Present when draft originated from a Kacha Bill photo or rough slip. */
   kachaBillResult?: KachaBillResult;
   /** Clarification candidates when spoken customer name was ambiguous. */
@@ -162,6 +164,8 @@ export interface PendingSyncInvoice {
   kachaSlip?: KachaSlip;
   /** Voice-log records that produced this bill; the server labels them with the final lines. */
   voiceLogIds?: string[];
+  /** The draft this bill was approved from while offline. */
+  draftId?: string;
   queuedAt: string;
   attempts: number;
   lastError?: string;

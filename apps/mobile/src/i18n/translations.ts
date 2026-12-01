@@ -219,6 +219,8 @@ export const en = {
   newBillBtn: 'Start Next Bill',
 
   // Drafts Screen
+  draftPhotoWaiting: 'Photo waiting to be read. It will be read when the server is reachable.',
+  draftPhotoFailed: 'This photo could not be read. Delete it and take it again.',
   draftsTitle: 'WhatsApp & Kacha Drafts',
   draftsSubtitle: 'Review concurrent WhatsApp bot bills and rough handwritten slips',
   draftsEmptyTitle: 'No pending drafts',
@@ -757,6 +759,8 @@ export const hi: Record<TranslationKey, string> = {
   newBillBtn: 'नया बिल शुरू करें',
 
   // Drafts Screen
+  draftPhotoWaiting: 'फ़ोटो अभी पढ़ी नहीं गई। सर्वर मिलते ही पढ़ी जाएगी।',
+  draftPhotoFailed: 'यह फ़ोटो पढ़ी नहीं जा सकी। इसे हटाकर दोबारा खींचें।',
   draftsTitle: 'WhatsApp और कच्चे बिल ड्राफ्ट',
   draftsSubtitle: 'WhatsApp बॉट से आए बिल और हाथ से लिखी कच्ची पर्चियां यहां देखें',
   draftsEmptyTitle: 'कोई पेंडिंग ड्राफ्ट नहीं है',

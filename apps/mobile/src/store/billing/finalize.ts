@@ -233,6 +233,7 @@ export function finalizeOfflineInvoice(params: {
     ...(kachaSlip ? { kachaSlip } : {}),
     queuedAt: now,
     attempts: 0,
+    ...(params.options.draftId ? { draftId: params.options.draftId } : {}),
     ...(params.options.voiceLogIds?.length ? { voiceLogIds: [...params.options.voiceLogIds] } : {}),
   };
 
