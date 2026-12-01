@@ -3,6 +3,12 @@ import { fileURLToPath } from 'node:url';
 export type NodeEnv = 'development' | 'production' | 'test';
 
 /**
+ * open: any phone with a valid code can log in and gets a new shop (dev/test default).
+ * members-only: only phones with a shop membership can log in (production default).
+ */
+export type LoginPolicy = 'open' | 'members-only';
+
+/**
  * Gemini price placeholders used only for cost logging (`estimateGeminiCostInr`).
  * The defaults are NOT verified against Google's current price list; set the
  * env vars to the real rates for the model in use.
@@ -17,6 +23,8 @@ export interface AppConfig {
   port: number;
   host: string;
   nodeEnv: NodeEnv;
+  /** LOGIN_POLICY. Invalid or missing: members-only in production, open otherwise. */
+  loginPolicy: LoginPolicy;
   databaseUrl?: string;
   jwtSecret: string;
   jwtExpiresInSeconds: number;
@@ -101,6 +109,13 @@ function parseNodeEnv(val: string | undefined): NodeEnv {
   return 'development';
 }
 
+/** Reads LOGIN_POLICY; anything other than `open` / `members-only` falls back to the NODE_ENV default. */
+export function parseLoginPolicy(val: string | undefined, nodeEnv: NodeEnv): LoginPolicy {
+  const norm = val?.trim().toLowerCase();
+  if (norm === 'open' || norm === 'members-only') return norm;
+  return nodeEnv === 'production' ? 'members-only' : 'open';
+}
+
 function parsePositiveInt(val: string | undefined, fallback: number): number {
   if (!val) return fallback;
   const parsed = Number.parseInt(val.trim(), 10);
@@ -147,6 +162,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: parsePositiveInt(env['PORT'], 4000),
     host: cleanOptionalEnv(env['HOST']) ?? '0.0.0.0',
     nodeEnv,
+    loginPolicy: parseLoginPolicy(cleanOptionalEnv(env['LOGIN_POLICY']), nodeEnv),
     ...(databaseUrl ? { databaseUrl } : {}),
     jwtSecret:
       cleanOptionalEnv(env['JWT_SECRET']) ??

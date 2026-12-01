@@ -15,6 +15,7 @@ import {
   type ShopRecord,
   type UserRecord,
   type UserRole,
+  type UserShopRecord,
   type VerifyOtpInput,
   type VerifyOtpResult,
 } from '../types.js';
@@ -178,6 +179,35 @@ export class AuthService implements AuthServiceInterface {
     return p as AuthTokenPayload;
   }
 
+  /** The phone's shop memberships (empty for an unknown phone). */
+  private async memberships(phone: string): Promise<UserShopRecord[]> {
+    const user = await this.repo.getUserByPhone(phone);
+    return user ? this.repo.getUserShops(user.id) : [];
+  }
+
+  /**
+   * members-only gate. Throws NOT_A_MEMBER when the phone has no membership, and SHOP_ACCESS_DENIED
+   * when `shopId` is not one of them. Without `shopId` the first membership is chosen.
+   */
+  private async chooseMembership(phone: string, shopId?: string): Promise<UserShopRecord> {
+    const memberships = await this.memberships(phone);
+    if (memberships.length === 0) {
+      throw new AppError(
+        403,
+        'NOT_A_MEMBER',
+        'This phone number is not registered with a shop. Ask the shop owner to add it.',
+      );
+    }
+    if (!shopId) {
+      return memberships[0]!;
+    }
+    const match = memberships.find((m) => m.shopId === shopId);
+    if (!match) {
+      throw new AppError(403, 'SHOP_ACCESS_DENIED', `Not authorized to access shop "${shopId}"`);
+    }
+    return match;
+  }
+
   async requestOtp(input: RequestOtpInput): Promise<RequestOtpResult> {
     const trimmedPhone = input.phone.trim();
     const digits = normalizeIndianPhone(trimmedPhone);
@@ -189,14 +219,17 @@ export class AuthService implements AuthServiceInterface {
     const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
     const code = String(randomInt(100000, 1000000));
 
-    const record: OtpCodeRecord = {
-      id: `otp_${randomUUID()}`,
-      phone: trimmedPhone,
-      code,
-      expiresAt,
-      createdAt: now.toISOString(),
-    };
-    await this.repo.createOtpCode(record);
+    // members-only: a non-member gets the same response shape but no code is stored, so no login is possible.
+    if (this.config.loginPolicy === 'open' || (await this.memberships(trimmedPhone)).length > 0) {
+      const record: OtpCodeRecord = {
+        id: `otp_${randomUUID()}`,
+        phone: trimmedPhone,
+        code,
+        expiresAt,
+        createdAt: now.toISOString(),
+      };
+      await this.repo.createOtpCode(record);
+    }
 
     return {
       ok: true,
@@ -233,6 +266,12 @@ export class AuthService implements AuthServiceInterface {
       await this.repo.markOtpConsumed(latest.id);
     }
 
+    // members-only: the phone must already belong to a shop before any user, shop or device is written.
+    const membership =
+      this.config.loginPolicy === 'members-only'
+        ? await this.chooseMembership(trimmedPhone, input.shopId)
+        : null;
+
     const now = new Date().toISOString();
     let user = await this.repo.getUserByPhone(trimmedPhone);
     if (!user) {
@@ -252,10 +291,16 @@ export class AuthService implements AuthServiceInterface {
       });
     }
 
-    const role: UserRole = input.role ?? 'PRIMARY_COUNTER';
+    // members-only: the membership's role is the only role (the request's role is ignored).
+    const role: UserRole = membership ? membership.role : (input.role ?? 'PRIMARY_COUNTER');
     let shop: ShopRecord | null = null;
 
-    if (input.shopId) {
+    if (membership) {
+      shop = await this.repo.getShop(membership.shopId);
+      if (!shop) {
+        throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${membership.shopId}" not found`);
+      }
+    } else if (input.shopId) {
       shop = await this.repo.getShop(input.shopId);
       if (!shop) {
         throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${input.shopId}" not found`);
@@ -291,12 +336,15 @@ export class AuthService implements AuthServiceInterface {
     const resolvedUser = user;
 
     const device = await this.repo.withShopTransaction(resolvedShop.id, async (tx) => {
-      await tx.upsertUserShop({
-        userId: resolvedUser.id,
-        shopId: resolvedShop.id,
-        role,
-        createdAt: now,
-      });
+      // A membership already exists under members-only; leave its record (role, createdAt) untouched.
+      if (!membership) {
+        await tx.upsertUserShop({
+          userId: resolvedUser.id,
+          shopId: resolvedShop.id,
+          role,
+          createdAt: now,
+        });
+      }
 
       // Enforce strictly 1 active PRIMARY_COUNTER write device per shop;
       // re-binding cleanly rotates any previously active primary device.
