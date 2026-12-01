@@ -12,6 +12,7 @@ import {
   type RobustPriceStats,
 } from '@kirana/shared';
 import type { KiranRepository } from '../db/repository.js';
+import { logBackground } from '../platform/logging.js';
 
 /**
  * Price database: records tax-inclusive selling rates per base unit from finalized
@@ -305,7 +306,7 @@ export async function flagUnusualPrices<
           reason: `Unusual price: ${check.reason ?? 'far from the usual price'}`,
         };
       } catch (err) {
-        console.error('price check failed', err);
+        logBackground(err, { event: 'price_check', shopId, itemId: l.draftLine.itemId });
         return l;
       }
     }),

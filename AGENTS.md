@@ -106,13 +106,15 @@ npm run dev:mobile         # Expo dev server (QR code for Expo Go / simulators)
 npm run generate:sample-xml
 npm run build:admin        # builds apps/admin; the API serves it at /admin when ADMIN_PASSWORD is set
 npm run admin:local        # builds everything + admin, starts the API with .env (ADMIN_PASSWORD, DATABASE_URL=file:../../data/kiran-db, GEMINI_API_KEY); open http://localhost:4000/admin
+npm run db:copy -- --from file:./data/kiran-db --to <postgres-url>   # one-time move of a PGlite database to Postgres (target must hold no shop; stop the API first)
+npm run logs:import -- --voice-log <dir> --corrections <dir>   # copy voice/correction logs into the configured stores (needs DATABASE_URL; idempotent)
 npm run replay:pull -- [--mask]   # admin reviews -> confirmed replay cases (needs DATABASE_URL=file:...)
 npm run replay:live -- --live-only  # replay cases marked live against Gemini
 npm run tally:import-history -- --shop <id> <Master.xml> <Transactions.xml>  # one-time import of a shop's Tally parties, items, rates and sales history (UTF-16 XML)
 npm run kacha:score -- --shop <id> <Transactions.xml>  # score practice bills against real Tally bills (line accuracy, exact-bill rate)
 ```
 
-**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 24 admin + 566 api + 570 mobile = **1382 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
+**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 28 admin + 664 api + 624 mobile = **1538 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -127,13 +129,13 @@ cp .env.example .env    # then edit; never commit .env
 cd apps/api && npx tsx --env-file=../../.env src/index.ts
 ```
 
-**Admin tool:** set `ADMIN_PASSWORD` (without it every `/api/admin/*` and `/admin` path is 404), run `npm run build:admin`, open `http://localhost:4000/admin`. `DATABASE_URL=file:<dir>` stores everything in PGlite on disk (path is relative to the process cwd; `data/kiran-db/` is git-ignored). Admin routes: login, overview, recordings (+audio, review), knowledge changes (undo / decide), shops (read-only); code in `apps/api/src/routes/admin.ts`.
+**Admin tool:** set `ADMIN_PASSWORD` (without it every `/api/admin/*` and `/admin` path is 404), run `npm run build:admin`, open `http://localhost:4000/admin`. `DATABASE_URL=file:<dir>` stores everything in PGlite on disk (path is relative to the process cwd; `data/kiran-db/` is git-ignored). Admin routes: login, overview, recordings (+audio, review), knowledge changes (undo / decide), shops, members and login codes (Logins page); code in `apps/api/src/routes/admin.ts`.
 
 **Postgres mode:** set `DATABASE_URL`. On startup the API applies the SQL migrations in `apps/api/drizzle/` (creating tables on an empty database) and, if `SEED_DEMO_SHOP=true`, seeds the demo shop once. After changing `apps/api/src/db/schema.ts`, run `npm run db:generate --workspace=@kirana/api` and commit the new migration. `apps/api/tests/postgres.test.ts` runs the Postgres repository against an in-process PGlite database.
 
 **iOS Simulator:** Xcode 27 renamed Simulator.app to DeviceHub; Expo SDK 58's CLI handles this (SDK 52's did not). Voice recording uses `expo-audio` (`expo-av` was removed from the SDK); file access uses `expo-file-system/legacy`.
 
-Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
+Variables: `PORT` (4000), `HOST`, `NODE_ENV`, `DATABASE_URL`, `SEED_DEMO_SHOP`, `JWT_SECRET`, `JWT_EXPIRES_IN_SECONDS`, `GEMINI_API_KEY`, `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `LOGIN_POLICY` (`members-only` default in production, `open` otherwise), `ADMIN_PASSWORD`, `SENTRY_DSN` (off when unset), `BLOB_STORE` (`file` default or `s3`; `s3` needs `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`). In production the server refuses to start without `JWT_SECRET`. In non-production, `POST /api/auth/request-otp` returns `devOtp` in the response so testers can log in without SMS.
 
 ---
 
@@ -144,6 +146,14 @@ All shop routes need `Authorization: Bearer <token>` from `verify-otp`. Read rou
 | Method | Path | Role |
 |---|---|---|
 | GET | `/health` | none |
+| GET | `/ready` (database check via `repo.ping()`; 503 `DB_UNAVAILABLE`; App Platform health check) | none |
+| POST | `/api/admin/shops` | admin |
+| GET / POST | `/api/admin/shops/:shopId/members` `{phone, role}` | admin |
+| DELETE | `/api/admin/shops/:shopId/members/:phone` | admin |
+| GET | `/api/admin/login-codes` (latest live OTP per phone, shop names) | admin |
+
+Every reply carries `x-request-id`; error bodies also carry `requestId`. Under `LOGIN_POLICY=members-only`, `verify-otp` returns `403 NOT_A_MEMBER` / `SHOP_ACCESS_DENIED` and the role comes from the membership; `OTP_LOCKED` after 5 wrong guesses, `TOO_MANY_OTP_REQUESTS` after 5 requests/hour.
+
 | POST | `/api/auth/request-otp` `{phone}` → `{devOtp?}` | none |
 | POST | `/api/auth/verify-otp` `{phone, otp, deviceId?, role?, shopId?}` → `{token, shop, ...}` | none |
 | GET | `/api/auth/me` | any |
@@ -200,7 +210,7 @@ There are **two different demo shops**. Do not confuse them.
 7. `.env` is not auto-loaded (see §3).
 8. **Voice bills with unknown items** (fixed 2026-11-29): previously an item not in the catalog left the cart empty ("no shop item matched"). Now it is billed as a new item; the cart shows *New item* / *Check* badges and tap-to-edit price, and blocks billing while a line is ₹0. Not yet verified by hand in the Simulator. WhatsApp drafts still ask with buttons (fill mode is off there because `pick_item` appends lines).
 9. **Tally masters are mocked** (`MockTallyMasterSource`). Since 2026-11-29 a demo live bridge exists: `npm run tally:mock` (fake TallyPrime on :9000, `apps/api/src/tally/mockTallyServer.ts`), `TallyConnector` (`apps/api/src/tally/connector.ts`), `POST /tally/sync`, `GET /tally/status`; see `docs/TALLY_DEMO.md`. Gaps: never run against a real TallyPrime; mock state is in memory; `DAILY_CASH_SUMMARY` events are not pushed (they stay PENDING and block the pull); a failed batch stays PENDING as a whole. Phase 2: implement a `TallyMasterSource` that fetches the All Masters export from TallyPrime `localhost:9000` and call `importTallyMasters(repo, shop, source)`.
-10. **Wave 1 of the pilot plan (2026-11-29), not yet verified by hand:** Bahi-khata look + new tabs/More screen; cart surviving an app restart (SQLite path untested, only memory storage in tests); Dockerfile and `.do/app.yaml` never built/validated (no Docker on the dev Mac; spec written from memory); Gemini prices in `config.ts` are placeholders.
+10. **Wave 1 of the pilot plan (2026-11-29), not yet verified by hand:** Bahi-khata look + new tabs/More screen; cart surviving an app restart (SQLite path untested, only memory storage in tests); Dockerfile fixed 2026-12-02 and built by CI (`.github/workflows/ci.yml`), never built locally (no Docker on the dev Mac); `.do/app.yaml` updated 2026-12-02 for hosting basics but never applied or validated with `doctl`; nothing is deployed yet (`docs/DEPLOY.md`); Gemini prices in `config.ts` are placeholders.
 11. **WhatsApp reply-linking gaps:** a swipe-reply does not re-ask clarifications left from the first message; reply lookup scans all drafts in memory (fine for pilot, needs an index later); the app's Orders screen does not show `D-<n>` refs yet; the compact draft message prints `₹` while older bot messages print `Rs.`; Postgres columns `short_ref`/`bot_message_ids` are not exercised by `postgres.test.ts`.
 12. **Every cart tap re-saves the whole snapshot** to SQLite (draft-cart persistence). Fine at pilot size; save only the draft section if it gets slow.
 
@@ -247,7 +257,7 @@ There are **two different demo shops**. Do not confuse them.
 
 39. **Correction log + export** (2026-12-01, not verified on a device; spec `docs/superpowers/specs/2026-12-01-correction-log-design.md`): append-only server-side log of owner corrections (`services/correctionLog.ts`, files `data/corrections/<shopId>/<yyyy-mm>.jsonl`, git-ignored; real names, keep private; `CORRECTION_LOG=off`, `CORRECTION_LOG_DIR`; off in tests unless dir set). Kinds: PARTY_MERGED/RENAMED/ALIAS_ADDED/CREATED_ON_PHONE/NOT_DUPLICATE (new `POST /parties/not-duplicate`, phone sends it fire-and-forget), ITEM_CREATED_AT_COUNTER/RENAMED/MERGED/ALIAS_ADDED, LINE_CORRECTED / LINE_PAKKA_TOGGLED (draft confirm vs `draft.aiLines`, a new optional snapshot, migration 0010; older drafts and removed/added lines emit nothing). Admin export `GET /api/admin/export?shopId&from&to` streams JSONL (sections correction, pair, item, customer, bill) with a download panel on the admin Shops page. Gaps: the phone skips no call when offline (failure just dropped, no retry); ITEM_CREATED_AT_COUNTER and PARTY_CREATED_ON_PHONE are written inside the bill transaction so a rolled-back bill can leave an event; date ranges are UTC days; kacha slips in the export are rebuilt from ledger rows (no billed unit/overrideLineTotal); Postgres migration 0010 not run on a real server; no retention policy.
 
-55. **TEMPORARY fixed login PIN `120620` (owner, 2026-12-02) — TO BE REMOVED.** `TEMP_MASTER_OTP` in `apps/api/src/services/auth.ts` is accepted for every phone in every environment (production too), never expires and is never used up, so the pilot can log in on a hosted server before OTP delivery exists. Anyone who knows it plus a member's phone number can log in; together with the open shop-join in `verifyOtp` (design F2) **any phone can reach any shop**, so lock login to members (hosting-basics design §1) before a public deploy, and delete the PIN and `apps/api/tests/temp-master-pin.test.ts` when WhatsApp OTP lands.
+55. **TEMPORARY fixed login PIN `120620` (owner, 2026-12-02) — TO BE REMOVED.** `TEMP_MASTER_OTP` in `apps/api/src/services/auth.ts` is accepted for every phone in every environment (production too), never expires and is never used up, so the pilot can log in on a hosted server before OTP delivery exists. Anyone who knows it plus a member's phone number can log in; together with the open shop-join in `verifyOtp` (design F2) **under `LOGIN_POLICY=open` any phone can reach any shop**, so keep `LOGIN_POLICY=members-only` (built 2026-12-02, the production default: only phones added in the admin tool can log in, role from the membership; the PIN still logs in any member phone) for any public deploy, and delete the PIN and `apps/api/tests/temp-master-pin.test.ts` when WhatsApp OTP lands.
 56. **API address through the Expo tunnel** (fixed 2026-12-02, not verified on a device): `npm run share` opens the Cloudflare API tunnel, then starts Expo's tunnel with `EXPO_PUBLIC_API_URL` set to it (`scripts/share.mjs`). The login default and a saved LAN or old `trycloudflare.com` address switch to it (`defaultApiUrl.ts`); a real cloud URL is never replaced. Restart `npm run share` (not just the API tunnel) to get a new address into the app.
 
 When you fix one of these, update this list.

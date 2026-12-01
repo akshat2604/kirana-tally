@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import fastifyStatic from '@fastify/static';
 import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
+import { captureServerError } from './platform/sentry.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -22,9 +24,15 @@ import { AuthService, createAuthMiddleware } from './services/auth.js';
 import { BillingServiceImpl } from './services/billing.js';
 import { CatalogService } from './services/catalog.js';
 import { TallyService } from './services/tally.js';
-import { FileVoiceLogStore } from './services/voiceLogStore.js';
+import { FileVoiceLogStore, type VoiceLogStoreWithAudio } from './services/voiceLogStore.js';
+import { PostgresVoiceLogStore } from './services/voiceLogPostgres.js';
+import { PostgresCorrectionLogStore } from './services/correctionLogPostgres.js';
+import { createBlobStore } from './platform/blobStoreFactory.js';
 import { FileCorrectionLogStore } from './services/correctionLog.js';
 import { AppError, type AppContext } from './types.js';
+
+/** Incoming request ids we echo back; anything else is replaced with a UUID. */
+const REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export interface BuildServerOptions {
   config?: Partial<AppConfig>;
@@ -85,11 +93,16 @@ export function createAppContext(
   extras: Pick<BuildServerOptions, 'fetchImpl' | 'whatsappTransport' | 'adminStore'> = {},
 ): AppContext {
   const authService = new AuthService(config, repo);
-  const voiceLog = config.voiceLogEnabled
-    ? new FileVoiceLogStore(config.voiceLogDir)
+  const pg = repo instanceof PostgresRepository ? repo : undefined;
+  const voiceLog: VoiceLogStoreWithAudio | undefined = config.voiceLogEnabled
+    ? pg
+      ? new PostgresVoiceLogStore(pg.database(), createBlobStore(config))
+      : new FileVoiceLogStore(config.voiceLogDir)
     : undefined;
   const correctionLog = config.correctionLogEnabled
-    ? new FileCorrectionLogStore(config.correctionLogDir)
+    ? pg
+      ? new PostgresCorrectionLogStore(pg.database())
+      : new FileCorrectionLogStore(config.correctionLogDir)
     : undefined;
   const adminStore =
     extras.adminStore ??
@@ -118,8 +131,22 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   const ctx = createAppContext(config, repo, options);
 
   const app = Fastify({
-    logger: options.logger ?? config.nodeEnv !== 'test',
+    logger: (options.logger ?? config.nodeEnv !== 'test')
+      ? { redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body'] }
+      : false,
     bodyLimit: 25 * 1024 * 1024, // audio / photos as base64 JSON
+    // An incoming x-request-id is kept only when it is a safe token; otherwise a new id is made.
+    // The reply header is set by the onRequest hook below (requestIdHeader stays off so the
+    // check above is the only source).
+    requestIdHeader: false,
+    genReqId: (request) => {
+      const incoming = request.headers['x-request-id'];
+      return typeof incoming === 'string' && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
+    },
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id);
   });
 
   // Keep the raw bytes of JSON bodies for Meta X-Hub-Signature-256 verification.
@@ -147,6 +174,15 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   await app.register(cors, { origin: true });
   await app.register(multipart, { limits: { fileSize: 20 * 1024 * 1024, files: 1 } });
 
+  app.setNotFoundHandler((request, reply) =>
+    reply.code(404).send({
+      error: 'NOT_FOUND',
+      code: 'NOT_FOUND',
+      message: 'Route not found',
+      requestId: request.id,
+    }),
+  );
+
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
       return reply.code(error.statusCode).send({
@@ -154,6 +190,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         code: error.code,
         message: error.message,
         ...(error.details ? { details: error.details } : {}),
+        requestId: request.id,
       });
     }
     if (error instanceof ZodError) {
@@ -162,6 +199,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         code: 'VALIDATION_ERROR',
         message: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '),
         details: { issues: error.issues },
+        requestId: request.id,
       });
     }
     const status =
@@ -169,11 +207,27 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
       (error as { statusCode: number }).statusCode < 500
         ? (error as { statusCode: number }).statusCode
         : 500;
-    if (status >= 500) request.log.error(error);
+    if (status >= 500) {
+      request.log.error(
+        {
+          errorName: (error as Error).name,
+          code: (error as { code?: string }).code,
+          requestId: request.id,
+        },
+        'request failed',
+      );
+      const shopId = (request.params as { shopId?: string } | undefined)?.shopId;
+      captureServerError(error, {
+        requestId: request.id,
+        ...(shopId ? { shopId } : {}),
+        route: request.routeOptions?.url ?? 'unknown',
+      });
+    }
     return reply.code(status).send({
       error: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
       code: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
       message: status >= 500 ? 'Internal server error' : (error as Error).message,
+      requestId: request.id,
     });
   });
 

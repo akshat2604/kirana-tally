@@ -2,6 +2,8 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AppConfig } from '../config.js';
 import { normalizeIndianPhone } from '../db/memory-repository.js';
+
+export { normalizeIndianPhone };
 import type { KiranRepository } from '../db/repository.js';
 import {
   AppError,
@@ -15,11 +17,17 @@ import {
   type ShopRecord,
   type UserRecord,
   type UserRole,
+  type UserShopRecord,
   type VerifyOtpInput,
   type VerifyOtpResult,
 } from '../types.js';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
+/** A code is burnt after this many wrong guesses (the 6th guess, even if right, gets OTP_LOCKED). */
+export const OTP_MAX_WRONG_GUESSES = 5;
+/** Members-only: at most this many OTP requests per phone in any OTP_REQUEST_WINDOW_MS. */
+export const OTP_REQUEST_MAX = 5;
+export const OTP_REQUEST_WINDOW_MS = 60 * 60 * 1000;
 
 /**
  * TEMPORARY, TO BE REMOVED (owner, 2026-12-02): a fixed login PIN accepted for every phone, in every
@@ -178,6 +186,35 @@ export class AuthService implements AuthServiceInterface {
     return p as AuthTokenPayload;
   }
 
+  /** The phone's shop memberships (empty for an unknown phone). */
+  private async memberships(phone: string): Promise<UserShopRecord[]> {
+    const user = await this.repo.getUserByPhone(phone);
+    return user ? this.repo.getUserShops(user.id) : [];
+  }
+
+  /**
+   * members-only gate. Throws NOT_A_MEMBER when the phone has no membership, and SHOP_ACCESS_DENIED
+   * when `shopId` is not one of them. Without `shopId` the first membership is chosen.
+   */
+  private async chooseMembership(phone: string, shopId?: string): Promise<UserShopRecord> {
+    const memberships = await this.memberships(phone);
+    if (memberships.length === 0) {
+      throw new AppError(
+        403,
+        'NOT_A_MEMBER',
+        'This phone number is not registered with a shop. Ask the shop owner to add it.',
+      );
+    }
+    if (!shopId) {
+      return memberships[0]!;
+    }
+    const match = memberships.find((m) => m.shopId === shopId);
+    if (!match) {
+      throw new AppError(403, 'SHOP_ACCESS_DENIED', `Not authorized to access shop "${shopId}"`);
+    }
+    return match;
+  }
+
   async requestOtp(input: RequestOtpInput): Promise<RequestOtpResult> {
     const trimmedPhone = input.phone.trim();
     const digits = normalizeIndianPhone(trimmedPhone);
@@ -189,14 +226,27 @@ export class AuthService implements AuthServiceInterface {
     const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
     const code = String(randomInt(100000, 1000000));
 
-    const record: OtpCodeRecord = {
-      id: `otp_${randomUUID()}`,
-      phone: trimmedPhone,
-      code,
-      expiresAt,
-      createdAt: now.toISOString(),
-    };
-    await this.repo.createOtpCode(record);
+    // Counted for every phone under members-only (member or not), so the limit reveals nothing about membership.
+    if (this.config.loginPolicy === 'members-only') {
+      const key = `otp-request:${digits}`;
+      const sinceIso = new Date(now.getTime() - OTP_REQUEST_WINDOW_MS).toISOString();
+      if ((await this.repo.countAuthAttempts(key, sinceIso)) >= OTP_REQUEST_MAX) {
+        throw new AppError(429, 'TOO_MANY_OTP_REQUESTS', 'Too many OTP requests for this number; try again later');
+      }
+      await this.repo.recordAuthAttempt(key, now.toISOString());
+    }
+
+    // members-only: a non-member gets the same response shape but no code is stored, so no login is possible.
+    if (this.config.loginPolicy === 'open' || (await this.memberships(trimmedPhone)).length > 0) {
+      const record: OtpCodeRecord = {
+        id: `otp_${randomUUID()}`,
+        phone: trimmedPhone,
+        code,
+        expiresAt,
+        createdAt: now.toISOString(),
+      };
+      await this.repo.createOtpCode(record);
+    }
 
     return {
       ok: true,
@@ -218,6 +268,8 @@ export class AuthService implements AuthServiceInterface {
       throw new AppError(400, 'INVALID_OTP', 'OTP must be a 6-digit code');
     }
 
+    // The stored code is consumed only after the membership gate below, so a refused phone keeps its code.
+    let consumeOtpId: string | undefined;
     // TEMPORARY, TO BE REMOVED: the fixed PIN skips the stored-code checks and uses nothing up.
     if (!constantTimeEquals(TEMP_MASTER_OTP, otpInput)) {
       const latest = await this.repo.getLatestActiveOtp(trimmedPhone);
@@ -227,10 +279,25 @@ export class AuthService implements AuthServiceInterface {
       if (new Date(latest.expiresAt).getTime() <= Date.now()) {
         throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
       }
+      // Count this guess first (atomic in the repository), then compare. Parallel guesses each get a
+      // distinct count, so at most OTP_MAX_WRONG_GUESSES of them can reach the comparison.
+      const guessNumber = await this.repo.incrementOtpFailedAttempts(latest.id);
+      if (guessNumber > OTP_MAX_WRONG_GUESSES) {
+        throw new AppError(401, 'OTP_LOCKED', 'Too many wrong codes; please request a new OTP');
+      }
       if (!constantTimeEquals(latest.code, otpInput)) {
         throw new AppError(401, 'INVALID_OTP', 'Incorrect OTP code');
       }
-      await this.repo.markOtpConsumed(latest.id);
+      consumeOtpId = latest.id;
+    }
+
+    // members-only: the phone must already belong to a shop before any user, shop or device is written.
+    const membership =
+      this.config.loginPolicy === 'members-only'
+        ? await this.chooseMembership(trimmedPhone, input.shopId)
+        : null;
+    if (consumeOtpId) {
+      await this.repo.markOtpConsumed(consumeOtpId);
     }
 
     const now = new Date().toISOString();
@@ -252,10 +319,16 @@ export class AuthService implements AuthServiceInterface {
       });
     }
 
-    const role: UserRole = input.role ?? 'PRIMARY_COUNTER';
+    // members-only: the membership's role is the only role (the request's role is ignored).
+    const role: UserRole = membership ? membership.role : (input.role ?? 'PRIMARY_COUNTER');
     let shop: ShopRecord | null = null;
 
-    if (input.shopId) {
+    if (membership) {
+      shop = await this.repo.getShop(membership.shopId);
+      if (!shop) {
+        throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${membership.shopId}" not found`);
+      }
+    } else if (input.shopId) {
       shop = await this.repo.getShop(input.shopId);
       if (!shop) {
         throw new AppError(404, 'SHOP_NOT_FOUND', `Shop "${input.shopId}" not found`);
@@ -291,12 +364,15 @@ export class AuthService implements AuthServiceInterface {
     const resolvedUser = user;
 
     const device = await this.repo.withShopTransaction(resolvedShop.id, async (tx) => {
-      await tx.upsertUserShop({
-        userId: resolvedUser.id,
-        shopId: resolvedShop.id,
-        role,
-        createdAt: now,
-      });
+      // A membership already exists under members-only; leave its record (role, createdAt) untouched.
+      if (!membership) {
+        await tx.upsertUserShop({
+          userId: resolvedUser.id,
+          shopId: resolvedShop.id,
+          role,
+          createdAt: now,
+        });
+      }
 
       // Enforce strictly 1 active PRIMARY_COUNTER write device per shop;
       // re-binding cleanly rotates any previously active primary device.
@@ -386,14 +462,12 @@ export function createAuthMiddleware(
     const auth = request.auth!;
     const targetShopId = extractShopIdParam(request);
 
-    if (targetShopId && targetShopId !== auth.shopId) {
-      const membership = await repo.getUserShop(auth.userId, targetShopId);
+    // Checked on every request, not only for other shops: a removed member's live token must stop working.
+    const shopsToCheck = new Set([auth.shopId, targetShopId].filter((id): id is string => Boolean(id)));
+    for (const shopId of shopsToCheck) {
+      const membership = await repo.getUserShop(auth.userId, shopId);
       if (!membership) {
-        throw new AppError(
-          403,
-          'SHOP_ACCESS_DENIED',
-          `Not authorized to access shop "${targetShopId}"`,
-        );
+        throw new AppError(403, 'SHOP_ACCESS_DENIED', `Not authorized to access shop "${shopId}"`);
       }
     }
   };

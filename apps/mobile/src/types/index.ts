@@ -213,6 +213,8 @@ export interface PendingAiInput {
   createdAt: string;
   attempts: number;
   lastError?: string;
+  /** The server's request id for the last failed try (shown as a short ref on the strip). */
+  lastRequestId?: string;
   /** The "could not read" strip for this input was shown and cleared. */
   noticeDismissed?: boolean;
 }

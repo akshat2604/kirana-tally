@@ -25,7 +25,7 @@ import type {
 import type { AppConfig } from './config.js';
 import type { KiranRepository } from './db/repository.js';
 import type { AdminStore } from './db/adminStore.js';
-import type { VoiceLogStore } from '@kirana/knowledge';
+import type { VoiceLogStoreWithAudio } from './services/voiceLogStore.js';
 import type { CorrectionLogStore } from './services/correctionLog.js';
 
 // ---------------------------------------------------------------------------
@@ -87,6 +87,8 @@ export interface OtpCodeRecord {
   expiresAt: string;
   consumedAt?: string;
   createdAt: string;
+  /** Wrong guesses so far (0 when absent, e.g. rows written before the column existed). */
+  failedAttempts?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -576,7 +578,7 @@ export interface AppContext {
   billingService: BillingService;
   tallyService: TallyServiceInterface;
   /** Voice training log; undefined when VOICE_LOG=off. */
-  voiceLog?: VoiceLogStore;
+  voiceLog?: VoiceLogStoreWithAudio;
   /** Correction log; undefined when CORRECTION_LOG=off. */
   correctionLog?: CorrectionLogStore;
   /** Admin tables: AI usage, knowledge changes, parser reviews. */

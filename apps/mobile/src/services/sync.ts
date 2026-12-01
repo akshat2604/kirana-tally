@@ -11,7 +11,7 @@ import type {
   PendingSyncParty,
   MobileDraft,
 } from '../types';
-import { VOICE_TIMEOUT_MS } from './api';
+import { KiranApiError, VOICE_TIMEOUT_MS } from './api';
 import type { CounterSyncInvoicePayload, KiranApiClient } from './api';
 
 /** A queued voice/photo recording is tried at most this many times, then shown as failed (spec 4.5). */
@@ -401,6 +401,7 @@ export async function runOfflineSync(params: {
           ...queued,
           attempts: queued.attempts + 1,
           lastError: msg,
+          lastRequestId: err instanceof KiranApiError ? err.requestId : undefined,
         };
         if (failed.attempts >= MAX_AI_ATTEMPTS) {
           newlyFailed.push(failed);

@@ -7,6 +7,7 @@ import {
   type ShopRecord,
 } from '../../types.js';
 import { resolvePhoneParty } from '../phoneParty.js';
+import { logBackground } from '../../platform/logging.js';
 import { recordKachaPrices } from '../priceStats.js';
 import { type BillingDeps, ensureShop, round3 } from './common.js';
 import { returnKachaStock } from './drafts.js';
@@ -158,7 +159,7 @@ export async function syncCounterInvoices(
             observedAt: new Date().toISOString(),
           });
         } catch (err) {
-          console.error('[price-stats] failed to record kacha prices', input.clientEventId, err);
+          logBackground(err, { event: 'record_kacha_prices', shopId, clientEventId: input.clientEventId });
         }
       }
     } else {

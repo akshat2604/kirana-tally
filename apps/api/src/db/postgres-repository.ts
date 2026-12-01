@@ -1,8 +1,9 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import type {
@@ -50,6 +51,7 @@ import type {
   KiranRepository,
   KiranStoreOperations,
   PriceObservationQuery,
+  ShopMemberRecord,
 } from './repository.js';
 import {
   dbSchema,
@@ -60,6 +62,7 @@ import {
   invoices,
   mergeRecords,
   otpCodes,
+  authAttempts,
   parties,
   partyLedgerEntries,
   priceObservations,
@@ -134,6 +137,7 @@ function mapOtpRow(row: typeof otpCodes.$inferSelect): OtpCodeRecord {
     expiresAt: row.expiresAt,
     ...(row.consumedAt ? { consumedAt: row.consumedAt } : {}),
     createdAt: row.createdAt,
+    failedAttempts: row.failedAttempts,
   };
 }
 
@@ -571,12 +575,60 @@ class PostgresStoreOperations implements KiranStoreOperations {
     const rows = await this.db
       .select()
       .from(userShops)
-      .where(eq(userShops.userId, userId));
+      .where(eq(userShops.userId, userId))
+      .orderBy(asc(userShops.createdAt), asc(userShops.shopId));
     return rows.map((r) => ({
       userId: r.userId,
       shopId: r.shopId,
       role: r.role as UserRole,
       createdAt: r.createdAt,
+    }));
+  }
+
+  async deactivateUserDevices(userId: string, shopId: string): Promise<number> {
+    const updated = await this.db
+      .update(devices)
+      .set({ isActive: false })
+      .where(
+        and(
+          eq(devices.shopId, shopId),
+          eq(devices.userId, userId),
+          eq(devices.isActive, true),
+        ),
+      )
+      .returning({ id: devices.id });
+    return updated.length;
+  }
+
+  async removeUserShop(userId: string, shopId: string): Promise<boolean> {
+    const removed = await this.db
+      .delete(userShops)
+      .where(and(eq(userShops.userId, userId), eq(userShops.shopId, shopId)))
+      .returning({ userId: userShops.userId });
+    return removed.length > 0;
+  }
+
+  async listShopMembers(shopId: string): Promise<ShopMemberRecord[]> {
+    const rows = await this.db
+      .select({
+        userId: userShops.userId,
+        shopId: userShops.shopId,
+        role: userShops.role,
+        createdAt: userShops.createdAt,
+        phone: users.phone,
+        name: users.name,
+      })
+      .from(userShops)
+      .innerJoin(users, eq(users.id, userShops.userId))
+      .where(eq(userShops.shopId, shopId))
+      .orderBy(asc(userShops.createdAt), asc(users.phone));
+    return rows.map((r) => ({
+      userId: r.userId,
+      shopId: r.shopId,
+      role: r.role as UserRole,
+      createdAt: r.createdAt,
+      phone: r.phone,
+      ...(r.name ? { name: r.name } : {}),
     }));
   }
 
@@ -723,6 +775,36 @@ class PostgresStoreOperations implements KiranStoreOperations {
       .update(otpCodes)
       .set({ consumedAt: new Date().toISOString() })
       .where(eq(otpCodes.id, otpId));
+  }
+
+  async incrementOtpFailedAttempts(otpId: string): Promise<number> {
+    const [row] = await this.db
+      .update(otpCodes)
+      .set({ failedAttempts: sql`${otpCodes.failedAttempts} + 1` })
+      .where(eq(otpCodes.id, otpId))
+      .returning({ failedAttempts: otpCodes.failedAttempts });
+    return row?.failedAttempts ?? 0;
+  }
+
+  async listActiveOtps(nowIso: string): Promise<OtpCodeRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(otpCodes)
+      .where(and(isNull(otpCodes.consumedAt), gt(otpCodes.expiresAt, nowIso)))
+      .orderBy(desc(otpCodes.createdAt));
+    return rows.map(mapOtpRow);
+  }
+
+  async recordAuthAttempt(key: string, atIso: string): Promise<void> {
+    await this.db.insert(authAttempts).values({ id: `auth_${randomUUID()}`, key, at: atIso });
+  }
+
+  async countAuthAttempts(key: string, sinceIso: string): Promise<number> {
+    const [row] = await this.db
+      .select({ total: count() })
+      .from(authAttempts)
+      .where(and(eq(authAttempts.key, key), gte(authAttempts.at, sinceIso)));
+    return Number(row?.total ?? 0);
   }
 
   // Stock Items & Ledger
@@ -1739,6 +1821,11 @@ export class PostgresRepository
     this.rootDb = db;
   }
 
+  /** The Drizzle handle, for stores that live in the same database (voice log, correction log). */
+  database(): DrizzleDb {
+    return this.rootDb;
+  }
+
   /** Admin tables (ai_usage, knowledge_changes, parser_reviews) on this same database. */
   createAdminStore(): AdminStore {
     return new PostgresAdminStore(this.rootDb);
@@ -1762,6 +1849,10 @@ export class PostgresRepository
    */
   async migrate(): Promise<void> {
     await migrate(this.rootDb, { migrationsFolder: MIGRATIONS_FOLDER });
+  }
+
+  async ping(): Promise<void> {
+    await this.rootDb.execute(sql`select 1`);
   }
 
   async close(): Promise<void> {

@@ -19,6 +19,20 @@ export function visibleFailedNotices(failed: readonly PendingAiInput[]): Pending
     .slice(0, MAX_FAILED_NOTICES);
 }
 
+/**
+ * The strip's second line: the failure reason (or the raw transcript) followed by a short
+ * request reference for support, e.g. "Server error · ref 3f9a1c2b". Undefined when neither exists.
+ */
+export function failedNoticeDetail(
+  failed: PendingAiInput,
+  t: (key: 'failedRef', params: { id: string }) => string,
+): string | undefined {
+  const base = failed.transcriptText || failed.lastError;
+  const ref = failed.lastRequestId ? t('failedRef', { id: failed.lastRequestId.slice(0, 8) }) : undefined;
+  if (!base && !ref) return undefined;
+  return [base, ref].filter(Boolean).join(' · ');
+}
+
 /** Hides the strip only: the input is kept, because its photo card in Orders depends on it. */
 export function dismissFailedNoticeSnapshot(
   snapshot: AppPersistedSnapshot,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { logBackground } from '../platform/logging.js';
 
 /**
  * Correction log (append-only): every correction the shopkeeper makes is one labelled event.
@@ -159,6 +160,6 @@ export async function recordCorrection(
     };
     await ctx.correctionLog.append(event);
   } catch (err) {
-    console.error('[correction-log] failed to record correction', err);
+    logBackground(err, { job: 'correction-log-append' });
   }
 }

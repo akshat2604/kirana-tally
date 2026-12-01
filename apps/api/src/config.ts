@@ -3,6 +3,12 @@ import { fileURLToPath } from 'node:url';
 export type NodeEnv = 'development' | 'production' | 'test';
 
 /**
+ * open: any phone with a valid code can log in and gets a new shop (dev/test default).
+ * members-only: only phones with a shop membership can log in (production default).
+ */
+export type LoginPolicy = 'open' | 'members-only';
+
+/**
  * Gemini price placeholders used only for cost logging (`estimateGeminiCostInr`).
  * The defaults are NOT verified against Google's current price list; set the
  * env vars to the real rates for the model in use.
@@ -17,6 +23,8 @@ export interface AppConfig {
   port: number;
   host: string;
   nodeEnv: NodeEnv;
+  /** LOGIN_POLICY. Invalid or missing: members-only in production, open otherwise. */
+  loginPolicy: LoginPolicy;
   databaseUrl?: string;
   jwtSecret: string;
   jwtExpiresInSeconds: number;
@@ -46,6 +54,41 @@ export interface AppConfig {
    * ADMIN_PASSWORD. When unset, every /api/admin/* route is off (404).
    */
   adminPassword?: string;
+  /** BLOB_STORE: where recordings and photos go. `file` uses `voiceLogDir`; `s3` is Spaces/S3. */
+  blobStore: BlobStoreConfig;
+  /** SENTRY_DSN. Error reporting is off when unset. */
+  sentryDsn?: string;
+}
+
+export type BlobStoreConfig =
+  | { kind: 'file' }
+  | {
+      kind: 's3';
+      endpoint: string;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+    };
+
+/** BLOB_STORE=file (default) or s3. s3 needs five S3_* variables; a missing one is a startup error. */
+export function loadBlobStoreSettings(env: NodeJS.ProcessEnv): BlobStoreConfig {
+  const kind = cleanOptionalEnv(env['BLOB_STORE'])?.toLowerCase() ?? 'file';
+  if (kind === 'file') return { kind: 'file' };
+  if (kind !== 's3') throw new Error(`BLOB_STORE must be "file" or "s3", got "${kind}"`);
+  const need = (name: string): string => {
+    const value = cleanOptionalEnv(env[name]);
+    if (!value) throw new Error(`${name} must be set when BLOB_STORE=s3`);
+    return value;
+  };
+  return {
+    kind: 's3',
+    endpoint: need('S3_ENDPOINT'),
+    region: need('S3_REGION'),
+    bucket: need('S3_BUCKET'),
+    accessKeyId: need('S3_ACCESS_KEY_ID'),
+    secretAccessKey: need('S3_SECRET_ACCESS_KEY'),
+  };
 }
 
 /** Default voice-log folder: `<repo>/data/voice-log` (git-ignored via `data/`). */
@@ -101,6 +144,13 @@ function parseNodeEnv(val: string | undefined): NodeEnv {
   return 'development';
 }
 
+/** Reads LOGIN_POLICY; anything other than `open` / `members-only` falls back to the NODE_ENV default. */
+export function parseLoginPolicy(val: string | undefined, nodeEnv: NodeEnv): LoginPolicy {
+  const norm = val?.trim().toLowerCase();
+  if (norm === 'open' || norm === 'members-only') return norm;
+  return nodeEnv === 'production' ? 'members-only' : 'open';
+}
+
 function parsePositiveInt(val: string | undefined, fallback: number): number {
   if (!val) return fallback;
   const parsed = Number.parseInt(val.trim(), 10);
@@ -134,6 +184,16 @@ export function loadGeminiPricing(env: NodeJS.ProcessEnv = process.env): GeminiP
   };
 }
 
+/** JWT_SECRET is required in production; the built-in value is for local development and tests only. */
+export function resolveJwtSecret(env: NodeJS.ProcessEnv, nodeEnv: NodeEnv): string {
+  const secret = cleanOptionalEnv(env['JWT_SECRET']);
+  if (secret) return secret;
+  if (nodeEnv === 'production') {
+    throw new Error('JWT_SECRET must be set in production');
+  }
+  return 'kiran-local-dev-jwt-secret-change-in-production';
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const nodeEnv = parseNodeEnv(env['NODE_ENV']);
   const databaseUrl = cleanOptionalEnv(env['DATABASE_URL']);
@@ -147,10 +207,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: parsePositiveInt(env['PORT'], 4000),
     host: cleanOptionalEnv(env['HOST']) ?? '0.0.0.0',
     nodeEnv,
+    loginPolicy: parseLoginPolicy(cleanOptionalEnv(env['LOGIN_POLICY']), nodeEnv),
     ...(databaseUrl ? { databaseUrl } : {}),
-    jwtSecret:
-      cleanOptionalEnv(env['JWT_SECRET']) ??
-      'kiran-local-dev-jwt-secret-change-in-production',
+    jwtSecret: resolveJwtSecret(env, nodeEnv),
     jwtExpiresInSeconds: parsePositiveInt(
       env['JWT_EXPIRES_IN_SECONDS'],
       60 * 60 * 24 * 30,
@@ -175,8 +234,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     tallyUrl: cleanOptionalEnv(env['TALLY_URL']) ?? 'http://localhost:9000',
     ...loadVoiceLogSettings(env, nodeEnv),
     ...loadCorrectionLogSettings(env, nodeEnv),
+    blobStore: loadBlobStoreSettings(env),
     ...(cleanOptionalEnv(env['ADMIN_PASSWORD'])
       ? { adminPassword: cleanOptionalEnv(env['ADMIN_PASSWORD']) }
       : {}),
+    ...(cleanOptionalEnv(env['SENTRY_DSN']) ? { sentryDsn: cleanOptionalEnv(env['SENTRY_DSN']) } : {}),
   };
 }

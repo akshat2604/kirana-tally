@@ -1,15 +1,25 @@
 // Admin API (spec §4.3–4.5): owner-only tool for reviewing the voice parser, knowledge changes and
 // shop data. Routes exist only when ADMIN_PASSWORD is set (server.ts). Every route except login
 // needs an ADMIN token; a shop token gets 403 ADMIN_ONLY.
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { VoiceLogRecord } from '@kirana/knowledge';
-import type { FinalizedInvoice } from '@kirana/shared';
+import {
+  GstModeSchema,
+  GstinSchema,
+  StateCodeSchema,
+  type FinalizedInvoice,
+} from '@kirana/shared';
+import type { OtpCodeRecord } from '../types.js';
 import type { AiUsageRow, ParserReviewRow } from '../db/adminStore.js';
-import { createAdminGuard, signAdminToken, ADMIN_TOKEN_TTL_SECONDS } from '../services/auth.js';
+import {
+  createAdminGuard,
+  signAdminToken,
+  ADMIN_TOKEN_TTL_SECONDS,
+  OTP_MAX_WRONG_GUESSES,
+  normalizeIndianPhone,
+} from '../services/auth.js';
 import { computeShopMetrics, lineAccuracyOf } from '../services/adminMetrics.js';
 import { decideChange, undoChange, type KnowledgeChangeDeps } from '../services/knowledgeChanges.js';
 import { AppError, type AppContext } from '../types.js';
@@ -40,6 +50,23 @@ const KnowledgeQuerySchema = z.object({
 const DecideBodySchema = z.object({ decision: z.enum(['APPROVE', 'REJECT']) });
 const IdParamsSchema = z.object({ id: z.string().min(1) });
 const ShopParamsSchema = z.object({ shopId: z.string().min(1) });
+const CreateShopSchema = z.object({
+  name: z.string().trim().min(1),
+  /** Optional shop phone (the shop record requires one; empty when omitted). */
+  phone: z.string().trim().optional(),
+  gstin: GstinSchema.optional(),
+  stateCode: StateCodeSchema.optional(),
+  stateName: z.string().trim().min(1).optional(),
+  gstMode: GstModeSchema.optional(),
+});
+const MemberBodySchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .refine((p) => p.replace(/\D/g, '').length >= 10, 'Phone number must have at least 10 digits'),
+  role: z.enum(['PRIMARY_COUNTER', 'READ_ONLY_STAFF']),
+});
+const MemberParamsSchema = z.object({ shopId: z.string().min(1), phone: z.string().min(1) });
 
 /** Passwords are compared as SHA-256 digests so the comparison has a fixed length. */
 function passwordMatches(given: string, expected: string): boolean {
@@ -76,7 +103,7 @@ async function findRecord(ctx: AppContext, id: string): Promise<VoiceLogRecord> 
   if (!ctx.voiceLog) {
     throw new AppError(404, 'VOICE_LOG_DISABLED', 'Voice log is turned off (VOICE_LOG=off)');
   }
-  const record = (await ctx.voiceLog.list()).find((r) => r.id === id);
+  const record = await ctx.voiceLog.find(id);
   if (!record) throw new AppError(404, 'RECORDING_NOT_FOUND', `Recording "${id}" not found`);
   return record;
 }
@@ -87,40 +114,33 @@ async function requireShop(ctx: AppContext, shopId: string): Promise<void> {
   }
 }
 
-function changeDeps(ctx: AppContext): KnowledgeChangeDeps {
-  return { repo: ctx.repo, adminStore: ctx.adminStore };
+/** Last 10 digits of a phone, the key used to match numbers written in different forms. */
+function phoneKey(phone: string): string {
+  return phone.replace(/\D/g, '').slice(-10);
 }
 
-/** Login attempts per IP: at most LOGIN_MAX_ATTEMPTS in any LOGIN_WINDOW_MS. */
-function createLoginLimiter(): (ip: string) => boolean {
-  const attempts = new Map<string, number[]>();
-  return (ip) => {
-    const now = Date.now();
-    const recent = (attempts.get(ip) ?? []).filter((t) => now - t < LOGIN_WINDOW_MS);
-    if (recent.length >= LOGIN_MAX_ATTEMPTS) {
-      attempts.set(ip, recent);
-      return false;
-    }
-    recent.push(now);
-    attempts.set(ip, recent);
-    return true;
-  };
+function changeDeps(ctx: AppContext): KnowledgeChangeDeps {
+  return { repo: ctx.repo, adminStore: ctx.adminStore };
 }
 
 export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void {
   const password = ctx.config.adminPassword;
   if (!password) return;
   const guard = createAdminGuard(ctx.config.jwtSecret);
-  const allowLoginAttempt = createLoginLimiter();
   const adminOnly = { preHandler: [guard] };
 
   // --- Login -------------------------------------------------------------------------------
 
   app.post('/api/admin/login', async (request: FastifyRequest) => {
     const { password: given } = LoginSchema.parse(request.body ?? {});
-    if (!allowLoginAttempt(request.ip)) {
+    // At most LOGIN_MAX_ATTEMPTS per IP in LOGIN_WINDOW_MS, counted in the repository so it holds across restarts.
+    const now = Date.now();
+    const key = `admin-login:${request.ip}`;
+    const recent = await ctx.repo.countAuthAttempts(key, new Date(now - LOGIN_WINDOW_MS).toISOString());
+    if (recent >= LOGIN_MAX_ATTEMPTS) {
       throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many sign-in attempts; wait a minute');
     }
+    await ctx.repo.recordAuthAttempt(key, new Date(now).toISOString());
     if (!passwordMatches(given, password)) {
       throw new AppError(401, 'INVALID_PASSWORD', 'Wrong admin password');
     }
@@ -262,18 +282,14 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     if (!record.audio || !ctx.voiceLog) {
       throw new AppError(404, 'AUDIO_NOT_FOUND', 'This recording has no audio');
     }
-    const root = path.resolve(ctx.config.voiceLogDir);
-    const file = path.resolve(root, record.audio.path);
-    if (!file.startsWith(root + path.sep)) {
-      throw new AppError(404, 'AUDIO_NOT_FOUND', 'This recording has no audio');
-    }
-    let bytes: Buffer;
+    let bytes: Uint8Array | null;
     try {
-      bytes = await readFile(file);
+      bytes = await ctx.voiceLog.readAudio(record.shopId, record.id);
     } catch {
-      throw new AppError(404, 'AUDIO_NOT_FOUND', 'Audio file is missing from the voice log');
+      bytes = null;
     }
-    return reply.header('Content-Type', record.audio.mimeType).send(bytes);
+    if (!bytes) throw new AppError(404, 'AUDIO_NOT_FOUND', 'Audio file is missing from the voice log');
+    return reply.header('Content-Type', record.audio.mimeType).send(Buffer.from(bytes));
   });
 
   app.post('/api/admin/recordings/:id/review', adminOnly, async (request: FastifyRequest) => {
@@ -361,6 +377,96 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     const { shopId } = ShopParamsSchema.parse(request.params);
     await requireShop(ctx, shopId);
     return ctx.repo.listDrafts(shopId);
+  });
+
+  // --- Shops, members and login codes (hosting basics) -------------------------------------
+
+  app.post('/api/admin/shops', adminOnly, async (request: FastifyRequest) => {
+    const body = CreateShopSchema.parse(request.body ?? {});
+    const now = new Date().toISOString();
+    return ctx.repo.createShop({
+      id: `shop_${randomUUID()}`,
+      name: body.name,
+      tallyCompanyName: body.name,
+      ...(body.gstin ? { gstin: body.gstin } : {}),
+      stateCode: body.stateCode ?? '08',
+      stateName: body.stateName ?? 'Rajasthan',
+      gstMode: body.gstMode ?? 'REGULAR',
+      tallyCashMode: 'INDIVIDUAL',
+      phone: body.phone ?? '',
+      authorizedWhatsappPhones: [],
+      createdAt: now,
+      updatedAt: now,
+    });
+  });
+
+  app.get('/api/admin/shops/:shopId/members', adminOnly, async (request: FastifyRequest) => {
+    const { shopId } = ShopParamsSchema.parse(request.params);
+    await requireShop(ctx, shopId);
+    const members = await ctx.repo.listShopMembers(shopId);
+    return members.map((m) => ({ phone: m.phone, ...(m.name ? { name: m.name } : {}), role: m.role }));
+  });
+
+  // Adds the phone as a member (creating the user if needed), or changes the role of an existing member.
+  app.post('/api/admin/shops/:shopId/members', adminOnly, async (request: FastifyRequest) => {
+    const { shopId } = ShopParamsSchema.parse(request.params);
+    const body = MemberBodySchema.parse(request.body ?? {});
+    await requireShop(ctx, shopId);
+    const now = new Date().toISOString();
+    const phone = normalizeIndianPhone(body.phone);
+    let user = await ctx.repo.getUserByPhone(phone);
+    if (!user) {
+      user = await ctx.repo.upsertUser({
+        id: `user_${randomUUID()}`,
+        phone,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+    const existing = await ctx.repo.getUserShop(user.id, shopId);
+    const membership = await ctx.repo.upsertUserShop({
+      userId: user.id,
+      shopId,
+      role: body.role,
+      createdAt: existing?.createdAt ?? now,
+    });
+    return { userId: user.id, shopId, role: membership.role };
+  });
+
+  app.delete('/api/admin/shops/:shopId/members/:phone', adminOnly, async (request: FastifyRequest) => {
+    const { shopId, phone } = MemberParamsSchema.parse(request.params);
+    await requireShop(ctx, shopId);
+    const user = await ctx.repo.getUserByPhone(normalizeIndianPhone(phone));
+    if (!user) return { removed: false };
+    const removed = await ctx.repo.removeUserShop(user.id, shopId);
+    // Live JWTs of this member for this shop are refused by requireShopRead; their devices are deactivated too.
+    await ctx.repo.deactivateUserDevices(user.id, shopId);
+    return { removed };
+  });
+
+  // The latest code per phone that can still be used: not consumed, not expired, not locked by wrong guesses.
+  app.get('/api/admin/login-codes', adminOnly, async () => {
+    const usable = (await ctx.repo.listActiveOtps(new Date().toISOString()))
+      .filter((o: OtpCodeRecord) => (o.failedAttempts ?? 0) < OTP_MAX_WRONG_GUESSES)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const latest = new Map<string, OtpCodeRecord>();
+    for (const otp of usable) {
+      const key = phoneKey(otp.phone);
+      if (!latest.has(key)) latest.set(key, otp);
+    }
+    const shopNames = new Map((await ctx.repo.listShops()).map((shop) => [shop.id, shop.name]));
+    return Promise.all(
+      [...latest.values()].map(async (otp) => {
+        const user = await ctx.repo.getUserByPhone(otp.phone);
+        const memberships = user ? await ctx.repo.getUserShops(user.id) : [];
+        return {
+          phone: otp.phone,
+          code: otp.code,
+          expiresAt: otp.expiresAt,
+          shops: memberships.map((m) => shopNames.get(m.shopId)).filter((n): n is string => Boolean(n)),
+        };
+      }),
+    );
   });
 
   // --- Export (JSONL, see adminExport.ts) --------------------------------------------------

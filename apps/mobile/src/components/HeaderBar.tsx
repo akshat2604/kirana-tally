@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   FAILED_NOTICE_MS,
+  failedNoticeDetail,
   failedNoticeTitleKey,
   visibleFailedNotices,
 } from '../store/actions/failedNotices';
@@ -12,6 +13,7 @@ import { colors, radius, spacing } from '../theme/colors';
 /** Clears itself after a while, or on tap. The reason is shown so a failure can be reported. */
 function FailedNotice({ failed }: { failed: PendingAiInput }) {
   const { t, dismissFailedNotice } = useKiranStore();
+  const detail = failedNoticeDetail(failed, t);
   const dismissRef = useRef(dismissFailedNotice);
   dismissRef.current = dismissFailedNotice;
 
@@ -27,9 +29,9 @@ function FailedNotice({ failed }: { failed: PendingAiInput }) {
       accessibilityRole="button"
     >
       <Text style={styles.failedTitle}>{t(failedNoticeTitleKey(failed))}  ✕</Text>
-      {failed.transcriptText || failed.lastError ? (
+      {detail ? (
         <Text style={styles.failedDesc} numberOfLines={2}>
-          {failed.transcriptText ?? failed.lastError}
+          {detail}
         </Text>
       ) : null}
     </Pressable>

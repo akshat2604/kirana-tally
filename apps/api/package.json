@@ -18,6 +18,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.999.0",
     "@electric-sql/pglite": "^0.6.1",
     "@electric-sql/pglite-socket": "^0.3.1",
     "@fastify/cors": "^10.0.1",
@@ -26,6 +27,7 @@
     "@kirana/knowledge": "*",
     "@kirana/shared": "*",
     "@kirana/tally-xml": "*",
+    "@sentry/node": "^11.10.0",
     "drizzle-orm": "^0.38.3",
     "fastify": "^5.2.1",
     "pdfkit": "^0.16.0",

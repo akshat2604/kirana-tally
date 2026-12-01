@@ -18,7 +18,7 @@ let token = '';
 
 beforeAll(async () => {
   pglite = await PGlite.create();
-  socketServer = new PGLiteSocketServer({ db: pglite, port: PORT, host: '127.0.0.1', maxConnections: 10 });
+  socketServer = new PGLiteSocketServer({ db: pglite, port: PORT, host: '127.0.0.1', maxConnections: 25 });
   await socketServer.start();
 
   // Starts against an EMPTY database: createRepository must create the tables and seed.
@@ -398,5 +398,138 @@ describe('Postgres mode', () => {
     expect(po).toMatchObject({ source: 'TALLY_SALE', partyId: 'party_grouped' });
 
     await repo.close();
+  });
+});
+
+describe('Postgres membership order', () => {
+  it('getUserShops returns the oldest membership first, then shopId, whatever the insert order', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = '2026-12-02T00:00:00.000Z';
+      const shop = (id: string) => ({
+        id,
+        name: id,
+        tallyCompanyName: id,
+        stateCode: '08',
+        stateName: 'Rajasthan',
+        gstMode: 'REGULAR' as const,
+        tallyCashMode: 'INDIVIDUAL' as const,
+        phone: '+919999911199',
+        authorizedWhatsappPhones: [],
+        createdAt: now,
+        updatedAt: now,
+      });
+      await repo.createShop(shop('shop-order-b'));
+      await repo.createShop(shop('shop-order-a'));
+      await repo.upsertUser({ id: 'user-order-pg', phone: '+919999900077', createdAt: now, updatedAt: now });
+      // Inserted newer-first: the order must come from the data, not the insert order.
+      await repo.upsertUserShop({ userId: 'user-order-pg', shopId: 'shop-order-b', role: 'PRIMARY_COUNTER', createdAt: '2026-12-02T00:00:02.000Z' });
+      await repo.upsertUserShop({ userId: 'user-order-pg', shopId: 'shop-order-a', role: 'READ_ONLY_STAFF', createdAt: '2026-12-02T00:00:01.000Z' });
+      const rows = await repo.getUserShops('user-order-pg');
+      expect(rows.map((r) => r.shopId)).toEqual(['shop-order-a', 'shop-order-b']);
+    } finally {
+      await repo.close();
+    }
+  });
+});
+
+describe('Postgres login limits', () => {
+  it('round-trips auth attempts and counts them inside the window', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const key = `admin-login:test-${now}`;
+      await repo.recordAuthAttempt(key, new Date(now - 120_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now - 1_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now).toISOString());
+      expect(await repo.countAuthAttempts(key, new Date(now - 60_000).toISOString())).toBe(2);
+      expect(await repo.countAuthAttempts(key, new Date(now - 300_000).toISOString())).toBe(3);
+      expect(await repo.countAuthAttempts(`${key}-other`, new Date(0).toISOString())).toBe(0);
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it('an otp row inserted without failed_attempts reads back as 0 and still verifies', async () => {
+    const phone = '+919999955555';
+    const code = '246810';
+    const now = new Date().toISOString();
+    await pglite.query(
+      'insert into otp_codes (id, phone, code, expires_at, created_at) values ($1, $2, $3, $4, $5)',
+      ['otp_raw_row', phone, code, new Date(Date.now() + 600_000).toISOString(), now],
+    );
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const latest = await repo.getLatestActiveOtp(phone);
+      expect(latest?.failedAttempts).toBe(0);
+      expect(await repo.incrementOtpFailedAttempts('otp_raw_row')).toBe(1);
+    } finally {
+      await repo.close();
+    }
+    const verified = await app.inject({
+      method: 'POST',
+      url: '/api/auth/verify-otp',
+      payload: { phone, otp: code, deviceId: 'pg-raw-staff', role: 'READ_ONLY_STAFF', shopId: DEMO_SHOP_ID },
+    });
+    expect(verified.statusCode, verified.body).toBe(200);
+  });
+
+  it('parallel wrong OTP guesses on Postgres burn the code after 5 (atomic counter)', async () => {
+    const { devOtp } = (
+      await app.inject({ method: 'POST', url: '/api/auth/request-otp', payload: { phone: DEMO_OWNER_PHONE } })
+    ).json();
+    const wrong = devOtp === '000000' ? '000001' : '000000';
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        app.inject({
+          method: 'POST',
+          url: '/api/auth/verify-otp',
+          payload: { phone: DEMO_OWNER_PHONE, otp: wrong, deviceId: 'pg-counter', role: 'PRIMARY_COUNTER', shopId: DEMO_SHOP_ID },
+        }),
+      ),
+    );
+    const codes = results.map((r) => r.json().code);
+    expect(codes.filter((c) => c === 'INVALID_OTP')).toHaveLength(5);
+    expect(codes.filter((c) => c === 'OTP_LOCKED')).toHaveLength(15);
+  });
+});
+
+describe('Postgres admin members and active login codes', () => {
+  it('lists members with phone and role, removes a membership once, and lists only usable codes', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const phone = `+9198${String(now).slice(-8)}`;
+      const user = await repo.upsertUser({
+        id: `user_pg_members_${now}`,
+        phone,
+        createdAt: new Date(now).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+      });
+      await repo.upsertUserShop({
+        userId: user.id,
+        shopId: DEMO_SHOP_ID,
+        role: 'READ_ONLY_STAFF',
+        createdAt: new Date(now).toISOString(),
+      });
+      const members = await repo.listShopMembers(DEMO_SHOP_ID);
+      expect(members).toContainEqual(expect.objectContaining({ phone, role: 'READ_ONLY_STAFF', userId: user.id }));
+
+      expect(await repo.removeUserShop(user.id, DEMO_SHOP_ID)).toBe(true);
+      expect(await repo.removeUserShop(user.id, DEMO_SHOP_ID)).toBe(false);
+      expect((await repo.listShopMembers(DEMO_SHOP_ID)).some((m) => m.userId === user.id)).toBe(false);
+
+      const future = new Date(now + 600_000).toISOString();
+      const past = new Date(now - 600_000).toISOString();
+      const usablePhone = `+9197${String(now).slice(-8)}`;
+      await repo.createOtpCode({ id: `otp_pg_usable_${now}`, phone: usablePhone, code: '101010', expiresAt: future, createdAt: new Date(now).toISOString() });
+      await repo.createOtpCode({ id: `otp_pg_expired_${now}`, phone: usablePhone, code: '202020', expiresAt: past, createdAt: new Date(now).toISOString() });
+      await repo.createOtpCode({ id: `otp_pg_consumed_${now}`, phone: usablePhone, code: '303030', expiresAt: future, createdAt: new Date(now).toISOString() });
+      await repo.markOtpConsumed(`otp_pg_consumed_${now}`);
+      const active = (await repo.listActiveOtps(new Date(now).toISOString())).filter((o) => o.phone === usablePhone);
+      expect(active.map((o) => o.id)).toEqual([`otp_pg_usable_${now}`]);
+    } finally {
+      await repo.close();
+    }
   });
 });

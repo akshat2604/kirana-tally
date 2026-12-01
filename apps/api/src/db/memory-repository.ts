@@ -34,6 +34,7 @@ import type {
   KiranRepository,
   KiranStoreOperations,
   PriceObservationQuery,
+  ShopMemberRecord,
 } from './repository.js';
 
 export function normalizeIndianPhone(phone: string): string {
@@ -57,6 +58,7 @@ interface MemoryState {
   userShops: Map<string, UserShopRecord>; // `${userId}::${shopId}`
   devices: Map<string, DeviceRecord>; // `${shopId}::${deviceId}`
   otpCodes: OtpCodeRecord[];
+  authAttempts: Array<{ id: string; key: string; at: string }>;
   stockItems: Map<string, StockItem>; // `${shopId}::${itemId}`
   parties: Map<string, Party>; // `${shopId}::${partyId}`
   globalBenchmarks: Map<string, GlobalPriceBenchmark>;
@@ -81,6 +83,7 @@ function cloneState(state: MemoryState): MemoryState {
     userShops: structuredClone(state.userShops),
     devices: structuredClone(state.devices),
     otpCodes: structuredClone(state.otpCodes),
+    authAttempts: structuredClone(state.authAttempts),
     stockItems: structuredClone(state.stockItems),
     parties: structuredClone(state.parties),
     globalBenchmarks: structuredClone(state.globalBenchmarks),
@@ -106,6 +109,7 @@ function createEmptyState(): MemoryState {
     userShops: new Map(),
     devices: new Map(),
     otpCodes: [],
+    authAttempts: [],
     stockItems: new Map(),
     parties: new Map(),
     globalBenchmarks: new Map(),
@@ -206,7 +210,8 @@ class MemoryStoreOperations implements KiranStoreOperations {
     for (const rec of this.s.userShops.values()) {
       if (rec.userId === userId) out.push(structuredClone(rec));
     }
-    return out;
+    // Same order as Postgres: oldest membership first, then shopId (so "first" is deterministic).
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.shopId.localeCompare(b.shopId));
   }
 
   async getUserShop(userId: string, shopId: string): Promise<UserShopRecord | null> {
@@ -218,6 +223,36 @@ class MemoryStoreOperations implements KiranStoreOperations {
     const copy = structuredClone(record);
     this.s.userShops.set(`${copy.userId}::${copy.shopId}`, copy);
     return structuredClone(copy);
+  }
+
+  async removeUserShop(userId: string, shopId: string): Promise<boolean> {
+    return this.s.userShops.delete(`${userId}::${shopId}`);
+  }
+
+  async listShopMembers(shopId: string): Promise<ShopMemberRecord[]> {
+    const out: ShopMemberRecord[] = [];
+    for (const rec of this.s.userShops.values()) {
+      if (rec.shopId !== shopId) continue;
+      const user = this.s.users.get(rec.userId);
+      if (!user) continue;
+      out.push({
+        ...structuredClone(rec),
+        phone: user.phone,
+        ...(user.name ? { name: user.name } : {}),
+      });
+    }
+    return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.phone.localeCompare(b.phone));
+  }
+
+  async deactivateUserDevices(userId: string, shopId: string): Promise<number> {
+    let count = 0;
+    for (const dev of this.s.devices.values()) {
+      if (dev.shopId === shopId && dev.userId === userId && dev.isActive) {
+        dev.isActive = false;
+        count += 1;
+      }
+    }
+    return count;
   }
 
   async getDevice(shopId: string, deviceId: string): Promise<DeviceRecord | null> {
@@ -289,6 +324,27 @@ class MemoryStoreOperations implements KiranStoreOperations {
     if (otp) {
       otp.consumedAt = new Date().toISOString();
     }
+  }
+
+  async incrementOtpFailedAttempts(otpId: string): Promise<number> {
+    const otp = this.s.otpCodes.find((o) => o.id === otpId);
+    if (!otp) return 0;
+    otp.failedAttempts = (otp.failedAttempts ?? 0) + 1;
+    return otp.failedAttempts;
+  }
+
+  async listActiveOtps(nowIso: string): Promise<OtpCodeRecord[]> {
+    return this.s.otpCodes
+      .filter((o) => !o.consumedAt && o.expiresAt > nowIso)
+      .map((o) => structuredClone(o));
+  }
+
+  async recordAuthAttempt(key: string, atIso: string): Promise<void> {
+    this.s.authAttempts.push({ id: `auth_${this.s.authAttempts.length + 1}`, key, at: atIso });
+  }
+
+  async countAuthAttempts(key: string, sinceIso: string): Promise<number> {
+    return this.s.authAttempts.filter((a) => a.key === key && a.at >= sinceIso).length;
   }
 
   // Stock Items & Ledger
@@ -864,5 +920,9 @@ export class MemoryRepository extends MemoryStoreOperations implements KiranRepo
 
   async close(): Promise<void> {
     // No external handles to close
+  }
+
+  async ping(): Promise<void> {
+    // In-memory: always reachable
   }
 }

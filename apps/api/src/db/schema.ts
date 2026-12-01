@@ -103,8 +103,21 @@ export const otpCodes = pgTable(
     expiresAt: text('expires_at').notNull(),
     consumedAt: text('consumed_at'),
     createdAt: text('created_at').notNull(),
+    /** Wrong guesses against this code; at 5 the code is burnt (OTP_LOCKED). */
+    failedAttempts: integer('failed_attempts').notNull().default(0),
   },
   (table) => [index('otp_codes_phone_created_idx').on(table.phone, table.createdAt)],
+);
+
+/** Rate-limit log: one row per counted request, keyed `otp-request:<phone>` or `admin-login:<ip>`. */
+export const authAttempts = pgTable(
+  'auth_attempts',
+  {
+    id: text('id').primaryKey(),
+    key: text('key').notNull(),
+    at: text('at').notNull(),
+  },
+  (table) => [index('auth_attempts_key_at_idx').on(table.key, table.at)],
 );
 
 export const stockItems = pgTable(
@@ -539,12 +552,52 @@ export const parserReviews = pgTable(
   (table) => [index('parser_reviews_shop_idx').on(table.shopId)],
 );
 
+/** Voice training log records (one row per recording or photo). Audio lives in the blob store. */
+export const voiceLogRecords = pgTable(
+  'voice_log_records',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id').notNull(),
+    createdAt: text('created_at').notNull(),
+    pinned: boolean('pinned').notNull().default(false),
+    record: jsonb('record').$type<unknown>().notNull(),
+  },
+  (table) => [index('voice_log_records_shop_created_idx').on(table.shopId, table.createdAt)],
+);
+
+/** Append-only labels for voice log records; the latest by `at` wins on read. */
+export const voiceLogLabels = pgTable(
+  'voice_log_labels',
+  {
+    id: text('id').primaryKey(),
+    recordId: text('record_id').notNull(),
+    shopId: text('shop_id').notNull(),
+    at: text('at').notNull(),
+    label: jsonb('label').$type<unknown>().notNull(),
+  },
+  (table) => [index('voice_log_labels_shop_record_idx').on(table.shopId, table.recordId)],
+);
+
+/** Append-only correction events (the shopkeeper's fixes). */
+export const correctionEvents = pgTable(
+  'correction_events',
+  {
+    id: text('id').primaryKey(),
+    shopId: text('shop_id').notNull(),
+    at: text('at').notNull(),
+    kind: text('kind').notNull(),
+    event: jsonb('event').$type<unknown>().notNull(),
+  },
+  (table) => [index('correction_events_shop_at_idx').on(table.shopId, table.at)],
+);
+
 export const dbSchema = {
   shops,
   users,
   userShops,
   devices,
   otpCodes,
+  authAttempts,
   stockItems,
   parties,
   globalPriceBenchmarks,
@@ -563,4 +616,7 @@ export const dbSchema = {
   aiUsage,
   knowledgeChanges,
   parserReviews,
+  voiceLogRecords,
+  voiceLogLabels,
+  correctionEvents,
 };

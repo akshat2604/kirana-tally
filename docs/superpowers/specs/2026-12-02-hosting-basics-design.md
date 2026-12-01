@@ -1,5 +1,7 @@
 # Hosting basics (design, 2026-12-02)
 
+**Status: built (2026-12-02), on branch `hosting-basics`, not yet deployed.** The real pilot data move (`db:copy`, `logs:import`) is a separate later step, see `docs/DEPLOY.md` section 8.
+
 Piece 1 of 5 of the architecture upgrade agreed on 2026-12-02 (order: hosting basics → background jobs → phone storage + sync → Tally bridge → AI requests). Read with `AGENTS.md` and `docs/PILOT_PLAN.md`.
 
 ## Why

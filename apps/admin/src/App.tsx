@@ -7,6 +7,7 @@ import { Shops, ShopDetail } from './pages/Shops';
 import { Placeholder } from './pages/Placeholder';
 import { Recordings } from './pages/Recordings';
 import { RecordingDetail } from './pages/RecordingDetail';
+import { Logins } from './pages/Logins';
 
 export type Route =
   | { page: 'overview' }
@@ -14,9 +15,10 @@ export type Route =
   | { page: 'recording'; id: string }
   | { page: 'knowledge' }
   | { page: 'shops' }
-  | { page: 'shop'; shopId: string };
+  | { page: 'shop'; shopId: string }
+  | { page: 'logins' };
 
-/** Hash routes: #/overview, #/recordings, #/recordings/:id, #/knowledge, #/shops, #/shops/:shopId. */
+/** Hash routes: #/overview, #/recordings, #/recordings/:id, #/knowledge, #/shops, #/shops/:shopId, #/logins. */
 export function parseRoute(hash: string): Route {
   const parts = hash
     .replace(/^#\/?/, '')
@@ -29,6 +31,8 @@ export function parseRoute(hash: string): Route {
       return id ? { page: 'recording', id } : { page: 'recordings' };
     case 'knowledge':
       return { page: 'knowledge' };
+    case 'logins':
+      return { page: 'logins' };
     case 'shops':
       return id ? { page: 'shop', shopId: id } : { page: 'shops' };
     case 'overview':
@@ -54,6 +58,7 @@ const NAV: { page: Route['page']; href: string; label: string }[] = [
   { page: 'recordings', href: '#/recordings', label: 'Recordings' },
   { page: 'knowledge', href: '#/knowledge', label: 'Knowledge' },
   { page: 'shops', href: '#/shops', label: 'Shops' },
+  { page: 'logins', href: '#/logins', label: 'Logins' },
 ];
 
 export function App() {
@@ -88,6 +93,9 @@ export function App() {
       break;
     case 'knowledge':
       content = <Knowledge />;
+      break;
+    case 'logins':
+      content = <Logins />;
       break;
   }
 
