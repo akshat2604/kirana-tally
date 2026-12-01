@@ -8,6 +8,16 @@ The goal of Phase 6 is:
 
 ---
 
+## Resolution (owner decision 2026-12-01: "fix all 6 the server way")
+
+| Item | Done |
+|---|---|
+| 2.1 draftVerificationChecks | Phone also asks GST approval for provisional sources (DEFAULT/HINT/GIVEN); labelled Suggested/Unknown. The phone keeps its extra kacha-untagged check (AGENTS §1 rule). |
+| 2.2 / 2.3 customer rules | Moved to `@kirana/shared` `party-rules.ts`; the phone calls `looksLikeCatalogItem` and `resolvePartyDeterministically`. The report's examples (Saras/Akash) did not reproduce; real cases are pinned in `apps/mobile/tests/quickOrderParty.test.ts`. "for X" is now a cue on the phone; chips are no longer capped at 2. |
+| 2.4 offline parser | `@kirana/shared` `spoken-text.ts` (Mewari, corrections); phone `quickOrder/corrections.ts` consolidates ADD/SET/REMOVE, drops script duplicates, and applies cart corrections. "cheeni 2 kilo nahi 3 kilo" in one clause is not a correction on the server either; "nahi, 3" and "nahi nahi 3" are. |
+| 2.5 price checks | Phone `billing/priceCheck.ts`: shared median/MAD check on the phone's own bills (90 days, >= 5 prices). No cross-shop fallback offline. |
+| 2.6 round3 | One symmetric `round3` in `shared-rules.ts`, used by GST engine, server and phone. |
+
 ## 1. Identical Rules (Safe to Move to `@kirana/shared`)
 
 The following rules have identical logic across the server and mobile codebases and are consolidated into `@kirana/shared/src/shared-rules.ts`.
