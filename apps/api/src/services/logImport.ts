@@ -25,6 +25,8 @@ export interface ImportLogsResult {
   skipped: number;
   /** Records imported without audio because the file was missing. */
   missingAudio: number;
+  /** Lines that parsed but had the wrong shape (not counted as records or corrections). */
+  invalid: number;
 }
 
 /** Streams the JSON objects of one JSONL file; a torn or empty line is skipped. */
@@ -82,20 +84,22 @@ async function readAudioFile(root: string, relative: string): Promise<Uint8Array
  * Read-only on the source. Safe to repeat: ids already in the target are skipped.
  */
 export async function importLogs(params: ImportLogsParams): Promise<ImportLogsResult> {
-  const out: ImportLogsResult = { records: 0, labels: 0, audio: 0, pinned: 0, corrections: 0, skipped: 0, missingAudio: 0 };
+  const out: ImportLogsResult = { records: 0, labels: 0, audio: 0, pinned: 0, corrections: 0, skipped: 0, missingAudio: 0, invalid: 0 };
   const { voice, corrections } = params.target;
 
   if (params.voiceLogDir) {
     const root = params.voiceLogDir;
     const pinnedIds = await readPinned(root);
     const labels = new Map<string, { shopId: string; label: VoiceLogLabel }>();
-    const pinnedSeen: string[] = [];
 
     for (const shopDir of await subdirs(path.join(root, 'records'))) {
       for (const file of await jsonlFiles(path.join(root, 'records', shopDir))) {
         for await (const obj of jsonLines(file)) {
           const o = obj as { type?: string; id?: string; label?: VoiceLogLabel };
-          if (!o || typeof o !== 'object' || typeof o.id !== 'string') continue;
+          if (!o || typeof o !== 'object' || typeof o.id !== 'string') {
+            out.invalid += 1;
+            continue;
+          }
           if (o.type === 'label') {
             const prev = labels.get(o.id);
             if (o.label && (!prev || o.label.labeledAt >= prev.label.labeledAt)) {
@@ -104,7 +108,10 @@ export async function importLogs(params: ImportLogsParams): Promise<ImportLogsRe
             continue;
           }
           const record = obj as VoiceLogRecord;
-          if (typeof record.shopId !== 'string' || typeof record.createdAt !== 'string') continue;
+          if (typeof record.shopId !== 'string' || typeof record.createdAt !== 'string') {
+            out.invalid += 1;
+            continue;
+          }
           if (await voice.find(record.id)) {
             out.skipped += 1;
             continue;
@@ -130,7 +137,8 @@ export async function importLogs(params: ImportLogsParams): Promise<ImportLogsRe
           }
           await voice.append(toWrite);
           out.records += 1;
-          if (pinnedIds.has(record.id)) pinnedSeen.push(record.id);
+          // Pin before the next audio save, whose prune must never delete this record's audio.
+          if (pinnedIds.has(record.id) && voice.setPinned) out.pinned += await voice.setPinned([record.id]);
         }
       }
     }
@@ -146,7 +154,7 @@ export async function importLogs(params: ImportLogsParams): Promise<ImportLogsRe
     }
 
     // Pinned flags apply to every pinned id now in the target, including ones from an earlier run.
-    if (voice.setPinned && pinnedIds.size > 0) out.pinned = await voice.setPinned([...pinnedIds]);
+    if (voice.setPinned && pinnedIds.size > 0) out.pinned += await voice.setPinned([...pinnedIds]);
   }
 
   if (params.correctionsDir) {
@@ -155,7 +163,10 @@ export async function importLogs(params: ImportLogsParams): Promise<ImportLogsRe
       for (const file of await jsonlFiles(path.join(params.correctionsDir, shopDir))) {
         for await (const obj of jsonLines(file)) {
           const event = obj as CorrectionEvent;
-          if (!event || typeof event.id !== 'string' || typeof event.at !== 'string' || typeof event.shopId !== 'string') continue;
+          if (!event || typeof event.id !== 'string' || typeof event.at !== 'string' || typeof event.shopId !== 'string') {
+            out.invalid += 1;
+            continue;
+          }
           if (known.has(event.id)) {
             out.skipped += 1;
             continue;

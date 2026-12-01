@@ -100,4 +100,26 @@ describe('importLogs', () => {
 
     expect(await readFile(path.join(dir, 'voice-log', 'records', 'shop-a', '2026-11.jsonl'), 'utf8')).toBe(before);
   });
+  it('keeps the audio of a pinned record while pruning a shop with more than 100 recordings', async () => {
+    const vl = path.join(dir, 'voice-log');
+    await mkdir(path.join(vl, 'audio', 'shop-c'), { recursive: true });
+    const rows = [];
+    for (let i = 0; i < 105; i += 1) {
+      const id = `c${String(i).padStart(3, '0')}`;
+      await writeFile(path.join(vl, 'audio', 'shop-c', `${id}.m4a`), AUDIO);
+      rows.push(record(id, 'shop-c', `2026-10-01T10:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`, `audio/shop-c/${id}.m4a`));
+    }
+    await mkdir(path.join(vl, 'records', 'shop-c'), { recursive: true });
+    await writeFile(path.join(vl, 'records', 'shop-c', '2026-10.jsonl'), jsonl(rows) + '{"id":5}\n');
+    await writeFile(path.join(vl, 'pinned.json'), JSON.stringify(['c000']));
+    const voice = new PostgresVoiceLogStore(db as never, blobs);
+    const corrections = new PostgresCorrectionLogStore(db as never);
+    const result = await importLogs({ voiceLogDir: vl, target: { voice, corrections } });
+    expect(result.invalid).toBe(1);
+    expect(await voice.readAudio('shop-c', 'c000')).not.toBeNull();
+    expect(await voice.readAudio('shop-c', 'c104')).not.toBeNull();
+    expect(await voice.readAudio('shop-c', 'c001')).toBeNull();
+    const kept = (await blobs.list('')).filter((k) => k.includes('shop-c'));
+    expect(kept).toHaveLength(101);
+  });
 });
