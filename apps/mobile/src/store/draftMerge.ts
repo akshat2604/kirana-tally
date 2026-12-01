@@ -65,11 +65,13 @@ export interface DraftCustomerGroup {
 
 /**
  * Open drafts grouped by customer, A-Z by name, with "No customer" (unchosen or unmatched names,
- * walk-ins) last. Closed drafts are left out.
+ * walk-ins) last. Closed drafts are left out. Pass `edits` to total each draft as its saved Bill-tab
+ * changes show it (the By date rows do the same); without them the stored lines are used.
  */
 export function groupDraftsByCustomer(
   drafts: readonly MobileDraft[],
   parties: readonly Pick<PartyWithLive, 'id' | 'name'>[],
+  edits?: Readonly<Record<string, DraftEdit>>,
 ): DraftCustomerGroup[] {
   const byKey = new Map<string, DraftCustomerGroup>();
   for (const draft of drafts) {
@@ -90,7 +92,7 @@ export function groupDraftsByCustomer(
     }
     group.draftIds.push(draft.id);
     group.count += 1;
-    group.total += draftSummary(draft).total;
+    group.total += draftSummary(draft, edits?.[draft.id]).total;
   }
   return [...byKey.values()].sort((a, b) => {
     if (a.key === NO_CUSTOMER_KEY) return 1;
