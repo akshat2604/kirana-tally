@@ -29,6 +29,13 @@ describe('failed upload notices', () => {
   });
 });
 
+describe('failed notice cap', () => {
+  it('shows at most 5 strips, newest first', () => {
+    const list = Array.from({ length: 8 }, (_, i) => failed(`f${i}`, 'VOICE'));
+    expect(visibleFailedNotices(list).map((f) => f.id)).toEqual(['f7', 'f6', 'f5', 'f4', 'f3']);
+  });
+});
+
 describe('photo upload timeout', () => {
   it('waits longer than 12 seconds for a photo (a large upload on a slow network)', async () => {
     vi.useFakeTimers();
