@@ -8,9 +8,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages ./packages
 COPY apps ./apps
+COPY services ./services
 COPY tsconfig.base.json ./
 RUN npm ci
+# Admin is built before pruning because vite is a devDependency; its output is static files.
 RUN npm run build \
+ && npm run build:admin \
  && npm prune --omit=dev
 
 # ---- runtime: only production node_modules, compiled output, and migrations ----
@@ -26,10 +29,15 @@ COPY --from=build /app/packages/shared/package.json ./packages/shared/package.js
 COPY --from=build /app/packages/shared/dist ./packages/shared/dist
 COPY --from=build /app/packages/tally-xml/package.json ./packages/tally-xml/package.json
 COPY --from=build /app/packages/tally-xml/dist ./packages/tally-xml/dist
+COPY --from=build /app/services/knowledge/package.json ./services/knowledge/package.json
+COPY --from=build /app/services/knowledge/dist ./services/knowledge/dist
 COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 # Migrations are read at startup (postgres-repository.ts resolves ../../drizzle).
 COPY --from=build /app/apps/api/drizzle ./apps/api/drizzle
+# Admin web app, served at /admin from apps/api/dist/../../admin/dist (server.ts DEFAULT_ADMIN_DIST).
+COPY --from=build /app/apps/admin/package.json ./apps/admin/package.json
+COPY --from=build /app/apps/admin/dist ./apps/admin/dist
 
 USER node
 WORKDIR /app/apps/api

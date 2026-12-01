@@ -8,6 +8,7 @@
 .tools
 .claude
 backups
+/data
 docs
 **/*.log
 **/.DS_Store
