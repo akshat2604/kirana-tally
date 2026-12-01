@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node';
-import type { Event } from '@sentry/node';
+import type { Event, StackFrame } from '@sentry/node';
 
 /**
  * Error reporting, off unless SENTRY_DSN is set. Events are scrubbed before they leave the
@@ -14,19 +14,21 @@ const KEPT_HEADERS = ['user-agent', 'x-request-id'];
 const KEPT_CONTEXTS = ['runtime', 'os'];
 
 export function scrubEvent(event: Event): Event {
-  const out: Event = { ...event };
-  delete out.extra;
-  delete out.breadcrumbs;
-  delete out.message;
-  delete out.logentry;
-  delete out.server_name;
+  // Allowlist: build the output from scratch so any field not named here is dropped.
+  const out: Event = {};
+  if (event.event_id !== undefined) out.event_id = event.event_id;
+  if (event.timestamp !== undefined) out.timestamp = event.timestamp;
+  if (event.platform !== undefined) out.platform = event.platform;
+  if (event.level !== undefined) out.level = event.level;
+  if (event.release !== undefined) out.release = event.release;
+  if (event.environment !== undefined) out.environment = event.environment;
+  if (event.sdk !== undefined) out.sdk = event.sdk;
 
   if (event.exception?.values) {
     out.exception = {
       values: event.exception.values.map((v) => {
-        const kept: NonNullable<Event['exception']>['values'] extends (infer T)[] | undefined
-          ? T
-          : never = { type: v.type };
+        const kept: { type?: string; stacktrace?: { frames: StackFrame[] } } = {};
+        if (v.type !== undefined) kept.type = v.type;
         if (v.stacktrace?.frames) {
           kept.stacktrace = {
             frames: v.stacktrace.frames.map((f) => {
@@ -74,6 +76,7 @@ export function initSentry(dsn: string | undefined, release?: string): boolean {
     dsn,
     ...(release ? { release } : {}),
     maxBreadcrumbs: 0,
+    tracesSampleRate: 0,
     beforeSend: (event) => scrubEvent(event) as typeof event,
     beforeBreadcrumb: () => null,
   });

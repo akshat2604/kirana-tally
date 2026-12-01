@@ -200,7 +200,14 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         ? (error as { statusCode: number }).statusCode
         : 500;
     if (status >= 500) {
-      request.log.error(error);
+      request.log.error(
+        {
+          errorName: (error as Error).name,
+          code: (error as { code?: string }).code,
+          requestId: request.id,
+        },
+        'request failed',
+      );
       const shopId = (request.params as { shopId?: string } | undefined)?.shopId;
       captureServerError(error, {
         requestId: request.id,

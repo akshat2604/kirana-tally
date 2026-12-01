@@ -47,6 +47,39 @@ describe('scrubEvent', () => {
   });
 });
 
+describe('scrubEvent allowlist', () => {
+  it('drops every field outside the allowlist', () => {
+    const event = {
+      event_id: 'e1',
+      level: 'error',
+      message: 'MSG Ramesh',
+      logentry: { message: 'LOGENTRY Ramesh' },
+      server_name: 'HOST-Ramesh',
+      transaction: 'GET /x/+919999900001',
+      spans: [{ description: 'SPAN Ramesh' }],
+      modules: { MODULE_Ramesh: '1' },
+      fingerprint: ['FP_Ramesh'],
+      threads: { values: [{ name: 'THREAD_Ramesh' }] },
+      request: { url: 'https://x/v1#FRAG_Ramesh?q=1', headers: {} },
+      tags: { requestId: 'r1', other: 'TAG_Ramesh' },
+      exception: {
+        values: [
+          { type: 'Error', value: 'cause CAUSE_Ramesh', stacktrace: { frames: [{ filename: 'a.ts', vars: { n: 'VAR_Ramesh' } }] } },
+          { type: 'TypeError', value: 'top TOP_Ramesh', stacktrace: { frames: [{ filename: 'b.ts', vars: { n: 'VAR2_Ramesh' } }] } },
+        ],
+      },
+    } as unknown as Event;
+    const out = scrubEvent(event);
+    expect(JSON.stringify(out)).not.toContain('Ramesh');
+    expect(JSON.stringify(out)).not.toContain('919999900001');
+    for (const v of out.exception?.values ?? [])
+      for (const f of v.stacktrace?.frames ?? []) expect(f).not.toHaveProperty('vars');
+    expect(out.exception?.values?.map((v) => v.type)).toEqual(['Error', 'TypeError']);
+    expect(out.tags?.['requestId']).toBe('r1');
+    expect(out.request?.url).toBe('https://x/v1');
+  });
+});
+
 describe('capture rules', () => {
   it('captureServerError without init does not throw', async () => {
     const real = await vi.importActual<typeof import('../src/platform/sentry.js')>(
@@ -72,6 +105,8 @@ describe('capture rules', () => {
     expect(captureServerError).not.toHaveBeenCalled();
     expect((await app.inject({ url: '/boom' })).statusCode).toBe(500);
     expect(captureServerError).toHaveBeenCalledTimes(1);
+    const [, tags] = vi.mocked(captureServerError).mock.calls[0]!;
+    expect(Object.keys(tags).sort()).toEqual(['requestId', 'route']);
     await app.close();
   });
 
