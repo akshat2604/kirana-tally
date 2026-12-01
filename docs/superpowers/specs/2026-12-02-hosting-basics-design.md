@@ -46,7 +46,9 @@ Kiran has never been hosted. The pilot shop (Bhuta Pan) runs on the owner's Mac 
 | F9 | Admin login rate limit is an in-process `Map`. | `routes/admin.ts:96` |
 | F10 | No CI. | (no `.github/`) |
 
-(The PGlite daily backup only runs for `DATABASE_URL=file:`, so it is not a multi-instance problem on managed Postgres; managed backups are DigitalOcean's.)
+(The PGlite daily backup only runs for `DATABASE_URL=file:`, so it is not a multi-instance problem on managed Postgres.)
+
+**Database tier (owner, 2026-12-02): stay on the free/dev managed Postgres tier** (`production: false`) for the pilot. Its automatic backups are not guaranteed, so Kiran keeps its own: `db:copy` also runs in reverse (hosted Postgres → a new dated PGlite folder on the owner's Mac, `npm run db:pull-backup`), run nightly by cron, keeping the last 7. Moving to the production tier is a one-line change in `.do/app.yaml` when shops grow.
 
 ## Approaches considered
 
@@ -88,6 +90,7 @@ The stores already sit behind interfaces (`VoiceLogStore` in `services/knowledge
   - `FileBlobStore(rootDir)`: today's on-disk layout; default in dev.
   - `S3BlobStore`: DigitalOcean Spaces through `@aws-sdk/client-s3` (private bucket, no public ACL). Chosen when `BLOB_STORE=s3` with `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.
   - `MemoryBlobStore` for tests.
+  - The Spaces bucket has **versioning on** (setup step in `docs/DEPLOY.md`), so a deleted or overwritten recording can be brought back; Postgres backups do not cover Spaces.
 - **Voice log on Postgres** (`PostgresVoiceLogStore`): table `voice_log_records(id, shop_id, created_at, record jsonb)` and `voice_log_labels(record_id, shop_id, at, label jsonb)` (append-only, as the files are: a label is a later row folded in on read). Index `(shop_id, created_at)`. Audio bytes go to the `BlobStore` under `voice-log/<shopId>/<id>.<ext>`. Pinned ids (today `pinned.json`) become a `pinned boolean` column. The 100-recordings-per-shop audio cap (`pruneAudio`) keeps its rule, deleting blobs instead of files.
 - **Correction log on Postgres** (`PostgresCorrectionLogStore`): table `correction_events(id, shop_id, at, kind, event jsonb)`, index `(shop_id, at)`. The admin JSONL export reads from it unchanged.
 - **Selection:** with a Postgres `DATABASE_URL` (including `file:`), both stores use Postgres; the in-memory repository keeps today's file/memory stores. `VOICE_LOG=off` and `CORRECTION_LOG=off` still turn them off; test defaults unchanged.
@@ -98,6 +101,7 @@ The stores already sit behind interfaces (`VoiceLogStore` in `services/knowledge
 - **Request id:** Fastify `genReqId` uses an incoming `x-request-id` if it is a safe short string, else a new id; every reply carries `x-request-id`, and every error body (`{ error, code, message }`) gains `requestId`. The phone app shows it in the failure strip text it already has (one translation key, `en` + `hi`).
 - **Logs:** keep pino JSON. `redact` the `authorization` header, cookies and request bodies. Replace `console.error` in background paths (voice log, correction log, backups, side effects after a bill) with the Fastify logger, so each line is JSON with the request id when there is one.
 - **Sentry** (`SENTRY_DSN`, off when unset): `@sentry/node` initialised before the server. `beforeSend` deletes `request.data`, `request.cookies`, `request.query_string`, request headers except `user-agent` and `x-request-id`, and `user` fields other than an id; tags each event with `requestId`, `shopId` (from the token, if any) and route. Only 5xx errors and errors in background work are sent; 4xx `AppError`s are not.
+- **What Sentry may hold** (builder check): only the error name/code, stack frames (no local variables), request id, route and shop id. Exception **messages and breadcrumbs are dropped**, because a message can contain a customer name, transcript text or a URL with an API key.
 - **`GET /ready`**: runs `SELECT 1` through a new `repo.ping()` (memory repo returns true) and returns 503 if it fails. `/health` stays as is (process alive). App Platform's health check moves to `/ready`.
 
 ### 4. A deploy that works (F6, F7, F10)
@@ -110,11 +114,12 @@ The stores already sit behind interfaces (`VoiceLogStore` in `services/knowledge
 ### 5. Moving the pilot shop (goal 6)
 
 - **`npm run db:copy -- --from file:./data/kiran-db --to <postgres url>`**: runs migrations on the target, refuses if the target already has any shop row (no merging into live data), copies every table in foreign-key order in batches inside one transaction, then prints a per-table row count for source and target and fails if any differ. Tested PGlite → PGlite.
+- **`npm run db:pull-backup -- --from <postgres url> [--dir data/hosted-backups] [--keep 7]`**: `db:copy` into a new folder `<dir>/kiran-<YYYY-MM-DD>` (never over an existing one), then deletes the oldest beyond `--keep`. `docs/DEPLOY.md` gives the cron line. Restore = `db:copy` from that folder into a fresh database.
 - **Switch-over runbook** (in `docs/DEPLOY.md`), done once, in the evening after the shop closes:
   1. On every pilot phone: Sync now; the logout guard's list of unsent work must be empty.
   2. Stop the local API. Take a PGlite backup (`data/kiran-db-backups`).
   3. `db:copy` to the managed database; `logs:import` to Postgres + Spaces.
-  4. In the admin tool: check the shop, add the members (owner's father as `PRIMARY_COUNTER`).
+  4. In the admin tool: check the shop and its members. `db:copy` carries the existing `user_shops` rows, so phones that already log in keep working; the runbook has a blank table for the owner to fill in (phone, role) and check before the switch.
   5. On each phone: change the server URL to the hosted one, log in with a relayed code, check today's bills and udhaar match.
   6. Keep the local folder untouched for 2 weeks as a fallback.
 
@@ -148,3 +153,6 @@ File layout inside `apps/api/src`, migration names, exact batch size in `db:copy
 - Limits: 5 wrong guesses per code, 5 codes per phone per hour.
 - Sentry gets no request bodies, no names, no phone numbers.
 - Phone-side error reporting deferred.
+- Sentry gets no exception messages or breadcrumbs (builder check).
+- Spaces bucket versioning on (builder check).
+- Members for the switch-over are filled in by the owner at runbook time, not in this design.
