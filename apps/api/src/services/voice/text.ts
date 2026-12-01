@@ -35,14 +35,7 @@ export function stripCodeFences(raw: string): string {
   return match ? match[1].trim() : trimmed;
 }
 
-/** Lowercase words of a spoken name, without punctuation. */
-export function spokenWords(text: string): string[] {
-  return normalizePartyKey(text).split(' ').filter(Boolean);
-}
-
-export function normalizePartyKey(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
-}
+export { spokenWords, normalizePartyKey } from '@kirana/shared';
 
 export function spokenTokens(text: string): string[] {
   return text

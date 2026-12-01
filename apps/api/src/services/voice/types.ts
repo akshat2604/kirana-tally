@@ -73,22 +73,8 @@ export interface BillImageInput {
   fillUnresolvedLines?: boolean;
 }
 
-export interface PartyCandidateSummary {
-  partyId: string;
-  partyName: string;
-  score: number;
-  matchedOn: string;
-  phone?: string;
-}
-
-export interface ParsedPartyResolution {
-  rawText: string;
-  decision: MatchDecision;
-  party?: Party;
-  candidates: PartyCandidateSummary[];
-  /** The customer's name as heard, cue words removed. Set whenever a name was heard, matched or not. */
-  spokenName?: string;
-}
+import type { PartyCandidateSummary, ParsedPartyResolution } from '@kirana/shared';
+export type { PartyCandidateSummary, ParsedPartyResolution };
 
 export interface ItemCandidateSummary {
   itemId: string;
