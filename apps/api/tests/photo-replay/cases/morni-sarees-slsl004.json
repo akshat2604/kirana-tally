@@ -1,0 +1,15 @@
+{
+  "id": "morni-sarees-slsl004",
+  "recordId": "1e916cd4-fbcc-4147-a8b0-743e838d3178",
+  "status": "draft",
+  "note": "Same bytes as 6ea43fba (kept out: identical photo). Handwritten '300/- Paid' must not be a line.",
+  "printedText": "MORNI SAREES PVT. LTD. Tax Invoice SLS004-SR02917 Date 17-11-2026 Customer CUSTOMER_1 SUIT RM / 0012655981 -- 620419 1 PCS 36990.00 CGST 9% SGST 9% Total 36990.00 Cash 36990.00. Handwritten: circled 1, 30/1/26, 6PM, 300/- Paid",
+  "expected": {
+    "invoiceDate": "2026-11-17",
+    "paymentMode": "CASH",
+    "lines": [
+      { "item": "SUIT RM / 0012655981 -- 620419", "qty": 1, "unit": "PCS", "rate": 36990, "total": 36990, "hsn": "620419" }
+    ],
+    "notLines": ["Paid"]
+  }
+}

@@ -26,6 +26,7 @@
     "kacha:score": "npx tsx apps/api/scripts/kacha-score.ts",
     "db:restore": "npx tsx apps/api/scripts/restore-db.ts",
     "tally:clean-names": "npx tsx apps/api/scripts/clean-tally-names.ts",
+    "photo:replay": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run build --workspace=@kirana/knowledge && npx tsx --env-file-if-exists=.env apps/api/scripts/photo-replay-live.ts",
     "replay:live": "npm run replay:live --workspace=@kirana/api",
     "replay:pull": "npm run replay:pull --workspace=@kirana/api --",
     "share:api": "cloudflared tunnel --no-autoupdate --url http://localhost:4000",

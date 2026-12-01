@@ -1,0 +1,15 @@
+{
+  "id": "morni-fashion-kb07390",
+  "recordId": "cc6d809b-7ada-44ba-bb35-72ec937daaea",
+  "status": "draft",
+  "note": "JPG, not HEIC. Past bad read: itemText was a saree name from another bill (SAREE/540752/...), auto-matched.",
+  "printedText": "MORNI FASHION Invoice No KB07390 Invoice Date 16-11-2026 Customer Name CUSTOMER_1 SUIT RM-62105000 / 032642837 - 62105000 1 Pcs 20890.00 GST 9% + 9% 20890.00 Cash 20890.00",
+  "expected": {
+    "invoiceDate": "2026-11-16",
+    "paymentMode": "CASH",
+    "lines": [
+      { "item": "SUIT RM-62105000 / 032642837 - 62105000", "qty": 1, "unit": "Pcs", "rate": 20890, "total": 20890, "hsn": "62105000" }
+    ],
+    "notLines": []
+  }
+}

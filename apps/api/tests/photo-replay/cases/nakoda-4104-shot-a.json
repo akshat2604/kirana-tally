@@ -1,0 +1,19 @@
+{
+  "id": "nakoda-4104-shot-a",
+  "recordId": "0bf4cc53-4e01-488e-8cc9-914c0cd62184",
+  "status": "draft",
+  "note": "Same bytes as f09b4bff (kept out: identical photo). Shot A of Nakoda's bill 4104. Rate column is pre-GST, Total column is the GST-inclusive amount.",
+  "printedText": "NAKODA'S BOUTIQUE Cash/Credit Memo Bill No 4104 Date 15-11-2026 CUSTOMER_1 PHONE. SAREE/551511/UID100338239 MD 5076.20 5330.00; SAREE/540822/UID100331422 MD 8952.38 9400.00; SAREE/540752/UID100336559 MD 20752.38 21790.00; SAREE/540822/UID100338503 MD 15476.20 16250.00; SAREE/540822/UID100338828 MD 14485.72 15210.00. Grand Total 64742.88 Add GST 3237.12 Net Payable 67980.00 Cash 67980.00. Stamp DELIVERED, handwritten 16/11/26 6pm urgent",
+  "expected": {
+    "invoiceDate": "2026-11-15",
+    "paymentMode": "CASH",
+    "lines": [
+      { "item": "SAREE/551511/UID100338239", "qty": 1, "unit": "MD", "rate": 5076.2, "total": 5330 },
+      { "item": "SAREE/540822/UID100331422", "qty": 1, "unit": "MD", "rate": 8952.38, "total": 9400 },
+      { "item": "SAREE/540752/UID100336559", "qty": 1, "unit": "MD", "rate": 20752.38, "total": 21790 },
+      { "item": "SAREE/540822/UID100338503", "qty": 1, "unit": "MD", "rate": 15476.2, "total": 16250 },
+      { "item": "SAREE/540822/UID100338828", "qty": 1, "unit": "MD", "rate": 14485.72, "total": 15210 }
+    ],
+    "notLines": ["Grand Total", "Net Payable", "Delivered"]
+  }
+}

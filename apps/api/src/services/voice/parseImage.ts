@@ -28,7 +28,7 @@ export async function executeParseBillImage(
   let source: 'GEMINI' | 'FALLBACK';
 
   if (transport.isConfigured && hasImage) {
-    const prompt = buildImagePrompt(input.mode, ctx, input.caption);
+    const prompt = buildImagePrompt(input.mode, ctx, input.caption, { photoRules: input.photoRules });
     const parts: Array<Record<string, unknown>> = [
       { text: prompt },
       {

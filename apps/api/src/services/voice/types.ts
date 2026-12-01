@@ -14,6 +14,8 @@ export interface GeminiServiceOptions {
    * `usageMetadata`. Not wired into any route; nothing is logged by default.
    */
   onUsage?: (usage: GeminiUsage) => void;
+  /** Sampling temperature for every JSON call. Default 0.1 (eval-only override: photo-replay). */
+  temperature?: number;
 }
 
 export interface ShopCatalogContext {
@@ -63,6 +65,8 @@ export interface BillImageInput {
   caption?: string;
   /** Optional text/OCR lines used in offline dev/mock mode when GEMINI_API_KEY is unset. */
   fallbackText?: string;
+  /** Eval-only: `false` leaves out the three photo-rule lines of the image prompt (default on). */
+  photoRules?: boolean;
   /** Optional pre-structured kacha lines for deterministic testing/dev fallback. */
   rawKachaLines?: KachaBillLineInput[];
   invoiceDate?: string;

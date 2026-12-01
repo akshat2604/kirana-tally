@@ -20,6 +20,7 @@ export class GeminiService {
   private readonly apiBaseUrl: string;
   private readonly fetchFn: typeof fetch;
   private readonly onUsage: ((usage: GeminiUsage) => void) | undefined;
+  private readonly temperature: number;
 
   constructor(options: GeminiServiceOptions = {}) {
     this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY ?? '';
@@ -27,6 +28,7 @@ export class GeminiService {
     this.apiBaseUrl = options.apiBaseUrl ?? DEFAULT_GEMINI_BASE_URL;
     this.fetchFn = options.fetchFn ?? fetch;
     this.onUsage = options.onUsage;
+    this.temperature = options.temperature ?? 0.1;
   }
 
   public get isConfigured(): boolean {
@@ -78,7 +80,7 @@ export class GeminiService {
       contents: [{ role: 'user', parts }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.1,
+        temperature: this.temperature,
       },
     });
     // One retry (spec 4.5): on a network error or a 5xx reply. Never on 4xx or a bad reply body.

@@ -1,0 +1,17 @@
+{
+  "id": "groom-store-1650",
+  "recordId": "b13a1626-9d79-4c76-9c0d-4d1d982742c1",
+  "status": "draft",
+  "note": "The photo also shows a second invoice (Tailor Trust) and a tailor slip (Blazer + Trouser, 3800): none of it is a line of this bill. The printed 'SM 08' column is not an HSN, so hsn is null (no HSN printed). Printed Cash and handwritten UPI conflict: both accepted.",
+  "printedText": "THE GROOM STORE Tax Invoice 1650 Date 24/11/2026 M/s CUSTOMER_2 PHONE. HA299698 HALLMARK KOTHI 40 SM 08 1.00 GST 18% 3299.00; 908405999 NAMO KP SET 40 1.00 5999.00; HA297867 HALLMARK SUIT 2 PC 40 1.00 8999.00. Total 18297.00 Pay Mode Cash (handwritten UPI). Handwritten: 17500/-, -797, ticks. Other: Tailor Trust invoice, Blazer + Trouser 3800",
+  "expected": {
+    "invoiceDate": "2026-11-24",
+    "paymentMode": ["CASH", "UPI"],
+    "lines": [
+      { "item": "HA299698 HALLMARK KOTHI 40", "qty": 1, "total": 3299, "hsn": null },
+      { "item": "908405999 NAMO KP SET 40", "qty": 1, "total": 5999, "hsn": null },
+      { "item": "HA297867 HALLMARK SUIT 2 PC 40", "qty": 1, "total": 8999, "hsn": null }
+    ],
+    "notLines": ["Total", "Blazer"]
+  }
+}
