@@ -1,6 +1,6 @@
 # Server and script settings in `config/application*.yaml`, secrets only from the environment
 
-**Status: proposed (2026-12-02), waiting for owner approval. Build after the `hosting-basics` branch is merged** (it edits `apps/api/src/config.ts` too).
+**Status: approved by the owner (2026-12-02). Build after the `hosting-basics` branch is merged** (it edits `apps/api/src/config.ts` too).
 
 The API and its scripts read ~28 environment variables in several places and keep ~88 named constants spread through the code, so a setting is hard to find, change per environment, or clean up. Decision (owner, 2026-12-02: server and scripts only; phone and admin later): every **operational setting** lives in one committed file set, loaded once and checked at startup, the way Spring Boot's `application.yaml` works.
 

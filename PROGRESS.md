@@ -53,7 +53,7 @@ Target (owner, 2 Dec): **pilot with 3–4 shops, designed so 50 shops needs no r
 
 ### Next after hosting basics
 
-- **Server settings in `config/application*.yaml`** with profile files, environment variables still winning, secrets only as `${…}` placeholders: [ADR 0005](docs/adr/0005-server-config-in-application-yaml.md) (server and scripts only; *proposed, waiting for owner approval*).
+- **Server settings in `config/application*.yaml`** with profile files, environment variables still winning, secrets only as `${…}` placeholders: [ADR 0005](docs/adr/0005-server-config-in-application-yaml.md) (server and scripts only; *approved 2 Dec, build after hosting basics merges*).
 
 ### Pilot work running alongside
 
