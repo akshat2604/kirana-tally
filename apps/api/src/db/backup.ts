@@ -5,6 +5,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { todayIsoDate } from '@kirana/shared';
+import { logBackground } from '../platform/logging.js';
 
 export const BACKUPS_TO_KEEP = 7;
 const BACKUP_NAME_RE = /^kiran-db-\d{4}-\d{2}-\d{2}\.tar\.gz$/;
@@ -40,7 +41,7 @@ export function startDailyBackups(dump: Dump, dir: string): () => Promise<void> 
       .then((file) => {
         if (file) console.log(`[backup] database saved to ${file}`);
       })
-      .catch((error: unknown) => console.error('[backup] database backup failed', error));
+      .catch((error: unknown) => logBackground(error, { job: 'db-backup' }));
   };
   run();
   const timer = setInterval(run, CHECK_EVERY_MS);

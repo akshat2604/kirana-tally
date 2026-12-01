@@ -41,10 +41,18 @@ export class KiranApiError extends Error {
   readonly code?: string;
   /** The server's `details` object for the error, e.g. `{ reason }` for DRAFT_MERGE_REFUSED. */
   readonly details?: Record<string, unknown>;
+  /** The server's request id (matches its x-request-id header), for support. */
+  readonly requestId?: string;
 
   constructor(
     message: string,
-    options: { statusCode?: number; isNetworkError?: boolean; code?: string; details?: Record<string, unknown> } = {},
+    options: {
+      statusCode?: number;
+      isNetworkError?: boolean;
+      code?: string;
+      details?: Record<string, unknown>;
+      requestId?: string;
+    } = {},
   ) {
     super(message);
     this.name = 'KiranApiError';
@@ -52,6 +60,7 @@ export class KiranApiError extends Error {
     this.isNetworkError = options.isNetworkError ?? false;
     this.code = options.code;
     this.details = options.details;
+    this.requestId = options.requestId;
   }
 }
 
@@ -342,6 +351,7 @@ export class KiranApiClient {
             errObj.details && typeof errObj.details === 'object'
               ? (errObj.details as Record<string, unknown>)
               : undefined,
+          requestId: typeof errObj.requestId === 'string' ? errObj.requestId : undefined,
         });
       }
 

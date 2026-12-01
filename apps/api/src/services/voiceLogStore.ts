@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { logBackground } from '../platform/logging.js';
 import {
   catalogVersion,
   sha256Hex,
@@ -290,7 +291,7 @@ export async function captureVoiceLog(
     await store.append(record);
     return id;
   } catch (err) {
-    console.error('[voice-log] failed to record voice order', err);
+    logBackground(err, { job: 'voice-log-append' });
     return null;
   }
 }

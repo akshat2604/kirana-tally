@@ -1,5 +1,6 @@
 import { type KiranStoreOperations } from '../../db/repository.js';
 import { type DraftBillRecord } from '../../types.js';
+import { logBackground } from '../../platform/logging.js';
 import { recordCorrection } from '../correctionLog.js';
 import { type ConfirmedDraftLine, diffConfirmedLines } from '../lineCorrections.js';
 import { recordInvoicePrices, refreshGlobalBenchmarks } from '../priceStats.js';
@@ -27,7 +28,7 @@ export async function recordPricesSafely(
   try {
     await recordInvoicePrices(deps.repo, { id: shopId }, invoice);
   } catch (err) {
-    console.error('[price-stats] failed to record prices for invoice', invoice.id, err);
+    logBackground(err, { job: 'price-stats-record', invoiceId: invoice.id });
     return;
   }
   // Cross-shop benchmarks follow the observations. Runs after the bill's transaction has
@@ -35,7 +36,7 @@ export async function recordPricesSafely(
   try {
     await refreshGlobalBenchmarks(deps.repo);
   } catch (err) {
-    console.error('[price-stats] failed to refresh global benchmarks after invoice', invoice.id, err);
+    logBackground(err, { job: 'price-stats-benchmarks', invoiceId: invoice.id });
   }
 }
 
@@ -79,7 +80,7 @@ export async function labelVoiceRecordsSafely(
       const label = labelFromFinalBill(record, finalLines, meta);
       await deps.voiceLog.attachLabel(shopId, id, label);
     } catch (err) {
-      console.error('[voice-log] failed to label record', id, 'for invoice', meta.invoiceId, err);
+      logBackground(err, { job: 'voice-log-label', recordId: id, invoiceId: meta.invoiceId });
     }
   }
 }
@@ -126,7 +127,7 @@ export async function labelAndLogDraftSafely(
       });
     }
   } catch (err) {
-    console.error('[correction-log] failed to log corrections for draft', draft.id, err);
+    logBackground(err, { job: 'correction-log-draft', draftId: draft.id });
   }
 }
 

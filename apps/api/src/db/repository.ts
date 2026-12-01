@@ -230,4 +230,7 @@ export interface KiranRepository extends KiranStoreOperations {
 
   /** Releases database connections or resources. */
   close(): Promise<void>;
+
+  /** Resolves when the database answers; throws when it cannot be reached (used by /ready). */
+  ping(): Promise<void>;
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,9 @@ import { TallyService } from './services/tally.js';
 import { FileVoiceLogStore } from './services/voiceLogStore.js';
 import { FileCorrectionLogStore } from './services/correctionLog.js';
 import { AppError, type AppContext } from './types.js';
+
+/** Incoming request ids we echo back; anything else is replaced with a UUID. */
+const REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export interface BuildServerOptions {
   config?: Partial<AppConfig>;
@@ -118,8 +122,22 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   const ctx = createAppContext(config, repo, options);
 
   const app = Fastify({
-    logger: options.logger ?? config.nodeEnv !== 'test',
+    logger: (options.logger ?? config.nodeEnv !== 'test')
+      ? { redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body'] }
+      : false,
     bodyLimit: 25 * 1024 * 1024, // audio / photos as base64 JSON
+    // An incoming x-request-id is kept only when it is a safe token; otherwise a new id is made.
+    // The reply header is set by the onRequest hook below (requestIdHeader stays off so the
+    // check above is the only source).
+    requestIdHeader: false,
+    genReqId: (request) => {
+      const incoming = request.headers['x-request-id'];
+      return typeof incoming === 'string' && REQUEST_ID_RE.test(incoming) ? incoming : randomUUID();
+    },
+  });
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-request-id', request.id);
   });
 
   // Keep the raw bytes of JSON bodies for Meta X-Hub-Signature-256 verification.
@@ -154,6 +172,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         code: error.code,
         message: error.message,
         ...(error.details ? { details: error.details } : {}),
+        requestId: request.id,
       });
     }
     if (error instanceof ZodError) {
@@ -162,6 +181,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
         code: 'VALIDATION_ERROR',
         message: error.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join('; '),
         details: { issues: error.issues },
+        requestId: request.id,
       });
     }
     const status =
@@ -174,6 +194,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
       error: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
       code: status >= 500 ? 'INTERNAL_ERROR' : (error as { code?: string }).code ?? 'BAD_REQUEST',
       message: status >= 500 ? 'Internal server error' : (error as Error).message,
+      requestId: request.id,
     });
   });
 

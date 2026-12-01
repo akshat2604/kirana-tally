@@ -921,4 +921,8 @@ export class MemoryRepository extends MemoryStoreOperations implements KiranRepo
   async close(): Promise<void> {
     // No external handles to close
   }
+
+  async ping(): Promise<void> {
+    // In-memory: always reachable
+  }
 }

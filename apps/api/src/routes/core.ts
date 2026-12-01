@@ -7,6 +7,7 @@ import {
   type RobustPriceStats,
 } from '@kirana/shared';
 import { z } from 'zod';
+import { logBackground } from '../platform/logging.js';
 import { approveDraftLineGst, draftWithGst } from '../services/billing.js';
 import { MERGE_DRAFT_ID_RE } from '../services/billing/draftMerge.js';
 import {
@@ -144,6 +145,22 @@ export function registerCoreRoutes(app: FastifyInstance, ctx: AppContext): void 
 
   // ---------------- Health & Auth ----------------
   app.get('/health', async () => ({ ok: true, service: 'kiran-api', time: new Date().toISOString() }));
+
+  // Readiness: the process can reach its database. 503 tells a load balancer to wait.
+  app.get('/ready', async (request, reply) => {
+    try {
+      await ctx.repo.ping();
+      return { ok: true, service: 'kiran-api', time: new Date().toISOString() };
+    } catch (error) {
+      logBackground(error, { route: '/ready' });
+      return reply.code(503).send({
+        error: 'DB_UNAVAILABLE',
+        code: 'DB_UNAVAILABLE',
+        message: 'The database is not reachable',
+        requestId: request.id,
+      });
+    }
+  });
 
   app.post('/api/auth/request-otp', async (request) => {
     const { phone } = RequestOtpBody.parse(request.body ?? {});

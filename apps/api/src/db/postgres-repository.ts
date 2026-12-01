@@ -1846,6 +1846,10 @@ export class PostgresRepository
     await migrate(this.rootDb, { migrationsFolder: MIGRATIONS_FOLDER });
   }
 
+  async ping(): Promise<void> {
+    await this.rootDb.execute(sql`select 1`);
+  }
+
   async close(): Promise<void> {
     await this.pool.end();
     await this.onClose?.();
