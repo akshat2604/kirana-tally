@@ -1,7 +1,40 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FAILED_NOTICE_MS,
+  failedNoticeTitleKey,
+  visibleFailedNotices,
+} from '../store/actions/failedNotices';
 import { useKiranStore } from '../store/useKiranStore';
+import type { PendingAiInput } from '../types';
 import { colors, radius, spacing } from '../theme/colors';
+
+/** Clears itself after a while, or on tap. The reason is shown so a failure can be reported. */
+function FailedNotice({ failed }: { failed: PendingAiInput }) {
+  const { t, dismissFailedNotice } = useKiranStore();
+  const dismissRef = useRef(dismissFailedNotice);
+  dismissRef.current = dismissFailedNotice;
+
+  useEffect(() => {
+    const timer = setTimeout(() => dismissRef.current(failed.id), FAILED_NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [failed.id]);
+
+  return (
+    <Pressable
+      onPress={() => dismissFailedNotice(failed.id)}
+      style={styles.failedStrip}
+      accessibilityRole="button"
+    >
+      <Text style={styles.failedTitle}>{t(failedNoticeTitleKey(failed))}  ✕</Text>
+      {failed.transcriptText || failed.lastError ? (
+        <Text style={styles.failedDesc} numberOfLines={2}>
+          {failed.transcriptText ?? failed.lastError}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
 
 export function HeaderBar() {
   const {
@@ -84,15 +117,8 @@ export function HeaderBar() {
           <Text style={styles.readOnlyDesc}>{t('readOnlyBannerDesc')}</Text>
         </View>
       )}
-      {(syncStatus.failedAiInputs ?? []).map((failed) => (
-        <View key={failed.id} style={styles.failedStrip}>
-          <Text style={styles.failedTitle}>{t('aiInputFailed')}</Text>
-          {failed.transcriptText ? (
-            <Text style={styles.failedDesc} numberOfLines={2}>
-              {failed.transcriptText}
-            </Text>
-          ) : null}
-        </View>
+      {visibleFailedNotices(syncStatus.failedAiInputs ?? []).map((failed) => (
+        <FailedNotice key={failed.id} failed={failed} />
       ))}
     </View>
   );

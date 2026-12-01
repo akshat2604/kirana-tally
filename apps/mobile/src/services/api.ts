@@ -249,6 +249,8 @@ function unwrapArray<T>(data: unknown, key: string): T[] {
 
 /** Timeout for voice parsing (other requests use the client's 12 s default). */
 export const VOICE_TIMEOUT_MS = 30000;
+/** A photo is a few MB to upload and then has to be read. */
+export const IMAGE_TIMEOUT_MS = 60000;
 
 export class KiranApiClient {
   private baseUrl: string;
@@ -717,6 +719,7 @@ export class KiranApiClient {
       'POST',
       `/api/shops/${shopId}/ai/parse-image`,
       { ...payload, ...batchParseFields(opts) },
+      IMAGE_TIMEOUT_MS,
     );
     return {
       ...(data.draft ? { draft: normalizeDraft(data.draft as RawRecord) } : {}),

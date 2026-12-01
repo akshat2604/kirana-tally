@@ -204,6 +204,7 @@ export interface KiranStoreValue {
   // Sync & Toasts
   syncStatus: SyncStatus;
   syncNow: () => Promise<void>;
+  dismissFailedNotice: (id: string) => void;
   toastMessage: string | null;
   showToast: (message: string) => void;
 }

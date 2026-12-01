@@ -109,6 +109,7 @@ export const en = {
   offlineVoiceQueuedToast: 'Voice/Photo queued offline for AI parsing & parsed locally',
   lateVoiceJoinedToast: 'An earlier voice order joined this bill. Check the new lines.',
   aiInputFailed: 'Could not read this recording',
+  aiInputFailedPhoto: 'Could not read this photo',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'Scan Product Barcode',
@@ -651,6 +652,7 @@ export const hi: Record<TranslationKey, string> = {
   offlineVoiceQueuedToast: 'आवाज़/फोटो ऑफ़लाइन कतार में सेव और लोकल पार्स किया गया',
   lateVoiceJoinedToast: 'पहले की आवाज़ वाला ऑर्डर इस बिल में जुड़ गया। नई लाइनें जाँच लें।',
   aiInputFailed: 'यह रिकॉर्डिंग पढ़ी नहीं जा सकी',
+  aiInputFailedPhoto: 'यह फ़ोटो पढ़ी नहीं जा सकी',
 
   // Modals (Barcode, Voice, Rupee, Pack, Clarification, Share)
   barcodeModalTitle: 'प्रोडक्ट बारकोड स्कैन करें',

@@ -1,5 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { readFileBase64 } from '../../services/audioFile';
+import { dismissFailedNoticeSnapshot } from '../actions/failedNotices';
 import { singleFlight } from '../../services/autoSync';
 import { mergeSyncedSnapshot, runOfflineSync } from '../../services/sync';
 import { getNextLanguage, type Language } from '../../i18n';
@@ -26,6 +27,7 @@ export type SyncAndAuthActions = Pick<
   | 'setLanguage'
   | 'toggleLanguage'
   | 'syncNow'
+  | 'dismissFailedNotice'
   | 'requestOtp'
   | 'verifyOtp'
   | 'startOfflineDemo'
@@ -213,7 +215,16 @@ export function useSyncAndAuth(core: StoreCore): SyncAndAuthActions {
     }
   }, [snapshot.session]);
 
+  const dismissFailedNotice = useCallback((id: string) => {
+    setSnapshot((prev) => {
+      const next = dismissFailedNoticeSnapshot(prev, id);
+      void storageRef.current.saveSnapshot(next);
+      return next;
+    });
+  }, []);
+
   return {
+    dismissFailedNotice,
     setLanguage,
     toggleLanguage,
     syncNow,
