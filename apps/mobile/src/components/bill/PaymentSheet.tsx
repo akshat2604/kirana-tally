@@ -1,10 +1,12 @@
 import React from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { PaymentMode } from '@kirana/shared';
 import { useKiranStore } from '../../store/useKiranStore';
 import { formatRupees } from '../../i18n';
 import { colors, radius, spacing, typography } from '../../theme';
 import { Button } from '../../screens/ui';
+import { dayLabel } from '../../store/billHistory';
+import { billDateChoices } from './billDate';
 
 interface PaymentSheetProps {
   visible: boolean;
@@ -18,6 +20,9 @@ interface PaymentSheetProps {
   confirmLoading?: boolean;
   /** Optional tax details and kacha controls, rendered by the Bill screen. */
   extra?: React.ReactNode;
+  /** Bill date (YYYY-MM-DD): today or one of the last 7 days. */
+  billDate?: string;
+  onBillDateChange?: (date: string) => void;
 }
 
 /** "पैसे कैसे?" bottom sheet: pick Cash / UPI / Udhaar, then confirm to make the bill. */
@@ -32,8 +37,14 @@ export function PaymentSheet({
   showUdhaarWarning,
   confirmLoading,
   extra,
+  billDate,
+  onBillDateChange,
 }: PaymentSheetProps) {
-  const { t, isWritable } = useKiranStore();
+  const { t, isWritable, language } = useKiranStore();
+  const dates = billDateChoices();
+  const selectedDate = billDate ?? dates[0];
+  const labels = { today: t('todayLabel'), yesterday: t('yesterdayLabel') };
+  const locale = language === 'hi' ? 'hi-IN' : 'en-IN';
   const options: Array<[PaymentMode, string]> = [
     ['CASH', t('payCash')],
     ['UPI', t('payUpi')],
@@ -62,6 +73,34 @@ export function PaymentSheet({
             })}
           </View>
           {showUdhaarWarning ? <Text style={styles.warn}>{t('selectCustomerForUdhaar')}</Text> : null}
+          {onBillDateChange ? (
+            <View style={{ gap: spacing.xs }}>
+              <Text style={styles.small}>{t('billDateLabel')}</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.dates}
+              >
+                {dates.map((d) => {
+                  const active = d === selectedDate;
+                  return (
+                    <Pressable
+                      key={d}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => onBillDateChange(d)}
+                      style={[styles.dateChip, active && styles.optionActive]}
+                    >
+                      <Text style={[styles.dateText, active && styles.optionTextActive]}>
+                        {dayLabel(d, labels, new Date(), locale)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          ) : null}
           {extra}
           <View style={styles.footer}>
             <View style={{ flex: 1 }}>
@@ -109,6 +148,18 @@ const styles = StyleSheet.create({
   optionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   optionText: { fontSize: typography.body, fontWeight: typography.weight.semibold, color: colors.textPrimary },
   optionTextActive: { color: colors.textOnPrimary },
+  dates: { gap: spacing.sm },
+  dateChip: {
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+  },
+  dateText: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.textPrimary },
   warn: { fontSize: typography.small, fontWeight: typography.weight.semibold, color: colors.danger },
   footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm },
   small: { fontSize: typography.small, color: colors.textMuted },

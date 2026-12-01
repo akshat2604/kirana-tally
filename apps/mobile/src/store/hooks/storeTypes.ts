@@ -134,7 +134,8 @@ export interface KiranStoreValue {
   setLineOnPakkaBill: (lineId: string, onPakkaBill: boolean) => void;
   removeCartItem: (lineId: string) => void;
   clearCart: () => void;
-  finalizeBill: (narration?: string) => Promise<FinalizedInvoice | null>;
+  /** `invoiceDate`: today or one of the last 7 days (else today). */
+  finalizeBill: (narration?: string, invoiceDate?: string) => Promise<FinalizedInvoice | null>;
   saveCartAsKachaSlip: (options?: {
     deductStock?: boolean;
     narration?: string;

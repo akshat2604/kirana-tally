@@ -6,6 +6,7 @@ import type { CartLine, MobileDraft, StockItemWithLive } from '../../types';
 import * as billing from '../billingLogic';
 import * as cartActions from '../actions/cart';
 import { liveSession } from '../actions/auth';
+import { resolveBillDate } from '../../components/bill/billDate';
 import type { KiranStoreValue } from './storeTypes';
 import type { StoreCore } from './types';
 
@@ -177,7 +178,7 @@ export function useCartActions(core: StoreCore): CartActions {
   }, [setSelectedParty]);
 
   const finalizeBill = useCallback(
-    async (narration?: string): Promise<FinalizedInvoice | null> => {
+    async (narration?: string, invoiceDate?: string): Promise<FinalizedInvoice | null> => {
       if (!guardWrite() || !snapshot.shop || cart.length === 0) return null;
       // Nothing is billed until every new / guessed / ₹0 line has been verified by a person.
       const blocked = cartActions.billBlockMessage(cart, unreadNotes, t);
@@ -197,6 +198,7 @@ export function useCartActions(core: StoreCore): CartActions {
           party: selectedParty ?? undefined,
           paymentMode,
           narration,
+          invoiceDate: resolveBillDate(invoiceDate),
           channel: 'COUNTER_APP',
           voiceLogIds,
         },

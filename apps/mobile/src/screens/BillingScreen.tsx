@@ -84,6 +84,8 @@ export function BillingScreen() {
   const [showPartyPicker, setShowPartyPicker] = useState(false);
   const [showTax, setShowTax] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  // Bill date for the next bill (undefined = today); reset after each bill.
+  const [billDate, setBillDate] = useState<string | undefined>(undefined);
   // Make bill with no customer: "who is this bill for?" sheet first, then the payment sheet.
   const [customerSheetOpen, setCustomerSheetOpen] = useState(false);
   // The shopkeeper picked "Cash (walk-in)" (or the picker's walk-in row) for this bill.
@@ -246,10 +248,11 @@ export function BillingScreen() {
     setPayOpen(false);
     setFinalizing(true);
     try {
-      await finalizeBill();
+      await finalizeBill(undefined, billDate);
     } finally {
       setFinalizing(false);
       setWalkInChosen(false);
+      setBillDate(undefined);
     }
   };
 
@@ -664,6 +667,8 @@ export function BillingScreen() {
         showUdhaarWarning={paymentMode === 'CREDIT' && !selectedParty}
         confirmLoading={finalizing}
         extra={sheetExtra}
+        billDate={billDate}
+        onBillDateChange={setBillDate}
       />
 
       <RupeeAmountModal item={rupeeItem} onClose={() => setRupeeItem(null)} />
