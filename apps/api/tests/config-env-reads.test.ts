@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 // ADR 0005: every setting comes from the config loader. Only these places may read the environment.
 const REPO = fileURLToPath(new URL('../../../', import.meta.url));
+// Set by npm, not a setting: these files may mention only INIT_CWD.
+const INIT_CWD_ONLY = ['apps/api/scripts/restore-db.ts', 'apps/api/scripts/import-logs.ts'];
 const ROOTS = ['apps/api/src', 'apps/api/scripts', 'scripts'];
 const ALLOWED = [
   'apps/api/src/platform/config/',
-  'apps/api/scripts/restore-db.ts', // INIT_CWD, set by npm
-  'apps/api/scripts/import-logs.ts', // INIT_CWD, set by npm
   'scripts/share.mjs', // EXPO_PUBLIC_API_URL passed to Expo
 ];
 
@@ -27,6 +27,11 @@ describe('environment reads', () => {
       .map((f) => relative(REPO, f))
       .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !ALLOWED.some((a) => f.startsWith(a)))
       .filter((f) => /process\.env|\benv\[/.test(readFileSync(join(REPO, f), 'utf8')));
-    expect(offenders).toEqual([]);
+    const initOnly = INIT_CWD_ONLY.filter((f) =>
+      readFileSync(join(REPO, f), 'utf8')
+        .split('\n')
+        .some((line) => /process\.env|\benv\[/.test(line) && !line.includes('INIT_CWD')),
+    );
+    expect([...offenders, ...initOnly]).toEqual([]);
   });
 });

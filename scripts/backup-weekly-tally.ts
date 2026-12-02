@@ -19,9 +19,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { loadResolvedConfig } from '../apps/api/src/platform/config/index.js';
 
-// Settings come from the config loader (ADR 0005): scripts.weeklyTallyBackup.* and database.backup.dir.
-const { settings } = loadResolvedConfig();
-
+// Settings come from the config loader (ADR 0005): scripts.weeklyTallyBackup.* and database.backup.dir (loaded inside main).
 function required(name: string, value: string | undefined): string {
   if (!value) {
     console.error(`Missing required setting ${name}`);
@@ -52,6 +50,7 @@ async function fetchXml(baseUrl: string, token: string, path: string) {
 }
 
 async function main() {
+  const { settings } = loadResolvedConfig();
   const w = settings.scripts.weeklyTallyBackup;
   const baseUrl = required('API_BASE_URL', w.apiBaseUrl).replace(/\/+$/, '');
   const token = required('API_TOKEN', w.apiToken);
