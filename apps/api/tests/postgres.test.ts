@@ -450,6 +450,43 @@ describe('Postgres login limits', () => {
     }
   });
 
+  it('pruneAuthAttempts removes only attempts before the cut-off, once', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const key = `prune-test:${now}`;
+      await repo.recordAuthAttempt(key, new Date(now - 3 * 86_400_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now - 86_400_000).toISOString());
+      await repo.recordAuthAttempt(key, new Date(now).toISOString());
+      const cut = new Date(now - 2 * 86_400_000).toISOString();
+      expect(await repo.pruneAuthAttempts(cut)).toBeGreaterThanOrEqual(1);
+      expect(await repo.countAuthAttempts(key, new Date(0).toISOString())).toBe(2);
+      expect(await repo.pruneAuthAttempts(cut)).toBe(0);
+    } finally {
+      await repo.close();
+    }
+  });
+
+  it('pruneJobs removes only DONE jobs finished before the cut-off', async () => {
+    const repo = new PostgresRepository(DATABASE_URL);
+    try {
+      const now = Date.now();
+      const k = `prune-kind-${now}`;
+      const at = (ms: number) => new Date(now + ms).toISOString();
+      const old = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(-2000) });
+      const fresh = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(-1000) });
+      await repo.claimJobs({ workerId: 'pw', now: at(0), limit: 1000, leaseMs: 1000, ids: [old.id, fresh.id] });
+      await repo.completeJob(old.id, 'pw', at(-10 * 86_400_000));
+      await repo.completeJob(fresh.id, 'pw', at(0));
+      await repo.pruneJobs(at(-86_400_000));
+      expect(await repo.getJob(old.id)).toBeNull();
+      expect(await repo.getJob(fresh.id)).not.toBeNull();
+      expect(await repo.pruneJobs(at(-86_400_000))).toBe(0);
+    } finally {
+      await repo.close();
+    }
+  });
+
   it('an otp row inserted without failed_attempts reads back as 0 and still verifies', async () => {
     const phone = '+919999955555';
     const code = '246810';

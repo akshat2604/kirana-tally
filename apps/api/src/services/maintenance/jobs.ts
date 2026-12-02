@@ -24,7 +24,13 @@ export function registerMaintenanceJobs(jobs: JobRuntime, opts: MaintenanceOptio
     const attempts = await repo.pruneAuthAttempts(new Date(t - AUTH_ATTEMPT_KEEP_DAYS * DAY_MS).toISOString());
     let audio = 0;
     if (opts.voiceLog) {
-      for (const shop of await repo.listShops()) audio += await opts.voiceLog.pruneAudio(shop.id);
+      for (const shop of await repo.listShops()) {
+        try {
+          audio += await opts.voiceLog.pruneAudio(shop.id);
+        } catch (error) {
+          log(`prune.daily: audio prune failed for ${shop.id}: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
     }
     log(`prune.daily: ${doneJobs} jobs, ${attempts} login attempts, ${audio} audio files removed`);
   });

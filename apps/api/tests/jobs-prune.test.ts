@@ -34,6 +34,21 @@ async function doneJob(repo: MemoryRepository, finishedDaysAgo: number) {
 }
 
 describe('prune.daily', () => {
+  it('keeps a pinned recording when over the cap', async () => {
+    const { repo, dir, run } = await setup(1);
+    await seedDemoKiranaShop(repo);
+    const d = path.join(dir, 'audio', DEMO_SHOP_ID, '2099-01');
+    await mkdir(d, { recursive: true });
+    for (let i = 0; i < 3; i++) {
+      const f = path.join(d, `r${i}.m4a`);
+      await writeFile(f, 'x');
+      await utimes(f, new Date(1000 + i * 1000), new Date(1000 + i * 1000));
+    }
+    await writeFile(path.join(dir, 'pinned.json'), JSON.stringify(['r0']));
+    await run();
+    expect((await readdir(d)).sort()).toEqual(['r0.m4a', 'r2.m4a']);
+  });
+
   it('removes only old done jobs and old login attempts', async () => {
     const { repo, run } = await setup();
     const oldId = await doneJob(repo, 10);
