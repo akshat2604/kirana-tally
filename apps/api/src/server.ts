@@ -18,6 +18,7 @@ import { registerAiRoutes } from './routes/ai.js';
 import { registerCorrectionRoutes } from './routes/correctionRoutes.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerPdfRoutes } from './routes/pdf.js';
+import { registerJobRoutes } from './routes/jobs.js';
 import { registerTallyLiveRoutes } from './routes/tallyLive.js';
 import { registerVoiceLogRoutes } from './routes/voiceLog.js';
 import { registerWhatsappRoutes } from './routes/whatsapp.js';
@@ -255,6 +256,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     await registerAdminApp(app, options.adminDistDir ?? DEFAULT_ADMIN_DIST);
   }
   registerTallyLiveRoutes(app, ctx);
+  registerJobRoutes(app, ctx);
   registerVoiceLogRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
   await registerWhatsappRoutes(app, ctx);

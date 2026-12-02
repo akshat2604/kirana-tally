@@ -573,6 +573,10 @@ export interface TallyServiceInterface {
 export interface JobRunner {
   /** Call with the jobs enqueued inside a transaction, after it committed. Never throws. */
   afterCommit(jobs: JobRecord[]): Promise<void>;
+  /** Registers the handler for a job kind. */
+  register(kind: string, handler: (job: JobRecord, ctx: { repo: KiranRepository; log: (msg: string) => void }) => Promise<void>): void;
+  /** Runs due schedules and one batch now (tests and the worker loop). */
+  tick(): Promise<number>;
   start(): void;
   stop(): Promise<void>;
 }

@@ -18,6 +18,7 @@ import {
   type TallyVoucherLine,
 } from '@kirana/knowledge';
 import type { KiranRepository } from '../db/repository.js';
+import type { JobRecord, JobRunner } from '../types.js';
 import { MemoryAdminStore, type AdminStore } from '../db/adminStore.js';
 import { canonicalPriceKey, type StockItem } from '@kirana/shared';
 import { approvedUsualGst, proposeChange } from './knowledgeChanges.js';
@@ -317,4 +318,40 @@ export async function readUsualGst(
     if (approved) return { slab: approved.slab, source: 'GLOBAL', confidence: global.confidence };
   }
   return null;
+}
+
+export const KNOWLEDGE_REFRESH_JOB = 'knowledge.refresh';
+
+/** Knowledge refresh as a background job (ADR 0003): one queued refresh per shop at a time. */
+export function createKnowledgeJobs(deps: {
+  repo: KiranRepository;
+  jobs: JobRunner;
+  knowledge: KnowledgeService;
+}) {
+  // Inline mode answers the request with the refresh result; kept by job id until read.
+  const results = new Map<string, KnowledgeRefreshResult>();
+  deps.jobs.register(KNOWLEDGE_REFRESH_JOB, async (job) => {
+    if (!job.shopId) throw new Error('knowledge.refresh job has no shop');
+    const result = await deps.knowledge.refreshShopKnowledge(job.shopId);
+    results.set(job.id, result);
+    if (results.size > 50) results.delete(results.keys().next().value as string);
+  });
+  return {
+    /** Queues a refresh (a second one before it runs is absorbed) and lets the runtime start it. */
+    async enqueueRefresh(shopId: string): Promise<JobRecord> {
+      const job = await deps.repo.enqueueJob({
+        kind: KNOWLEDGE_REFRESH_JOB,
+        shopId,
+        payload: {},
+        dedupeKey: shopId,
+      });
+      await deps.jobs.afterCommit([job]);
+      return job;
+    },
+    takeResult(jobId: string): KnowledgeRefreshResult | undefined {
+      const r = results.get(jobId);
+      results.delete(jobId);
+      return r;
+    },
+  };
 }
