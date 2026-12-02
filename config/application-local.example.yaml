@@ -1,14 +1,59 @@
 # Copy to config/application-local.yaml (git-ignored; replaces .env). Your own values go there,
 # including secrets, on your own machine only. Never read in production.
-# Any key from application.yaml can be set; for example:
-#
-# server:
-#   port: 4000
-# database:
-#   url: file:./data/kiran-db
-# gemini:
-#   apiKey: paste-your-key-here
-# admin:
-#   password: choose-a-password
+# Moving an old .env: npm run config:from-env (writes the local file, refuses to overwrite).
+# Environment variables still win over this file. Real secrets go ONLY in the git-ignored copy;
+# this example file must only hold ${NAME} placeholders or commented examples.
+# Every key is documented in config/application.yaml.
+
 server:
   port: 4000
+  host: 0.0.0.0
+
+# database:
+#   # unset = in-memory demo shop; file:<dir> = PGlite on disk (daily backup, last 7 kept);
+#   # postgresql://user:pass@host:5432/db = Postgres
+#   url: file:../../data/kiran-db
+#   seedDemoShop: true
+#   backup:
+#     dir: /path/on/another/disk
+
+# auth:
+#   jwtSecret: a-long-random-secret      # required in production
+#   jwtExpiresInSeconds: 2592000
+#   loginPolicy: open                    # members-only is the production default
+
+# gemini:                                # unset key = deterministic fallback parser
+#   apiKey: paste-your-key-here
+#   model: gemini-3.5-flash-lite
+#   pricing:                             # placeholders, cost logging only
+#     inputPerMillionUsd: 0.1
+#     outputPerMillionUsd: 0.4
+#     usdInr: 84
+
+# whatsapp:
+#   phoneNumberId: your-phone-number-id
+#   accessToken: your-permanent-access-token
+#   verifyToken: kiran-whatsapp-verify-token
+#   appSecret: your-meta-app-secret
+
+# Voice and correction logs hold real customer data: keep private, never commit.
+# voiceLog:
+#   enabled: false                       # off
+#   dir: /absolute/path/to/private/voice-log
+# correctionLog:
+#   dir: /absolute/path/to/corrections
+
+# admin:
+#   password: choose-a-long-random-password   # unset = /api/admin/* is off
+
+# blobStore:
+#   kind: s3                             # file (default) or s3; s3 needs all five values
+#   s3:
+#     endpoint: https://blr1.digitaloceanspaces.com
+#     region: blr1
+#     bucket: your-private-bucket
+#     accessKeyId: ...
+#     secretAccessKey: ...
+
+# sentry:
+#   dsn: https://...                     # unset = off
