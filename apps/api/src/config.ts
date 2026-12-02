@@ -59,6 +59,14 @@ export interface AppConfig {
   geminiPricing: GeminiPricingConfig;
   /** TallyPrime HTTP XML server (TALLY_URL). Demo default: the local mock on port 9000. */
   tallyUrl: string;
+  /** tally.timeoutMs: how long one request to TallyPrime may take. */
+  tallyTimeoutMs: number;
+  /** tally.firstPullDays: how far back the first Tally sales pull goes. */
+  tallyFirstPullDays: number;
+  /** database.backup.keep: daily backups kept. */
+  backupKeep: number;
+  /** database.backup.checkEverySeconds: how often to check for a new day's backup. */
+  backupCheckEverySeconds: number;
   /**
    * Voice training log (VOICE_LOG=off disables). Recordings contain real customer voices:
    * keep the directory private, tell customers, and never commit it.

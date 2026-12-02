@@ -4,6 +4,8 @@
     "adminLoginWindowSeconds": 60,
     "adminPassword": "golden-admin-pw",
     "adminTokenTtlSeconds": 43200,
+    "backupCheckEverySeconds": 3600,
+    "backupKeep": 7,
     "blobStore": {
       "accessKeyId": "golden-s3-id",
       "bucket": "golden-bucket",
@@ -35,6 +37,8 @@
     "port": 4321,
     "seedDemoShop": true,
     "sentryDsn": "https://golden@sentry.example/1",
+    "tallyFirstPullDays": 90,
+    "tallyTimeoutMs": 15000,
     "tallyUrl": "http://tally.example:9001",
     "voiceLogDir": "/tmp/golden-voice-log",
     "voiceLogEnabled": true,

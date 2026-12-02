@@ -47,7 +47,10 @@ export async function createRepository(config: AppConfig): Promise<KiranReposito
     }
     if (local && dataDir !== undefined && config.nodeEnv !== 'test') {
       const backupDir = loadResolvedConfig().settings.database.backup.dir || `${dataDir}-backups`;
-      stopBackups = startDailyBackups(local.dump, resolve(backupDir));
+      stopBackups = startDailyBackups(local.dump, resolve(backupDir), {
+        keep: config.backupKeep,
+        checkEverySeconds: config.backupCheckEverySeconds,
+      });
     }
     return repo;
   }

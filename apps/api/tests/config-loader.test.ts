@@ -41,6 +41,7 @@ server:
   bodyLimitBytes: 26214400
 database:
   url: \${DATABASE_URL}
+  backup: { keep: 7, checkEverySeconds: 3600 }
 auth:
   jwtSecret: \${JWT_SECRET}
   jwtExpiresInSeconds: 2592000
@@ -55,6 +56,8 @@ gemini:
 whatsapp: { maxBotMessageIdsPerDraft: 20 }
 tally:
   url: http://localhost:9000
+  timeoutMs: 15000
+  firstPullDays: 90
   mock: { port: 9000 }
 voiceLog: { enabled: true, maxAudioPerShop: 100 }
 correctionLog: { enabled: true }

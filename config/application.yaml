@@ -14,8 +14,10 @@ server:
 # the profile is not production.
 database:
   url: ${DATABASE_URL}
-  # backup:
-  #   dir: <db folder>-backups when unset
+  backup:
+    # dir: <db folder>-backups when unset
+    keep: 7                   # daily backups kept; older ones are deleted
+    checkEverySeconds: 3600   # how often to check whether a new day's backup is due
 
 # Login and tokens. loginPolicy is set per profile.
 auth:
@@ -50,6 +52,8 @@ whatsapp:
 # TallyPrime HTTP XML server (the demo default is the local mock).
 tally:
   url: http://localhost:9000
+  timeoutMs: 15000    # one request to TallyPrime gives up after this long
+  firstPullDays: 90   # the first sales pull for a shop goes back this many days
   mock:
     port: 9000
 

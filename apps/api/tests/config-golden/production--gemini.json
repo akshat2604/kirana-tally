@@ -3,6 +3,8 @@
     "adminLoginMaxAttempts": 5,
     "adminLoginWindowSeconds": 60,
     "adminTokenTtlSeconds": 43200,
+    "backupCheckEverySeconds": 3600,
+    "backupKeep": 7,
     "blobStore": {
       "kind": "file"
     },
@@ -27,6 +29,8 @@
     "otpTtlSeconds": 600,
     "port": 4000,
     "seedDemoShop": false,
+    "tallyFirstPullDays": 90,
+    "tallyTimeoutMs": 15000,
     "tallyUrl": "http://localhost:9000",
     "voiceLogDir": "<repo>/data/voice-log",
     "voiceLogEnabled": true,

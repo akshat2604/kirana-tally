@@ -20,10 +20,10 @@ export const SettingsSchema = z
       .object({
         url: text.optional(),
         seedDemoShop: flag.optional(),
-        backup: z.object({ dir: text.optional() }).strict().default({}),
+        backup: z.object({ dir: text.optional(), keep: positiveInt, checkEverySeconds: positiveInt }).strict(),
       })
       .strict()
-      .default({ backup: {} } as never),
+      ,
     auth: z
       .object({
         jwtSecret: text.optional(),
@@ -53,7 +53,9 @@ export const SettingsSchema = z
         maxBotMessageIdsPerDraft: positiveInt,
       })
       .strict(),
-    tally: z.object({ url: text, mock: z.object({ port: positiveInt }).strict() }).strict(),
+    tally: z
+      .object({ url: text, timeoutMs: positiveInt, firstPullDays: positiveInt, mock: z.object({ port: positiveInt }).strict() })
+      .strict(),
     voiceLog: z.object({ enabled: flag, dir: text.optional(), maxAudioPerShop: positiveInt }).strict(),
     correctionLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
     admin: z
@@ -139,6 +141,10 @@ export const AppConfigSchema = z.object({
   seedDemoShop: z.boolean(),
   geminiPricing: pricingSchema,
   tallyUrl: z.string(),
+  tallyTimeoutMs: z.number(),
+  tallyFirstPullDays: z.number(),
+  backupKeep: z.number(),
+  backupCheckEverySeconds: z.number(),
   voiceLogEnabled: z.boolean(),
   voiceLogDir: z.string(),
   correctionLogEnabled: z.boolean(),
