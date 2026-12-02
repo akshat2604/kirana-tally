@@ -20,6 +20,13 @@ database:
 auth:
   jwtSecret: ${JWT_SECRET}
   jwtExpiresInSeconds: 2592000
+  # TEMPORARY, remove with WhatsApp OTP: a fixed login PIN for every phone. Unset or empty = none.
+  # The value lives only in the environment, the git-ignored local file or the host's secrets.
+  tempMasterOtp: ${TEMP_MASTER_OTP}
+  otp:
+    ttlSeconds: 600          # how long a login code lives
+    maxWrongGuesses: 5       # a code is burnt after this many wrong guesses
+    maxRequestsPerHour: 5    # code requests per phone per hour (members-only)
 
 # Voice and photo parsing. Prices are placeholders used only for cost logging.
 gemini:
@@ -53,6 +60,10 @@ correctionLog:
 # Admin tool. Unset password = every /api/admin/* route is off (404).
 admin:
   password: ${ADMIN_PASSWORD}
+  tokenTtlSeconds: 43200     # admin session length (12 h)
+  login:
+    windowSeconds: 60        # sign-in attempts are counted per IP in this window
+    maxAttempts: 5
 
 # Error reporting. Unset = off.
 sentry:

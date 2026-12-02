@@ -28,6 +28,19 @@ export interface AppConfig {
   databaseUrl?: string;
   jwtSecret: string;
   jwtExpiresInSeconds: number;
+  /** auth.otp.ttlSeconds: how long a login code lives. */
+  otpTtlSeconds: number;
+  /** auth.otp.maxWrongGuesses: a code is burnt after this many wrong guesses. */
+  otpMaxWrongGuesses: number;
+  /** auth.otp.maxRequestsPerHour: members-only, per phone. */
+  otpMaxRequestsPerHour: number;
+  /** admin.tokenTtlSeconds: admin session length. */
+  adminTokenTtlSeconds: number;
+  /** admin.login.windowSeconds / maxAttempts: admin sign-in attempts per IP per window. */
+  adminLoginWindowSeconds: number;
+  adminLoginMaxAttempts: number;
+  /** TEMP_MASTER_OTP. TEMPORARY, remove with WhatsApp OTP: a fixed login PIN. Unset: no fixed PIN. */
+  tempMasterOtp?: string;
   geminiApiKey?: string;
   geminiModel: string;
   whatsappPhoneNumberId?: string;

@@ -1,5 +1,8 @@
 {
   "config": {
+    "adminLoginMaxAttempts": 5,
+    "adminLoginWindowSeconds": 60,
+    "adminTokenTtlSeconds": 43200,
     "blobStore": {
       "accessKeyId": "golden-s3-id",
       "bucket": "golden-bucket",
@@ -21,6 +24,9 @@
     "jwtSecret": "kiran-local-dev-jwt-secret-change-in-production",
     "loginPolicy": "open",
     "nodeEnv": "development",
+    "otpMaxRequestsPerHour": 5,
+    "otpMaxWrongGuesses": 5,
+    "otpTtlSeconds": 600,
     "port": 4000,
     "seedDemoShop": true,
     "tallyUrl": "http://localhost:9000",

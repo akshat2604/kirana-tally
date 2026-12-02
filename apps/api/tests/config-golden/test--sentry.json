@@ -1,5 +1,8 @@
 {
   "config": {
+    "adminLoginMaxAttempts": 5,
+    "adminLoginWindowSeconds": 60,
+    "adminTokenTtlSeconds": 43200,
     "blobStore": {
       "kind": "file"
     },
@@ -16,6 +19,9 @@
     "jwtSecret": "kiran-local-dev-jwt-secret-change-in-production",
     "loginPolicy": "open",
     "nodeEnv": "test",
+    "otpMaxRequestsPerHour": 5,
+    "otpMaxWrongGuesses": 5,
+    "otpTtlSeconds": 600,
     "port": 4000,
     "seedDemoShop": true,
     "sentryDsn": "https://golden@sentry.example/1",

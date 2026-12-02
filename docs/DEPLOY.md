@@ -54,7 +54,7 @@ With `LOGIN_POLICY=members-only` (the production default) a phone can log in onl
 3. Add each member: phone and role. Remove a member with the remove button (that phone can no longer log in).
 4. To let a shopkeeper in: they request a code in the app; the Logins page lists the latest unexpired, unused code per phone (refreshes every 5 seconds). Read it to them on a call. Codes are shown only there, never logged.
 
-**Temporary PIN warning:** `120620` (`TEMP_MASTER_OTP`, `apps/api/src/services/auth.ts`) logs in any phone **that is a member** with no code, in production too, never expires and is not limited. Under members-only it cannot open a shop for a non-member. It still means anyone who knows it and a member's phone number can log in, so do not share it. It is removed when WhatsApp OTP lands (AGENTS.md section 6 item 55).
+**Temporary PIN warning:** the fixed PIN (`TEMP_MASTER_OTP` in the environment, `auth.tempMasterOtp`; unset means no PIN) logs in any phone **that is a member** with no code, in production too, never expires and is not limited. Under members-only it cannot open a shop for a non-member. It still means anyone who knows it and a member's phone number can log in, so do not share it. It is removed when WhatsApp OTP lands (AGENTS.md section 6 item 55).
 
 ## 3. Point WhatsApp at the API
 

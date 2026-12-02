@@ -1,6 +1,9 @@
 {
   "config": {
+    "adminLoginMaxAttempts": 5,
+    "adminLoginWindowSeconds": 60,
     "adminPassword": "golden-admin-pw",
+    "adminTokenTtlSeconds": 43200,
     "blobStore": {
       "accessKeyId": "golden-s3-id",
       "bucket": "golden-bucket",
@@ -24,6 +27,9 @@
     "jwtSecret": "golden-jwt-secret",
     "loginPolicy": "open",
     "nodeEnv": "development",
+    "otpMaxRequestsPerHour": 5,
+    "otpMaxWrongGuesses": 5,
+    "otpTtlSeconds": 600,
     "port": 4321,
     "seedDemoShop": true,
     "sentryDsn": "https://golden@sentry.example/1",

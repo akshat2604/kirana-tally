@@ -29,6 +29,11 @@ export const SettingsSchema = z
         jwtSecret: text.optional(),
         jwtExpiresInSeconds: positiveInt,
         loginPolicy: z.string().optional(),
+        /** TEMPORARY, remove with WhatsApp OTP. Unset or empty: no fixed PIN. */
+        tempMasterOtp: text.optional(),
+        otp: z
+          .object({ ttlSeconds: positiveInt, maxWrongGuesses: positiveInt, maxRequestsPerHour: positiveInt })
+          .strict(),
       })
       .strict(),
     gemini: z
@@ -50,7 +55,13 @@ export const SettingsSchema = z
     tally: z.object({ url: text, mock: z.object({ port: positiveInt }).strict() }).strict(),
     voiceLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
     correctionLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
-    admin: z.object({ password: text.optional() }).strict().default({}),
+    admin: z
+      .object({
+        password: text.optional(),
+        tokenTtlSeconds: positiveInt,
+        login: z.object({ windowSeconds: positiveInt, maxAttempts: positiveInt }).strict(),
+      })
+      .strict(),
     sentry: z.object({ dsn: text.optional() }).strict().default({}),
     blobStore: z
       .object({
@@ -106,6 +117,14 @@ export const AppConfigSchema = z.object({
   databaseUrl: z.string().optional(),
   jwtSecret: z.string(),
   jwtExpiresInSeconds: z.number(),
+  otpTtlSeconds: z.number(),
+  otpMaxWrongGuesses: z.number(),
+  otpMaxRequestsPerHour: z.number(),
+  adminTokenTtlSeconds: z.number(),
+  adminLoginWindowSeconds: z.number(),
+  adminLoginMaxAttempts: z.number(),
+  /** TEMPORARY, remove with WhatsApp OTP: a fixed login PIN. Unset: none. */
+  tempMasterOtp: z.string().optional(),
   geminiApiKey: z.string().optional(),
   geminiModel: z.string(),
   whatsappPhoneNumberId: z.string().optional(),

@@ -24,6 +24,7 @@ export const ENV_MAP: ReadonlyArray<EnvMapEntry> = [
   { env: 'BACKUP_DIR', path: 'database.backup.dir' },
   { env: 'JWT_SECRET', path: 'auth.jwtSecret', secret: true },
   { env: 'JWT_EXPIRES_IN_SECONDS', path: 'auth.jwtExpiresInSeconds', kind: 'int' },
+  { env: 'TEMP_MASTER_OTP', path: 'auth.tempMasterOtp', secret: true },
   { env: 'LOGIN_POLICY', path: 'auth.loginPolicy', kind: 'lower' },
   { env: 'GEMINI_API_KEY', path: 'gemini.apiKey', secret: true },
   { env: 'GEMINI_MODEL', path: 'gemini.model' },
@@ -57,6 +58,7 @@ export const ENV_MAP: ReadonlyArray<EnvMapEntry> = [
 /** Keys that may only be a `${NAME}` placeholder in a committed file (ADR 0005, plan Global Constraints). */
 export const SECRET_PATHS: ReadonlySet<string> = new Set([
   'auth.jwtSecret',
+  'auth.tempMasterOtp',
   'admin.password',
   'gemini.apiKey',
   'whatsapp.accessToken',

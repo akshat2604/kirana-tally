@@ -1,5 +1,8 @@
 {
   "config": {
+    "adminLoginMaxAttempts": 5,
+    "adminLoginWindowSeconds": 60,
+    "adminTokenTtlSeconds": 43200,
     "blobStore": {
       "kind": "file"
     },
@@ -16,6 +19,9 @@
     "jwtSecret": "prod-jwt-secret",
     "loginPolicy": "open",
     "nodeEnv": "production",
+    "otpMaxRequestsPerHour": 5,
+    "otpMaxWrongGuesses": 5,
+    "otpTtlSeconds": 600,
     "port": 4000,
     "seedDemoShop": false,
     "tallyUrl": "http://localhost:9000",

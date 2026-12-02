@@ -16,7 +16,7 @@
 - No change to billing, sync or parsing behaviour. Golden harnesses `apps/api/tests/voice-golden*` and `apps/mobile/tests/offline-golden*` must not change. Never edit an existing test's expectation to make it pass.
 - `LOGIN_POLICY`: `members-only` is the default when `NODE_ENV=production`; `open` (today's behaviour) otherwise.
 - Limits: an OTP is burnt after **5** wrong guesses; at most **5** OTP requests per phone per hour (members-only only); admin login stays **5 per 60 s per IP**, moved to Postgres.
-- The temporary PIN `TEMP_MASTER_OTP = '120620'` (`apps/api/src/services/auth.ts`) stays and is not limited, but under `members-only` it still needs a membership.
+- The temporary PIN `TEMP_MASTER_OTP` fixed PIN (now config `auth.tempMasterOtp`, env only) stays and is not limited, but under `members-only` it still needs a membership.
 - Sentry and logs never get request bodies, cookies, authorization headers, exception messages, breadcrumbs, names or phone numbers.
 - Every new user-facing phone string goes in both `en` and `hi` (`apps/mobile/src/i18n/translations.ts`).
 - After changing `apps/api/src/db/schema.ts`: `npm run db:generate --workspace=@kirana/api` and commit the migration (next number is `0011`).
@@ -51,7 +51,7 @@ Under `members-only`, `verifyOtp` after the code (or PIN) check: look up the use
 ```ts
 it('refuses a non-member, even with the fixed PIN, and creates no shop', async () => {
   const before = (await ctx.repo.listShops()).length;
-  const res = await verify({ phone: '+919999900001', otp: '120620' });
+  const res = await verify({ phone: '+919999900001', otp: PIN });
   expect(res.statusCode).toBe(403);
   expect(res.json().code).toBe('NOT_A_MEMBER');
   expect((await ctx.repo.listShops()).length).toBe(before);
@@ -63,12 +63,12 @@ it('request-otp for a non-member looks the same but stores no code', async () =>
 });
 it('refuses a shopId the member does not belong to', async () => {
   const other = await createShopDirectly(ctx.repo, 'shop-other');
-  const res = await verify({ phone: DEMO_OWNER_PHONE, otp: '120620', shopId: other.id });
+  const res = await verify({ phone: DEMO_OWNER_PHONE, otp: PIN, shopId: other.id });
   expect(res.json().code).toBe('SHOP_ACCESS_DENIED');
 });
 it('takes the role from the membership, not the request', async () => {
   await addMember(ctx.repo, DEMO_SHOP_ID, '+919999900002', 'READ_ONLY_STAFF');
-  const res = await verify({ phone: '+919999900002', otp: '120620', role: 'PRIMARY_COUNTER' });
+  const res = await verify({ phone: '+919999900002', otp: PIN, role: 'PRIMARY_COUNTER' });
   expect(res.json().role).toBe('READ_ONLY_STAFF');
 });
 it('a phone in two shops gets its first membership when no shopId is given', async () => { /* add DEMO_OWNER_PHONE to shop-other as second membership; expect shopId === DEMO_SHOP_ID */ });
@@ -110,7 +110,7 @@ it('burns a code after 5 wrong guesses, even if the 6th is right', async () => {
   const res = await verify(DEMO_OWNER_PHONE, devOtp);
   expect(res.json().code).toBe('OTP_LOCKED');
 });
-it('the fixed PIN is not counted or locked', async () => { /* 5 wrong guesses then '120620' → 200 */ });
+it('the fixed PIN is not counted or locked', async () => { /* 5 wrong guesses then PIN → 200 */ });
 it('members-only: 6th OTP request in an hour is refused', async () => {
   for (let i = 0; i < 5; i++) expect((await requestOtp(DEMO_OWNER_PHONE)).statusCode).toBe(200);
   expect((await requestOtp(DEMO_OWNER_PHONE)).json().code).toBe('TOO_MANY_OTP_REQUESTS');

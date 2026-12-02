@@ -80,7 +80,7 @@ Kiran has never been hosted. The pilot shop (Bhuta Pan) runs on the owner's Mac 
   - an OTP is burnt after 5 wrong guesses (new column `otp_codes.failed_attempts`);
   - at most 5 OTP requests per phone per hour;
   - admin login keeps its current numbers but moves from the in-process `Map` to the table.
-- **Temporary fixed PIN `120620`** (owner, 2026-12-02, already built): `TEMP_MASTER_OTP` in `services/auth.ts` logs in any phone without a code, in production too, until OTP delivery exists. Members-only login (above) is what keeps it from opening every shop, so it must land before the first public deploy. **Remove the PIN when WhatsApp OTP is built** (delete `TEMP_MASTER_OTP` and `apps/api/tests/temp-master-pin.test.ts`). The 5-wrong-guesses limit does not apply to it.
+- **Temporary fixed PIN** (owner, 2026-12-02, built; value only in the environment since ADR 0005): `auth.tempMasterOtp` (env `TEMP_MASTER_OTP`) logs in any phone without a code, in production too, until OTP delivery exists. Members-only login (above) is what keeps it from opening every shop, so it must land before the first public deploy. **Remove the PIN when WhatsApp OTP is built** (delete `auth.tempMasterOtp` and `apps/api/tests/temp-master-pin.test.ts`). The 5-wrong-guesses limit does not apply to it.
 - **JWT secret:** with `NODE_ENV=production` the server refuses to start without `JWT_SECRET` (and without `ADMIN_PASSWORD` it simply keeps admin off, as today).
 - Token life stays 30 days (`JWT_EXPIRES_IN_SECONDS`), so a phone logged in on-site stays logged in for a month. Token refresh is out of scope.
 

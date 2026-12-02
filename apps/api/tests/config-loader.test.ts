@@ -43,6 +43,10 @@ database:
 auth:
   jwtSecret: \${JWT_SECRET}
   jwtExpiresInSeconds: 2592000
+  otp: { ttlSeconds: 600, maxWrongGuesses: 5, maxRequestsPerHour: 5 }
+admin:
+  tokenTtlSeconds: 43200
+  login: { windowSeconds: 60, maxAttempts: 5 }
 gemini:
   model: gemini-3.5-flash-lite
   pricing: { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.4, usdInr: 84 }
