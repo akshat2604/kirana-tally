@@ -26,6 +26,7 @@
     "kacha:score": "npx tsx apps/api/scripts/kacha-score.ts",
     "db:copy": "npm run build --workspace=@kirana/shared --workspace=@kirana/tally-xml --workspace=@kirana/knowledge && npx tsx apps/api/scripts/db-copy.ts",
     "logs:import": "npm run build --workspace=@kirana/shared --workspace=@kirana/knowledge && npx tsx apps/api/scripts/import-logs.ts",
+    "config:print": "npx tsx apps/api/scripts/config-print.ts",
     "db:restore": "npx tsx apps/api/scripts/restore-db.ts",
     "tally:clean-names": "npx tsx apps/api/scripts/clean-tally-names.ts",
     "photo:replay": "npm run build --workspace=@kirana/shared && npm run build --workspace=@kirana/tally-xml && npm run build --workspace=@kirana/knowledge && npx tsx --env-file-if-exists=.env apps/api/scripts/photo-replay-live.ts",

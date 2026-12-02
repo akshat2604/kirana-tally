@@ -12,6 +12,8 @@ export interface LoadOptions {
   configDir?: string;
   /** Take the profile from NODE_ENV only, as `loadConfig` always has (KIRAN_PROFILE is switched on in a later step). */
   ignoreKiranProfile?: boolean;
+  /** Force the profile (config:print --profile); beats KIRAN_PROFILE and NODE_ENV. */
+  profile?: string;
 }
 
 export interface ResolvedConfig {
@@ -107,24 +109,60 @@ function formatIssues(error: import('zod').ZodError): string {
   return error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
 }
 
-/** Merged files + environment, checked, with the derived settings filled in. Pure apart from file reads. */
-export function loadResolvedConfig(opts: LoadOptions = {}): ResolvedConfig {
+export type ConfigSource = 'base' | 'profile' | 'local' | 'env';
+
+export interface MergedTree {
+  tree: Record<string, unknown>;
+  /** Which layer last set each leaf key (dotted path). */
+  sources: Record<string, ConfigSource>;
+  profile: Profile;
+}
+
+function markLeaves(tree: Tree, source: ConfigSource, sources: Record<string, ConfigSource>, prefix = ''): void {
+  for (const [k, v] of Object.entries(tree)) {
+    const path = prefix ? `${prefix}.${k}` : k;
+    if (isTree(v)) markLeaves(v, source, sources, path);
+    else sources[path] = source;
+  }
+}
+
+/** Files and environment merged into one settings tree, not yet checked, with the layer of every key. */
+export function loadMergedTree(opts: LoadOptions = {}): MergedTree {
   const env0 = opts.env ?? process.env;
   const env = opts.ignoreKiranProfile ? { ...env0, KIRAN_PROFILE: undefined } : env0;
-  const profile = resolveProfile(env);
+  const profile = opts.profile ? parseProfile(opts.profile) : resolveProfile(env);
   const dir = opts.configDir ?? locateConfigDir(env);
+  const sources: Record<string, ConfigSource> = {};
 
   const baseFile = join(dir, 'application.yaml');
   if (!existsSync(baseFile)) throw new Error(`config file not found: ${baseFile}`);
   let tree = readFileTree(baseFile, env);
+  markLeaves(tree, 'base', sources);
   const profileFile = join(dir, `application-${profile}.yaml`);
-  if (existsSync(profileFile)) tree = deepMerge(tree, readFileTree(profileFile, env));
+  if (existsSync(profileFile)) {
+    const t = readFileTree(profileFile, env);
+    tree = deepMerge(tree, t);
+    markLeaves(t, 'profile', sources);
+  }
   const localFile = join(dir, 'application-local.yaml');
-  if (profile !== 'production' && existsSync(localFile)) tree = deepMerge(tree, readFileTree(localFile, env));
+  if (profile !== 'production' && existsSync(localFile)) {
+    const t = readFileTree(localFile, env);
+    tree = deepMerge(tree, t);
+    markLeaves(t, 'local', sources);
+  }
   for (const entry of ENV_MAP) {
     const value = envValue(entry, env[entry.env]);
-    if (value !== undefined) setPath(tree, entry.path, value);
+    if (value !== undefined) {
+      setPath(tree, entry.path, value);
+      sources[entry.path] = 'env';
+    }
   }
+  return { tree, sources, profile };
+}
+
+/** Merged files + environment, checked, with the derived settings filled in. Pure apart from file reads. */
+export function loadResolvedConfig(opts: LoadOptions = {}): ResolvedConfig {
+  const { tree, profile } = loadMergedTree(opts);
 
   const parsed = SettingsSchema.safeParse(tree);
   if (!parsed.success) throw new Error(`invalid configuration: ${formatIssues(parsed.error)}`);
