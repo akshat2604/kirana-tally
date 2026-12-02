@@ -294,12 +294,18 @@ class MemoryStoreOperations implements KiranStoreOperations {
   async pruneJobs(doneBeforeIso: string): Promise<number> {
     let n = 0;
     for (const [id, j] of this.s.jobs) {
-      if (j.status === 'DONE' && j.finishedAt !== null && j.finishedAt < doneBeforeIso) {
+      if (j.status === 'DONE' && j.finishedAt !== null && j.finishedAt <= doneBeforeIso) {
         this.s.jobs.delete(id);
         n += 1;
       }
     }
     return n;
+  }
+
+  async pruneAuthAttempts(beforeIso: string): Promise<number> {
+    const before = this.s.authAttempts.length;
+    this.s.authAttempts = this.s.authAttempts.filter((a) => a.at >= beforeIso);
+    return before - this.s.authAttempts.length;
   }
 
   // Shops

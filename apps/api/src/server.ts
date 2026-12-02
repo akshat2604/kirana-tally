@@ -10,6 +10,7 @@ import { ZodError } from 'zod';
 import { captureServerError } from './platform/sentry.js';
 import { BENCHMARK_DELAY_MS, registerBillingJobs } from './services/billing/jobs.js';
 import { JobRuntime } from './platform/jobs/index.js';
+import { registerMaintenanceJobs } from './services/maintenance/jobs.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -127,6 +128,7 @@ export function createAppContext(
   registerBillingJobs(jobs, repo, {
     benchmarkDelayMs: config.jobs.mode === 'worker' ? BENCHMARK_DELAY_MS : 0,
   });
+  registerMaintenanceJobs(jobs, { voiceLog, keepDoneDays: config.jobs.keepDoneDays });
   return {
     config,
     repo,
