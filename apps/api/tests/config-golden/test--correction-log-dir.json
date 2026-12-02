@@ -1,0 +1,26 @@
+{
+  "config": {
+    "blobStore": {
+      "kind": "file"
+    },
+    "correctionLogDir": "/tmp/golden-corrections",
+    "correctionLogEnabled": true,
+    "geminiModel": "gemini-3.5-flash-lite",
+    "geminiPricing": {
+      "inputPerMillionUsd": 0.1,
+      "outputPerMillionUsd": 0.4,
+      "usdInr": 84
+    },
+    "host": "0.0.0.0",
+    "jwtExpiresInSeconds": 2592000,
+    "jwtSecret": "kiran-local-dev-jwt-secret-change-in-production",
+    "loginPolicy": "open",
+    "nodeEnv": "test",
+    "port": 4000,
+    "seedDemoShop": true,
+    "tallyUrl": "http://localhost:9000",
+    "voiceLogDir": "<repo>/data/voice-log",
+    "voiceLogEnabled": false,
+    "whatsappVerifyToken": "kiran-whatsapp-verify-token"
+  }
+}

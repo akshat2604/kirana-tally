@@ -1,0 +1,38 @@
+{
+  "config": {
+    "adminPassword": "golden-admin-pw",
+    "blobStore": {
+      "accessKeyId": "golden-s3-id",
+      "bucket": "golden-bucket",
+      "endpoint": "https://s3.example",
+      "kind": "s3",
+      "region": "blr1",
+      "secretAccessKey": "golden-s3-secret"
+    },
+    "correctionLogDir": "/tmp/golden-corrections",
+    "correctionLogEnabled": true,
+    "databaseUrl": "postgres://user:pw@db.example:5432/kiran",
+    "geminiApiKey": "golden-gemini-key",
+    "geminiModel": "gemini-golden",
+    "geminiPricing": {
+      "inputPerMillionUsd": 0.25,
+      "outputPerMillionUsd": 1.5,
+      "usdInr": 90
+    },
+    "host": "127.0.0.1",
+    "jwtExpiresInSeconds": 3600,
+    "jwtSecret": "golden-jwt-secret",
+    "loginPolicy": "open",
+    "nodeEnv": "development",
+    "port": 4321,
+    "seedDemoShop": true,
+    "sentryDsn": "https://golden@sentry.example/1",
+    "tallyUrl": "http://tally.example:9001",
+    "voiceLogDir": "/tmp/golden-voice-log",
+    "voiceLogEnabled": true,
+    "whatsappAccessToken": "golden-wa-token",
+    "whatsappAppSecret": "golden-wa-secret",
+    "whatsappPhoneNumberId": "1234567890",
+    "whatsappVerifyToken": "golden-wa-verify"
+  }
+}
