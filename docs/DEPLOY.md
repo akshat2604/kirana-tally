@@ -2,6 +2,10 @@
 
 Target: one App Platform service (region `blr`, `basic-xxs`) built from the root `Dockerfile`, plus a managed Postgres 16 database. Spec: `.do/app.yaml`. Nothing here has been deployed yet. `.do/app.yaml` was written by hand and was **not validated with `doctl`** (it is not installed on the dev Mac); it does parse as YAML. CI builds the Docker image on every push (`.github/workflows/ci.yml`).
 
+## 0. Where settings come from
+
+The image ships `config/application.yaml` and `config/application-production.yaml` (never `application-local*.yaml`). On App Platform `NODE_ENV=production` selects the production profile (or set `KIRAN_PROFILE`). **Environment variables still override the files**, so everything below keeps working. Secrets (`JWT_SECRET`, `GEMINI_API_KEY`, `WHATSAPP_*`, `ADMIN_PASSWORD`, `SENTRY_DSN`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `TEMP_MASTER_OTP`) stay in the DigitalOcean encrypted settings, never in a file. Every setting is documented in `config/application.yaml`; `npm run config:print -- --profile production` shows the merged result with secrets masked.
+
 ## 1. One-time setup (owner)
 
 1. Create a DigitalOcean account and add a payment method. Enable 2FA.
@@ -92,7 +96,7 @@ Meta calls the URL once to verify it. If verification fails, check `WHATSAPP_VER
 
 `GeminiService` accepts an `onUsage` hook and reports token counts and an INR estimate per call. Nothing is wired to routes and nothing is logged by default.
 
-Price env vars (all optional):
+Price settings (`gemini.pricing` in `config/application.yaml`; these env vars still override, all optional):
 
 | Variable | Default | Meaning |
 |---|---|---|
