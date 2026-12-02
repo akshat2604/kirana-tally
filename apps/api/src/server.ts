@@ -127,6 +127,8 @@ export function createAppContext(
   });
   registerBillingJobs(jobs, repo, {
     benchmarkDelayMs: config.jobs.mode === 'worker' ? BENCHMARK_DELAY_MS : 0,
+    ...(voiceLog ? { voiceLog } : {}),
+    ...(correctionLog ? { correctionLog } : {}),
   });
   registerMaintenanceJobs(jobs, { voiceLog, keepDoneDays: config.jobs.keepDoneDays });
   return {

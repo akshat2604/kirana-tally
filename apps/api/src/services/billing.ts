@@ -59,7 +59,7 @@ export class BillingServiceImpl implements BillingService {
         repo, mode: 'inline', workerId: 'billing-inline', pollMs: 2000, batchSize: 10,
         leaseMs: 300_000, maxAttempts: 5, backoffMs: [30_000], shutdownWaitMs: 1000,
       });
-      registerBillingJobs(inline, repo, { benchmarkDelayMs: 0 });
+      registerBillingJobs(inline, repo, { benchmarkDelayMs: 0, voiceLog: this.voiceLog, correctionLog: this.correctionLog });
       runner = inline;
     }
     this.deps = {

@@ -15,7 +15,6 @@ import { returnKachaStock } from './drafts.js';
 import { enrichLines, finalizeInvoiceInTx } from './invoices.js';
 import { kachaLedgerEventId } from './outboxStatus.js';
 import { enqueueBillFollowUps } from './jobs.js';
-import { labelVoiceLogsSafely } from './sideEffects.js';
 import {
   type FinalizedInvoice,
   type InvoiceLineInput,
@@ -115,7 +114,7 @@ export async function syncCounterInvoices(
       }
 
       // Queued in the bill's transaction: a rolled-back bill leaves no job.
-      followUps = created ? await enqueueBillFollowUps(tx, shopId, created) : [];
+      followUps = created ? await enqueueBillFollowUps(tx, shopId, created, deps.voiceLog ? input.voiceLogIds : undefined) : [];
 
       if (openDraft) {
         await tx.upsertDraft({
@@ -155,7 +154,6 @@ export async function syncCounterInvoices(
       syncedCount += 1;
       if (outcome.invoice) {
         await deps.jobs.afterCommit(followUps);
-        await labelVoiceLogsSafely(deps, shopId, input.voiceLogIds, outcome.invoice);
       }
       if (input.kachaLines && input.kachaLines.length > 0 && (input.voucherType ?? 'SALES') === 'SALES') {
         try {

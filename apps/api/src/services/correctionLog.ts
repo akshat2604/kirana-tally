@@ -75,6 +75,7 @@ export class MemoryCorrectionLogStore implements CorrectionLogStore {
   private readonly events: CorrectionEvent[] = [];
 
   async append(event: CorrectionEvent): Promise<void> {
+    if (this.events.some((e) => e.id === event.id)) return; // repeated id: already logged
     this.events.push(structuredClone(event));
   }
 
@@ -98,7 +99,28 @@ export class FileCorrectionLogStore implements CorrectionLogStore {
     if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(`Correction event has no valid time: ${event.at}`);
     const dir = this.shopDir(event.shopId);
     await mkdir(dir, { recursive: true });
-    await appendFile(path.join(dir, `${month}.jsonl`), `${JSON.stringify(event)}\n`, 'utf8');
+    const file = path.join(dir, `${month}.jsonl`);
+    if (await this.hasId(file, event.id)) return; // repeated id (a job that ran twice): keep one
+    await appendFile(file, `${JSON.stringify(event)}\n`, 'utf8');
+  }
+
+  private async hasId(file: string, id: string): Promise<boolean> {
+    let text: string;
+    try {
+      text = await readFile(file, 'utf8');
+    } catch {
+      return false;
+    }
+    const needle = JSON.stringify(id);
+    for (const raw of text.split('\n')) {
+      if (!raw.includes(needle)) continue;
+      try {
+        if ((JSON.parse(raw) as CorrectionEvent).id === id) return true;
+      } catch {
+        // torn line
+      }
+    }
+    return false;
   }
 
   async list(shopId: string, range: CorrectionRange = {}): Promise<CorrectionEvent[]> {
@@ -149,13 +171,13 @@ export function isDateBound(value: string): boolean {
  */
 export async function recordCorrection(
   ctx: { correctionLog?: CorrectionLogStore },
-  input: Omit<CorrectionEvent, 'id' | 'at'> & { at?: string },
+  input: Omit<CorrectionEvent, 'id' | 'at'> & { at?: string; id?: string },
 ): Promise<void> {
   if (!ctx.correctionLog) return;
   try {
     const event: CorrectionEvent = {
       ...input,
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       at: input.at ?? new Date().toISOString(),
     };
     await ctx.correctionLog.append(event);

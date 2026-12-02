@@ -1,10 +1,9 @@
 import { type KiranStoreOperations } from '../../db/repository.js';
 import { type DraftBillRecord } from '../../types.js';
-import { logBackground } from '../../platform/logging.js';
 import { recordCorrection } from '../correctionLog.js';
 import { type ConfirmedDraftLine, diffConfirmedLines } from '../lineCorrections.js';
-import { type BillingDeps } from './common.js';
-import { type VoiceLogFinalLine, labelFromFinalBill } from '@kirana/knowledge';
+import { type CorrectionLogStore } from '../correctionLog.js';
+import { type VoiceLogFinalLine, type VoiceLogStore, labelFromFinalBill } from '@kirana/knowledge';
 import {
   type FinalizedInvoice,
   type GlobalPriceBenchmark,
@@ -15,17 +14,9 @@ import {
 } from '@kirana/shared';
 import { randomUUID } from 'node:crypto';
 
-/**
- * Labels the voice-log records behind a synced bill with the final lines the owner approved.
- * A record already labeled (by an earlier bill) is left alone. Never fails the billing call.
- */
-export async function labelVoiceLogsSafely(
-  deps: BillingDeps,
-  shopId: string,
-  voiceLogIds: string[] | undefined,
-  invoice: FinalizedInvoice,
-): Promise<void> {
-  const finalLines = invoice.lines.map((l) => ({
+/** The final lines of an invoice as stored on a voice-log label. */
+export function invoiceFinalLines(invoice: FinalizedInvoice): VoiceLogFinalLine[] {
+  return invoice.lines.map((l) => ({
     itemId: l.itemId,
     itemName: l.itemName,
     qty: l.qty,
@@ -33,76 +24,62 @@ export async function labelVoiceLogsSafely(
     rate: l.rate,
     lineTotal: l.lineTotal,
   }));
-  await labelVoiceRecordsSafely(deps, shopId, voiceLogIds, finalLines, {
-    invoiceId: invoice.id,
-    invoiceNumber: invoice.invoiceNumber,
-  });
 }
 
-/** Writes the final-bill label onto each voice-log record that has none yet. Never throws. */
-export async function labelVoiceRecordsSafely(
-  deps: BillingDeps,
+/**
+ * Writes the final-bill label onto each voice-log record that has none yet (a labelled record is
+ * left alone, so running twice labels once). Throws on a store failure so the job is retried.
+ */
+export async function labelVoiceRecords(
+  voiceLog: VoiceLogStore | undefined,
   shopId: string,
   voiceLogIds: string[] | undefined,
   finalLines: VoiceLogFinalLine[],
   meta: { invoiceId: string; invoiceNumber: string },
 ): Promise<void> {
-  if (!deps.voiceLog || !voiceLogIds?.length) return;
+  if (!voiceLog || !voiceLogIds?.length) return;
   for (const id of new Set(voiceLogIds)) {
-    try {
-      const record = await deps.voiceLog.get(shopId, id);
-      if (!record || record.label) continue;
-      const label = labelFromFinalBill(record, finalLines, meta);
-      await deps.voiceLog.attachLabel(shopId, id, label);
-    } catch (err) {
-      logBackground(err, { job: 'voice-log-label', recordId: id, invoiceId: meta.invoiceId });
-    }
+    const record = await voiceLog.get(shopId, id);
+    if (!record || record.label) continue;
+    await voiceLog.attachLabel(shopId, id, labelFromFinalBill(record, finalLines, meta));
   }
 }
 
 /**
- * Confirm of a draft made from a voice or photo: labels its voice-log record with the final
- * lines, and logs each line the owner corrected against the parser's first proposal.
- * Never fails the confirm.
+ * Logs each line the owner corrected against the parser's first proposal. Event ids are
+ * `${draftId}:${lineIndex}:${kind}`, so running it twice leaves one event per correction.
  */
-export async function labelAndLogDraftSafely(
-  deps: BillingDeps,
+export async function logDraftCorrections(
+  correctionLog: CorrectionLogStore | undefined,
   shopId: string,
   draft: DraftBillRecord,
   invoiceId: string | undefined,
-  invoiceNumber: string | undefined,
-  confirmed: { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] },
+  confirmedLines: ConfirmedDraftLine[],
 ): Promise<void> {
   if (!draft.mediaRef) return;
-  await labelVoiceRecordsSafely(deps, shopId, [draft.mediaRef], confirmed.labelLines, {
-    invoiceId: invoiceId ?? '',
-    invoiceNumber: invoiceNumber ?? '',
-  });
-  try {
-    const diff = diffConfirmedLines(draft.aiLines, confirmed.lines);
-    const context = { draftId: draft.id, mediaRef: draft.mediaRef, invoiceId: invoiceId ?? null };
-    for (const c of diff.corrected) {
-      await recordCorrection({ correctionLog: deps.correctionLog }, {
-        shopId,
-        kind: 'LINE_CORRECTED',
-        entity: { type: 'draft_line', id: `${draft.id}:${c.lineIndex}` },
-        before: c.before,
-        after: c.after,
-        context,
-      });
-    }
-    for (const t of diff.pakkaToggled) {
-      await recordCorrection({ correctionLog: deps.correctionLog }, {
-        shopId,
-        kind: 'LINE_PAKKA_TOGGLED',
-        entity: { type: 'draft_line', id: `${draft.id}:${t.lineIndex}` },
-        before: t.before,
-        after: t.after,
-        context,
-      });
-    }
-  } catch (err) {
-    logBackground(err, { job: 'correction-log-draft', draftId: draft.id });
+  const diff = diffConfirmedLines(draft.aiLines, confirmedLines);
+  const context = { draftId: draft.id, mediaRef: draft.mediaRef, invoiceId: invoiceId ?? null };
+  for (const c of diff.corrected) {
+    await recordCorrection({ correctionLog }, {
+      id: `${draft.id}:${c.lineIndex}:LINE_CORRECTED`,
+      shopId,
+      kind: 'LINE_CORRECTED',
+      entity: { type: 'draft_line', id: `${draft.id}:${c.lineIndex}` },
+      before: c.before,
+      after: c.after,
+      context,
+    });
+  }
+  for (const t of diff.pakkaToggled) {
+    await recordCorrection({ correctionLog }, {
+      id: `${draft.id}:${t.lineIndex}:LINE_PAKKA_TOGGLED`,
+      shopId,
+      kind: 'LINE_PAKKA_TOGGLED',
+      entity: { type: 'draft_line', id: `${draft.id}:${t.lineIndex}` },
+      before: t.before,
+      after: t.after,
+      context,
+    });
   }
 }
 
