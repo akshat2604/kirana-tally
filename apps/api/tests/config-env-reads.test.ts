@@ -25,7 +25,7 @@ describe('environment reads', () => {
   it('only the config loader and the named exceptions read process.env', () => {
     const offenders = ROOTS.flatMap((root) => walk(join(REPO, root)))
       .map((f) => relative(REPO, f))
-      .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !ALLOWED.some((a) => f.startsWith(a)))
+      .filter((f) => /\.(ts|tsx|mjs|js)$/.test(f) && !ALLOWED.some((a) => f.startsWith(a)) && !INIT_CWD_ONLY.includes(f))
       .filter((f) => /process\.env|\benv\[/.test(readFileSync(join(REPO, f), 'utf8')));
     const initOnly = INIT_CWD_ONLY.filter((f) =>
       readFileSync(join(REPO, f), 'utf8')
