@@ -63,6 +63,18 @@ describe('bill prices as jobs (worker mode)', () => {
     expect(await repo.listPriceObservations({ shopId: DEMO_SHOP_ID })).toHaveLength(1);
   });
 
+  it('two concurrent records of one invoice give the same observations', async () => {
+    const r = await billing.syncCounterInvoices(DEMO_SHOP_ID, [
+      { clientEventId: 'e3', invoiceDate: today(), lines: [sugarLine(44)] },
+    ]);
+    const invoice = r.results[0]!.invoice!;
+    await Promise.all([
+      recordInvoicePrices(repo, { id: DEMO_SHOP_ID }, invoice),
+      recordInvoicePrices(repo, { id: DEMO_SHOP_ID }, invoice),
+    ]);
+    expect(await repo.listPriceObservations({ shopId: DEMO_SHOP_ID })).toHaveLength(1);
+  });
+
   it('a draft confirm refused with DRAFT_NEEDS_VERIFICATION leaves no job', async () => {
     const draft = await billing.createDraft(DEMO_SHOP_ID, {
       channel: 'COUNTER_APP',

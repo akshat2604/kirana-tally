@@ -3,7 +3,6 @@ import { type DraftBillRecord } from '../../types.js';
 import { logBackground } from '../../platform/logging.js';
 import { recordCorrection } from '../correctionLog.js';
 import { type ConfirmedDraftLine, diffConfirmedLines } from '../lineCorrections.js';
-import { recordInvoicePrices, refreshGlobalBenchmarks } from '../priceStats.js';
 import { type BillingDeps } from './common.js';
 import { type VoiceLogFinalLine, labelFromFinalBill } from '@kirana/knowledge';
 import {
@@ -15,30 +14,6 @@ import {
   round2,
 } from '@kirana/shared';
 import { randomUUID } from 'node:crypto';
-
-/**
- * Price database write after a bill is committed. Never fails the billing call:
- * errors are logged and the bill stands.
- */
-export async function recordPricesSafely(
-  deps: BillingDeps,
-  shopId: string,
-  invoice: FinalizedInvoice,
-): Promise<void> {
-  try {
-    await recordInvoicePrices(deps.repo, { id: shopId }, invoice);
-  } catch (err) {
-    logBackground(err, { job: 'price-stats-record', invoiceId: invoice.id });
-    return;
-  }
-  // Cross-shop benchmarks follow the observations. Runs after the bill's transaction has
-  // committed (never inside it) and is isolated so a benchmark failure cannot fail the bill.
-  try {
-    await refreshGlobalBenchmarks(deps.repo);
-  } catch (err) {
-    logBackground(err, { job: 'price-stats-benchmarks', invoiceId: invoice.id });
-  }
-}
 
 /**
  * Labels the voice-log records behind a synced bill with the final lines the owner approved.
