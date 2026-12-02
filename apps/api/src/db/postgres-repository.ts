@@ -517,15 +517,21 @@ class PostgresStoreOperations implements KiranStoreOperations {
     now: string;
     limit: number;
     leaseMs: number;
+    ids?: string[];
   }): Promise<JobRecord[]> {
+    if (params.ids && params.ids.length === 0) return [];
+    const idFilter = params.ids
+      ? sql`AND id IN (${sql.join(params.ids.map((i) => sql`${i}`), sql`, `)})`
+      : sql``;
     const lockedUntil = new Date(Date.parse(params.now) + params.leaseMs).toISOString();
     const result = await this.db.execute(sql`
       UPDATE jobs SET status = 'RUNNING', attempts = attempts + 1,
         locked_by = ${params.workerId}, locked_until = ${lockedUntil}
       WHERE id IN (
         SELECT id FROM jobs
-        WHERE (status = 'QUEUED' AND run_after <= ${params.now})
-           OR (status = 'RUNNING' AND locked_until < ${params.now})
+        WHERE ((status = 'QUEUED' AND run_after <= ${params.now})
+           OR (status = 'RUNNING' AND locked_until < ${params.now}))
+           ${idFilter}
         ORDER BY run_after ASC
         LIMIT ${params.limit}
         FOR UPDATE SKIP LOCKED
@@ -533,6 +539,15 @@ class PostgresStoreOperations implements KiranStoreOperations {
       RETURNING *`);
     const rows = (result.rows as Array<Record<string, unknown>>).map(mapRawJobRow);
     return rows.sort((a, b) => (a.runAfter < b.runAfter ? -1 : a.runAfter > b.runAfter ? 1 : 0));
+  }
+
+  async hasJobWithDedupe(kind: string, dedupeKey: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.kind, kind), eq(jobs.dedupeKey, dedupeKey)))
+      .limit(1);
+    return row !== undefined;
   }
 
   async completeJob(id: string, workerId: string, now: string): Promise<boolean> {

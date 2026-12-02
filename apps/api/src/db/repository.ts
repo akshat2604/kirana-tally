@@ -236,7 +236,16 @@ export interface KiranRepository extends KiranStoreOperations {
   ): Promise<T>;
 
   /** Claims due QUEUED jobs and RUNNING jobs whose lease expired; increments attempts. */
-  claimJobs(params: { workerId: string; now: string; limit: number; leaseMs: number }): Promise<JobRecord[]>;
+  claimJobs(params: {
+    workerId: string;
+    now: string;
+    limit: number;
+    leaseMs: number;
+    /** Only these jobs (still subject to the due / expired-lease rule). */
+    ids?: string[];
+  }): Promise<JobRecord[]>;
+  /** True when a job of this kind and dedupe key exists in any status. */
+  hasJobWithDedupe(kind: string, dedupeKey: string): Promise<boolean>;
   /** Marks DONE, only while still locked by `workerId`. */
   completeJob(id: string, workerId: string, now: string): Promise<boolean>;
   /** Back to QUEUED at `retryAt`, or DEAD when `retryAt` is null. Null if not locked by `workerId`. */

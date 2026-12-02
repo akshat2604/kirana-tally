@@ -31,6 +31,7 @@ export class JobRuntime {
   private running = false;
   private stopped = true;
   private stopping = false;
+  private shutdownElapsed = false;
   private inFlight: Promise<unknown> | null = null;
 
   constructor(private readonly opts: JobRuntimeOptions) {
@@ -53,8 +54,8 @@ export class JobRuntime {
         this.nudge();
         return;
       }
-      // Inline: claim and run due jobs now (ours, and any other due one).
-      const p = this.drain();
+      // Inline: claim and run exactly these jobs now (those not due yet stay queued).
+      const p = this.runBatch(jobs.map((j) => j.id));
       this.inFlight = p;
       await p;
     } catch (err) {
@@ -72,6 +73,7 @@ export class JobRuntime {
     if (!this.stopped) return;
     this.stopped = false;
     this.stopping = false;
+    this.shutdownElapsed = false;
     this.schedule(0);
   }
 
@@ -84,7 +86,10 @@ export class JobRuntime {
     if (!pending) return;
     let waitTimer: ReturnType<typeof setTimeout> | undefined;
     const wait = new Promise<void>((resolve) => {
-      waitTimer = setTimeout(resolve, this.opts.shutdownWaitMs);
+      waitTimer = setTimeout(() => {
+        this.shutdownElapsed = true;
+        resolve();
+      }, this.opts.shutdownWaitMs);
     });
     await Promise.race([pending.then(() => undefined, () => undefined), wait]);
     if (waitTimer) clearTimeout(waitTimer);
@@ -121,13 +126,11 @@ export class JobRuntime {
     const now = this.now();
     // First tick after start: look back to the start of today (IST) to catch a missed time.
     const last = this.lastTickAt ?? istDayStart(istDate(now));
-    this.lastTickAt = now;
+    let allHandled = true;
     for (const due of dueSchedules(now, last)) {
       try {
-        // Another server (or an earlier run today) may already have made today's job.
-        const since = istDayStart(due.dedupeKey.slice(due.kind.length + 1)).toISOString();
-        const stats = await this.opts.repo.jobStats(since);
-        if (stats.some((s) => s.kind === due.kind && s.count > 0)) continue;
+        // Another server (or an earlier run today) may already have made today's job, in any state.
+        if (await this.opts.repo.hasJobWithDedupe(due.kind, due.dedupeKey)) continue;
         await this.opts.repo.enqueueJob({
           kind: due.kind,
           payload: {},
@@ -136,21 +139,21 @@ export class JobRuntime {
           maxAttempts: this.opts.maxAttempts,
         });
       } catch (err) {
+        allHandled = false;
         logBackground(err, { job: due.kind });
       }
     }
+    // A failed enqueue is retried on the next tick: keep the old window.
+    if (allHandled) this.lastTickAt = now;
   }
 
-  private async drain(): Promise<void> {
-    for (let i = 0; i < 100; i++) if ((await this.runBatch()) === 0) break;
-  }
-
-  private async runBatch(): Promise<number> {
+  private async runBatch(ids?: string[]): Promise<number> {
     const claimed = await this.opts.repo.claimJobs({
       workerId: this.opts.workerId,
       now: this.now().toISOString(),
-      limit: this.opts.batchSize,
+      limit: ids ? ids.length : this.opts.batchSize,
       leaseMs: this.opts.leaseMs,
+      ...(ids ? { ids } : {}),
     });
     for (const job of claimed) {
       if (this.stopping) break;
@@ -165,14 +168,19 @@ export class JobRuntime {
     try {
       if (!handler) throw new NoHandlerError(job.kind);
       await handler(job, { repo, log: (msg) => console.log(`[job ${job.kind}] ${msg}`) });
-      await repo.completeJob(job.id, workerId, this.now().toISOString());
+      // After the shutdown wait ran out the process is going away: leave the job RUNNING.
+      if (this.shutdownElapsed) return;
+      const done = await repo.completeJob(job.id, workerId, this.now().toISOString());
+      if (!done) logJobEvent('complete_refused', job, undefined);
     } catch (err) {
+      if (this.shutdownElapsed) return;
       const now = this.now();
       const noHandler = err instanceof NoHandlerError;
       const exhausted = noHandler || job.attempts >= job.maxAttempts;
       const backoff = this.opts.backoffMs;
       const wait = backoff[Math.min(job.attempts - 1, backoff.length - 1)] ?? 0;
-      logBackground(err, { job: job.kind, jobId: job.id, ...(job.shopId ? { shopId: job.shopId } : {}) });
+      // DEAD is reported to Sentry once through onDead; attempts only go to the log.
+      logJobEvent('job_attempt_failed', job, err);
       try {
         const updated = await repo.failJob(job.id, workerId, {
           now: now.toISOString(),
@@ -193,4 +201,25 @@ class NoHandlerError extends Error {
     super(`NO_HANDLER ${kind}`);
     this.name = 'NoHandlerError';
   }
+}
+
+/** One structured log line for a job; error name and code only, never the message. */
+function logJobEvent(event: string, job: JobRecord, error: unknown): void {
+  const code =
+    error && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : undefined;
+  console.error(
+    JSON.stringify({
+      level: 'error',
+      event,
+      time: new Date().toISOString(),
+      job: job.kind,
+      jobId: job.id,
+      attempt: job.attempts,
+      ...(job.shopId ? { shopId: job.shopId } : {}),
+      ...(error !== undefined ? { errorName: error instanceof Error ? error.name : typeof error } : {}),
+      ...(code ? { errorCode: code } : {}),
+    }),
+  );
 }

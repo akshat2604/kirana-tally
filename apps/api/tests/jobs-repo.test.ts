@@ -183,4 +183,27 @@ describe.each(makers)('jobs repository: %s', (_name, make) => {
     const ok = await repo.withShopTransaction('s1', (tx) => tx.enqueueJob({ kind: k, payload: {}, runAfter: T0 }));
     expect(await repo.getJob(ok.id)).not.toBeNull();
   });
+
+  it('claims only the given ids when ids is passed', async () => {
+    const k = kind();
+    const a = await repo.enqueueJob({ kind: k, payload: {}, runAfter: T0 });
+    const b = await repo.enqueueJob({ kind: k, payload: {}, runAfter: T0 });
+    const got = await repo.claimJobs({ workerId: 'w', now: T0, limit: 10, leaseMs: 1000, ids: [a.id] });
+    expect(got.map((j) => j.id)).toEqual([a.id]);
+    expect((await repo.getJob(b.id))!.status).toBe('QUEUED');
+    expect(await repo.claimJobs({ workerId: 'w', now: T0, limit: 10, leaseMs: 1000, ids: [] })).toEqual([]);
+  });
+
+  it('hasJobWithDedupe sees every status and is exact on kind and key', async () => {
+    const k = kind();
+    expect(await repo.hasJobWithDedupe(k, 'd1')).toBe(false);
+    const a = await repo.enqueueJob({ kind: k, payload: {}, dedupeKey: 'd1', runAfter: T0 });
+    expect(await repo.hasJobWithDedupe(k, 'd1')).toBe(true);
+    await repo.claimJobs({ workerId: 'w', now: T0, limit: 10, leaseMs: 1000, ids: [a.id] });
+    await repo.completeJob(a.id, 'w', T0);
+    expect((await repo.getJob(a.id))!.status).toBe('DONE');
+    expect(await repo.hasJobWithDedupe(k, 'd1')).toBe(true);
+    expect(await repo.hasJobWithDedupe(k, 'd2')).toBe(false);
+    expect(await repo.hasJobWithDedupe(kind(), 'd1')).toBe(false);
+  });
 });

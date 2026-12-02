@@ -178,12 +178,15 @@ class MemoryStoreOperations implements KiranStoreOperations {
     now: string;
     limit: number;
     leaseMs: number;
+    ids?: string[];
   }): Promise<JobRecord[]> {
+    const only = params.ids ? new Set(params.ids) : null;
     const due = Array.from(this.s.jobs.values())
       .filter(
         (j) =>
-          (j.status === 'QUEUED' && j.runAfter <= params.now) ||
-          (j.status === 'RUNNING' && j.lockedUntil !== null && j.lockedUntil < params.now),
+          (!only || only.has(j.id)) &&
+          ((j.status === 'QUEUED' && j.runAfter <= params.now) ||
+          (j.status === 'RUNNING' && j.lockedUntil !== null && j.lockedUntil < params.now)),
       )
       .sort((a, b) => (a.runAfter < b.runAfter ? -1 : a.runAfter > b.runAfter ? 1 : 0))
       .slice(0, params.limit);
@@ -195,6 +198,11 @@ class MemoryStoreOperations implements KiranStoreOperations {
       j.lockedUntil = lockedUntil;
     }
     return due.map((j) => structuredClone(j));
+  }
+
+  async hasJobWithDedupe(kind: string, dedupeKey: string): Promise<boolean> {
+    for (const j of this.s.jobs.values()) if (j.kind === kind && j.dedupeKey === dedupeKey) return true;
+    return false;
   }
 
   async completeJob(id: string, workerId: string, now: string): Promise<boolean> {

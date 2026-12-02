@@ -96,6 +96,9 @@ describe('JobRuntime', () => {
     await Promise.all([a.tick(), b.tick()]);
     await a.tick(); await b.tick();
     expect(runs).toBe(1);
+    expect(await repo.hasJobWithDedupe('price.benchmarks', 'price.benchmarks:2099-01-05')).toBe(true);
+    const rows = (await repo.jobStats('2000-01-01T00:00:00.000Z')).filter((r) => r.kind === 'price.benchmarks');
+    expect(rows.reduce((n, r) => n + r.count, 0)).toBe(1);
   });
 
   it('stop() gives up after shutdownWaitMs and leaves the job RUNNING', async () => {
@@ -108,6 +111,92 @@ describe('JobRuntime', () => {
     const t0 = Date.now();
     await rt.stop();
     expect(Date.now() - t0).toBeLessThan(1000);
+    expect((await repo.getJob(job.id))!.status).toBe('RUNNING');
+  });
+
+  it('inline afterCommit leaves unrelated queued jobs alone', async () => {
+    const { repo, clock, make } = setup('inline');
+    const rt = make();
+    const ran: string[] = [];
+    rt.register('mine', async () => { ran.push('mine'); });
+    rt.register('other', async () => { ran.push('other'); });
+    const other = await repo.enqueueJob({ kind: 'other', shopId: 's2', payload: {}, runAfter: clock.t.toISOString() });
+    const unknown = await enqueue(repo, clock, 'unregistered');
+    const mine = await enqueue(repo, clock, 'mine');
+    await rt.afterCommit([mine]);
+    expect(ran).toEqual(['mine']);
+    expect((await repo.getJob(other.id))!.status).toBe('QUEUED');
+    expect((await repo.getJob(unknown.id))!.status).toBe('QUEUED');
+  });
+
+  it('a DONE schedule job blocks re-enqueue; a per-bill job with dedupe "global" does not', async () => {
+    const { repo, make } = setup('worker', '2099-01-04T20:31:00.000Z');
+    const rt = make();
+    let runs = 0;
+    rt.register('price.benchmarks', async () => { runs++; });
+    await repo.enqueueJob({ kind: 'price.benchmarks', payload: {}, dedupeKey: 'global', runAfter: '2099-01-04T20:31:00.000Z' });
+    await rt.tick();
+    expect(runs).toBe(2); // the per-bill one plus the schedule
+    const rt2 = make('w2');
+    rt2.register('price.benchmarks', async () => { runs++; });
+    await rt2.tick();
+    expect(runs).toBe(2); // today's schedule is DONE: not enqueued again
+  });
+
+  it('a failed schedule enqueue is retried on the next tick', async () => {
+    const { repo, make, advance } = setup('worker', '2099-01-04T20:31:00.000Z');
+    const rt = make();
+    let runs = 0;
+    rt.register('price.benchmarks', async () => { runs++; });
+    const real = repo.enqueueJob.bind(repo);
+    let fail = true;
+    repo.enqueueJob = async (input) => { if (fail && input.kind === 'price.benchmarks') throw new Error('db down'); return real(input); };
+    await rt.tick();
+    expect(runs).toBe(0);
+    fail = false;
+    advance(1000);
+    await rt.tick();
+    expect(runs).toBe(1);
+  });
+
+  it('first tick at 14:00 IST enqueues today\'s 02:00 and 03:00 jobs once', async () => {
+    const { repo, make, advance } = setup('worker', '2099-01-05T08:30:00.000Z');
+    const rt = make();
+    const ran: string[] = [];
+    rt.register('price.benchmarks', async () => { ran.push('p'); });
+    rt.register('prune.daily', async () => { ran.push('d'); });
+    await rt.tick();
+    advance(2000);
+    await rt.tick();
+    await make('w2').tick();
+    expect(ran.sort()).toEqual(['d', 'p']);
+  });
+
+  it('a tick across IST midnight enqueues the next day\'s schedules', async () => {
+    const { repo, make, advance } = setup('worker', '2099-01-04T18:00:00.000Z'); // 23:30 IST on the 4th
+    const rt = make();
+    const ran: string[] = [];
+    rt.register('price.benchmarks', async () => { ran.push('p'); });
+    rt.register('prune.daily', async () => { ran.push('d'); });
+    await rt.tick(); // 2099-01-04 02:00/03:00 already passed: caught up
+    expect(ran.sort()).toEqual(['d', 'p']);
+    advance(3 * 3_600_000 + 1_800_000); // 03:00 IST on the 5th
+    await rt.tick();
+    expect(ran.sort()).toEqual(['d', 'd', 'p', 'p']);
+    expect(await repo.hasJobWithDedupe('prune.daily', 'prune.daily:2099-01-05')).toBe(true);
+  });
+
+  it('after the shutdown wait a late handler does not complete the job', async () => {
+    const { repo, clock, make } = setup();
+    const rt = make();
+    let release!: () => void;
+    rt.register('k', () => new Promise<void>((r) => { release = r; }));
+    const job = await enqueue(repo, clock);
+    rt.start();
+    await vi.waitFor(async () => expect((await repo.getJob(job.id))!.status).toBe('RUNNING'));
+    await rt.stop();
+    release();
+    await new Promise((r) => setTimeout(r, 20));
     expect((await repo.getJob(job.id))!.status).toBe('RUNNING');
   });
 });
