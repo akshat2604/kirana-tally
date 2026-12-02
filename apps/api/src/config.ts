@@ -143,12 +143,5 @@ export function loadGeminiPricing(env?: NodeJS.ProcessEnv): GeminiPricingConfig 
 
 /** Reads the merged config files and environment (ADR 0005). */
 export function loadConfig(env?: NodeJS.ProcessEnv): AppConfig {
-  try {
-    return loadAppConfig({ ...(env === undefined ? {} : { env }), ignoreKiranProfile: true });
-  } catch (error) {
-    // TEMPORARY: the loader names the settings key; callers have always seen the bare message.
-    // Goes away when KIRAN_PROFILE handling is switched on (Task 9), together with ignoreKiranProfile.
-    if (error instanceof Error) error.message = error.message.replace(/^auth\.jwtSecret: /, '');
-    throw error;
-  }
+  return loadAppConfig(env === undefined ? {} : { env });
 }

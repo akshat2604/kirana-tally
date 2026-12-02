@@ -66,8 +66,6 @@ blobStore: { kind: file }
 
 describe('loadAppConfig equals the pinned goldens (ADR 0005 step 1)', () => {
   for (const c of CONFIG_CASES) {
-    // loadConfig ignores KIRAN_PROFILE today; the new loader honours it (covered below).
-    if (c.env['KIRAN_PROFILE'] !== undefined) continue;
     it(c.name, () => {
       const golden = JSON.parse(readFileSync(join(GOLDEN_DIR, `${c.name}.json`), 'utf8')) as {
         config?: unknown;

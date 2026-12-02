@@ -10,8 +10,6 @@ import { substitutePlaceholders } from './substitute.js';
 export interface LoadOptions {
   env?: NodeJS.ProcessEnv;
   configDir?: string;
-  /** Take the profile from NODE_ENV only, as `loadConfig` always has (KIRAN_PROFILE is switched on in a later step). */
-  ignoreKiranProfile?: boolean;
   /** Force the profile (config:print --profile); beats KIRAN_PROFILE and NODE_ENV. */
   profile?: string;
 }
@@ -128,8 +126,7 @@ function markLeaves(tree: Tree, source: ConfigSource, sources: Record<string, Co
 
 /** Files and environment merged into one settings tree, not yet checked, with the layer of every key. */
 export function loadMergedTree(opts: LoadOptions = {}): MergedTree {
-  const env0 = opts.env ?? process.env;
-  const env = opts.ignoreKiranProfile ? { ...env0, KIRAN_PROFILE: undefined } : env0;
+  const env = opts.env ?? process.env;
   const profile = opts.profile ? parseProfile(opts.profile) : resolveProfile(env);
   const dir = opts.configDir ?? locateConfigDir(env);
   const sources: Record<string, ConfigSource> = {};
