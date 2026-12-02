@@ -1,0 +1,14 @@
+# Copy to config/application-local.yaml (git-ignored; replaces .env). Your own values go there,
+# including secrets, on your own machine only. Never read in production.
+# Any key from application.yaml can be set; for example:
+#
+# server:
+#   port: 4000
+# database:
+#   url: file:./data/kiran-db
+# gemini:
+#   apiKey: paste-your-key-here
+# admin:
+#   password: choose-a-password
+server:
+  port: 4000

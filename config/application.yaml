@@ -1,0 +1,78 @@
+# Kiran API settings (ADR 0005). Lowest layer: every setting with its default.
+# Later layers: application-<profile>.yaml, then application-local.yaml (git-ignored, never read in
+# production), then environment variables (names listed in apps/api/src/platform/config/envMap.ts).
+# Secrets are only ever ${NAME} placeholders here; real values live in the environment or the local file.
+# A ${NAME} whose variable is unset removes the key.
+
+# HTTP listener.
+server:
+  port: 4000
+  host: 0.0.0.0
+
+# Storage. url unset = in-memory repository. seedDemoShop unset = on when there is no url and
+# the profile is not production.
+database:
+  url: ${DATABASE_URL}
+  # backup:
+  #   dir: <db folder>-backups when unset
+
+# Login and tokens. loginPolicy is set per profile.
+auth:
+  jwtSecret: ${JWT_SECRET}
+  jwtExpiresInSeconds: 2592000
+
+# Voice and photo parsing. Prices are placeholders used only for cost logging.
+gemini:
+  apiKey: ${GEMINI_API_KEY}
+  model: gemini-3.5-flash-lite
+  pricing:
+    inputPerMillionUsd: 0.1
+    outputPerMillionUsd: 0.4
+    usdInr: 84
+
+# WhatsApp Cloud API bot. Off while phoneNumberId and accessToken are unset.
+whatsapp:
+  phoneNumberId: ${WHATSAPP_PHONE_NUMBER_ID}
+  accessToken: ${WHATSAPP_ACCESS_TOKEN}
+  verifyToken: ${WHATSAPP_VERIFY_TOKEN}
+  appSecret: ${WHATSAPP_APP_SECRET}
+
+# TallyPrime HTTP XML server (the demo default is the local mock).
+tally:
+  url: http://localhost:9000
+  mock:
+    port: 9000
+
+# Voice training log and correction log: real customer data, keep private. dir unset = <repo>/data/...
+# Under the test profile a log is off unless dir is set.
+voiceLog:
+  enabled: true
+correctionLog:
+  enabled: true
+
+# Admin tool. Unset password = every /api/admin/* route is off (404).
+admin:
+  password: ${ADMIN_PASSWORD}
+
+# Error reporting. Unset = off.
+sentry:
+  dsn: ${SENTRY_DSN}
+
+# Where recordings and photos go: file (uses voiceLog.dir) or s3 (needs all five s3 values).
+blobStore:
+  kind: file
+  s3:
+    endpoint: ${S3_ENDPOINT}
+    region: ${S3_REGION}
+    bucket: ${S3_BUCKET}
+    accessKeyId: ${S3_ACCESS_KEY_ID}
+    secretAccessKey: ${S3_SECRET_ACCESS_KEY}
+
+# Settings for scripts under apps/api/scripts and scripts/.
+scripts:
+  photoReplay:
+    catalogPath: ${PHOTO_CATALOG}
+  weeklyTallyBackup:
+    apiBaseUrl: ${API_BASE_URL}
+    apiToken: ${API_TOKEN}
+    shopId: ${SHOP_ID}

@@ -1,0 +1,7 @@
+# Differences for the development profile (NODE_ENV unset or development).
+auth:
+  # Dev-only fallback so a fresh checkout runs. Never in the base or production file.
+  jwtSecret: ${JWT_SECRET:kiran-local-dev-jwt-secret-change-in-production}
+  loginPolicy: open
+whatsapp:
+  verifyToken: ${WHATSAPP_VERIFY_TOKEN:kiran-whatsapp-verify-token}
