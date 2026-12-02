@@ -62,6 +62,7 @@ tally:
 voiceLog: { enabled: true, maxAudioPerShop: 100 }
 correctionLog: { enabled: true }
 blobStore: { kind: file }
+jobs: { mode: worker, pollMs: 2000, batchSize: 5, leaseMs: 300000, maxAttempts: 5, backoffMs: [30000], keepDoneDays: 7, shutdownWaitMs: 10000 }
 `;
 
 describe('loadAppConfig equals the pinned goldens (ADR 0005 step 1)', () => {

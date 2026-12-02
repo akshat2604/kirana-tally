@@ -8,6 +8,7 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { captureServerError } from './platform/sentry.js';
+import { JobRuntime } from './platform/jobs/index.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -109,10 +110,23 @@ export function createAppContext(
   const adminStore =
     extras.adminStore ??
     (repo instanceof PostgresRepository ? repo.createAdminStore() : new MemoryAdminStore());
+  const jobs = new JobRuntime({
+    repo,
+    mode: config.jobs.mode,
+    workerId: `${process.pid}-${randomUUID().slice(0, 8)}`,
+    pollMs: config.jobs.pollMs,
+    batchSize: config.jobs.batchSize,
+    leaseMs: config.jobs.leaseMs,
+    maxAttempts: config.jobs.maxAttempts,
+    backoffMs: config.jobs.backoffMs,
+    shutdownWaitMs: config.jobs.shutdownWaitMs,
+    onDead: (job, error) => captureServerError(error, { route: `job:${job.kind}`, ...(job.shopId ? { shopId: job.shopId } : {}) }),
+  });
   return {
     config,
     repo,
     adminStore,
+    jobs,
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
@@ -246,7 +260,10 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   await registerWhatsappRoutes(app, ctx);
   await registerPdfRoutes(app, ctx);
 
+  if (config.jobs.mode === 'worker' && config.nodeEnv !== 'test') ctx.jobs.start();
+
   app.addHook('onClose', async () => {
+    await ctx.jobs.stop();
     await repo.close();
   });
 

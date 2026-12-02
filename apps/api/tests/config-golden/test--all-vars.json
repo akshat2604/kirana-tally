@@ -27,6 +27,21 @@
       "usdInr": 90
     },
     "host": "127.0.0.1",
+    "jobs": {
+      "backoffMs": [
+        30000,
+        120000,
+        600000,
+        3600000
+      ],
+      "batchSize": 5,
+      "keepDoneDays": 7,
+      "leaseMs": 300000,
+      "maxAttempts": 5,
+      "mode": "inline",
+      "pollMs": 2000,
+      "shutdownWaitMs": 10000
+    },
     "jwtExpiresInSeconds": 3600,
     "jwtSecret": "golden-jwt-secret",
     "loginPolicy": "open",

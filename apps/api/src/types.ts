@@ -569,6 +569,14 @@ export interface TallyServiceInterface {
 // Server Context & Route Plugin Registrar Signatures
 // ---------------------------------------------------------------------------
 
+/** What routes and services need from the job runtime (`platform/jobs`). */
+export interface JobRunner {
+  /** Call with the jobs enqueued inside a transaction, after it committed. Never throws. */
+  afterCommit(jobs: JobRecord[]): Promise<void>;
+  start(): void;
+  stop(): Promise<void>;
+}
+
 export interface AppContext {
   config: AppConfig;
   repo: KiranRepository;
@@ -583,6 +591,8 @@ export interface AppContext {
   correctionLog?: CorrectionLogStore;
   /** Admin tables: AI usage, knowledge changes, parser reviews. */
   adminStore: AdminStore;
+  /** Background jobs (ADR 0003). */
+  jobs: JobRunner;
   /** Injectable fetch implementation (defaults to globalThis.fetch) for Gemini & WhatsApp APIs. */
   fetchImpl: typeof fetch;
   /** Optional injectable WhatsApp transport override for unit tests. */

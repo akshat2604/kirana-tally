@@ -22,6 +22,7 @@ export const ENV_MAP: ReadonlyArray<EnvMapEntry> = [
   { env: 'DATABASE_URL', path: 'database.url', secret: true },
   { env: 'SEED_DEMO_SHOP', path: 'database.seedDemoShop', kind: 'seed' },
   { env: 'BACKUP_DIR', path: 'database.backup.dir' },
+  { env: 'JOBS_MODE', path: 'jobs.mode', kind: 'lower' },
   { env: 'JWT_SECRET', path: 'auth.jwtSecret', secret: true },
   { env: 'JWT_EXPIRES_IN_SECONDS', path: 'auth.jwtExpiresInSeconds', kind: 'int' },
   { env: 'TEMP_MASTER_OTP', path: 'auth.tempMasterOtp', secret: true },

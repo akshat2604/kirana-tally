@@ -5,3 +5,5 @@ auth:
   loginPolicy: open
 whatsapp:
   verifyToken: ${WHATSAPP_VERIFY_TOKEN:kiran-whatsapp-verify-token}
+jobs:
+  mode: inline

@@ -19,6 +19,18 @@ database:
     keep: 7                   # daily backups kept; older ones are deleted
     checkEverySeconds: 3600   # how often to check whether a new day's backup is due
 
+# Background jobs (ADR 0003). mode worker = a polling loop in the API process; inline = jobs run right
+# after the commit that queued them (tests).
+jobs:
+  mode: worker
+  pollMs: 2000                 # how often the worker looks for due jobs
+  batchSize: 5                 # jobs claimed per look
+  leaseMs: 300000              # a running job not finished in this time is taken over (5 min)
+  maxAttempts: 5               # tries before a job is dead
+  backoffMs: [30000, 120000, 600000, 3600000]   # wait before retry 1, 2, 3, 4+
+  keepDoneDays: 7              # finished jobs are deleted after this many days
+  shutdownWaitMs: 10000        # on shutdown, wait this long for a running job
+
 # Login and tokens. loginPolicy is set per profile.
 auth:
   jwtSecret: ${JWT_SECRET}
