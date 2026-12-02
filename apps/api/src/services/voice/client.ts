@@ -23,8 +23,8 @@ export class GeminiService {
   private readonly temperature: number;
 
   constructor(options: GeminiServiceOptions = {}) {
-    this.apiKey = options.apiKey ?? process.env.GEMINI_API_KEY ?? '';
-    this.model = options.model ?? process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
+    this.apiKey = options.apiKey ?? '';
+    this.model = options.model ?? DEFAULT_GEMINI_MODEL;
     this.apiBaseUrl = options.apiBaseUrl ?? DEFAULT_GEMINI_BASE_URL;
     this.fetchFn = options.fetchFn ?? fetch;
     this.onUsage = options.onUsage;

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import type { AppConfig } from '../config.js';
+import { loadResolvedConfig } from '../platform/config/index.js';
 import { MemoryRepository } from './memory-repository.js';
 import { PostgresRepository } from './postgres-repository.js';
 import type { KiranRepository } from './repository.js';
@@ -45,7 +46,7 @@ export async function createRepository(config: AppConfig): Promise<KiranReposito
       throw error;
     }
     if (local && dataDir !== undefined && config.nodeEnv !== 'test') {
-      const backupDir = process.env['BACKUP_DIR'] || `${dataDir}-backups`;
+      const backupDir = loadResolvedConfig().settings.database.backup.dir || `${dataDir}-backups`;
       stopBackups = startDailyBackups(local.dump, resolve(backupDir));
     }
     return repo;

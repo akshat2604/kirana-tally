@@ -10,6 +10,8 @@ import { substitutePlaceholders } from './substitute.js';
 export interface LoadOptions {
   env?: NodeJS.ProcessEnv;
   configDir?: string;
+  /** Take the profile from NODE_ENV only, as `loadConfig` always has (KIRAN_PROFILE is switched on in a later step). */
+  ignoreKiranProfile?: boolean;
 }
 
 export interface ResolvedConfig {
@@ -107,7 +109,8 @@ function formatIssues(error: import('zod').ZodError): string {
 
 /** Merged files + environment, checked, with the derived settings filled in. Pure apart from file reads. */
 export function loadResolvedConfig(opts: LoadOptions = {}): ResolvedConfig {
-  const env = opts.env ?? process.env;
+  const env0 = opts.env ?? process.env;
+  const env = opts.ignoreKiranProfile ? { ...env0, KIRAN_PROFILE: undefined } : env0;
   const profile = resolveProfile(env);
   const dir = opts.configDir ?? locateConfigDir(env);
 

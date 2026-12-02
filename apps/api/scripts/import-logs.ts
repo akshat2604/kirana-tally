@@ -41,7 +41,7 @@ for (const dir of [dirs.voiceLogDir, dirs.correctionsDir]) {
   if (dir && !(existsSync(dir) && statSync(dir).isDirectory())) fail(`Source folder not found: ${dir}`);
 }
 
-const config = { ...loadConfig(process.env), seedDemoShop: false };
+const config = { ...loadConfig(), seedDemoShop: false };
 if (!config.databaseUrl) fail('DATABASE_URL is required: the import writes to Postgres.');
 
 const repo = await createRepository(config);

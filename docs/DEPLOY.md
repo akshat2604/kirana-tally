@@ -75,14 +75,14 @@ Meta calls the URL once to verify it. If verification fails, check `WHATSAPP_VER
 
   ```bash
   API_BASE_URL=https://<app-url> API_TOKEN=<token> SHOP_ID=<shop-id> \
-    node scripts/backup-weekly-tally.mjs
+    npx tsx scripts/backup-weekly-tally.ts
   ```
 
   `API_TOKEN` comes from `POST /api/auth/verify-otp`. The script only reads; it never sets `markExported`.
 - **Scheduling:** a cron entry on any always-on machine works, for example Sundays at 02:00 IST (20:30 UTC Saturday):
 
   ```cron
-  30 20 * * 6 cd /path/to/kirana-tally && API_BASE_URL=... API_TOKEN=... SHOP_ID=... node scripts/backup-weekly-tally.mjs >> backups/cron.log 2>&1
+  30 20 * * 6 cd /path/to/kirana-tally && API_BASE_URL=... API_TOKEN=... SHOP_ID=... npx tsx scripts/backup-weekly-tally.ts >> backups/cron.log 2>&1
   ```
 
   Keep the token in a file readable only by you, not in a shared crontab. A DigitalOcean scheduled job is an alternative; this is not set up in `.do/app.yaml`.
