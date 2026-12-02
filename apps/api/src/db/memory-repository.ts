@@ -214,17 +214,29 @@ class MemoryStoreOperations implements KiranStoreOperations {
   ): Promise<JobRecord | null> {
     const j = this.s.jobs.get(id);
     if (!j || j.status !== 'RUNNING' || j.lockedBy !== workerId) return null;
-    j.lastError = params.error;
+    j.lastError = (params.error.split('\n')[0] ?? '').slice(0, 200);
     j.lockedBy = null;
     j.lockedUntil = null;
     if (params.retryAt === null) {
       j.status = 'DEAD';
+      j.finishedAt = params.now;
+    } else if (this.hasQueuedTwin(j)) {
+      // A queued copy already covers this job: superseded.
+      j.status = 'DONE';
       j.finishedAt = params.now;
     } else {
       j.status = 'QUEUED';
       j.runAfter = params.retryAt;
     }
     return structuredClone(j);
+  }
+
+  private hasQueuedTwin(job: JobRecord): boolean {
+    if (job.dedupeKey === null) return false;
+    for (const o of this.s.jobs.values()) {
+      if (o.id !== job.id && o.kind === job.kind && o.dedupeKey === job.dedupeKey && o.status === 'QUEUED') return true;
+    }
+    return false;
   }
 
   async getJob(id: string): Promise<JobRecord | null> {
@@ -255,6 +267,13 @@ class MemoryStoreOperations implements KiranStoreOperations {
   async retryJob(id: string, now: string): Promise<boolean> {
     const j = this.s.jobs.get(id);
     if (!j || (j.status !== 'DEAD' && j.status !== 'FAILED')) return false;
+    j.lockedBy = null;
+    j.lockedUntil = null;
+    if (this.hasQueuedTwin(j)) {
+      j.status = 'DONE';
+      j.finishedAt = now;
+      return true;
+    }
     j.status = 'QUEUED';
     j.attempts = 0;
     j.runAfter = now;

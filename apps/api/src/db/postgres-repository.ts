@@ -1,6 +1,6 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { randomUUID } from 'node:crypto';
@@ -450,6 +450,11 @@ function mapMergeRow(row: typeof mergeRecords.$inferSelect): MergeRecord {
   };
 }
 
+/** Timestamps in `jobs` are canonical ISO strings (toISOString) and compare correctly as text. */
+function shortJobError(error: string): string {
+  return (error.split('\n')[0] ?? '').slice(0, 200);
+}
+
 function mapJobRow(row: typeof jobs.$inferSelect): JobRecord {
   return { ...row, status: row.status as JobStatus };
 }
@@ -491,17 +496,20 @@ class PostgresStoreOperations implements KiranStoreOperations {
       runAfter: input.runAfter ?? now,
       createdAt: now,
     };
-    const [inserted] = await this.db.insert(jobs).values(row).onConflictDoNothing().returning();
-    if (inserted) return mapJobRow(inserted);
-    const [existing] = await this.db
-      .select()
-      .from(jobs)
-      .where(
-        and(eq(jobs.kind, input.kind), eq(jobs.dedupeKey, input.dedupeKey ?? ''), eq(jobs.status, 'QUEUED')),
-      )
-      .limit(1);
-    if (!existing) throw new Error('enqueueJob: dedupe row vanished');
-    return mapJobRow(existing);
+    // A QUEUED duplicate can be claimed between our insert and select, so retry a few times.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [inserted] = await this.db.insert(jobs).values(row).onConflictDoNothing().returning();
+      if (inserted) return mapJobRow(inserted);
+      const [existing] = await this.db
+        .select()
+        .from(jobs)
+        .where(
+          and(eq(jobs.kind, input.kind), eq(jobs.dedupeKey, input.dedupeKey ?? ''), eq(jobs.status, 'QUEUED')),
+        )
+        .limit(1);
+      if (existing) return mapJobRow(existing);
+    }
+    throw new Error('enqueueJob: could not insert or find the deduped job');
   }
 
   async claimJobs(params: {
@@ -536,20 +544,47 @@ class PostgresStoreOperations implements KiranStoreOperations {
     return rows.length > 0;
   }
 
+  /** True when another QUEUED row with the same kind and dedupe key exists. */
+  private async queuedTwinExists(row: { id: string; kind: string; dedupeKey: string | null }): Promise<boolean> {
+    if (row.dedupeKey === null) return false;
+    const [twin] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(eq(jobs.kind, row.kind), eq(jobs.dedupeKey, row.dedupeKey), eq(jobs.status, 'QUEUED'), ne(jobs.id, row.id)),
+      )
+      .limit(1);
+    return Boolean(twin);
+  }
+
   async failJob(
     id: string,
     workerId: string,
     params: { now: string; error: string; retryAt: string | null },
   ): Promise<JobRecord | null> {
-    const [row] = await this.db
-      .update(jobs)
-      .set(
-        params.retryAt === null
-          ? { status: 'DEAD', lastError: params.error, lockedBy: null, lockedUntil: null, finishedAt: params.now }
-          : { status: 'QUEUED', lastError: params.error, lockedBy: null, lockedUntil: null, runAfter: params.retryAt },
-      )
-      .where(and(eq(jobs.id, id), eq(jobs.status, 'RUNNING'), eq(jobs.lockedBy, workerId)))
-      .returning();
+    const lastError = shortJobError(params.error);
+    const lock = and(eq(jobs.id, id), eq(jobs.status, 'RUNNING'), eq(jobs.lockedBy, workerId));
+    const [current] = await this.db.select().from(jobs).where(lock).limit(1);
+    if (!current) return null;
+    const finish = { status: 'DEAD', lastError, lockedBy: null, lockedUntil: null, finishedAt: params.now } as const;
+    // A queued copy already covers this job: mark it DONE (superseded) instead of re-queueing.
+    const superseded = { ...finish, status: 'DONE' } as const;
+    if (params.retryAt === null) {
+      const [row] = await this.db.update(jobs).set(finish).where(lock).returning();
+      return row ? mapJobRow(row) : null;
+    }
+    const requeue = { status: 'QUEUED', lastError, lockedBy: null, lockedUntil: null, runAfter: params.retryAt } as const;
+    let row;
+    if (await this.queuedTwinExists(current)) {
+      [row] = await this.db.update(jobs).set(superseded).where(lock).returning();
+    } else {
+      try {
+        [row] = await this.db.update(jobs).set(requeue).where(lock).returning();
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error;
+        [row] = await this.db.update(jobs).set(superseded).where(lock).returning();
+      }
+    }
     return row ? mapJobRow(row) : null;
   }
 
@@ -578,11 +613,22 @@ class PostgresStoreOperations implements KiranStoreOperations {
   }
 
   async retryJob(id: string, now: string): Promise<boolean> {
-    const rows = await this.db
-      .update(jobs)
-      .set({ status: 'QUEUED', attempts: 0, runAfter: now, finishedAt: null, lockedBy: null, lockedUntil: null })
-      .where(and(eq(jobs.id, id), inArray(jobs.status, ['DEAD', 'FAILED'])))
-      .returning({ id: jobs.id });
+    const where = and(eq(jobs.id, id), inArray(jobs.status, ['DEAD', 'FAILED']));
+    const [current] = await this.db.select().from(jobs).where(where).limit(1);
+    if (!current) return false;
+    const superseded = { status: 'DONE', finishedAt: now, lockedBy: null, lockedUntil: null } as const;
+    const requeue = { status: 'QUEUED', attempts: 0, runAfter: now, finishedAt: null, lockedBy: null, lockedUntil: null } as const;
+    let rows: Array<{ id: string }>;
+    if (await this.queuedTwinExists(current)) {
+      rows = await this.db.update(jobs).set(superseded).where(where).returning({ id: jobs.id });
+    } else {
+      try {
+        rows = await this.db.update(jobs).set(requeue).where(where).returning({ id: jobs.id });
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error;
+        rows = await this.db.update(jobs).set(superseded).where(where).returning({ id: jobs.id });
+      }
+    }
     return rows.length > 0;
   }
 

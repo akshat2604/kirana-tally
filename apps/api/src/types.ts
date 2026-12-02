@@ -614,6 +614,7 @@ declare module 'fastify' {
 /** Background job states (ADR 0003). */
 export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'DEAD';
 
+/** All timestamps are canonical ISO strings (toISOString), compared as text in SQL. */
 export interface JobRecord {
   id: string;
   kind: string;

@@ -131,9 +131,43 @@ describe.each(makers)('jobs repository: %s', (_name, make) => {
     await repo.completeJob(keep.id, 'w', at(100000));
     const stats = await repo.jobStats(at(-200000));
     expect(stats.find((s) => s.kind === k && s.status === 'DONE')?.count).toBe(2);
+    // Other statuses are never pruned, however old.
+    const queued = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(10_000_000) });
+    const running = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(-298000) });
+    const dead = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(-297000) });
+    await repo.claimJobs({ workerId: 'wp', now: T0, limit: 1000, leaseMs: 100000000 });
+    await repo.failJob(dead.id, 'wp', { now: at(-100000), error: 'x', retryAt: null });
     expect(await repo.pruneJobs(at(0))).toBeGreaterThanOrEqual(1);
+    for (const j of [queued, running, dead]) expect(await repo.getJob(j.id)).not.toBeNull();
     expect(await repo.getJob(old.id)).toBeNull();
     expect(await repo.getJob(keep.id)).not.toBeNull();
+  });
+
+  it('re-queueing next to a QUEUED twin marks the job DONE (superseded)', async () => {
+    const k = kind();
+    const a = await repo.enqueueJob({ kind: k, payload: {}, dedupeKey: 'x', runAfter: at(-900000) });
+    await repo.claimJobs({ workerId: 'w', now: T0, limit: 1000, leaseMs: 100000 });
+    const b = await repo.enqueueJob({ kind: k, payload: {}, dedupeKey: 'x', runAfter: at(50000000) });
+    expect(b.id).not.toBe(a.id);
+    const out = await repo.failJob(a.id, 'w', { now: T0, error: 'e', retryAt: at(60000) });
+    expect(out).toMatchObject({ id: a.id, status: 'DONE', finishedAt: T0 });
+    expect((await repo.getJob(b.id))?.status).toBe('QUEUED');
+    // retryJob: a DEAD job next to a queued twin is superseded too.
+    const c = await repo.enqueueJob({ kind: k, payload: {}, dedupeKey: 'y', runAfter: at(-900000) });
+    await repo.claimJobs({ workerId: 'w', now: T0, limit: 1000, leaseMs: 100000 });
+    await repo.failJob(c.id, 'w', { now: T0, error: 'e', retryAt: null });
+    await repo.enqueueJob({ kind: k, payload: {}, dedupeKey: 'y', runAfter: at(50000000) });
+    expect(await repo.retryJob(c.id, T0)).toBe(true);
+    expect((await repo.getJob(c.id))?.status).toBe('DONE');
+  });
+
+  it('failJob stores only the first line of the error, at most 200 chars', async () => {
+    const k = kind();
+    const job = await repo.enqueueJob({ kind: k, payload: {}, runAfter: at(-900000) });
+    await repo.claimJobs({ workerId: 'w', now: T0, limit: 1000, leaseMs: 100000 });
+    const out = await repo.failJob(job.id, 'w', { now: T0, error: `${'a'.repeat(300)}\nat stack line`, retryAt: null });
+    expect(out?.lastError).toBe('a'.repeat(200));
+    expect((await repo.getJob(job.id))?.lastError).toBe('a'.repeat(200));
   });
 
   it('enqueue inside a rolled-back shop transaction leaves no row', async () => {
