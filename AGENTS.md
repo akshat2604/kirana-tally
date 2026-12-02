@@ -116,7 +116,7 @@ npm run config:print -- [--profile production]   # merged settings, the file or 
 npm run config:from-env -- [--env-file .env]      # one-time: turn an old .env into config/application-local.yaml (refuses to overwrite)
 ```
 
-**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 28 admin + 1018 api + 624 mobile = **1892 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
+**Always run `npm run typecheck && npm test && npm run lint:arch` before saying work is done.** Current baseline: 135 shared + 52 tally-xml + 35 knowledge + 30 admin + 1080 api + 624 mobile = **1956 tests** (fewer in sandbox: 16 loopback tests in `admin-store`, `postgres`, `knowledge`, `tally-live` fail with `connect EPERM 127.0.0.1` unless outside sandbox).
 
 Single workspace: `npm test --workspace=@kirana/api`, `npx tsc --noEmit` inside a workspace.
 
@@ -133,7 +133,7 @@ Without any env vars the API runs in **zero-config demo mode**: in-memory reposi
 
 The profile is `KIRAN_PROFILE`, else `NODE_ENV`, else `development`. Secrets (JWT secret, Gemini key, WhatsApp tokens, admin password, S3 keys, `TEMP_MASTER_OTP`) go only in `application-local.yaml` on your machine or in the host's encrypted settings, never in a committed file. A bad or missing required value stops startup with a message naming the key. `npm run config:print` shows the merged result and where each value came from (secrets masked). An old `.env` is moved once with `npm run config:from-env`. The variable list is no longer kept here: see `config/application.yaml`. The API does not read `.env` any more.
 
-**Background jobs** ([ADR 0003](docs/adr/0003-background-jobs-in-postgres.md), built 2026-12-02): they run inside the API process, no separate worker. Settings under `jobs:` in `config/application.yaml`: `mode` (env `JOBS_MODE`: `worker` = polling loop, the default; `inline` = each job runs right after the commit that queued it, the test profile and the **rollback switch**), `pollMs`, `batchSize`, `leaseMs`, `maxAttempts`, `backoffMs`, `keepDoneDays`, `shutdownWaitMs`. Migration 0013 adds the `jobs` table. Daily schedules (IST): `price.benchmarks` 02:00, `prune.daily` 03:00. *(Orchestrator: update the test-count baseline in §3 after merge; this docs task did not touch it.)*
+**Background jobs** ([ADR 0003](docs/adr/0003-background-jobs-in-postgres.md), built 2026-12-02): they run inside the API process, no separate worker. Settings under `jobs:` in `config/application.yaml`: `mode` (env `JOBS_MODE`: `worker` = polling loop, the default; `inline` = each job runs right after the commit that queued it, the test profile and the **rollback switch**), `pollMs`, `batchSize`, `leaseMs`, `maxAttempts`, `backoffMs`, `keepDoneDays`, `shutdownWaitMs`. Migration 0013 adds the `jobs` table. Daily schedules (IST): `price.benchmarks` 02:00, `prune.daily` 03:00.
 
 **Admin tool:** set `ADMIN_PASSWORD` (without it every `/api/admin/*` and `/admin` path is 404), run `npm run build:admin`, open `http://localhost:4000/admin`. `DATABASE_URL=file:<dir>` stores everything in PGlite on disk (path is relative to the process cwd; `data/kiran-db/` is git-ignored). Admin routes: login, overview, recordings (+audio, review), knowledge changes (undo / decide), shops, members and login codes (Logins page); code in `apps/api/src/routes/admin.ts`.
 
