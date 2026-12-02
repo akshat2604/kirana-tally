@@ -9,6 +9,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { captureServerError } from './platform/sentry.js';
 import { JobRuntime } from './platform/jobs/index.js';
+import { registerMaintenanceJobs } from './services/maintenance/jobs.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -122,6 +123,7 @@ export function createAppContext(
     shutdownWaitMs: config.jobs.shutdownWaitMs,
     onDead: (job, error) => captureServerError(error, { route: `job:${job.kind}`, ...(job.shopId ? { shopId: job.shopId } : {}) }),
   });
+  registerMaintenanceJobs(jobs, { voiceLog, keepDoneDays: config.jobs.keepDoneDays });
   return {
     config,
     repo,

@@ -261,6 +261,8 @@ export interface KiranRepository extends KiranStoreOperations {
   retryJob(id: string, now: string): Promise<boolean>;
   /** Deletes DONE jobs finished before the cut-off. */
   pruneJobs(doneBeforeIso: string): Promise<number>;
+  /** Deletes login-attempt rows recorded before this instant; returns how many. */
+  pruneAuthAttempts(beforeIso: string): Promise<number>;
 
   /** Releases database connections or resources. */
   close(): Promise<void>;

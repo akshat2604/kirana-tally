@@ -1,6 +1,6 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { randomUUID } from 'node:crypto';
@@ -652,6 +652,11 @@ class PostgresStoreOperations implements KiranStoreOperations {
       .delete(jobs)
       .where(and(eq(jobs.status, 'DONE'), lte(jobs.finishedAt, doneBeforeIso)))
       .returning({ id: jobs.id });
+    return rows.length;
+  }
+
+  async pruneAuthAttempts(beforeIso: string): Promise<number> {
+    const rows = await this.db.delete(authAttempts).where(lt(authAttempts.at, beforeIso)).returning({ id: authAttempts.id });
     return rows.length;
   }
 

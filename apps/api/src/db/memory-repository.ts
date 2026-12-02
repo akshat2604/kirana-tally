@@ -302,6 +302,12 @@ class MemoryStoreOperations implements KiranStoreOperations {
     return n;
   }
 
+  async pruneAuthAttempts(beforeIso: string): Promise<number> {
+    const before = this.s.authAttempts.length;
+    this.s.authAttempts = this.s.authAttempts.filter((a) => a.at >= beforeIso);
+    return before - this.s.authAttempts.length;
+  }
+
   // Shops
   async getShop(shopId: string): Promise<ShopRecord | null> {
     const shop = this.s.shops.get(shopId);
