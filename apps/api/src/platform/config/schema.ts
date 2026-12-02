@@ -15,7 +15,7 @@ const flag = z.boolean();
 /** The merged settings tree (`config/application*.yaml` + environment). Unknown keys are errors. */
 export const SettingsSchema = z
   .object({
-    server: z.object({ port: positiveInt, host: text }).strict(),
+    server: z.object({ port: positiveInt, host: text, bodyLimitBytes: positiveInt }).strict(),
     database: z
       .object({
         url: text.optional(),
@@ -40,6 +40,7 @@ export const SettingsSchema = z
       .object({
         apiKey: text.optional(),
         model: text,
+        baseUrl: text,
         pricing: z.object({ inputPerMillionUsd: positive, outputPerMillionUsd: positive, usdInr: positive }).strict(),
       })
       .strict(),
@@ -49,11 +50,11 @@ export const SettingsSchema = z
         accessToken: text.optional(),
         verifyToken: text.optional(),
         appSecret: text.optional(),
+        maxBotMessageIdsPerDraft: positiveInt,
       })
-      .strict()
-      .default({}),
+      .strict(),
     tally: z.object({ url: text, mock: z.object({ port: positiveInt }).strict() }).strict(),
-    voiceLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
+    voiceLog: z.object({ enabled: flag, dir: text.optional(), maxAudioPerShop: positiveInt }).strict(),
     correctionLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
     admin: z
       .object({
@@ -127,6 +128,10 @@ export const AppConfigSchema = z.object({
   tempMasterOtp: z.string().optional(),
   geminiApiKey: z.string().optional(),
   geminiModel: z.string(),
+  geminiBaseUrl: z.string(),
+  bodyLimitBytes: z.number(),
+  voiceLogMaxAudioPerShop: z.number(),
+  whatsappMaxBotMessageIdsPerDraft: z.number(),
   whatsappPhoneNumberId: z.string().optional(),
   whatsappAccessToken: z.string().optional(),
   whatsappVerifyToken: z.string(),

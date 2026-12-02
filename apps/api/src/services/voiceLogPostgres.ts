@@ -13,8 +13,6 @@ import type { BlobStore } from '../platform/blobStore.js';
 import { voiceLogLabels, voiceLogRecords, type dbSchema } from '../db/schema.js';
 import { extensionForMimeType, type VoiceLogStoreWithAudio } from './voiceLogStore.js';
 
-/** Spec 4.7: unpinned audio kept per shop. */
-const MAX_AUDIO_PER_SHOP = 100;
 /** A list never returns more than this many records (newest kept), so one call stays bounded. */
 const MAX_LIST = 5000;
 
@@ -33,15 +31,21 @@ function blobKey(shopId: string, id: string, mimeType: string): string {
 
 /** Voice log in Postgres (records + labels) with recordings in a blob store. */
 export class PostgresVoiceLogStore implements VoiceLogStoreWithAudio {
+  private readonly maxAudioPerShop: number;
+
+  /** `maxAudioPerShop` (voiceLog.maxAudioPerShop, spec 4.7): unpinned audio kept per shop. */
   constructor(
     private readonly db: Db,
     private readonly blobs: BlobStore,
-  ) {}
+    options: { maxAudioPerShop?: number } = {},
+  ) {
+    this.maxAudioPerShop = options.maxAudioPerShop ?? 100;
+  }
 
   async saveAudio(input: SaveVoiceAudioInput): Promise<VoiceLogAudio> {
     const key = blobKey(input.shopId, input.id, input.mimeType);
     await this.blobs.put(key, input.bytes, input.mimeType);
-    await this.pruneAudio(input.shopId, MAX_AUDIO_PER_SHOP).catch(() => 0);
+    await this.pruneAudio(input.shopId, this.maxAudioPerShop).catch(() => 0);
     return {
       path: key,
       mimeType: input.mimeType,
@@ -153,7 +157,7 @@ export class PostgresVoiceLogStore implements VoiceLogStoreWithAudio {
    * Deletes the oldest unpinned audio blobs of one shop beyond `keep`. Pinned ids (the `pinned`
    * column) never count and are never deleted. Text records stay. Returns blobs deleted.
    */
-  async pruneAudio(shopId: string, keep = MAX_AUDIO_PER_SHOP): Promise<number> {
+  async pruneAudio(shopId: string, keep = this.maxAudioPerShop): Promise<number> {
     const keys = await this.blobs.list(blobPrefix(shopId));
     if (keys.length <= keep) return 0;
     const rows = await this.db

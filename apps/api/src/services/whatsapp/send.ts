@@ -2,8 +2,6 @@ import type { DraftBillRecord, ShopRecord } from '../../types.js';
 import type { WhatsappContext } from './context.js';
 import { draftHeaderParts, draftSummaryMessage, itemChoicePrompt, partyChoicePrompt, type PromptChoices } from './messages.js';
 
-const MAX_BOT_MESSAGE_IDS_PER_DRAFT = 20;
-
 /** Remembers the WhatsApp message ids that show a draft, so swipe-replies to them can edit it. */
 export async function rememberBotMessageIds(
   wa: WhatsappContext,
@@ -15,7 +13,7 @@ export async function rememberBotMessageIds(
   const latest = await wa.ctx.billingService.getDraft(shopId, draftId);
   if (!latest || latest.status === 'FINALIZED') return;
   const merged = [...(latest.botMessageIds ?? []), ...messageIds].slice(
-    -MAX_BOT_MESSAGE_IDS_PER_DRAFT,
+    -wa.ctx.config.whatsappMaxBotMessageIdsPerDraft,
   );
   await wa.ctx.billingService.updateDraft(shopId, draftId, { botMessageIds: merged });
 }

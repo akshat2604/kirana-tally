@@ -6,9 +6,11 @@
     "blobStore": {
       "kind": "file"
     },
+    "bodyLimitBytes": 26214400,
     "correctionLogDir": "<repo>/data/corrections",
     "correctionLogEnabled": false,
     "geminiApiKey": "golden-gemini-key",
+    "geminiBaseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
     "geminiModel": "gemini-golden",
     "geminiPricing": {
       "inputPerMillionUsd": 0.1,
@@ -28,6 +30,8 @@
     "tallyUrl": "http://localhost:9000",
     "voiceLogDir": "<repo>/data/voice-log",
     "voiceLogEnabled": false,
+    "voiceLogMaxAudioPerShop": 100,
+    "whatsappMaxBotMessageIdsPerDraft": 20,
     "whatsappVerifyToken": "kiran-whatsapp-verify-token"
   }
 }

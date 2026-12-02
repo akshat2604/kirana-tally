@@ -96,8 +96,10 @@ export function createAppContext(
   const pg = repo instanceof PostgresRepository ? repo : undefined;
   const voiceLog: VoiceLogStoreWithAudio | undefined = config.voiceLogEnabled
     ? pg
-      ? new PostgresVoiceLogStore(pg.database(), createBlobStore(config))
-      : new FileVoiceLogStore(config.voiceLogDir)
+      ? new PostgresVoiceLogStore(pg.database(), createBlobStore(config), {
+          maxAudioPerShop: config.voiceLogMaxAudioPerShop,
+        })
+      : new FileVoiceLogStore(config.voiceLogDir, { maxAudioPerShop: config.voiceLogMaxAudioPerShop })
     : undefined;
   const correctionLog = config.correctionLogEnabled
     ? pg
@@ -134,7 +136,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     logger: (options.logger ?? config.nodeEnv !== 'test')
       ? { redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body'] }
       : false,
-    bodyLimit: 25 * 1024 * 1024, // audio / photos as base64 JSON
+    bodyLimit: config.bodyLimitBytes, // audio / photos as base64 JSON
     // An incoming x-request-id is kept only when it is a safe token; otherwise a new id is made.
     // The reply header is set by the onRequest hook below (requestIdHeader stays off so the
     // check above is the only source).

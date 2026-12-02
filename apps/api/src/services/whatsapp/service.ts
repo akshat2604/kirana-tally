@@ -25,6 +25,7 @@ export class WhatsappBotService {
       new GeminiService({
         apiKey: ctx.config.geminiApiKey,
         model: ctx.config.geminiModel,
+        apiBaseUrl: ctx.config.geminiBaseUrl,
         fetchFn: ctx.fetchImpl,
         // Each bot parse reports its usage with the shop it was made for.
         onUsage: (usage) => {

@@ -43,6 +43,14 @@ export interface AppConfig {
   tempMasterOtp?: string;
   geminiApiKey?: string;
   geminiModel: string;
+  /** gemini.baseUrl */
+  geminiBaseUrl: string;
+  /** server.bodyLimitBytes: largest request body. */
+  bodyLimitBytes: number;
+  /** voiceLog.maxAudioPerShop: unpinned recordings kept per shop. */
+  voiceLogMaxAudioPerShop: number;
+  /** whatsapp.maxBotMessageIdsPerDraft */
+  whatsappMaxBotMessageIdsPerDraft: number;
   whatsappPhoneNumberId?: string;
   whatsappAccessToken?: string;
   whatsappVerifyToken: string;

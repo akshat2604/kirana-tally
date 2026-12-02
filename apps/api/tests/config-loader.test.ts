@@ -38,6 +38,7 @@ const BASE = `
 server:
   port: 4000
   host: 0.0.0.0
+  bodyLimitBytes: 26214400
 database:
   url: \${DATABASE_URL}
 auth:
@@ -49,12 +50,13 @@ admin:
   login: { windowSeconds: 60, maxAttempts: 5 }
 gemini:
   model: gemini-3.5-flash-lite
+  baseUrl: https://generativelanguage.googleapis.com/v1beta/models
   pricing: { inputPerMillionUsd: 0.1, outputPerMillionUsd: 0.4, usdInr: 84 }
-whatsapp: {}
+whatsapp: { maxBotMessageIdsPerDraft: 20 }
 tally:
   url: http://localhost:9000
   mock: { port: 9000 }
-voiceLog: { enabled: true }
+voiceLog: { enabled: true, maxAudioPerShop: 100 }
 correctionLog: { enabled: true }
 blobStore: { kind: file }
 `;

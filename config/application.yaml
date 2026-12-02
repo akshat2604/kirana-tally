@@ -8,6 +8,7 @@
 server:
   port: 4000
   host: 0.0.0.0
+  bodyLimitBytes: 26214400   # largest request body (voice and photo uploads are base64 JSON): 25 MB
 
 # Storage. url unset = in-memory repository. seedDemoShop unset = on when there is no url and
 # the profile is not production.
@@ -32,6 +33,7 @@ auth:
 gemini:
   apiKey: ${GEMINI_API_KEY}
   model: gemini-3.5-flash-lite
+  baseUrl: https://generativelanguage.googleapis.com/v1beta/models
   pricing:
     inputPerMillionUsd: 0.1
     outputPerMillionUsd: 0.4
@@ -43,6 +45,7 @@ whatsapp:
   accessToken: ${WHATSAPP_ACCESS_TOKEN}
   verifyToken: ${WHATSAPP_VERIFY_TOKEN}
   appSecret: ${WHATSAPP_APP_SECRET}
+  maxBotMessageIdsPerDraft: 20   # bot message ids remembered per draft for swipe-replies
 
 # TallyPrime HTTP XML server (the demo default is the local mock).
 tally:
@@ -54,6 +57,7 @@ tally:
 # Under the test profile a log is off unless dir is set.
 voiceLog:
   enabled: true
+  maxAudioPerShop: 100       # unpinned recordings and photos kept per shop
 correctionLog:
   enabled: true
 

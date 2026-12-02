@@ -12,10 +12,12 @@
       "region": "blr1",
       "secretAccessKey": "golden-s3-secret"
     },
+    "bodyLimitBytes": 26214400,
     "correctionLogDir": "/tmp/golden-corrections",
     "correctionLogEnabled": true,
     "databaseUrl": "postgres://user:pw@db.example:5432/kiran",
     "geminiApiKey": "golden-gemini-key",
+    "geminiBaseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
     "geminiModel": "gemini-golden",
     "geminiPricing": {
       "inputPerMillionUsd": 0.25,
@@ -36,8 +38,10 @@
     "tallyUrl": "http://tally.example:9001",
     "voiceLogDir": "/tmp/golden-voice-log",
     "voiceLogEnabled": true,
+    "voiceLogMaxAudioPerShop": 100,
     "whatsappAccessToken": "golden-wa-token",
     "whatsappAppSecret": "golden-wa-secret",
+    "whatsappMaxBotMessageIdsPerDraft": 20,
     "whatsappPhoneNumberId": "1234567890",
     "whatsappVerifyToken": "golden-wa-verify"
   }
