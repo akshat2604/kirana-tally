@@ -32,7 +32,7 @@ Today slow and cross-shop work runs inside the request that triggered it, so the
 ### Table `jobs`
 
 `id text pk`, `kind text`, `shop_id text null` (null = cross-shop), `dedupe_key text null`, `payload jsonb`, `status text` (`QUEUED` | `RUNNING` | `DONE` | `FAILED` | `DEAD`), `attempts int`, `max_attempts int` (default 5), `run_after text`, `locked_until text null`, `locked_by text null`, `last_error text null` (error code and first line only, no customer data), `created_at`, `finished_at`.
-Indexes: `(status, run_after)` for claiming; **unique `(kind, dedupe_key)` where status in (`QUEUED`,`RUNNING`)**, so a second request for the same pending work is absorbed instead of queued twice.
+Indexes: `(status, run_after)` for claiming; **unique `(kind, dedupe_key)` where status = `QUEUED`**, so a second request for work that has not started yet is absorbed instead of queued twice; while one copy is running, one more may wait (so changes that arrive mid-run are not missed).
 
 ### Enqueue
 
