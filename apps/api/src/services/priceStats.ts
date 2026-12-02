@@ -93,6 +93,15 @@ export async function recordInvoicePrices(
     });
   }
 
+  const first = observations[0];
+  if (!first) return 0;
+  // Idempotent: a retried job must not double-count the bill's prices.
+  const existing = await repo.listPriceObservations({
+    shopId: shop.id,
+    itemId: first.itemId,
+    since: invoice.createdAt,
+  });
+  if (existing.some((o) => o.invoiceId === invoice.id)) return 0;
   return repo.addPriceObservations(observations);
 }
 

@@ -8,6 +8,7 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { captureServerError } from './platform/sentry.js';
+import { BENCHMARK_DELAY_MS, registerBillingJobs } from './services/billing/jobs.js';
 import { JobRuntime } from './platform/jobs/index.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
@@ -122,6 +123,9 @@ export function createAppContext(
     shutdownWaitMs: config.jobs.shutdownWaitMs,
     onDead: (job, error) => captureServerError(error, { route: `job:${job.kind}`, ...(job.shopId ? { shopId: job.shopId } : {}) }),
   });
+  registerBillingJobs(jobs, repo, {
+    benchmarkDelayMs: config.jobs.mode === 'worker' ? BENCHMARK_DELAY_MS : 0,
+  });
   return {
     config,
     repo,
@@ -130,7 +134,7 @@ export function createAppContext(
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
-    billingService: new BillingServiceImpl(repo, voiceLog, adminStore, correctionLog),
+    billingService: new BillingServiceImpl(repo, voiceLog, adminStore, correctionLog, jobs),
     tallyService: new TallyService(repo),
     ...(voiceLog ? { voiceLog } : {}),
     ...(correctionLog ? { correctionLog } : {}),
