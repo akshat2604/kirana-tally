@@ -23,7 +23,7 @@ export function registerTallyLiveRoutes(app: FastifyInstance, ctx: AppContext): 
     tallyFirstPullDays: ctx.config.tallyFirstPullDays,
     pullVouchers: (shopId, range) => connector.pullVouchers(shopId, range),
   });
-  const knowledgeJobs = createKnowledgeJobs({ repo, jobs: ctx.jobs, knowledge });
+  const knowledgeJobs = createKnowledgeJobs({ repo, jobs: ctx.jobs, knowledge, inline: ctx.config.jobs.mode === 'inline' });
   const connector = new TallyConnector({
     url: ctx.config.tallyUrl,
     timeoutMs: ctx.config.tallyTimeoutMs,

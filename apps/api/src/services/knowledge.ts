@@ -327,13 +327,15 @@ export function createKnowledgeJobs(deps: {
   repo: KiranRepository;
   jobs: JobRunner;
   knowledge: KnowledgeService;
+  /** Inline mode: keep each result so the request that ran the job can return it. */
+  inline: boolean;
 }) {
   // Inline mode answers the request with the refresh result; kept by job id until read.
   const results = new Map<string, KnowledgeRefreshResult>();
   deps.jobs.register(KNOWLEDGE_REFRESH_JOB, async (job) => {
     if (!job.shopId) throw new Error('knowledge.refresh job has no shop');
     const result = await deps.knowledge.refreshShopKnowledge(job.shopId);
-    results.set(job.id, result);
+    if (deps.inline) results.set(job.id, result);
     if (results.size > 50) results.delete(results.keys().next().value as string);
   });
   return {
