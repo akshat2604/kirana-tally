@@ -8,7 +8,7 @@ The image ships `config/application.yaml` and `config/application-production.yam
 
 ## 0a. Background jobs
 
-Jobs (price history, knowledge refresh, voice-log labels, correction log, nightly clean-up) run **inside the API process**; there is no second service to deploy. The `jobs` table is created by migration 0013, which applies on startup like the others. Nightly schedules (IST): price benchmarks 02:00, clean-up 03:00. Settings are the `jobs:` block of `config/application.yaml`. **Rollback:** set `JOBS_MODE=inline` and redeploy; each job then runs right after the commit that queued it (the old behaviour, no polling loop). Check dead jobs on the admin Jobs page. The migration stays in the database either way (an unused empty table is harmless).
+Jobs (price history, knowledge refresh, voice-log labels, correction log, nightly clean-up) run **inside the API process**; there is no second service to deploy. The `jobs` table is created by migration 0013, which applies on startup like the others. Nightly schedules (IST): price benchmarks 02:00, clean-up 03:00. Settings are the `jobs:` block of `config/application.yaml`. **Rollback:** set `JOBS_MODE=inline` and redeploy; each job then runs right after the commit that queued it (the old behaviour, no polling loop). Check dead jobs on the admin Jobs page. The migration stays in the database either way (an unused empty table is harmless). Rolling back to inline trades the automatic retries and backoff for the old run-once behaviour: a job that fails inline is retried only when the next job is queued.
 
 ## 1. One-time setup (owner)
 

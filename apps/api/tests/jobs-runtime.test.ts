@@ -199,4 +199,35 @@ describe('JobRuntime', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect((await repo.getJob(job.id))!.status).toBe('RUNNING');
   });
+
+  it('a reclaimed job past maxAttempts goes DEAD with ATTEMPTS_EXHAUSTED and is not run', async () => {
+    const { repo, clock, dead, make, advance } = setup();
+    const rt = make();
+    let ran = 0;
+    rt.register('k', async () => { ran++; });
+    const job = await repo.enqueueJob({ kind: 'k', payload: {}, runAfter: clock.t.toISOString(), maxAttempts: 2 });
+    // two crashed workers: claimed twice, lease expired each time
+    await repo.claimJobs({ workerId: 'x', now: clock.t.toISOString(), limit: 1, leaseMs: 1000, ids: [job.id] });
+    advance(2000);
+    await repo.claimJobs({ workerId: 'x', now: clock.t.toISOString(), limit: 1, leaseMs: 1000, ids: [job.id] });
+    advance(2000);
+    await rt.tick();
+    const j = (await repo.getJob(job.id))!;
+    expect(j.status).toBe('DEAD');
+    expect(j.lastError).toBe('ATTEMPTS_EXHAUSTED');
+    expect(ran).toBe(0);
+    expect(dead.filter((d) => d.kind === 'k')).toHaveLength(1);
+  });
+
+  it('a handler that outlives the lease is failed with HANDLER_TIMEOUT and backs off', async () => {
+    const { repo, clock, make } = setup('worker', '2099-01-04T19:00:00.000Z', { leaseMs: 100 });
+    const rt = make();
+    rt.register('k', () => new Promise<void>(() => {}));
+    const job = await enqueue(repo, clock);
+    await rt.tick();
+    const j = (await repo.getJob(job.id))!;
+    expect(j.status).toBe('QUEUED');
+    expect(j.lastError).toBe('HANDLER_TIMEOUT');
+    expect(j.runAfter).toBe(new Date(clock.t.getTime() + 30_000).toISOString());
+  });
 });

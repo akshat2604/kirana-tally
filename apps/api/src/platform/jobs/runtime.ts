@@ -162,12 +162,38 @@ export class JobRuntime {
     return claimed.length;
   }
 
+  /** A handler must finish before its lease would let another worker take the job over. */
+  private withTimeout(work: Promise<void>): Promise<void> {
+    const { leaseMs } = this.opts;
+    const limit = Math.max(leaseMs - 5000, Math.floor(leaseMs / 2));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('HANDLER_TIMEOUT')), limit);
+    });
+    return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+  }
+
   private async runOne(job: JobRecord): Promise<void> {
     const { repo, workerId } = this.opts;
     const handler = this.handlers.get(job.kind);
+    // A job reclaimed after its lease ran out (a crash or hang) is counted by the claim; past the cap it is dead.
+    if (job.attempts > job.maxAttempts) {
+      logJobEvent('job_attempts_exhausted', job, undefined);
+      try {
+        const updated = await repo.failJob(job.id, workerId, {
+          now: this.now().toISOString(),
+          error: 'ATTEMPTS_EXHAUSTED',
+          retryAt: null,
+        });
+        if (updated?.status === 'DEAD') this.opts.onDead?.(updated, new Error('ATTEMPTS_EXHAUSTED'));
+      } catch (failErr) {
+        logBackground(failErr, { job: job.kind, jobId: job.id });
+      }
+      return;
+    }
     try {
       if (!handler) throw new NoHandlerError(job.kind);
-      await handler(job, { repo, log: (msg) => console.log(`[job ${job.kind}] ${msg}`) });
+      await this.withTimeout(handler(job, { repo, log: (msg) => console.log(`[job ${job.kind}] ${msg}`) }));
       // After the shutdown wait ran out the process is going away: leave the job RUNNING.
       if (this.shutdownElapsed) return;
       const done = await repo.completeJob(job.id, workerId, this.now().toISOString());
