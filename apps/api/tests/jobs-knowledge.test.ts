@@ -76,7 +76,7 @@ describe('knowledge refresh as a job (worker mode)', () => {
   });
 
   it("another shop's job is 404 JOB_NOT_FOUND", async () => {
-    const other = await built.ctx.repo.enqueueJob({ kind: 'knowledge.refresh', shopId: 'some-other-shop', payload: {} });
+    const other = await built.ctx.repo.enqueueJob({ kind: 'other.kind', shopId: 'some-other-shop', payload: {} });
     const res = await status(other.id);
     expect(res.statusCode).toBe(404);
     expect(res.json().code).toBe('JOB_NOT_FOUND');
