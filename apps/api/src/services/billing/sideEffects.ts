@@ -55,6 +55,8 @@ export async function logDraftCorrections(
   draft: DraftBillRecord,
   invoiceId: string | undefined,
   confirmedLines: ConfirmedDraftLine[],
+  /** Event time; a job passes its own creation time so a retry writes to the same month file. */
+  at?: string,
 ): Promise<void> {
   if (!draft.mediaRef) return;
   const diff = diffConfirmedLines(draft.aiLines, confirmedLines);
@@ -62,6 +64,7 @@ export async function logDraftCorrections(
   for (const c of diff.corrected) {
     await recordCorrection({ correctionLog }, {
       id: `${draft.id}:${c.lineIndex}:LINE_CORRECTED`,
+      ...(at ? { at } : {}),
       shopId,
       kind: 'LINE_CORRECTED',
       entity: { type: 'draft_line', id: `${draft.id}:${c.lineIndex}` },
@@ -73,6 +76,7 @@ export async function logDraftCorrections(
   for (const t of diff.pakkaToggled) {
     await recordCorrection({ correctionLog }, {
       id: `${draft.id}:${t.lineIndex}:LINE_PAKKA_TOGGLED`,
+      ...(at ? { at } : {}),
       shopId,
       kind: 'LINE_PAKKA_TOGGLED',
       entity: { type: 'draft_line', id: `${draft.id}:${t.lineIndex}` },

@@ -42,7 +42,8 @@ export interface CorrectionRange {
 }
 
 export interface CorrectionLogStore {
-  append(event: CorrectionEvent): Promise<void>;
+  /** `dedupe`: the id was chosen by the caller, so a repeated id must not be written twice. */
+  append(event: CorrectionEvent, opts?: { dedupe?: boolean }): Promise<void>;
   list(shopId: string, range?: CorrectionRange): Promise<CorrectionEvent[]>;
 }
 
@@ -74,8 +75,8 @@ function safeSegment(value: string): string {
 export class MemoryCorrectionLogStore implements CorrectionLogStore {
   private readonly events: CorrectionEvent[] = [];
 
-  async append(event: CorrectionEvent): Promise<void> {
-    if (this.events.some((e) => e.id === event.id)) return; // repeated id: already logged
+  async append(event: CorrectionEvent, opts: { dedupe?: boolean } = {}): Promise<void> {
+    if (opts.dedupe && this.events.some((e) => e.id === event.id)) return; // repeated id: already logged
     this.events.push(structuredClone(event));
   }
 
@@ -94,13 +95,16 @@ export class FileCorrectionLogStore implements CorrectionLogStore {
     return path.join(this.dir, safeSegment(shopId));
   }
 
-  async append(event: CorrectionEvent): Promise<void> {
+  async append(event: CorrectionEvent, opts: { dedupe?: boolean } = {}): Promise<void> {
     const month = event.at.slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(month)) throw new Error(`Correction event has no valid time: ${event.at}`);
     const dir = this.shopDir(event.shopId);
     await mkdir(dir, { recursive: true });
     const file = path.join(dir, `${month}.jsonl`);
-    if (await this.hasId(file, event.id)) return; // repeated id (a job that ran twice): keep one
+    // Only caller-chosen ids can repeat (a job that ran twice); random ids skip the file read.
+    // Two concurrent appends of one id in this process could both pass; the job runs once at a
+    // time per job, and Postgres (the production store) rejects the repeat by primary key.
+    if (opts.dedupe && (await this.hasId(file, event.id))) return;
     await appendFile(file, `${JSON.stringify(event)}\n`, 'utf8');
   }
 
@@ -180,7 +184,7 @@ export async function recordCorrection(
       id: input.id ?? randomUUID(),
       at: input.at ?? new Date().toISOString(),
     };
-    await ctx.correctionLog.append(event);
+    await ctx.correctionLog.append(event, { dedupe: input.id !== undefined });
   } catch (err) {
     logBackground(err, { job: 'correction-log-append' });
   }

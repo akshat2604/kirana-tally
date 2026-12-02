@@ -5,6 +5,7 @@ import { type FinalizedInvoice } from '@kirana/shared';
 import { type VoiceLogFinalLine, type VoiceLogStore } from '@kirana/knowledge';
 import { type CorrectionLogStore } from '../correctionLog.js';
 import { type ConfirmedDraftLine } from '../lineCorrections.js';
+import { logBackground } from '../../platform/logging.js';
 import { invoiceFinalLines, labelVoiceRecords, logDraftCorrections } from './sideEffects.js';
 import { recordInvoicePrices, refreshGlobalBenchmarks } from '../priceStats.js';
 
@@ -106,8 +107,11 @@ export function registerBillingJobs(
     const p = job.payload as { draftId?: string; invoiceId?: string; confirmed?: { lines?: ConfirmedDraftLine[] } };
     if (!p.draftId) return;
     const draft = await repo.getDraft(job.shopId, p.draftId);
-    if (!draft) return;
-    await logDraftCorrections(opts.correctionLog, job.shopId, draft, p.invoiceId || undefined, p.confirmed?.lines ?? []);
+    if (!draft) {
+      logBackground(new Error('draft missing'), { job: CORRECTIONS_LOG_JOB, draftId: p.draftId });
+      return;
+    }
+    await logDraftCorrections(opts.correctionLog, job.shopId, draft, p.invoiceId || undefined, p.confirmed?.lines ?? [], job.createdAt);
   });
   runtime.register(PRICE_BENCHMARKS_JOB, async () => {
     await refreshGlobalBenchmarks(repo);

@@ -183,6 +183,26 @@ describe('voice-log labels and correction logging as jobs (worker mode)', () => 
     expect(events[0]!.id).toBe(`${draftId}:0:LINE_CORRECTED`);
   });
 
+  it('correction events take the job creation time, so a retry hits the same month file', async () => {
+    const draftId = await correctedDraft();
+    await b2.confirmDraft(DEMO_SHOP_ID, draftId, {});
+    const corr = allJobs().find((j) => j.kind === 'corrections.log')!;
+    await rt.tick();
+    const events = (await correctionLog.list(DEMO_SHOP_ID)).filter((e) => e.kind === 'LINE_CORRECTED');
+    expect(events[0]!.at).toBe(corr.createdAt);
+  });
+
+  it('file store dedupes only caller-chosen ids', async () => {
+    const { FileCorrectionLogStore } = await import('../src/services/correctionLog.js');
+    const store = new FileCorrectionLogStore(dir);
+    const ev = { id: 'x1', shopId: DEMO_SHOP_ID, at: '2026-12-01T00:00:00.000Z', kind: 'LINE_CORRECTED' as const, entity: { type: 'a', id: 'b' }, before: 1, after: 2 };
+    await store.append(ev, { dedupe: true });
+    await store.append(ev, { dedupe: true });
+    expect(await store.list(DEMO_SHOP_ID)).toHaveLength(1);
+    await store.append(ev);
+    expect(await store.list(DEMO_SHOP_ID)).toHaveLength(2);
+  });
+
   it('a refused confirm leaves no voicelog or corrections jobs', async () => {
     const draft = await b2.createDraft(DEMO_SHOP_ID, {
       channel: 'COUNTER_APP', voucherType: 'SALES', invoiceDate: today(),
