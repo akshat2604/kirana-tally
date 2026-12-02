@@ -38,4 +38,16 @@ describe('Jobs page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(screen.getByText('No dead jobs.')).toBeTruthy());
   });
+
+  it('shows a note when the job was already retried', async () => {
+    const spy = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return json({ retried: false });
+      return json({ stats: [], dead: [{ id: 'j2', kind: 'k', shopId: null, attempts: 5, lastError: 'e', finishedAt: null }] });
+    });
+    vi.stubGlobal('fetch', spy);
+    window.location.hash = '#/jobs';
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Already retried.')).toBeTruthy();
+  });
 });

@@ -24,7 +24,7 @@ interface JobsResponse {
   dead: DeadJob[];
 }
 
-const STATUSES = ['QUEUED', 'RUNNING', 'DONE', 'DEAD'];
+const STATUSES = ['QUEUED', 'RUNNING', 'DONE', 'FAILED', 'DEAD'];
 
 function errorText(err: unknown): string {
   return err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
@@ -33,6 +33,8 @@ function errorText(err: unknown): string {
 export function Jobs() {
   const [data, setData] = useState<JobsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -48,11 +50,16 @@ export function Jobs() {
   }, [load]);
 
   async function retry(id: string) {
+    setBusyId(id);
+    setNote(null);
     try {
-      await post<{ retried: boolean }>(`/api/admin/jobs/${encodeURIComponent(id)}/retry`);
+      const res = await post<{ retried: boolean }>(`/api/admin/jobs/${encodeURIComponent(id)}/retry`);
+      if (!res.retried) setNote('Already retried.');
       await load();
     } catch (err: unknown) {
       setError(errorText(err));
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -65,6 +72,7 @@ export function Jobs() {
       <h1>Jobs</h1>
       <p className="muted">Background jobs in the last 24 hours.</p>
       {error ? <p role="alert" className="error">{error}</p> : null}
+      {note ? <p className="muted" role="status">{note}</p> : null}
       {data === null && !error ? <p className="muted">Loading…</p> : null}
       {data ? (
         <>
@@ -115,7 +123,7 @@ export function Jobs() {
                       <td>{job.attempts}</td>
                       <td>{job.lastError ?? '-'}</td>
                       <td>
-                        <button type="button" onClick={() => void retry(job.id)}>
+                        <button type="button" disabled={busyId === job.id} onClick={() => void retry(job.id)}>
                           Retry
                         </button>
                       </td>
