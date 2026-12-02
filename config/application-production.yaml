@@ -1,0 +1,4 @@
+# Differences for the production profile. JWT_SECRET is required (startup stops without it).
+# application-local.yaml is never read in production.
+auth:
+  loginPolicy: members-only

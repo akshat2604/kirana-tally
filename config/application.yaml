@@ -1,0 +1,97 @@
+# Kiran API settings (ADR 0005). Lowest layer: every setting with its default.
+# Later layers: application-<profile>.yaml, then application-local.yaml (git-ignored, never read in
+# production), then environment variables (names listed in apps/api/src/platform/config/envMap.ts).
+# Secrets are only ever ${NAME} placeholders here; real values live in the environment or the local file.
+# A ${NAME} whose variable is unset removes the key.
+
+# HTTP listener.
+server:
+  port: 4000
+  host: 0.0.0.0
+  bodyLimitBytes: 26214400   # largest request body (voice and photo uploads are base64 JSON): 25 MB
+
+# Storage. url unset = in-memory repository. seedDemoShop unset = on when there is no url and
+# the profile is not production.
+database:
+  url: ${DATABASE_URL}
+  backup:
+    # dir: <db folder>-backups when unset
+    keep: 7                   # daily backups kept; older ones are deleted
+    checkEverySeconds: 3600   # how often to check whether a new day's backup is due
+
+# Login and tokens. loginPolicy is set per profile.
+auth:
+  jwtSecret: ${JWT_SECRET}
+  jwtExpiresInSeconds: 2592000
+  # TEMPORARY, remove with WhatsApp OTP: a fixed login PIN for every phone. Unset or empty = none.
+  # The value lives only in the environment, the git-ignored local file or the host's secrets.
+  tempMasterOtp: ${TEMP_MASTER_OTP}
+  otp:
+    ttlSeconds: 600          # how long a login code lives
+    maxWrongGuesses: 5       # a code is burnt after this many wrong guesses
+    maxRequestsPerHour: 5    # code requests per phone per hour (members-only)
+
+# Voice and photo parsing. Prices are placeholders used only for cost logging.
+gemini:
+  apiKey: ${GEMINI_API_KEY}
+  model: gemini-3.5-flash-lite
+  baseUrl: https://generativelanguage.googleapis.com/v1beta/models
+  pricing:
+    inputPerMillionUsd: 0.1
+    outputPerMillionUsd: 0.4
+    usdInr: 84
+
+# WhatsApp Cloud API bot. Off while phoneNumberId and accessToken are unset.
+whatsapp:
+  phoneNumberId: ${WHATSAPP_PHONE_NUMBER_ID}
+  accessToken: ${WHATSAPP_ACCESS_TOKEN}
+  verifyToken: ${WHATSAPP_VERIFY_TOKEN}
+  appSecret: ${WHATSAPP_APP_SECRET}
+  maxBotMessageIdsPerDraft: 20   # bot message ids remembered per draft for swipe-replies
+
+# TallyPrime HTTP XML server (the demo default is the local mock).
+tally:
+  url: http://localhost:9000
+  timeoutMs: 15000    # one request to TallyPrime gives up after this long
+  firstPullDays: 90   # the first sales pull for a shop goes back this many days
+  mock:
+    port: 9000
+
+# Voice training log and correction log: real customer data, keep private. dir unset = <repo>/data/...
+# Under the test profile a log is off unless dir is set.
+voiceLog:
+  enabled: true
+  maxAudioPerShop: 100       # unpinned recordings and photos kept per shop
+correctionLog:
+  enabled: true
+
+# Admin tool. Unset password = every /api/admin/* route is off (404).
+admin:
+  password: ${ADMIN_PASSWORD}
+  tokenTtlSeconds: 43200     # admin session length (12 h)
+  login:
+    windowSeconds: 60        # sign-in attempts are counted per IP in this window
+    maxAttempts: 5
+
+# Error reporting. Unset = off.
+sentry:
+  dsn: ${SENTRY_DSN}
+
+# Where recordings and photos go: file (uses voiceLog.dir) or s3 (needs all five s3 values).
+blobStore:
+  kind: file
+  s3:
+    endpoint: ${S3_ENDPOINT}
+    region: ${S3_REGION}
+    bucket: ${S3_BUCKET}
+    accessKeyId: ${S3_ACCESS_KEY_ID}
+    secretAccessKey: ${S3_SECRET_ACCESS_KEY}
+
+# Settings for scripts under apps/api/scripts and scripts/.
+scripts:
+  photoReplay:
+    catalogPath: ${PHOTO_CATALOG}
+  weeklyTallyBackup:
+    apiBaseUrl: ${API_BASE_URL}
+    apiToken: ${API_TOKEN}
+    shopId: ${SHOP_ID}

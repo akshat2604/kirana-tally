@@ -1,7 +1,9 @@
 # DigitalOcean App Platform spec (Bangalore region).
 # Apply once:   doctl apps create --spec .do/app.yaml
 # Later edits:  doctl apps update <APP_ID> --spec .do/app.yaml
-# Secrets (JWT_SECRET, GEMINI_API_KEY, WHATSAPP_*, ADMIN_PASSWORD, SENTRY_DSN, S3 keys) are NOT stored here. Leave the
+# Settings come from config/application.yaml + config/application-production.yaml (shipped in the image, profile production via NODE_ENV).
+# Environment variables below override them. Secrets stay in the DO panel (encrypted), never in a file.
+# Secrets (JWT_SECRET, TEMP_MASTER_OTP, GEMINI_API_KEY, WHATSAPP_*, ADMIN_PASSWORD, SENTRY_DSN, S3 keys) are NOT stored here. Leave the
 # values empty in this file and set them in the DO control panel (Settings > App-Level
 # Environment Variables) or with `doctl apps update`. See docs/DEPLOY.md.
 name: kiran-api

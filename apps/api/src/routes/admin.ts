@@ -16,8 +16,6 @@ import type { AiUsageRow, ParserReviewRow } from '../db/adminStore.js';
 import {
   createAdminGuard,
   signAdminToken,
-  ADMIN_TOKEN_TTL_SECONDS,
-  OTP_MAX_WRONG_GUESSES,
   normalizeIndianPhone,
 } from '../services/auth.js';
 import { computeShopMetrics, lineAccuracyOf } from '../services/adminMetrics.js';
@@ -25,8 +23,6 @@ import { decideChange, undoChange, type KnowledgeChangeDeps } from '../services/
 import { AppError, type AppContext } from '../types.js';
 import { registerAdminExportRoutes } from './adminExport.js';
 
-const LOGIN_WINDOW_MS = 60 * 1000;
-const LOGIN_MAX_ATTEMPTS = 5;
 /** Shop days are counted in India time (UTC+05:30). */
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 
@@ -133,11 +129,11 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
 
   app.post('/api/admin/login', async (request: FastifyRequest) => {
     const { password: given } = LoginSchema.parse(request.body ?? {});
-    // At most LOGIN_MAX_ATTEMPTS per IP in LOGIN_WINDOW_MS, counted in the repository so it holds across restarts.
+    // At most admin.login.maxAttempts per IP in admin.login.windowSeconds, counted in the repository so it holds across restarts.
     const now = Date.now();
     const key = `admin-login:${request.ip}`;
-    const recent = await ctx.repo.countAuthAttempts(key, new Date(now - LOGIN_WINDOW_MS).toISOString());
-    if (recent >= LOGIN_MAX_ATTEMPTS) {
+    const recent = await ctx.repo.countAuthAttempts(key, new Date(now - ctx.config.adminLoginWindowSeconds * 1000).toISOString());
+    if (recent >= ctx.config.adminLoginMaxAttempts) {
       throw new AppError(429, 'TOO_MANY_ATTEMPTS', 'Too many sign-in attempts; wait a minute');
     }
     await ctx.repo.recordAuthAttempt(key, new Date(now).toISOString());
@@ -145,8 +141,8 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
       throw new AppError(401, 'INVALID_PASSWORD', 'Wrong admin password');
     }
     return {
-      token: signAdminToken(ctx.config.jwtSecret),
-      expiresInSeconds: ADMIN_TOKEN_TTL_SECONDS,
+      token: signAdminToken(ctx.config.jwtSecret, ctx.config.adminTokenTtlSeconds),
+      expiresInSeconds: ctx.config.adminTokenTtlSeconds,
     };
   });
 
@@ -447,7 +443,7 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
   // The latest code per phone that can still be used: not consumed, not expired, not locked by wrong guesses.
   app.get('/api/admin/login-codes', adminOnly, async () => {
     const usable = (await ctx.repo.listActiveOtps(new Date().toISOString()))
-      .filter((o: OtpCodeRecord) => (o.failedAttempts ?? 0) < OTP_MAX_WRONG_GUESSES)
+      .filter((o: OtpCodeRecord) => (o.failedAttempts ?? 0) < ctx.config.otpMaxWrongGuesses)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     const latest = new Map<string, OtpCodeRecord>();
     for (const otp of usable) {

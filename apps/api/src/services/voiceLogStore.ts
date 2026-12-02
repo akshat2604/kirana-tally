@@ -26,8 +26,6 @@ import {
  */
 
 const MONTH_RE = /^\d{4}-\d{2}/;
-/** Spec 4.7: unpinned audio kept per shop. */
-const MAX_AUDIO_PER_SHOP = 100;
 
 function monthOf(iso: string): string {
   return MONTH_RE.test(iso) ? iso.slice(0, 7) : 'unknown';
@@ -83,7 +81,15 @@ function isLabelLine(value: unknown): value is LabelLine {
 }
 
 export class FileVoiceLogStore implements VoiceLogStoreWithAudio {
-  constructor(private readonly rootDir: string) {}
+  private readonly maxAudioPerShop: number;
+
+  /** `maxAudioPerShop` (voiceLog.maxAudioPerShop, spec 4.7): unpinned audio kept per shop. */
+  constructor(
+    private readonly rootDir: string,
+    options: { maxAudioPerShop?: number } = {},
+  ) {
+    this.maxAudioPerShop = options.maxAudioPerShop ?? 100;
+  }
 
   private audioDir(shopId: string, month: string): string {
     return path.join(this.rootDir, 'audio', safeSegment(shopId), month);
@@ -101,7 +107,7 @@ export class FileVoiceLogStore implements VoiceLogStoreWithAudio {
     await mkdir(dir, { recursive: true });
     await writeFile(path.join(dir, fileName), input.bytes);
     // Spec 4.7: keep at most 100 unpinned recordings per shop. A prune failure never fails the save.
-    await this.pruneAudio(input.shopId, MAX_AUDIO_PER_SHOP).catch(() => 0);
+    await this.pruneAudio(input.shopId, this.maxAudioPerShop).catch(() => 0);
     return {
       path: path.posix.join('audio', safeSegment(input.shopId), month, fileName),
       mimeType: input.mimeType,
@@ -115,7 +121,7 @@ export class FileVoiceLogStore implements VoiceLogStoreWithAudio {
    * `<rootDir>/pinned.json` (replay cases) are never deleted and do not count toward `keep`.
    * Text records are untouched. Returns the number of files deleted.
    */
-  async pruneAudio(shopId: string, keep = MAX_AUDIO_PER_SHOP): Promise<number> {
+  async pruneAudio(shopId: string, keep = this.maxAudioPerShop): Promise<number> {
     const pinned = await this.readPinnedIds();
     const shopDir = path.join(this.rootDir, 'audio', safeSegment(shopId));
     let months: string[];

@@ -66,6 +66,8 @@ export interface KnowledgeServiceOptions {
   adminStore?: AdminStore;
   /** Pulls Tally sales vouchers. Omit to rebuild from stored data only. Throws when Tally is unreachable. */
   pullVouchers?: (shopId: string, range: TallyPullRange) => Promise<TallyVoucherLine[]>;
+  /** tally.firstPullDays: how far back the first pull goes. Default 90. */
+  tallyFirstPullDays?: number;
   now?: () => Date;
 }
 
@@ -193,7 +195,7 @@ export function createKnowledgeService(opts: KnowledgeServiceOptions): Knowledge
     const stored = await store.listTallyVoucherLines(shopId);
     const newest = stored.reduce<string | undefined>((max, l) => (max === undefined || l.voucherDate > max ? l.voucherDate : max), undefined);
     const to = isoDay(today);
-    const from = newest ?? isoDay(addDays(today, -TALLY_FIRST_PULL_DAYS));
+    const from = newest ?? isoDay(addDays(today, -(opts.tallyFirstPullDays ?? TALLY_FIRST_PULL_DAYS)));
     try {
       const pulled = await opts.pullVouchers(shopId, { from, to });
       // Invoices Kiran pushed to Tally are already in the Kiran sales lines: do not count them twice.

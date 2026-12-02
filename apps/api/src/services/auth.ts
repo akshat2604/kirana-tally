@@ -22,21 +22,8 @@ import {
   type VerifyOtpResult,
 } from '../types.js';
 
-const OTP_TTL_MS = 10 * 60 * 1000;
-/** A code is burnt after this many wrong guesses (the 6th guess, even if right, gets OTP_LOCKED). */
-export const OTP_MAX_WRONG_GUESSES = 5;
-/** Members-only: at most this many OTP requests per phone in any OTP_REQUEST_WINDOW_MS. */
-export const OTP_REQUEST_MAX = 5;
-export const OTP_REQUEST_WINDOW_MS = 60 * 60 * 1000;
-
-/**
- * TEMPORARY, TO BE REMOVED (owner, 2026-12-02): a fixed login PIN accepted for every phone, in every
- * environment, that never expires and is never used up. It exists only because the hosted server
- * cannot deliver OTPs yet (no SMS / WhatsApp OTP). Anyone who knows it and a member's phone number can
- * log in, so remove it (and tests/temp-master-pin.test.ts) as soon as WhatsApp OTP is built.
- * Tracked in AGENTS.md §6 and docs/superpowers/specs/2026-12-02-hosting-basics-design.md.
- */
-export const TEMP_MASTER_OTP = '120620';
+/** The OTP request limit is per hour (auth.otp.maxRequestsPerHour). */
+const HOUR_MS = 60 * 60 * 1000;
 
 function base64UrlEncode(input: string | Buffer): string {
   return Buffer.from(input)
@@ -66,9 +53,6 @@ function constantTimeEquals(a: string, b: string): boolean {
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
-
-/** Admin sessions last 12 hours (spec §4.3). */
-export const ADMIN_TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
 export interface AdminTokenPayload {
   role: 'ADMIN';
@@ -113,9 +97,10 @@ function verifySignedJwt(secret: string, token: string): Record<string, unknown>
   return parsed as Record<string, unknown>;
 }
 
-export function signAdminToken(secret: string, nowMs: number = Date.now()): string {
+/** Admin sessions last `ttlSeconds` (config admin.tokenTtlSeconds). */
+export function signAdminToken(secret: string, ttlSeconds: number, nowMs: number = Date.now()): string {
   const iat = Math.floor(nowMs / 1000);
-  return signJwt(secret, { role: 'ADMIN', iat, exp: iat + ADMIN_TOKEN_TTL_SECONDS });
+  return signJwt(secret, { role: 'ADMIN', iat, exp: iat + ttlSeconds });
 }
 
 /**
@@ -223,14 +208,14 @@ export class AuthService implements AuthServiceInterface {
     }
 
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + OTP_TTL_MS).toISOString();
+    const expiresAt = new Date(now.getTime() + this.config.otpTtlSeconds * 1000).toISOString();
     const code = String(randomInt(100000, 1000000));
 
     // Counted for every phone under members-only (member or not), so the limit reveals nothing about membership.
     if (this.config.loginPolicy === 'members-only') {
       const key = `otp-request:${digits}`;
-      const sinceIso = new Date(now.getTime() - OTP_REQUEST_WINDOW_MS).toISOString();
-      if ((await this.repo.countAuthAttempts(key, sinceIso)) >= OTP_REQUEST_MAX) {
+      const sinceIso = new Date(now.getTime() - HOUR_MS).toISOString();
+      if ((await this.repo.countAuthAttempts(key, sinceIso)) >= this.config.otpMaxRequestsPerHour) {
         throw new AppError(429, 'TOO_MANY_OTP_REQUESTS', 'Too many OTP requests for this number; try again later');
       }
       await this.repo.recordAuthAttempt(key, now.toISOString());
@@ -271,7 +256,8 @@ export class AuthService implements AuthServiceInterface {
     // The stored code is consumed only after the membership gate below, so a refused phone keeps its code.
     let consumeOtpId: string | undefined;
     // TEMPORARY, TO BE REMOVED: the fixed PIN skips the stored-code checks and uses nothing up.
-    if (!constantTimeEquals(TEMP_MASTER_OTP, otpInput)) {
+    const pin = this.config.tempMasterOtp;
+    if (!pin || !constantTimeEquals(pin, otpInput)) {
       const latest = await this.repo.getLatestActiveOtp(trimmedPhone);
       if (!latest) {
         throw new AppError(401, 'INVALID_OTP', 'No active OTP found for this phone number');
@@ -280,9 +266,9 @@ export class AuthService implements AuthServiceInterface {
         throw new AppError(401, 'OTP_EXPIRED', 'OTP has expired; please request a new OTP');
       }
       // Count this guess first (atomic in the repository), then compare. Parallel guesses each get a
-      // distinct count, so at most OTP_MAX_WRONG_GUESSES of them can reach the comparison.
+      // distinct count, so at most otpMaxWrongGuesses of them can reach the comparison.
       const guessNumber = await this.repo.incrementOtpFailedAttempts(latest.id);
-      if (guessNumber > OTP_MAX_WRONG_GUESSES) {
+      if (guessNumber > this.config.otpMaxWrongGuesses) {
         throw new AppError(401, 'OTP_LOCKED', 'Too many wrong codes; please request a new OTP');
       }
       if (!constantTimeEquals(latest.code, otpInput)) {

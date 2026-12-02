@@ -33,6 +33,7 @@ import {
   type ImportedStockItem,
 } from '@kirana/tally-xml';
 import { MockTallyMasterSource } from '../services/tallyMasterSource.js';
+import { loadResolvedConfig } from '../platform/config/index.js';
 import {
   generateDemoSales,
   renderVoucherRegisterXml,
@@ -386,7 +387,7 @@ const isEntrypoint =
   import.meta.url === pathToFileURL(process.argv[1]).href;
 
 if (isEntrypoint) {
-  const port = Number(process.env['TALLY_MOCK_PORT'] ?? 9000);
+  const port = loadResolvedConfig().settings.tally.mock.port;
   startMockTallyServer({ port })
     .then((mock) => {
       console.log(`Mock TallyPrime running at ${mock.url} (company "${MOCK_TALLY_COMPANY_NAME}")`);

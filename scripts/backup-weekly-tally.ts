@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Weekly Tally XML backup for one shop.
 //
 // Calls the read-only export endpoints and writes dated XML files:
@@ -12,17 +11,18 @@
 // Optional env:
 //   BACKUP_DIR    output directory (default ./backups/<YYYY-MM-DD>)
 //
-// Usage:  API_BASE_URL=... API_TOKEN=... SHOP_ID=... node scripts/backup-weekly-tally.mjs
+// Usage:  API_BASE_URL=... API_TOKEN=... SHOP_ID=... npx tsx scripts/backup-weekly-tally.ts
 // Never passes markExported, so the backup does not change export state.
 // TODO: email the files to the owner (not implemented yet; see docs/DEPLOY.md).
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { loadResolvedConfig } from '../apps/api/src/platform/config/index.js';
 
-function requireEnv(name) {
-  const value = process.env[name]?.trim();
+// Settings come from the config loader (ADR 0005): scripts.weeklyTallyBackup.* and database.backup.dir (loaded inside main).
+function required(name: string, value: string | undefined): string {
   if (!value) {
-    console.error(`Missing required env var ${name}`);
+    console.error(`Missing required setting ${name}`);
     process.exit(1);
   }
   return value;
@@ -35,7 +35,7 @@ function localDateStamp(date = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-async function fetchXml(baseUrl, token, path) {
+async function fetchXml(baseUrl: string, token: string, path: string) {
   const response = await fetch(`${baseUrl}${path}`, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -50,12 +50,12 @@ async function fetchXml(baseUrl, token, path) {
 }
 
 async function main() {
-  const baseUrl = requireEnv('API_BASE_URL').replace(/\/+$/, '');
-  const token = requireEnv('API_TOKEN');
-  const shopId = requireEnv('SHOP_ID');
-  const outDir = resolve(
-    process.env.BACKUP_DIR?.trim() || join('backups', localDateStamp()),
-  );
+  const { settings } = loadResolvedConfig();
+  const w = settings.scripts.weeklyTallyBackup;
+  const baseUrl = required('API_BASE_URL', w.apiBaseUrl).replace(/\/+$/, '');
+  const token = required('API_TOKEN', w.apiToken);
+  const shopId = required('SHOP_ID', w.shopId);
+  const outDir = resolve(settings.database.backup.dir || join('backups', localDateStamp()));
 
   await mkdir(outDir, { recursive: true });
 

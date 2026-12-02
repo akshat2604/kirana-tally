@@ -10,6 +10,7 @@ COPY packages ./packages
 COPY apps ./apps
 COPY services ./services
 COPY tsconfig.base.json ./
+COPY config/application.yaml config/application-production.yaml ./config/
 RUN npm ci
 # Admin is built before pruning because vite is a devDependency; its output is static files.
 RUN npm run build \
@@ -35,6 +36,9 @@ COPY --from=build /app/apps/api/package.json ./apps/api/package.json
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 # Migrations are read at startup (postgres-repository.ts resolves ../../drizzle).
 COPY --from=build /app/apps/api/drizzle ./apps/api/drizzle
+# Server settings (ADR 0005). Never application-local*.yaml: that is a developer's own file.
+COPY --from=build /app/config/application.yaml ./config/application.yaml
+COPY --from=build /app/config/application-production.yaml ./config/application-production.yaml
 # Admin web app, served at /admin from apps/api/dist/../../admin/dist (server.ts DEFAULT_ADMIN_DIST).
 COPY --from=build /app/apps/admin/package.json ./apps/admin/package.json
 COPY --from=build /app/apps/admin/dist ./apps/admin/dist

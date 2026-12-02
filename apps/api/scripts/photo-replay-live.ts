@@ -11,6 +11,7 @@
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { loadResolvedConfig } from '../src/platform/config/index.js';
 import { fileURLToPath } from 'node:url';
 import type { StockItem } from '@kirana/shared';
 import { GeminiService } from '../src/services/gemini.js';
@@ -26,8 +27,9 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = path.join(here, '..', 'tests', 'photo-replay', 'cases');
-const VOICE_ROOT = process.env.VOICE_LOG_DIR ?? path.resolve(here, '..', '..', '..', 'data', 'voice-log');
-const CATALOG_PATH = process.env.PHOTO_CATALOG ?? path.join(VOICE_ROOT, 'photo-replay-catalog.json');
+const RESOLVED = loadResolvedConfig();
+const VOICE_ROOT = RESOLVED.config.voiceLogDir;
+const CATALOG_PATH = RESOLVED.settings.scripts.photoReplay.catalogPath ?? path.join(VOICE_ROOT, 'photo-replay-catalog.json');
 const SHOP_ID = 'shop-bhuta-pan';
 
 interface Args {
@@ -138,7 +140,7 @@ function round(n: number): string {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = RESOLVED.config.geminiApiKey;
   if (!apiKey) {
     console.error('GEMINI_API_KEY is not set; the photo replay needs the real Gemini.');
     process.exit(1);
@@ -157,7 +159,7 @@ async function main(): Promise<void> {
   };
   const records = indexPhotoRecords();
   const cases = loadCases().filter((c) => !args.only || args.only.has(c.id));
-  const gemini = new GeminiService({ apiKey, temperature: args.temperature });
+  const gemini = new GeminiService({ apiKey, model: RESOLVED.config.geminiModel, temperature: args.temperature });
 
   const label = [
     args.photoRules ? 'rules' : 'no-rules',

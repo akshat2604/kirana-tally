@@ -9,7 +9,7 @@ import { logBackground } from '../platform/logging.js';
 
 export const BACKUPS_TO_KEEP = 7;
 const BACKUP_NAME_RE = /^kiran-db-\d{4}-\d{2}-\d{2}\.tar\.gz$/;
-const CHECK_EVERY_MS = 60 * 60 * 1000;
+const DEFAULT_CHECK_EVERY_SECONDS = 60 * 60;
 
 type Dump = () => Promise<Blob>;
 
@@ -34,17 +34,22 @@ export async function backupOnce(params: {
 }
 
 /** Backs up now, then checks hourly for a new day. Returns a stop function that waits for a running backup. */
-export function startDailyBackups(dump: Dump, dir: string): () => Promise<void> {
+export function startDailyBackups(
+  dump: Dump,
+  dir: string,
+  options: { keep?: number; checkEverySeconds?: number } = {},
+): () => Promise<void> {
+  const { keep = BACKUPS_TO_KEEP, checkEverySeconds = DEFAULT_CHECK_EVERY_SECONDS } = options;
   let running: Promise<unknown> = Promise.resolve();
   const run = () => {
-    running = backupOnce({ dump, dir })
+    running = backupOnce({ dump, dir, keep })
       .then((file) => {
         if (file) console.log(`[backup] database saved to ${file}`);
       })
       .catch((error: unknown) => logBackground(error, { job: 'db-backup' }));
   };
   run();
-  const timer = setInterval(run, CHECK_EVERY_MS);
+  const timer = setInterval(run, checkEverySeconds * 1000);
   timer.unref();
   return async () => {
     clearInterval(timer);

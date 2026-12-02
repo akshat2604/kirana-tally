@@ -5,13 +5,13 @@ import { buildServer } from '../src/server.js';
 import { loadConfig } from '../src/config.js';
 import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
 
-const PIN = '120620';
+const PIN = '654321';
 
 let app: FastifyInstance | undefined;
 
 async function startServer(config: Record<string, unknown>): Promise<FastifyInstance> {
   const built = await buildServer({
-    config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined, ...config } as never,
+    config: { nodeEnv: 'test', seedDemoShop: true, databaseUrl: undefined, tempMasterOtp: PIN, ...config } as never,
     logger: false,
   });
   app = built.app;

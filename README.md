@@ -65,13 +65,9 @@ npm test
 npm run generate:sample-xml
 ```
 
-### 2. Configure Environment (`.env`)
+### 2. Configure settings (`config/`)
 
-Copy `.env.example` to `.env`:
-
-```bash
-cp .env.example .env
-```
+Settings live in `config/application*.yaml` (see AGENTS.md §3 Configuration). For your own values and secrets copy `config/application-local.example.yaml` to `config/application-local.yaml` (git-ignored). An old `.env` can be moved with `npm run config:from-env`; environment variables still override the files.
 
 - **Zero-config local dev**: Leaving `DATABASE_URL` and `GEMINI_API_KEY` unset automatically boots `@kirana/api` with a transactional in-memory repository seeded with a Rajasthan kirana demo shop and a deterministic `@kirana/shared` text parser fallback.
 - **PostgreSQL**: Set `DATABASE_URL` to connect Drizzle ORM to PostgreSQL (`SELECT ... FOR UPDATE` atomic counters).

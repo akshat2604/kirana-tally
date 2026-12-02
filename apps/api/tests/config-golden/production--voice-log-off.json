@@ -1,0 +1,40 @@
+{
+  "config": {
+    "adminLoginMaxAttempts": 5,
+    "adminLoginWindowSeconds": 60,
+    "adminTokenTtlSeconds": 43200,
+    "backupCheckEverySeconds": 3600,
+    "backupKeep": 7,
+    "blobStore": {
+      "kind": "file"
+    },
+    "bodyLimitBytes": 26214400,
+    "correctionLogDir": "<repo>/data/corrections",
+    "correctionLogEnabled": true,
+    "geminiBaseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
+    "geminiModel": "gemini-3.5-flash-lite",
+    "geminiPricing": {
+      "inputPerMillionUsd": 0.1,
+      "outputPerMillionUsd": 0.4,
+      "usdInr": 84
+    },
+    "host": "0.0.0.0",
+    "jwtExpiresInSeconds": 2592000,
+    "jwtSecret": "prod-jwt-secret",
+    "loginPolicy": "members-only",
+    "nodeEnv": "production",
+    "otpMaxRequestsPerHour": 5,
+    "otpMaxWrongGuesses": 5,
+    "otpTtlSeconds": 600,
+    "port": 4000,
+    "seedDemoShop": false,
+    "tallyFirstPullDays": 90,
+    "tallyTimeoutMs": 15000,
+    "tallyUrl": "http://localhost:9000",
+    "voiceLogDir": "<repo>/data/voice-log",
+    "voiceLogEnabled": false,
+    "voiceLogMaxAudioPerShop": 100,
+    "whatsappMaxBotMessageIdsPerDraft": 20,
+    "whatsappVerifyToken": "kiran-whatsapp-verify-token"
+  }
+}

@@ -20,7 +20,6 @@ coverage/
 .env
 .env.local
 .env.*.local
-!.env.example
 
 # Expo & React Native
 .expo/
@@ -64,3 +63,6 @@ Thumbs.db
 data/
 # Local on-disk PGlite database (DATABASE_URL=file:./data/kiran-db)
 data/kiran-db/
+
+# Developer-local server settings (ADR 0005)
+config/application-local.yaml

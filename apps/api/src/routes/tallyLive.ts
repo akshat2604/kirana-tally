@@ -20,10 +20,12 @@ export function registerTallyLiveRoutes(app: FastifyInstance, ctx: AppContext): 
   const knowledge = createKnowledgeService({
     repo,
     adminStore: ctx.adminStore,
+    tallyFirstPullDays: ctx.config.tallyFirstPullDays,
     pullVouchers: (shopId, range) => connector.pullVouchers(shopId, range),
   });
   const connector = new TallyConnector({
     url: ctx.config.tallyUrl,
+    timeoutMs: ctx.config.tallyTimeoutMs,
     repo,
     tallyService,
     fetchImpl: ctx.fetchImpl,

@@ -330,6 +330,7 @@ export function registerAiRoutes(app: FastifyInstance, ctx: AppContext): void {
     new GeminiService({
       apiKey: ctx.config.geminiApiKey,
       model: ctx.config.geminiModel,
+      apiBaseUrl: ctx.config.geminiBaseUrl,
       fetchFn: ctx.fetchImpl,
       onUsage: (usage) => {
         usages.push(usage);

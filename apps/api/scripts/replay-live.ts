@@ -9,6 +9,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { loadResolvedConfig } from '../src/platform/config/index.js';
 import { fileURLToPath } from 'node:url';
 import { MemoryRepository, seedDemoKiranaShop } from '../src/db/index.js';
 import { GeminiService } from '../src/services/gemini.js';
@@ -16,7 +17,8 @@ import { scoreCase, type ReplayCase } from '../tests/voice-replay/score.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = path.join(here, '..', 'tests', 'voice-replay', 'cases');
-const VOICE_ROOT = process.env.VOICE_LOG_DIR ?? path.resolve(here, '..', '..', '..', 'data', 'voice-log');
+const RESOLVED = loadResolvedConfig();
+const VOICE_ROOT = RESOLVED.config.voiceLogDir;
 
 interface StoredRecord {
   id: string;
@@ -50,7 +52,7 @@ function indexRecordings(): Map<string, StoredRecord> {
 }
 
 async function main(): Promise<void> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = RESOLVED.config.geminiApiKey;
   if (!apiKey) {
     console.error('GEMINI_API_KEY is not set; the live replay needs the real Gemini.');
     process.exit(1);
@@ -81,7 +83,7 @@ async function main(): Promise<void> {
     parties: await repo.listParties(shop.id),
     benchmarks: await repo.listGlobalPriceBenchmarks(),
   };
-  const gemini = new GeminiService({ apiKey, model: process.env.GEMINI_MODEL });
+  const gemini = new GeminiService({ apiKey, model: RESOLVED.config.geminiModel });
 
   // `--live-only`: only confirmed cases marked replay: "live". `--only=<id,id>`: just those cases.
   // The pinned list above always covers every case with audio, so the pruner never deletes the rest.

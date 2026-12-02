@@ -4,11 +4,13 @@
 .git
 .env
 .env.*
-!.env.example
+config/application-local*.yaml
 .tools
 .claude
 backups
 /data
+data/
+.superpowers
 docs
 **/*.log
 **/.DS_Store

@@ -2,6 +2,10 @@
 
 Target: one App Platform service (region `blr`, `basic-xxs`) built from the root `Dockerfile`, plus a managed Postgres 16 database. Spec: `.do/app.yaml`. Nothing here has been deployed yet. `.do/app.yaml` was written by hand and was **not validated with `doctl`** (it is not installed on the dev Mac); it does parse as YAML. CI builds the Docker image on every push (`.github/workflows/ci.yml`).
 
+## 0. Where settings come from
+
+The image ships `config/application.yaml` and `config/application-production.yaml` (never `application-local*.yaml`). On App Platform `NODE_ENV=production` selects the production profile (or set `KIRAN_PROFILE`). **Environment variables still override the files**, so everything below keeps working. Secrets (`JWT_SECRET`, `GEMINI_API_KEY`, `WHATSAPP_*`, `ADMIN_PASSWORD`, `SENTRY_DSN`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `TEMP_MASTER_OTP`) stay in the DigitalOcean encrypted settings, never in a file. Every setting is documented in `config/application.yaml`; `npm run config:print -- --profile production` shows the merged result with secrets masked.
+
 ## 1. One-time setup (owner)
 
 1. Create a DigitalOcean account and add a payment method. Enable 2FA.
@@ -54,7 +58,7 @@ With `LOGIN_POLICY=members-only` (the production default) a phone can log in onl
 3. Add each member: phone and role. Remove a member with the remove button (that phone can no longer log in).
 4. To let a shopkeeper in: they request a code in the app; the Logins page lists the latest unexpired, unused code per phone (refreshes every 5 seconds). Read it to them on a call. Codes are shown only there, never logged.
 
-**Temporary PIN warning:** `120620` (`TEMP_MASTER_OTP`, `apps/api/src/services/auth.ts`) logs in any phone **that is a member** with no code, in production too, never expires and is not limited. Under members-only it cannot open a shop for a non-member. It still means anyone who knows it and a member's phone number can log in, so do not share it. It is removed when WhatsApp OTP lands (AGENTS.md section 6 item 55).
+**Temporary PIN warning:** the fixed PIN (`TEMP_MASTER_OTP` in the environment, `auth.tempMasterOtp`; unset means no PIN) logs in any phone **that is a member** with no code, in production too, never expires and is not limited. Under members-only it cannot open a shop for a non-member. It still means anyone who knows it and a member's phone number can log in, so do not share it. It is removed when WhatsApp OTP lands (AGENTS.md section 6 item 55).
 
 ## 3. Point WhatsApp at the API
 
@@ -75,14 +79,14 @@ Meta calls the URL once to verify it. If verification fails, check `WHATSAPP_VER
 
   ```bash
   API_BASE_URL=https://<app-url> API_TOKEN=<token> SHOP_ID=<shop-id> \
-    node scripts/backup-weekly-tally.mjs
+    npx tsx scripts/backup-weekly-tally.ts
   ```
 
   `API_TOKEN` comes from `POST /api/auth/verify-otp`. The script only reads; it never sets `markExported`.
 - **Scheduling:** a cron entry on any always-on machine works, for example Sundays at 02:00 IST (20:30 UTC Saturday):
 
   ```cron
-  30 20 * * 6 cd /path/to/kirana-tally && API_BASE_URL=... API_TOKEN=... SHOP_ID=... node scripts/backup-weekly-tally.mjs >> backups/cron.log 2>&1
+  30 20 * * 6 cd /path/to/kirana-tally && API_BASE_URL=... API_TOKEN=... SHOP_ID=... npx tsx scripts/backup-weekly-tally.ts >> backups/cron.log 2>&1
   ```
 
   Keep the token in a file readable only by you, not in a shared crontab. A DigitalOcean scheduled job is an alternative; this is not set up in `.do/app.yaml`.
@@ -92,7 +96,7 @@ Meta calls the URL once to verify it. If verification fails, check `WHATSAPP_VER
 
 `GeminiService` accepts an `onUsage` hook and reports token counts and an INR estimate per call. Nothing is wired to routes and nothing is logged by default.
 
-Price env vars (all optional):
+Price settings (`gemini.pricing` in `config/application.yaml`; these env vars still override, all optional):
 
 | Variable | Default | Meaning |
 |---|---|---|

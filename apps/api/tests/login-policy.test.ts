@@ -6,7 +6,7 @@ import { DEMO_OWNER_PHONE, DEMO_SHOP_ID } from '../src/db/index.js';
 import type { KiranRepository } from '../src/db/repository.js';
 import type { ShopRecord, UserRole } from '../src/types.js';
 
-const PIN = '120620';
+const PIN = '654321';
 const STRANGER_PHONE = '+919999900001';
 const STAFF_PHONE = '+919999900002';
 
@@ -46,7 +46,7 @@ async function addMember(
 
 async function startServer(loginPolicy: 'open' | 'members-only') {
   return buildServer({
-    config: { nodeEnv: 'test', loginPolicy, seedDemoShop: true, databaseUrl: undefined },
+    config: { nodeEnv: 'test', loginPolicy, seedDemoShop: true, databaseUrl: undefined, tempMasterOtp: PIN },
     logger: false,
   });
 }
