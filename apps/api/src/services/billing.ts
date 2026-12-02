@@ -26,6 +26,8 @@ import {
 import { mergeDrafts } from './billing/draftMerge.js';
 import { getInvoice, listInvoices } from './billing/invoices.js';
 import { createReceipt, listReceipts } from './billing/receipts.js';
+import { JobRuntime } from '../platform/jobs/index.js';
+import { registerBillingJobs } from './billing/jobs.js';
 import { type CorrectionLogStore } from './correctionLog.js';
 import { type VoiceLogStore } from '@kirana/knowledge';
 import {
@@ -48,12 +50,24 @@ export class BillingServiceImpl implements BillingService {
     private readonly voiceLog?: VoiceLogStore,
     private readonly adminStore: AdminStore = new MemoryAdminStore(),
     private readonly correctionLog?: CorrectionLogStore,
+    jobs?: Pick<JobRuntime, 'afterCommit'>,
   ) {
+    // Without a shared runtime (tests, scripts) bill follow-ups run inline right after the commit.
+    let runner = jobs;
+    if (!runner) {
+      const inline = new JobRuntime({
+        repo, mode: 'inline', workerId: 'billing-inline', pollMs: 2000, batchSize: 10,
+        leaseMs: 300_000, maxAttempts: 5, backoffMs: [30_000], shutdownWaitMs: 1000,
+      });
+      registerBillingJobs(inline, repo, { benchmarkDelayMs: 0, voiceLog: this.voiceLog, correctionLog: this.correctionLog });
+      runner = inline;
+    }
     this.deps = {
       repo: this.repo,
       voiceLog: this.voiceLog,
       adminStore: this.adminStore,
       correctionLog: this.correctionLog,
+      jobs: runner,
     };
   }
 

@@ -5,6 +5,7 @@ import {
   type CounterSyncInvoiceInput,
   type CounterSyncItemResult,
   type ShopRecord,
+  type JobRecord,
 } from '../../types.js';
 import { resolvePhoneParty } from '../phoneParty.js';
 import { logBackground } from '../../platform/logging.js';
@@ -13,7 +14,7 @@ import { type BillingDeps, ensureShop, round3 } from './common.js';
 import { returnKachaStock } from './drafts.js';
 import { enrichLines, finalizeInvoiceInTx } from './invoices.js';
 import { kachaLedgerEventId } from './outboxStatus.js';
-import { labelVoiceLogsSafely, recordPricesSafely } from './sideEffects.js';
+import { enqueueBillFollowUps } from './jobs.js';
 import {
   type FinalizedInvoice,
   type InvoiceLineInput,
@@ -37,6 +38,7 @@ export async function syncCounterInvoices(
   for (const input of invoicesInput) {
     const pakkaLines = input.lines ?? [];
     const kachaLines = input.kachaLines ?? [];
+    let followUps: JobRecord[] = [];
     const save = deps.repo.withShopTransaction(shopId, async (tx) => {
       const shop = await ensureShop(tx, shopId);
       const existing = await tx.getInvoiceByClientEventId(shopId, input.clientEventId);
@@ -111,6 +113,9 @@ export async function syncCounterInvoices(
         });
       }
 
+      // Queued in the bill's transaction: a rolled-back bill leaves no job.
+      followUps = created ? await enqueueBillFollowUps(tx, shopId, created, deps.voiceLog ? input.voiceLogIds : undefined) : [];
+
       if (openDraft) {
         await tx.upsertDraft({
           ...openDraft,
@@ -148,8 +153,7 @@ export async function syncCounterInvoices(
     if (outcome.status === 'CREATED') {
       syncedCount += 1;
       if (outcome.invoice) {
-        await recordPricesSafely(deps, shopId, outcome.invoice);
-        await labelVoiceLogsSafely(deps, shopId, input.voiceLogIds, outcome.invoice);
+        await deps.jobs.afterCommit(followUps);
       }
       if (input.kachaLines && input.kachaLines.length > 0 && (input.voucherType ?? 'SALES') === 'SALES') {
         try {

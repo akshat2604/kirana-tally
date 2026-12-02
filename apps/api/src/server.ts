@@ -8,6 +8,9 @@ import multipart from '@fastify/multipart';
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
 import { ZodError } from 'zod';
 import { captureServerError } from './platform/sentry.js';
+import { BENCHMARK_DELAY_MS, registerBillingJobs } from './services/billing/jobs.js';
+import { JobRuntime } from './platform/jobs/index.js';
+import { registerMaintenanceJobs } from './services/maintenance/jobs.js';
 import { loadConfig, type AppConfig } from './config.js';
 import { createRepository, MemoryAdminStore, PostgresRepository } from './db/index.js';
 import type { AdminStore } from './db/adminStore.js';
@@ -17,6 +20,7 @@ import { registerAiRoutes } from './routes/ai.js';
 import { registerCorrectionRoutes } from './routes/correctionRoutes.js';
 import { registerCoreRoutes } from './routes/core.js';
 import { registerPdfRoutes } from './routes/pdf.js';
+import { registerJobRoutes } from './routes/jobs.js';
 import { registerTallyLiveRoutes } from './routes/tallyLive.js';
 import { registerVoiceLogRoutes } from './routes/voiceLog.js';
 import { registerWhatsappRoutes } from './routes/whatsapp.js';
@@ -109,14 +113,33 @@ export function createAppContext(
   const adminStore =
     extras.adminStore ??
     (repo instanceof PostgresRepository ? repo.createAdminStore() : new MemoryAdminStore());
+  const jobs = new JobRuntime({
+    repo,
+    mode: config.jobs.mode,
+    workerId: `${process.pid}-${randomUUID().slice(0, 8)}`,
+    pollMs: config.jobs.pollMs,
+    batchSize: config.jobs.batchSize,
+    leaseMs: config.jobs.leaseMs,
+    maxAttempts: config.jobs.maxAttempts,
+    backoffMs: config.jobs.backoffMs,
+    shutdownWaitMs: config.jobs.shutdownWaitMs,
+    onDead: (job, error) => captureServerError(error, { route: `job:${job.kind}`, ...(job.shopId ? { shopId: job.shopId } : {}) }),
+  });
+  registerBillingJobs(jobs, repo, {
+    benchmarkDelayMs: config.jobs.mode === 'worker' ? BENCHMARK_DELAY_MS : 0,
+    ...(voiceLog ? { voiceLog } : {}),
+    ...(correctionLog ? { correctionLog } : {}),
+  });
+  registerMaintenanceJobs(jobs, { voiceLog, keepDoneDays: config.jobs.keepDoneDays });
   return {
     config,
     repo,
     adminStore,
+    jobs,
     authService,
     authMiddleware: createAuthMiddleware(authService, repo),
     catalogService: new CatalogService(repo),
-    billingService: new BillingServiceImpl(repo, voiceLog, adminStore, correctionLog),
+    billingService: new BillingServiceImpl(repo, voiceLog, adminStore, correctionLog, jobs),
     tallyService: new TallyService(repo),
     ...(voiceLog ? { voiceLog } : {}),
     ...(correctionLog ? { correctionLog } : {}),
@@ -241,12 +264,16 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
     await registerAdminApp(app, options.adminDistDir ?? DEFAULT_ADMIN_DIST);
   }
   registerTallyLiveRoutes(app, ctx);
+  registerJobRoutes(app, ctx);
   registerVoiceLogRoutes(app, ctx);
   await registerAiRoutes(app, ctx);
   await registerWhatsappRoutes(app, ctx);
   await registerPdfRoutes(app, ctx);
 
+  if (config.jobs.mode === 'worker' && config.nodeEnv !== 'test') ctx.jobs.start();
+
   app.addHook('onClose', async () => {
+    await ctx.jobs.stop();
     await repo.close();
   });
 

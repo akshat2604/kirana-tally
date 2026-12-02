@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   doublePrecision,
@@ -591,6 +592,32 @@ export const correctionEvents = pgTable(
   (table) => [index('correction_events_shop_at_idx').on(table.shopId, table.at)],
 );
 
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: text('id').primaryKey(),
+    kind: text('kind').notNull(),
+    shopId: text('shop_id'),
+    dedupeKey: text('dedupe_key'),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: text('status').notNull(),
+    attempts: integer('attempts').notNull().default(0),
+    maxAttempts: integer('max_attempts').notNull().default(5),
+    runAfter: text('run_after').notNull(),
+    lockedUntil: text('locked_until'),
+    lockedBy: text('locked_by'),
+    lastError: text('last_error'),
+    createdAt: text('created_at').notNull(),
+    finishedAt: text('finished_at'),
+  },
+  (table) => [
+    index('jobs_status_run_after_idx').on(table.status, table.runAfter),
+    uniqueIndex('jobs_queued_dedupe_idx')
+      .on(table.kind, table.dedupeKey)
+      .where(sql`${table.status} = 'QUEUED' AND ${table.dedupeKey} IS NOT NULL`),
+  ],
+);
+
 export const dbSchema = {
   shops,
   users,
@@ -619,4 +646,5 @@ export const dbSchema = {
   voiceLogRecords,
   voiceLogLabels,
   correctionEvents,
+  jobs,
 };

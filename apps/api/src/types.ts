@@ -569,6 +569,18 @@ export interface TallyServiceInterface {
 // Server Context & Route Plugin Registrar Signatures
 // ---------------------------------------------------------------------------
 
+/** What routes and services need from the job runtime (`platform/jobs`). */
+export interface JobRunner {
+  /** Call with the jobs enqueued inside a transaction, after it committed. Never throws. */
+  afterCommit(jobs: JobRecord[]): Promise<void>;
+  /** Registers the handler for a job kind. */
+  register(kind: string, handler: (job: JobRecord, ctx: { repo: KiranRepository; log: (msg: string) => void }) => Promise<void>): void;
+  /** Runs due schedules and one batch now (tests and the worker loop). */
+  tick(): Promise<number>;
+  start(): void;
+  stop(): Promise<void>;
+}
+
 export interface AppContext {
   config: AppConfig;
   repo: KiranRepository;
@@ -583,6 +595,8 @@ export interface AppContext {
   correctionLog?: CorrectionLogStore;
   /** Admin tables: AI usage, knowledge changes, parser reviews. */
   adminStore: AdminStore;
+  /** Background jobs (ADR 0003). */
+  jobs: JobRunner;
   /** Injectable fetch implementation (defaults to globalThis.fetch) for Gemini & WhatsApp APIs. */
   fetchImpl: typeof fetch;
   /** Optional injectable WhatsApp transport override for unit tests. */
@@ -609,4 +623,35 @@ declare module 'fastify' {
     /** Raw unparsed request bytes populated for JSON payloads (used for Meta X-Hub-Signature-256 verification). */
     rawBody?: Buffer;
   }
+}
+
+/** Background job states (ADR 0003). */
+export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'DEAD';
+
+/** All timestamps are canonical ISO strings (toISOString), compared as text in SQL. */
+export interface JobRecord {
+  id: string;
+  kind: string;
+  shopId: string | null;
+  dedupeKey: string | null;
+  payload: Record<string, unknown>;
+  status: JobStatus;
+  attempts: number;
+  maxAttempts: number;
+  runAfter: string;
+  lockedUntil: string | null;
+  lockedBy: string | null;
+  lastError: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface EnqueueJobInput {
+  kind: string;
+  shopId?: string | null;
+  payload: Record<string, unknown>;
+  /** At most one QUEUED job per (kind, dedupeKey). */
+  dedupeKey?: string;
+  runAfter?: string;
+  maxAttempts?: number;
 }

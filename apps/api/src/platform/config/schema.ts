@@ -58,6 +58,18 @@ export const SettingsSchema = z
       .strict(),
     voiceLog: z.object({ enabled: flag, dir: text.optional(), maxAudioPerShop: positiveInt }).strict(),
     correctionLog: z.object({ enabled: flag, dir: text.optional() }).strict(),
+    jobs: z
+      .object({
+        mode: z.string(),
+        pollMs: positiveInt,
+        batchSize: positiveInt,
+        leaseMs: positiveInt,
+        maxAttempts: positiveInt,
+        backoffMs: z.array(positiveInt).min(1),
+        keepDoneDays: positiveInt,
+        shutdownWaitMs: positiveInt,
+      })
+      .strict(),
     admin: z
       .object({
         password: text.optional(),
@@ -145,6 +157,16 @@ export const AppConfigSchema = z.object({
   tallyFirstPullDays: z.number(),
   backupKeep: z.number(),
   backupCheckEverySeconds: z.number(),
+  jobs: z.object({
+    mode: z.enum(['worker', 'inline']),
+    pollMs: z.number(),
+    batchSize: z.number(),
+    leaseMs: z.number(),
+    maxAttempts: z.number(),
+    backoffMs: z.array(z.number()),
+    keepDoneDays: z.number(),
+    shutdownWaitMs: z.number(),
+  }),
   voiceLogEnabled: z.boolean(),
   voiceLogDir: z.string(),
   correctionLogEnabled: z.boolean(),

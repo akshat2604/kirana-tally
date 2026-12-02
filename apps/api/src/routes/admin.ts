@@ -465,6 +465,23 @@ export function registerAdminRoutes(app: FastifyInstance, ctx: AppContext): void
     );
   });
 
+  // --- Background jobs: counts by kind and status, dead jobs, retry ------------------------
+
+  app.get('/api/admin/jobs', adminOnly, async (request: FastifyRequest) => {
+    const raw = Number((request.query as { hours?: string }).hours);
+    const hours = Number.isFinite(raw) && raw > 0 ? Math.min(raw, 24 * 30) : 24;
+    const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+    const [stats, deadJobs] = await Promise.all([ctx.repo.jobStats(since), ctx.repo.listDeadJobs(50)]);
+    // The payload can hold shop data; the page does not need it.
+    const dead = deadJobs.slice(0, 50).map(({ payload: _payload, ...rest }) => rest);
+    return { stats, dead };
+  });
+
+  app.post('/api/admin/jobs/:id/retry', adminOnly, async (request: FastifyRequest) => {
+    const { id } = request.params as { id: string };
+    return { retried: await ctx.repo.retryJob(id, new Date().toISOString()) };
+  });
+
   // --- Export (JSONL, see adminExport.ts) --------------------------------------------------
 
   registerAdminExportRoutes(app, ctx, adminOnly);

@@ -243,6 +243,7 @@ export function loadResolvedConfig(opts: LoadOptions = {}): ResolvedConfig {
     tallyFirstPullDays: s.tally.firstPullDays,
     backupKeep: s.database.backup.keep,
     backupCheckEverySeconds: s.database.backup.checkEverySeconds,
+    jobs: { ...s.jobs, mode: s.jobs.mode.trim().toLowerCase() === 'inline' ? 'inline' : 'worker' },
     voiceLogEnabled: logOn(s.voiceLog.enabled, s.voiceLog.dir),
     voiceLogDir,
     correctionLogEnabled: logOn(s.correctionLog.enabled, s.correctionLog.dir),

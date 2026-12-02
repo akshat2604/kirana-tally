@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   canonicalPriceKey,
   checkPriceOutlier,
@@ -74,12 +73,12 @@ export async function recordInvoicePrices(
   const source = sourceForChannel(invoice.channel);
   const observations: PriceObservation[] = [];
 
-  for (const line of invoice.lines) {
+  for (const [lineIndex, line] of invoice.lines.entries()) {
     const baseQty = line.baseQty ?? line.qty * (line.conversionFactor ?? 1);
     if (line.rate <= 0 || line.lineTotal <= 0 || baseQty <= 0) continue;
     const baseUnit = line.baseUnit ?? line.unit;
     observations.push({
-      id: `pobs_${randomUUID()}`,
+      id: `pobs_${invoice.id}_${lineIndex}`,
       shopId: shop.id,
       itemId: line.itemId,
       canonicalKey: canonicalPriceKey(line.itemName, baseUnit),
@@ -93,6 +92,7 @@ export async function recordInvoicePrices(
     });
   }
 
+  // Deterministic ids: a retried or concurrent run inserts nothing new.
   return repo.addPriceObservations(observations);
 }
 
@@ -106,13 +106,13 @@ export async function recordKachaPrices(
   slip: { clientEventId: string; lines: readonly InvoiceLineInput[]; observedAt: string },
 ): Promise<number> {
   const observations: PriceObservation[] = [];
-  for (const line of slip.lines) {
+  for (const [lineIndex, line] of slip.lines.entries()) {
     const baseQty = line.baseQty ?? line.qty * (line.conversionFactor ?? 1);
     const amount = line.overrideLineTotal ?? line.qty * line.rate;
     if (line.rate <= 0 || amount <= 0 || baseQty <= 0) continue;
     const baseUnit = line.baseUnit ?? line.unit;
     observations.push({
-      id: `pobs_${randomUUID()}`,
+      id: `pobs_kacha:${slip.clientEventId}_${lineIndex}`,
       shopId,
       itemId: line.itemId,
       canonicalKey: canonicalPriceKey(line.itemName, baseUnit),

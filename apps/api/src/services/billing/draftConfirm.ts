@@ -3,6 +3,7 @@ import {
   type ConfirmDraftOptions,
   type ConfirmDraftResult,
   type DraftBillRecord,
+  type JobRecord,
 } from '../../types.js';
 import { type ConfirmedDraftLine } from '../lineCorrections.js';
 import { type BillingDeps, ensureShop } from './common.js';
@@ -11,7 +12,7 @@ import { draftVerificationChecks } from './draftChecks.js';
 import { type DraftStoredLine, resolveDraftGst, stripDraftGstFields } from './draftGst.js';
 import { enrichLines, finalizeInvoiceInTx } from './invoices.js';
 import { kachaLedgerEventId, outboxStatusForShop } from './outboxStatus.js';
-import { labelAndLogDraftSafely, recordPricesSafely } from './sideEffects.js';
+import { enqueueBillFollowUps, enqueueDraftCorrections, enqueueVoiceLabel } from './jobs.js';
 import { type VoiceLogFinalLine } from '@kirana/knowledge';
 import { round2 } from '@kirana/shared';
 
@@ -22,6 +23,7 @@ export async function confirmDraft(
   options: ConfirmDraftOptions = {},
 ): Promise<ConfirmDraftResult> {
   // Set inside the transaction when this confirm writes the bill; used after it commits.
+  let followUps: JobRecord[] = [];
   let confirmedForLog:
     | { lines: ConfirmedDraftLine[]; labelLines: VoiceLogFinalLine[] }
     | undefined;
@@ -167,6 +169,8 @@ export async function confirmDraft(
       updatedAt: new Date().toISOString(),
     };
     await tx.upsertDraft(finalizedDraft);
+    // Queued in the confirm's transaction: a refused or rolled-back confirm leaves no job.
+    followUps = invoice ? await enqueueBillFollowUps(tx, shopId, invoice) : [];
 
     // Every confirmed line (pakka and kacha) is the owner's final reading of the bill.
     confirmedForLog = {
@@ -188,6 +192,21 @@ export async function confirmDraft(
       })),
     };
 
+    // Voice/photo drafts: label the voice-log record and log the owner's corrections, as jobs.
+    if (draft.mediaRef) {
+      const meta = { invoiceId: invoice?.id ?? '', invoiceNumber: invoice?.invoiceNumber ?? '' };
+      if (deps.voiceLog) {
+        followUps.push(await enqueueVoiceLabel(tx, shopId, {
+          ...meta, voiceLogIds: [draft.mediaRef], finalLines: confirmedForLog.labelLines, draftId: draft.id,
+        }));
+      }
+      if (deps.correctionLog) {
+        followUps.push(await enqueueDraftCorrections(tx, shopId, {
+          draftId: draft.id, ...meta, confirmed: { lines: confirmedForLog.lines },
+        }));
+      }
+    }
+
     return {
       ...(invoice ? { invoice } : {}),
       ...(kachaSlipId ? { kachaSlipId } : {}),
@@ -196,11 +215,8 @@ export async function confirmDraft(
     };
   });
 
-  if (!result.alreadyFinalized && result.invoice) {
-    await recordPricesSafely(deps, shopId, result.invoice);
-  }
-  if (!result.alreadyFinalized && confirmedForLog) {
-    await labelAndLogDraftSafely(deps, shopId, result.draft, result.invoice?.id, result.invoice?.invoiceNumber, confirmedForLog);
+  if (!result.alreadyFinalized) {
+    await deps.jobs.afterCommit(followUps);
   }
   return result;
 }

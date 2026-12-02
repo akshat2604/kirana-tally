@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { TallyConnector } from '../tally/connector.js';
-import { createKnowledgeService } from '../services/knowledge.js';
+import { createKnowledgeJobs, createKnowledgeService } from '../services/knowledge.js';
 import type { AppContext } from '../types.js';
 import { registerKnowledgeRoutes } from './knowledge.js';
 
@@ -23,15 +23,16 @@ export function registerTallyLiveRoutes(app: FastifyInstance, ctx: AppContext): 
     tallyFirstPullDays: ctx.config.tallyFirstPullDays,
     pullVouchers: (shopId, range) => connector.pullVouchers(shopId, range),
   });
+  const knowledgeJobs = createKnowledgeJobs({ repo, jobs: ctx.jobs, knowledge, inline: ctx.config.jobs.mode === 'inline' });
   const connector = new TallyConnector({
     url: ctx.config.tallyUrl,
     timeoutMs: ctx.config.tallyTimeoutMs,
     repo,
     tallyService,
     fetchImpl: ctx.fetchImpl,
-    onSynced: (shopId) => knowledge.refreshShopKnowledge(shopId),
+    onSynced: (shopId) => knowledgeJobs.enqueueRefresh(shopId),
   });
-  registerKnowledgeRoutes(app, ctx, knowledge);
+  registerKnowledgeRoutes(app, ctx, knowledge, knowledgeJobs);
 
   app.post('/api/shops/:shopId/tally/sync', write, async (request) => {
     const { shopId } = ShopParams.parse(request.params);

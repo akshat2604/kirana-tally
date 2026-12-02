@@ -1,6 +1,6 @@
 import type { GlobalItemKnowledge, ItemKnowledge, TallyVoucherLine } from '@kirana/knowledge';
 import { type AdminStore, PostgresAdminStore } from './adminStore.js';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { randomUUID } from 'node:crypto';
@@ -38,7 +38,10 @@ import type {
 import type {
   DeviceRecord,
   DraftBillRecord,
+  EnqueueJobInput,
   InvoiceListFilter,
+  JobRecord,
+  JobStatus,
   OtpCodeRecord,
   ReceiptListFilter,
   ShopRecord,
@@ -60,6 +63,7 @@ import {
   globalPriceBenchmarks,
   invoiceCounters,
   invoices,
+  jobs,
   mergeRecords,
   otpCodes,
   authAttempts,
@@ -446,8 +450,215 @@ function mapMergeRow(row: typeof mergeRecords.$inferSelect): MergeRecord {
   };
 }
 
+/** Timestamps in `jobs` are canonical ISO strings (toISOString) and compare correctly as text. */
+function shortJobError(error: string): string {
+  return (error.split('\n')[0] ?? '').slice(0, 200);
+}
+
+function mapJobRow(row: typeof jobs.$inferSelect): JobRecord {
+  return { ...row, status: row.status as JobStatus };
+}
+
+function mapRawJobRow(r: Record<string, unknown>): JobRecord {
+  return {
+    id: r.id as string,
+    kind: r.kind as string,
+    shopId: (r.shop_id as string | null) ?? null,
+    dedupeKey: (r.dedupe_key as string | null) ?? null,
+    payload: r.payload as Record<string, unknown>,
+    status: r.status as JobStatus,
+    attempts: Number(r.attempts),
+    maxAttempts: Number(r.max_attempts),
+    runAfter: r.run_after as string,
+    lockedUntil: (r.locked_until as string | null) ?? null,
+    lockedBy: (r.locked_by as string | null) ?? null,
+    lastError: (r.last_error as string | null) ?? null,
+    createdAt: r.created_at as string,
+    finishedAt: (r.finished_at as string | null) ?? null,
+  };
+}
+
 class PostgresStoreOperations implements KiranStoreOperations {
   constructor(protected readonly db: QueryRunner) {}
+
+  // Background jobs (ADR 0003)
+  async enqueueJob(input: EnqueueJobInput): Promise<JobRecord> {
+    const now = new Date().toISOString();
+    const row: typeof jobs.$inferInsert = {
+      id: randomUUID(),
+      kind: input.kind,
+      shopId: input.shopId ?? null,
+      dedupeKey: input.dedupeKey ?? null,
+      payload: input.payload,
+      status: 'QUEUED',
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 5,
+      runAfter: input.runAfter ?? now,
+      createdAt: now,
+    };
+    // A QUEUED duplicate can be claimed between our insert and select, so retry a few times.
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const [inserted] = await this.db.insert(jobs).values(row).onConflictDoNothing().returning();
+      if (inserted) return mapJobRow(inserted);
+      const [existing] = await this.db
+        .select()
+        .from(jobs)
+        .where(
+          and(eq(jobs.kind, input.kind), eq(jobs.dedupeKey, input.dedupeKey ?? ''), eq(jobs.status, 'QUEUED')),
+        )
+        .limit(1);
+      if (existing) return mapJobRow(existing);
+    }
+    throw new Error('enqueueJob: could not insert or find the deduped job');
+  }
+
+  async claimJobs(params: {
+    workerId: string;
+    now: string;
+    limit: number;
+    leaseMs: number;
+    ids?: string[];
+  }): Promise<JobRecord[]> {
+    if (params.ids && params.ids.length === 0) return [];
+    const idFilter = params.ids
+      ? sql`AND id IN (${sql.join(params.ids.map((i) => sql`${i}`), sql`, `)})`
+      : sql``;
+    const lockedUntil = new Date(Date.parse(params.now) + params.leaseMs).toISOString();
+    const result = await this.db.execute(sql`
+      UPDATE jobs SET status = 'RUNNING', attempts = attempts + 1,
+        locked_by = ${params.workerId}, locked_until = ${lockedUntil}
+      WHERE id IN (
+        SELECT id FROM jobs
+        WHERE ((status = 'QUEUED' AND run_after <= ${params.now})
+           OR (status = 'RUNNING' AND locked_until < ${params.now}))
+           ${idFilter}
+        ORDER BY run_after ASC
+        LIMIT ${params.limit}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING *`);
+    const rows = (result.rows as Array<Record<string, unknown>>).map(mapRawJobRow);
+    return rows.sort((a, b) => (a.runAfter < b.runAfter ? -1 : a.runAfter > b.runAfter ? 1 : 0));
+  }
+
+  async hasJobWithDedupe(kind: string, dedupeKey: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(and(eq(jobs.kind, kind), eq(jobs.dedupeKey, dedupeKey)))
+      .limit(1);
+    return row !== undefined;
+  }
+
+  async completeJob(id: string, workerId: string, now: string): Promise<boolean> {
+    const rows = await this.db
+      .update(jobs)
+      .set({ status: 'DONE', lockedBy: null, lockedUntil: null, finishedAt: now })
+      .where(and(eq(jobs.id, id), eq(jobs.status, 'RUNNING'), eq(jobs.lockedBy, workerId)))
+      .returning({ id: jobs.id });
+    return rows.length > 0;
+  }
+
+  /** True when another QUEUED row with the same kind and dedupe key exists. */
+  private async queuedTwinExists(row: { id: string; kind: string; dedupeKey: string | null }): Promise<boolean> {
+    if (row.dedupeKey === null) return false;
+    const [twin] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(
+        and(eq(jobs.kind, row.kind), eq(jobs.dedupeKey, row.dedupeKey), eq(jobs.status, 'QUEUED'), ne(jobs.id, row.id)),
+      )
+      .limit(1);
+    return Boolean(twin);
+  }
+
+  async failJob(
+    id: string,
+    workerId: string,
+    params: { now: string; error: string; retryAt: string | null },
+  ): Promise<JobRecord | null> {
+    const lastError = shortJobError(params.error);
+    const lock = and(eq(jobs.id, id), eq(jobs.status, 'RUNNING'), eq(jobs.lockedBy, workerId));
+    const [current] = await this.db.select().from(jobs).where(lock).limit(1);
+    if (!current) return null;
+    const finish = { status: 'DEAD', lastError, lockedBy: null, lockedUntil: null, finishedAt: params.now } as const;
+    // A queued copy already covers this job: mark it DONE (superseded) instead of re-queueing.
+    const superseded = { ...finish, status: 'DONE' } as const;
+    if (params.retryAt === null) {
+      const [row] = await this.db.update(jobs).set(finish).where(lock).returning();
+      return row ? mapJobRow(row) : null;
+    }
+    const requeue = { status: 'QUEUED', lastError, lockedBy: null, lockedUntil: null, runAfter: params.retryAt } as const;
+    let row;
+    if (await this.queuedTwinExists(current)) {
+      [row] = await this.db.update(jobs).set(superseded).where(lock).returning();
+    } else {
+      try {
+        [row] = await this.db.update(jobs).set(requeue).where(lock).returning();
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error;
+        [row] = await this.db.update(jobs).set(superseded).where(lock).returning();
+      }
+    }
+    return row ? mapJobRow(row) : null;
+  }
+
+  async getJob(id: string): Promise<JobRecord | null> {
+    const [row] = await this.db.select().from(jobs).where(eq(jobs.id, id)).limit(1);
+    return row ? mapJobRow(row) : null;
+  }
+
+  async jobStats(sinceIso: string): Promise<Array<{ kind: string; status: JobStatus; count: number }>> {
+    const rows = await this.db
+      .select({ kind: jobs.kind, status: jobs.status, count: count() })
+      .from(jobs)
+      .where(sql`${jobs.createdAt} >= ${sinceIso} OR coalesce(${jobs.finishedAt}, ${jobs.createdAt}) >= ${sinceIso}`)
+      .groupBy(jobs.kind, jobs.status);
+    return rows.map((r) => ({ kind: r.kind, status: r.status as JobStatus, count: Number(r.count) }));
+  }
+
+  async listDeadJobs(limit: number): Promise<JobRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(jobs)
+      .where(eq(jobs.status, 'DEAD'))
+      .orderBy(desc(jobs.finishedAt))
+      .limit(limit);
+    return rows.map(mapJobRow);
+  }
+
+  async retryJob(id: string, now: string): Promise<boolean> {
+    const where = and(eq(jobs.id, id), inArray(jobs.status, ['DEAD', 'FAILED']));
+    const [current] = await this.db.select().from(jobs).where(where).limit(1);
+    if (!current) return false;
+    const superseded = { status: 'DONE', finishedAt: now, lockedBy: null, lockedUntil: null } as const;
+    const requeue = { status: 'QUEUED', attempts: 0, runAfter: now, finishedAt: null, lockedBy: null, lockedUntil: null } as const;
+    let rows: Array<{ id: string }>;
+    if (await this.queuedTwinExists(current)) {
+      rows = await this.db.update(jobs).set(superseded).where(where).returning({ id: jobs.id });
+    } else {
+      try {
+        rows = await this.db.update(jobs).set(requeue).where(where).returning({ id: jobs.id });
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error;
+        rows = await this.db.update(jobs).set(superseded).where(where).returning({ id: jobs.id });
+      }
+    }
+    return rows.length > 0;
+  }
+
+  async pruneJobs(doneBeforeIso: string): Promise<number> {
+    const rows = await this.db
+      .delete(jobs)
+      .where(and(eq(jobs.status, 'DONE'), lte(jobs.finishedAt, doneBeforeIso)))
+      .returning({ id: jobs.id });
+    return rows.length;
+  }
+
+  async pruneAuthAttempts(beforeIso: string): Promise<number> {
+    const rows = await this.db.delete(authAttempts).where(lt(authAttempts.at, beforeIso)).returning({ id: authAttempts.id });
+    return rows.length;
+  }
 
   // Shops
   async getShop(shopId: string): Promise<ShopRecord | null> {

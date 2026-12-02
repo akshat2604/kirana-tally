@@ -67,6 +67,17 @@ export interface AppConfig {
   backupKeep: number;
   /** database.backup.checkEverySeconds: how often to check for a new day's backup. */
   backupCheckEverySeconds: number;
+  /** jobs.*: background job runtime (ADR 0003). */
+  jobs: {
+    mode: 'worker' | 'inline';
+    pollMs: number;
+    batchSize: number;
+    leaseMs: number;
+    maxAttempts: number;
+    backoffMs: number[];
+    keepDoneDays: number;
+    shutdownWaitMs: number;
+  };
   /**
    * Voice training log (VOICE_LOG=off disables). Recordings contain real customer voices:
    * keep the directory private, tell customers, and never commit it.
