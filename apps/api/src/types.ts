@@ -610,3 +610,33 @@ declare module 'fastify' {
     rawBody?: Buffer;
   }
 }
+
+/** Background job states (ADR 0003). */
+export type JobStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | 'DEAD';
+
+export interface JobRecord {
+  id: string;
+  kind: string;
+  shopId: string | null;
+  dedupeKey: string | null;
+  payload: Record<string, unknown>;
+  status: JobStatus;
+  attempts: number;
+  maxAttempts: number;
+  runAfter: string;
+  lockedUntil: string | null;
+  lockedBy: string | null;
+  lastError: string | null;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+export interface EnqueueJobInput {
+  kind: string;
+  shopId?: string | null;
+  payload: Record<string, unknown>;
+  /** At most one QUEUED job per (kind, dedupeKey). */
+  dedupeKey?: string;
+  runAfter?: string;
+  maxAttempts?: number;
+}

@@ -20,10 +20,14 @@ import type {
   TallySyncEvent,
   TallySyncStatus,
 } from '@kirana/shared';
+import { randomUUID } from 'node:crypto';
 import type {
   DeviceRecord,
   DraftBillRecord,
+  EnqueueJobInput,
   InvoiceListFilter,
+  JobRecord,
+  JobStatus,
   OtpCodeRecord,
   ReceiptListFilter,
   ShopRecord,
@@ -74,6 +78,7 @@ interface MemoryState {
   tallyVoucherLines: Map<string, TallyVoucherLine>; // `${shopId}::${voucherGuid}::${lineIndex}`
   shopKnowledge: Map<string, ItemKnowledge>; // `${shopId}::${itemKey}`
   globalKnowledge: Map<string, GlobalItemKnowledge>; // canonicalKey
+  jobs: Map<string, JobRecord>; // id
 }
 
 function cloneState(state: MemoryState): MemoryState {
@@ -99,6 +104,7 @@ function cloneState(state: MemoryState): MemoryState {
     tallyVoucherLines: structuredClone(state.tallyVoucherLines),
     shopKnowledge: structuredClone(state.shopKnowledge),
     globalKnowledge: structuredClone(state.globalKnowledge),
+    jobs: structuredClone(state.jobs),
   };
 }
 
@@ -125,6 +131,7 @@ function createEmptyState(): MemoryState {
     tallyVoucherLines: new Map(),
     shopKnowledge: new Map(),
     globalKnowledge: new Map(),
+    jobs: new Map(),
   };
 }
 
@@ -133,6 +140,139 @@ class MemoryStoreOperations implements KiranStoreOperations {
 
   private get s(): MemoryState {
     return this.getState();
+  }
+
+  // Background jobs
+  async enqueueJob(input: EnqueueJobInput): Promise<JobRecord> {
+    const dedupeKey = input.dedupeKey ?? null;
+    if (dedupeKey !== null) {
+      for (const j of this.s.jobs.values()) {
+        if (j.kind === input.kind && j.dedupeKey === dedupeKey && j.status === 'QUEUED') {
+          return structuredClone(j);
+        }
+      }
+    }
+    const now = new Date().toISOString();
+    const job: JobRecord = {
+      id: randomUUID(),
+      kind: input.kind,
+      shopId: input.shopId ?? null,
+      dedupeKey,
+      payload: structuredClone(input.payload),
+      status: 'QUEUED',
+      attempts: 0,
+      maxAttempts: input.maxAttempts ?? 5,
+      runAfter: input.runAfter ?? now,
+      lockedUntil: null,
+      lockedBy: null,
+      lastError: null,
+      createdAt: now,
+      finishedAt: null,
+    };
+    this.s.jobs.set(job.id, job);
+    return structuredClone(job);
+  }
+
+  async claimJobs(params: {
+    workerId: string;
+    now: string;
+    limit: number;
+    leaseMs: number;
+  }): Promise<JobRecord[]> {
+    const due = Array.from(this.s.jobs.values())
+      .filter(
+        (j) =>
+          (j.status === 'QUEUED' && j.runAfter <= params.now) ||
+          (j.status === 'RUNNING' && j.lockedUntil !== null && j.lockedUntil < params.now),
+      )
+      .sort((a, b) => (a.runAfter < b.runAfter ? -1 : a.runAfter > b.runAfter ? 1 : 0))
+      .slice(0, params.limit);
+    const lockedUntil = new Date(Date.parse(params.now) + params.leaseMs).toISOString();
+    for (const j of due) {
+      j.status = 'RUNNING';
+      j.attempts += 1;
+      j.lockedBy = params.workerId;
+      j.lockedUntil = lockedUntil;
+    }
+    return due.map((j) => structuredClone(j));
+  }
+
+  async completeJob(id: string, workerId: string, now: string): Promise<boolean> {
+    const j = this.s.jobs.get(id);
+    if (!j || j.status !== 'RUNNING' || j.lockedBy !== workerId) return false;
+    j.status = 'DONE';
+    j.lockedBy = null;
+    j.lockedUntil = null;
+    j.finishedAt = now;
+    return true;
+  }
+
+  async failJob(
+    id: string,
+    workerId: string,
+    params: { now: string; error: string; retryAt: string | null },
+  ): Promise<JobRecord | null> {
+    const j = this.s.jobs.get(id);
+    if (!j || j.status !== 'RUNNING' || j.lockedBy !== workerId) return null;
+    j.lastError = params.error;
+    j.lockedBy = null;
+    j.lockedUntil = null;
+    if (params.retryAt === null) {
+      j.status = 'DEAD';
+      j.finishedAt = params.now;
+    } else {
+      j.status = 'QUEUED';
+      j.runAfter = params.retryAt;
+    }
+    return structuredClone(j);
+  }
+
+  async getJob(id: string): Promise<JobRecord | null> {
+    const j = this.s.jobs.get(id);
+    return j ? structuredClone(j) : null;
+  }
+
+  async jobStats(sinceIso: string): Promise<Array<{ kind: string; status: JobStatus; count: number }>> {
+    const counts = new Map<string, { kind: string; status: JobStatus; count: number }>();
+    for (const j of this.s.jobs.values()) {
+      if (j.createdAt < sinceIso && (j.finishedAt ?? j.createdAt) < sinceIso) continue;
+      const key = `${j.kind}::${j.status}`;
+      const row = counts.get(key) ?? { kind: j.kind, status: j.status, count: 0 };
+      row.count += 1;
+      counts.set(key, row);
+    }
+    return Array.from(counts.values());
+  }
+
+  async listDeadJobs(limit: number): Promise<JobRecord[]> {
+    return Array.from(this.s.jobs.values())
+      .filter((j) => j.status === 'DEAD')
+      .sort((a, b) => (b.finishedAt ?? '').localeCompare(a.finishedAt ?? ''))
+      .slice(0, limit)
+      .map((j) => structuredClone(j));
+  }
+
+  async retryJob(id: string, now: string): Promise<boolean> {
+    const j = this.s.jobs.get(id);
+    if (!j || (j.status !== 'DEAD' && j.status !== 'FAILED')) return false;
+    j.status = 'QUEUED';
+    j.attempts = 0;
+    j.runAfter = now;
+    j.finishedAt = null;
+    j.lockedBy = null;
+    j.lockedUntil = null;
+    return true;
+  }
+
+  async pruneJobs(doneBeforeIso: string): Promise<number> {
+    let n = 0;
+    for (const [id, j] of this.s.jobs) {
+      if (j.status === 'DONE' && j.finishedAt !== null && j.finishedAt < doneBeforeIso) {
+        this.s.jobs.delete(id);
+        n += 1;
+      }
+    }
+    return n;
   }
 
   // Shops

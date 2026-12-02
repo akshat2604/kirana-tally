@@ -37,6 +37,7 @@ export const COPY_ORDER = [
   'voice_log_records',
   'voice_log_labels',
   'correction_events',
+  'jobs',
 ] as const;
 
 export interface CopyCount {

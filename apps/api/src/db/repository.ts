@@ -22,7 +22,10 @@ import type {
 import type {
   DeviceRecord,
   DraftBillRecord,
+  EnqueueJobInput,
   InvoiceListFilter,
+  JobRecord,
+  JobStatus,
   OtpCodeRecord,
   ReceiptListFilter,
   ShopRecord,
@@ -216,6 +219,10 @@ export interface KiranStoreOperations {
   // Audit Merge Records
   insertMergeRecord(record: MergeRecord): Promise<MergeRecord>;
   listMergeRecords(shopId: string): Promise<MergeRecord[]>;
+
+  // Background jobs (ADR 0003). Enqueue is here so it joins the caller's transaction.
+  /** Queues a job; a dedupe hit returns the existing QUEUED row. */
+  enqueueJob(input: EnqueueJobInput): Promise<JobRecord>;
 }
 
 export interface KiranRepository extends KiranStoreOperations {
@@ -227,6 +234,24 @@ export interface KiranRepository extends KiranStoreOperations {
     shopId: string,
     fn: (tx: KiranStoreOperations) => Promise<T>,
   ): Promise<T>;
+
+  /** Claims due QUEUED jobs and RUNNING jobs whose lease expired; increments attempts. */
+  claimJobs(params: { workerId: string; now: string; limit: number; leaseMs: number }): Promise<JobRecord[]>;
+  /** Marks DONE, only while still locked by `workerId`. */
+  completeJob(id: string, workerId: string, now: string): Promise<boolean>;
+  /** Back to QUEUED at `retryAt`, or DEAD when `retryAt` is null. Null if not locked by `workerId`. */
+  failJob(
+    id: string,
+    workerId: string,
+    params: { now: string; error: string; retryAt: string | null },
+  ): Promise<JobRecord | null>;
+  getJob(id: string): Promise<JobRecord | null>;
+  jobStats(sinceIso: string): Promise<Array<{ kind: string; status: JobStatus; count: number }>>;
+  listDeadJobs(limit: number): Promise<JobRecord[]>;
+  /** DEAD/FAILED -> QUEUED with attempts 0. */
+  retryJob(id: string, now: string): Promise<boolean>;
+  /** Deletes DONE jobs finished before the cut-off. */
+  pruneJobs(doneBeforeIso: string): Promise<number>;
 
   /** Releases database connections or resources. */
   close(): Promise<void>;
